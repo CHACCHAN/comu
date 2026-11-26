@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** 線の太さと丸い端をそろえた、24px のアイコン。飾りなので読み上げない。 */
+/** 線の太さと丸い端をそろえた、24px のアイコン。丸ゴシックの太い字に合わせて、線も太め。飾りなので読み上げない。 */
 function Icon({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <svg
@@ -10,7 +10,7 @@ function Icon({ children, className }: { children: ReactNode; className?: string
       height="24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.9"
+      strokeWidth="2.2"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className ?? "size-6 shrink-0"}
@@ -22,11 +22,84 @@ function Icon({ children, className }: { children: ReactNode; className?: string
 
 type Props = { className?: string };
 
-export function TabletIcon(props: Props) {
+/**
+ * タブレット。`screen` で画面の様子を変える:
+ * `lit` は画面に灯りが点いている（いまつながっている）、`unknown` は輪郭を点線にする（分からない）。
+ */
+export function TabletIcon({
+  screen = "off",
+  ...props
+}: Props & { screen?: "lit" | "off" | "unknown" }) {
   return (
     <Icon {...props}>
-      <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+      {screen === "lit" && (
+        <rect
+          x="5.2"
+          y="7.7"
+          width="10.6"
+          height="8.6"
+          rx="0.6"
+          className="fill-lamp stroke-none"
+        />
+      )}
+      <rect
+        x="2.5"
+        y="5"
+        width="19"
+        height="14"
+        rx="2.5"
+        strokeDasharray={screen === "unknown" ? "2.2 3.2" : undefined}
+      />
       <path d="M18.5 10.5v3" />
+    </Icon>
+  );
+}
+
+/** 家（ホーム）。 */
+export function HomeIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M3.5 11.5 12 4l8.5 7.5" />
+      <path d="M5.8 10v9.5h4.4v-5h3.6v5h4.4V10" />
+    </Icon>
+  );
+}
+
+/** 歯車（管理）。 */
+export function GearIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="3.2" />
+      <path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M18.5 5.5l-1.9 1.9M7.4 16.6l-1.9 1.9" />
+    </Icon>
+  );
+}
+
+/** 出口（ログアウト）。 */
+export function LogoutIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M10 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H10" />
+      <path d="M14.5 8 19 12l-4.5 4M19 12H9.5" />
+    </Icon>
+  );
+}
+
+/** 電波の輪（いまの様子）。 */
+export function PulseIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="2.2" />
+      <path d="M7.4 7.4a6.5 6.5 0 0 0 0 9.2M16.6 7.4a6.5 6.5 0 0 1 0 9.2M4.6 4.6a10.5 10.5 0 0 0 0 14.8M19.4 4.6a10.5 10.5 0 0 1 0 14.8" />
+    </Icon>
+  );
+}
+
+/** 鉛筆（変更）。 */
+export function PencilIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="m14.5 5.5 4 4L8.5 19.5l-4.6.6.6-4.6 10-10Z" />
     </Icon>
   );
 }
@@ -85,6 +158,135 @@ export function InfoIcon(props: Props) {
     <Icon {...props}>
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5.5M12 7.6v.1" />
+    </Icon>
+  );
+}
+
+/** 「！」だけ（丸い地の上に置く時）。 */
+export function BangIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M12 5.5v8M12 18.2v.1" strokeWidth="2.8" />
+    </Icon>
+  );
+}
+
+/** 「i」だけ（丸い地の上に置く時）。 */
+export function InfoMarkIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M12 10.5v8M12 5.8v.1" strokeWidth="2.8" />
+    </Icon>
+  );
+}
+
+/** 時計（残りの時間）。 */
+export function ClockIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12.5" r="8.5" />
+      <path d="M12 8v4.8l3 1.9" />
+    </Icon>
+  );
+}
+
+/** ごみ箱（削除へ進む）。 */
+export function TrashIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M4.5 7h15M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M6.5 7l.8 11.2a2 2 0 0 0 2 1.8h5.4a2 2 0 0 0 2-1.8L17.5 7M10 11v5M14 11v5" />
+    </Icon>
+  );
+}
+
+/** 鳴らす（三角）。 */
+export function PlayIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M8.5 5.8v12.4a.6.6 0 0 0 .9.5l9.6-6.2a.6.6 0 0 0 0-1L9.4 5.3a.6.6 0 0 0-.9.5Z" />
+    </Icon>
+  );
+}
+
+/** 止める（四角）。 */
+export function StopIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <rect x="6.5" y="6.5" width="11" height="11" rx="2.2" />
+    </Icon>
+  );
+}
+
+/** 画像（山と日の出ている、額の絵）。 */
+export function ImageIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="5" width="17" height="14" rx="2.6" />
+      <circle cx="9" cy="10" r="1.6" />
+      <path d="m4.5 17 4.6-4.2a1 1 0 0 1 1.4 0l2.2 2.1 2.3-2.4a1 1 0 0 1 1.4 0l3.1 3.2" />
+    </Icon>
+  );
+}
+
+const HANDSET =
+  "M7.2 3.8h2.3c.5 0 .9.3 1 .8l.8 3.2c.1.4 0 .8-.4 1.1L9.4 10a11.5 11.5 0 0 0 4.6 4.6l1.1-1.5c.3-.4.7-.5 1.1-.4l3.2.8c.5.1.8.5.8 1v2.3c0 1-.8 1.8-1.8 1.8C10.9 18.6 5.4 13.1 5.4 5.6c0-1 .8-1.8 1.8-1.8Z";
+
+/** 受話器（呼び出す・出る）。 */
+export function PhoneIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d={HANDSET} />
+    </Icon>
+  );
+}
+
+/** 置いた受話器（切る・出ない）。 */
+export function PhoneDownIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d={HANDSET} transform="rotate(135 12 12)" />
+    </Icon>
+  );
+}
+
+/** マイク。`off` は斜めの線を引く（切れている）。 */
+export function MicIcon({ off = false, ...props }: Props & { off?: boolean }) {
+  return (
+    <Icon {...props}>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" />
+      {off && <path d="m4 3.5 16 17" />}
+    </Icon>
+  );
+}
+
+/** カメラ。`off` は斜めの線を引く（切れている）。 */
+export function CameraIcon({ off = false, ...props }: Props & { off?: boolean }) {
+  return (
+    <Icon {...props}>
+      <rect x="2.5" y="6.5" width="13" height="11" rx="2.5" />
+      <path d="m15.5 10.5 6-3v9l-6-3" />
+      {off && <path d="m4 3.5 16 17" />}
+    </Icon>
+  );
+}
+
+/** 拡声器（放送）。 */
+export function MegaphoneIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M3.5 10v4l3.5.6 8 4.4V5l-8 4.4L3.5 10Z" />
+      <path d="M18.5 9.5a4 4 0 0 1 0 5M7.5 14.8l.9 4.2h2.6" />
+    </Icon>
+  );
+}
+
+/** スピーカー（音を出す）。 */
+export function SpeakerIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M3.5 9.5v5H7l5 4v-13l-5 4H3.5Z" />
+      <path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />
     </Icon>
   );
 }

@@ -1,21 +1,29 @@
+import { usePresence } from "motion/react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { cx } from "./cx";
 import { CloseIcon } from "./icons";
 
 type Props = {
   title: string;
+  /** 見出しの帯の色。`danger` は、削除を確かめる時だけ。 */
+  tone?: "navy" | "danger";
   /** 閉じるボタン・Esc・戻るボタン・外側を押した時に呼ばれる。開け閉めは親が決める。 */
   onClose: () => void;
   children: ReactNode;
 };
 
+/** 閉じる動きの長さ（index.css の `.dialog-panel[data-closing]` と合わせる）。 */
+const CLOSE_MS = 140;
+
 /**
- * 前に出て、後ろを押せなくする画面（ブラウザの `<dialog>`）。
- * 親が出している間だけ開く。スマホでは下から出るシート、広い画面では中央に出る。
+ * 前に出て、後ろを押せなくする画面（ブラウザの `<dialog>`）。紺の見出しの帯と、白い中身。
+ * 親が出している間だけ開く。スマホでは下から出るシート、広い画面では中央に跳ねて出る。
+ * 親が `<Presence>`（src/ui/motion.tsx）で包んでいれば、閉じる時にも短い動きが付く。
  */
-export function Dialog({ title, onClose, children }: Props) {
+export function Dialog({ title, tone = "navy", onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const [present, safeToRemove] = usePresence();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -25,11 +33,19 @@ export function Dialog({ title, onClose, children }: Props) {
     dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
   }, []);
 
+  // 親が消したら、閉じる動きが終わるのを待ってから、本当に消える
+  useEffect(() => {
+    if (present) return;
+    const timer = setTimeout(safeToRemove, CLOSE_MS);
+    return () => clearTimeout(timer);
+  }, [present, safeToRemove]);
+
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: 外側を押して閉じるのと同じことは、キーボードでは Esc（onCancel）と閉じるボタンでできる
     <dialog
       ref={ref}
       aria-labelledby={titleId}
+      data-closing={present ? undefined : true}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -39,29 +55,64 @@ export function Dialog({ title, onClose, children }: Props) {
         if (event.target === event.currentTarget) onClose();
       }}
       className={cx(
-        "fixed inset-0 mx-0 mt-auto mb-0 max-h-[92dvh] w-full max-w-full overflow-y-auto overscroll-contain",
+        "dialog-panel fixed inset-0 mx-0 mt-auto mb-0 max-h-[92dvh] w-full max-w-full overflow-hidden",
         "rounded-t-lg bg-surface shadow-raised",
         "sm:m-auto sm:max-w-md sm:rounded-lg",
-        "animate-rise backdrop:animate-fade backdrop:bg-scrim",
       )}
     >
-      <div className="flex flex-col gap-5 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-7">
-        <div className="flex items-start justify-between gap-3">
-          <h2 id={titleId} className="pt-2 text-xl font-bold">
+      {/* 見出しの帯は動かさず、中身だけを送る（スクロールの棒が、帯や角の丸みにかからない） */}
+      <div className="flex max-h-[92dvh] flex-col">
+        <div
+          className={cx(
+            "flex min-h-16 shrink-0 items-center justify-between gap-3 py-2 pr-2 pl-5 sm:pl-7",
+            tone === "danger" ? "bg-danger text-on-danger" : "bg-navy text-on-navy",
+          )}
+        >
+          <h2 id={titleId} className="font-display text-xl font-extrabold leading-snug">
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="閉じる"
-            className="-mt-1 -mr-2 flex size-touch shrink-0 items-center justify-center rounded-full text-ink-soft hover:bg-ai-wash active:bg-ai-wash"
+            className="pressable flex size-touch shrink-0 items-center justify-center rounded-full hover:bg-current/15 active:bg-current/15 focus-visible:outline-current"
           >
             <CloseIcon />
           </button>
         </div>
-        {children}
+        <div className="flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-7">
+          {children}
+        </div>
       </div>
     </dialog>
+  );
+}
+
+/**
+ * ダイアログのいちばん上に置く、絵と一言。これから何をするのか（何が起きるのか）を、言葉より先に絵で見せる。
+ * `tone` が `danger` の時は、削除の確かめ（うすい赤の地）。
+ */
+export function DialogLead({
+  picture,
+  tone = "plain",
+  children,
+}: {
+  picture: ReactNode;
+  tone?: "plain" | "danger";
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={cx(
+        "flex items-center gap-4 rounded-md p-3 pr-4",
+        tone === "danger" ? "bg-danger-wash" : "bg-well",
+      )}
+    >
+      <span className="flex shrink-0 animate-pop items-center justify-center rounded-sm bg-surface p-2 [animation-delay:120ms]">
+        {picture}
+      </span>
+      <div className="min-w-0 text-ink-soft">{children}</div>
+    </div>
   );
 }
 

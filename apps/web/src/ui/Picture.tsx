@@ -1,0 +1,185 @@
+import type { ReactNode } from "react";
+import { cx } from "./cx";
+
+/** 絵の種類。部屋の絵（RoomPicture）と同じ描き方で、部屋ではない物を描く。 */
+export type PictureKind =
+  | "devices"
+  | "tablet"
+  | "tablet-code"
+  | "tablet-done"
+  | "tablet-expired"
+  | "tablet-add"
+  | "phone-code"
+  | "person"
+  | "room-add"
+  | "server"
+  | "bell"
+  | "bin";
+
+const B = "fill-blue";
+const W = "fill-surface";
+/** 青い面の上に引く、白い線。 */
+const ON_B = "stroke-on-blue";
+
+/** 横に置いたタブレット。画面の中身は、絵ごとに変える。 */
+function tablet(screen: string, inside?: ReactNode) {
+  return (
+    <>
+      <rect x="7" y="10" width="66" height="45" rx="7.5" className={B} />
+      <rect x="14.5" y="17.5" width="51" height="30" rx="3" className={screen} />
+      {inside}
+    </>
+  );
+}
+
+/** 絵の中身（80×64）。線は墨の色、`G` は灯りの所に付ける class。 */
+const PICTURES: Record<PictureKind, (G: string) => ReactNode> = {
+  // パソコンとスマホ（人が使う物）
+  devices: (G) => (
+    <>
+      <rect x="8" y="9" width="42" height="30" rx="4.5" className={W} />
+      <path d="M17 20h15M17 27.5h9" />
+      <path d="M5.5 39h47l3.5 9H2Z" className={B} />
+      <rect x="47" y="18" width="26" height="41" rx="6" className={B} />
+      <rect x="52" y="24" width="16" height="24" rx="2.5" className={G} />
+      <path d="M57.5 53.5h5" className={ON_B} />
+    </>
+  ),
+  // 壁のタブレット（画面に、名札と灯り）
+  tablet: (G) =>
+    tablet(
+      W,
+      <>
+        <rect x="21" y="27" width="24" height="11" rx="5.5" className={B} />
+        <circle cx="54.5" cy="32.5" r="5" className={G} />
+      </>,
+    ),
+  // 番号が出ているタブレット
+  "tablet-code": (G) =>
+    tablet(
+      W,
+      <g strokeWidth="2.4">
+        {[19.5, 27, 34.5, 45, 52.5, 60].map((x, index) => (
+          <rect
+            key={x}
+            x={x - 3}
+            y="26.5"
+            width="6"
+            height="12"
+            rx="2"
+            className={index < 3 ? B : G}
+          />
+        ))}
+      </g>,
+    ),
+  // 登録できたタブレット（画面に、丸の印）
+  "tablet-done": (G) =>
+    tablet(G, <path d="m29.5 32.5 7.5 7.5L51 25.5" strokeWidth="4.6" className="stroke-on-sun" />),
+  // 期限が切れた番号（消えた画面と、時計）
+  "tablet-expired": (G) => (
+    <>
+      <rect x="4" y="17" width="58" height="40" rx="7" className={B} />
+      <rect x="10.5" y="23.5" width="45" height="27" rx="3" className="fill-line" />
+      <circle cx="60" cy="20" r="14" className={G} />
+      <path d="M60 12v8.5l5.5 3.5" />
+    </>
+  ),
+  // タブレットを足す
+  "tablet-add": (G) => (
+    <>
+      <rect x="4" y="9" width="58" height="40" rx="7" className={B} />
+      <rect x="10.5" y="15.5" width="45" height="27" rx="3" className={W} />
+      <circle cx="61" cy="45" r="13" className={G} />
+      <path d="M61 38.5v13M54.5 45h13" />
+    </>
+  ),
+  // 番号を入れるスマホ
+  "phone-code": (G) => (
+    <>
+      <rect x="23" y="3" width="34" height="58" rx="7.5" className={B} />
+      <rect x="28.5" y="9.5" width="23" height="40" rx="3" className={W} />
+      <rect x="32" y="14" width="16" height="8" rx="2.5" strokeWidth="2.4" className={G} />
+      <g className="fill-ink stroke-none">
+        {[28.5, 35, 41.5].flatMap((y) =>
+          [34, 40, 46].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="2" />),
+        )}
+      </g>
+      <path d="M37 55h6" className={ON_B} />
+    </>
+  ),
+  // 人（ログインした管理者）
+  person: (G) => (
+    <>
+      <path d="M17 58c0-13 10-21.5 23-21.5S63 45 63 58Z" className={B} />
+      <circle cx="40" cy="20.5" r="12" className={W} />
+      <circle cx="61" cy="43" r="11" className={G} />
+      <path d="m55.8 43.2 3.6 3.6 6.4-7" />
+    </>
+  ),
+  // 部屋を足す
+  "room-add": (G) => (
+    <>
+      <rect x="11" y="27" width="42" height="29" rx="4.5" className={W} />
+      <path d="M4 31 32 8l28 23Z" className={B} />
+      <rect x="26" y="39" width="12" height="17" rx="2.8" className={B} />
+      <circle cx="61" cy="45" r="13" className={G} />
+      <path d="M61 38.5v13M54.5 45h13" />
+    </>
+  ),
+  // 鳴っている鐘（家の音）
+  bell: (G) => (
+    <>
+      <path d="M40 11c-10 0-17 8-17 18v9l-6.5 9.5h47L57 38v-9c0-10-7-18-17-18Z" className={B} />
+      <path d="M40 6v5" />
+      <circle cx="40" cy="52.5" r="5.5" className={G} />
+      <path d="M11 22c-3.2 5.2-3.2 11.8 0 17M69 22c3.2 5.2 3.2 11.8 0 17" />
+    </>
+  ),
+  // 家の中のサーバー（箱）
+  server: (G) => (
+    <>
+      <rect x="20" y="8" width="40" height="48" rx="6" className={B} />
+      <path d="M29 20h22M29 30h22" className={ON_B} />
+      <circle cx="40" cy="44" r="5" className={G} />
+    </>
+  ),
+  // ごみ箱（削除）
+  bin: () => (
+    <>
+      <path d="M23 22h34l-3 31.5a5 5 0 0 1-5 4.5H31a5 5 0 0 1-5-4.5Z" className={W} />
+      <path d="M34.5 31.5v16M45.5 31.5v16" />
+      <path d="M33 14v-3.5a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3V14" />
+      <rect x="17" y="14" width="46" height="8.5" rx="4.25" className="fill-danger" />
+    </>
+  ),
+};
+
+/**
+ * 部屋ではない物の絵（端末・人・足す・削除）。自分で描いた線画で、外の画像は使わない。
+ * `lit` の時は、絵の中の灯りの所（画面・印）が黄に点く。
+ * 飾りなので読み上げない。大きさは、置く側が `className` で決める（縦横の比は 5:4）。
+ */
+export function Picture({
+  kind,
+  lit = true,
+  className,
+}: {
+  kind: PictureKind;
+  lit?: boolean;
+  className?: string;
+}) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 80 64"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={cx("shrink-0 text-ink", className)}
+    >
+      {PICTURES[kind](cx("transition-[fill] duration-500", lit ? "fill-sun" : "fill-line"))}
+    </svg>
+  );
+}

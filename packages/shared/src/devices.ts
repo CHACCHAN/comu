@@ -2,23 +2,39 @@ import { z } from "zod";
 
 export const deviceNameSchema = z.string().trim().min(1).max(40);
 
+/**
+ * 誰も触らないまま、ディスプレイを暗くするまでの秒数。null は「暗くしない」。
+ * 効くのは、タブレットのアプリ（APK）の中だけ（ブラウザは、明るさを変えられない）。
+ */
+export const dimAfterSecondsSchema = z.number().int().min(10).max(86_400).nullable();
+
+/** 暗くした時の、ディスプレイの明るさ（%）。0 は、その端末で出せる、いちばん暗い明るさ。 */
+export const dimBrightnessSchema = z.number().int().min(0).max(100);
+
 export const deviceSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   roomId: z.uuid(),
+  /** 通話の呼び出しに、人が出るのを待たずに出るか（自動応答）。 */
+  autoAnswer: z.boolean(),
+  dimAfterSeconds: dimAfterSecondsSchema,
+  dimBrightness: dimBrightnessSchema,
   /** 端末トークンで最後に api を呼んだ時刻。まだ無ければ null。 */
   lastSeenAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
 });
 
-/** `PATCH /api/devices/:id` の本文。変えるものだけを入れる（どちらか 1 つは要る）。 */
+/** `PATCH /api/devices/:id` の本文。変えるものだけを入れる（どれか 1 つは要る）。 */
 export const updateDeviceRequestSchema = z
   .object({
     name: deviceNameSchema.optional(),
     roomId: z.uuid().optional(),
+    autoAnswer: z.boolean().optional(),
+    dimAfterSeconds: dimAfterSecondsSchema.optional(),
+    dimBrightness: dimBrightnessSchema.optional(),
   })
-  .refine((v) => v.name !== undefined || v.roomId !== undefined, {
-    message: "name か roomId のどちらかが要る",
+  .refine((v) => Object.values(v).some((value) => value !== undefined), {
+    message: "変えるものが、どれか 1 つは要る",
   });
 
 /** `GET /api/devices` の返事。作った順。 */

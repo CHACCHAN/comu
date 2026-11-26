@@ -8,7 +8,7 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
-    # 試験は本物の PostgreSQL・Redis を使う（開発の compose と同じ版）
+    # 試験は本物の PostgreSQL・Redis・LiveKit を使う（開発の compose と同じ版）
     services:
       postgres:
         image: postgres:17
@@ -32,9 +32,36 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
+      # 通話の試験の相手。鍵は試験専用。参加・退出は、e2e の api（ホストの 3100）へ知らせる
+      livekit:
+        image: livekit/livekit-server:v1.13
+        env:
+          LIVEKIT_CONFIG: |
+            port: 7880
+            rtc:
+              tcp_port: 7881
+              udp_port: 7882
+              use_external_ip: false
+            keys:
+              cikey: comu-ci-secret-not-for-production-0000
+            webhook:
+              api_key: cikey
+              urls:
+                - http://host.docker.internal:3100/api/calls/livekit/webhook
+        ports:
+          - 7880:7880
+          - 7881:7881
+          - 7882:7882/udp
+        options: --add-host=host.docker.internal:host-gateway
     env:
       DATABASE_URL: postgresql://comu:comu@localhost:5432/comu
       REDIS_URL: redis://localhost:6379
+      LIVEKIT_URL: http://localhost:7880
+      LIVEKIT_PUBLIC_URL: ws://localhost:7880
+      LIVEKIT_API_KEY: cikey
+      LIVEKIT_API_SECRET: comu-ci-secret-not-for-production-0000
+      # e2e のブラウザがつなぐ LiveKit（開発コンテナの中ではサービス名。ここでは、上の services の localhost）
+      COMU_E2E_LIVEKIT_URL: ws://localhost:7880
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2

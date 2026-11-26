@@ -16,7 +16,8 @@ export default defineConfig({
     strictPort: true,
     // 開発の入口は Caddy（https://<COMU_DEV_HOST_IP>:8443）。HMR の WebSocket もそこを通す
     hmr: { clientPort: hmrClientPort },
-    // Caddy を通さず、このポートに直接つないだ時も、api と試験用の IdP に届くようにする
-    proxy: { "/api": apiTarget, "/dev-oidc": oidcTarget },
+    // Caddy を通さず、このポートに直接つないだ時も、api と試験用の IdP に届くようにする。
+    // api には合図の WebSocket（/api/realtime/ws）もあるので、それも通す
+    proxy: { "/api": { target: apiTarget, ws: true }, "/dev-oidc": oidcTarget },
   },
 });

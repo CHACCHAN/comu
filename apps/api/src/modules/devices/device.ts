@@ -11,6 +11,9 @@ export function toDevice(row: {
   id: string;
   name: string;
   roomId: string;
+  autoAnswer: boolean;
+  dimAfterSeconds: number | null;
+  dimBrightness: number;
   lastSeenAt: Date | null;
   createdAt: Date;
 }): Device {
@@ -18,6 +21,9 @@ export function toDevice(row: {
     id: row.id,
     name: row.name,
     roomId: row.roomId,
+    autoAnswer: row.autoAnswer,
+    dimAfterSeconds: row.dimAfterSeconds,
+    dimBrightness: row.dimBrightness,
     lastSeenAt: row.lastSeenAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };

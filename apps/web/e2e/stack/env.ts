@@ -15,6 +15,24 @@ export const SUPPORT_URL = `http://127.0.0.1:${SUPPORT_PORT}`;
 const IDP_BASE_PATH = "/dev-oidc";
 const E2E_DATABASE = "comu_e2e";
 const E2E_REDIS_INDEX = 15;
+/**
+ * 試験のブラウザが、映像・音声でつなぐ LiveKit。開発コンテナの中では、サービス名で届く。
+ * ほかの所（CI は localhost）で回す時は、`COMU_E2E_LIVEKIT_URL` で変える。
+ */
+export const E2E_LIVEKIT_URL = process.env.COMU_E2E_LIVEKIT_URL ?? "ws://livekit:7880";
+/** e2e の api が、呼び出しを続ける秒数（本番は `CALL_RING_SECONDS` の 45 秒）。 */
+export const E2E_RING_SECONDS = 12;
+
+/**
+ * 通話の試験のための、Chromium の起動の引数。
+ *   作り物のカメラとマイクを使い、許可を尋ねる画面を出さずに許す。
+ *   WebRtcHideLocalIpsWithMdns を切らないと、コンテナの中では相手（LiveKit）への道が見つからない。
+ */
+export const MEDIA_BROWSER_ARGS = [
+  "--use-fake-device-for-media-stream",
+  "--use-fake-ui-for-media-stream",
+  "--disable-features=WebRtcHideLocalIpsWithMdns",
+];
 
 export const idp = {
   port: IDP_PORT,
@@ -54,6 +72,11 @@ export function apiEnv(env: Record<string, string | undefined>): Record<string, 
     OIDC_CLIENT_ID: idp.clientId,
     OIDC_CLIENT_SECRET: idp.clientSecret,
     OIDC_ADMIN_GROUP: idp.adminGroup,
+    // 映像・音声: 試験のブラウザも開発コンテナの中で動くので、LiveKit にはサービス名で直接つなぐ
+    // （開発の入口の URL は、コンテナの中からは届かない）。api からの接続先と鍵は、コンテナの環境変数のまま
+    LIVEKIT_PUBLIC_URL: E2E_LIVEKIT_URL,
+    // 「誰も出ない」を待てる長さにする。短すぎると、呼び出しの間の操作（出る・読み込み直す）が間に合わない
+    CALL_RING_SECONDS: String(E2E_RING_SECONDS),
   };
 }
 

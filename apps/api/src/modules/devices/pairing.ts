@@ -2,6 +2,7 @@
 import type { ApprovePairingRequest, ClaimPairingResponse, Device } from "@comu/shared";
 import { PAIRING_TTL_SECONDS } from "@comu/shared";
 import { db, prismaErrorCode } from "../../platform/db";
+import { events } from "../../platform/events";
 import { FOREIGN_KEY_VIOLATION, toDevice } from "./device";
 import {
   beginApproval,
@@ -70,6 +71,7 @@ export async function approvePairing(input: ApprovePairingRequest): Promise<Appr
     await db.device.deleteMany({ where: { id: row.id } });
     return { status: "pairing_not_found" };
   }
+  await events.emit("devices.changed", {});
   return { status: "approved", device: toDevice(row) };
 }
 

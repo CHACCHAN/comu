@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  つなぐ先（api と LiveKit）は HTTPS だけ。信頼する証明書は、端末に入っている物だけ。
+  開発の入口（Caddy の自己署名）につなぐデバッグ用の APK では、scripts/apk.ts が、
+  その証明書を足した同じ名前のファイルを src/debug/ に作り、こちらの代わりに使わせる。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

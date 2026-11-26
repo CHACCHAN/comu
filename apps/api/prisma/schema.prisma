@@ -35,23 +35,133 @@ model Room {
 
   /// 外部キーのためだけの関連。rooms のコードからは辿らない
   devices Device[]
+  image   RoomImage?
 
   @@map("rooms")
 }
 
+/// 持ち主: rooms。部屋のカードに出す画像（管理者が入れる。1 部屋に 1 枚）。部屋を消すと一緒に消える。
+model RoomImage {
+  roomId      String   @id @db.Uuid
+  /// 中身の先頭のバイトから見分けた形式（送り主の言う形式は信じない）
+  contentType String
+  bytes       Bytes
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@map("room_images")
+}
+
+/// 持ち主: sounds。管理者が入れた、家の音（呼び出し音など）。行の無い所は、初めから入っている音が鳴る。
+model Sound {
+  /// どの音か（`packages/shared` の `SOUND_SLOTS`）
+  slot        String   @id
+  /// 中身の先頭のバイトから見分けた形式（送り主の言う形式は信じない）
+  contentType String
+  bytes       Bytes
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@map("sounds")
+}
+
 /// 持ち主: devices。ペアリング済みの端末（タブレット）。
 model Device {
-  id         String    @id @default(uuid(7)) @db.Uuid
-  name       String
-  roomId     String    @db.Uuid
+  id              String    @id @default(uuid(7)) @db.Uuid
+  name            String
+  roomId          String    @db.Uuid
   /// 外部キーのためだけの関連。devices のコードからは辿らない。端末が残っている部屋は消せない
-  room       Room      @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  room            Room      @relation(fields: [roomId], references: [id], onDelete: Restrict)
   /// 端末トークンの SHA-256（16 進）。トークンそのものは置かない
-  tokenHash  String    @unique
-  lastSeenAt DateTime? @db.Timestamptz(3)
-  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt  DateTime  @updatedAt @db.Timestamptz(3)
+  tokenHash       String    @unique
+  /// 通話の呼び出しに、人が出るのを待たずに出る（自動応答）
+  autoAnswer      Boolean   @default(false)
+  /// 誰も触らないまま、ディスプレイを暗くするまでの秒数。NULL は、暗くしない
+  dimAfterSeconds Int?      @default(180)
+  /// 暗くした時の、ディスプレイの明るさ（%）
+  dimBrightness   Int       @default(1)
+  lastSeenAt      DateTime? @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
 
   @@index([roomId])
   @@map("devices")
+}
+
+enum CallKind {
+  call
+  broadcast
+}
+
+enum CallStatus {
+  ringing
+  active
+  ended
+}
+
+enum CallEndReason {
+  hung_up
+  cancelled
+  declined
+  no_answer
+  failed
+}
+
+enum CallRole {
+  caller
+  callee
+}
+
+enum CallParticipantState {
+  ringing
+  joined
+  declined
+  missed
+  left
+}
+
+/// 持ち主: calls。通話 1 回。LiveKit の部屋の名前は、この id。
+model Call {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  kind       CallKind
+  status     CallStatus     @default(ringing)
+  endReason  CallEndReason?
+  /// この時刻までに誰も出なければ、出なかった通話として終える
+  ringUntil  DateTime       @db.Timestamptz(3)
+  answeredAt DateTime?      @db.Timestamptz(3)
+  endedAt    DateTime?      @db.Timestamptz(3)
+  createdAt  DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime       @updatedAt @db.Timestamptz(3)
+
+  participants CallParticipant[]
+
+  @@index([status])
+  @@map("calls")
+}
+
+/// 持ち主: calls。通話の中の 1 人（1 台）。LiveKit の中での名乗り（identity）は、この id。
+model CallParticipant {
+  id        String               @id @default(uuid(7)) @db.Uuid
+  callId    String               @db.Uuid
+  call      Call                 @relation(fields: [callId], references: [id], onDelete: Cascade)
+  role      CallRole
+  /// 端末か利用者の、どちらか一方が入る。外部キーにはしない（端末や利用者が消されても、通話の記録は残す）
+  deviceId  String?              @db.Uuid
+  userId    String?              @db.Uuid
+  /// 通話を始めた時の写し（後で名前や部屋が変わっても、記録は変えない）
+  name      String
+  roomId    String?              @db.Uuid
+  roomName  String?
+  state     CallParticipantState
+  /// 人が出るのを待たずに入る（放送、または自動応答の端末）
+  autoJoin  Boolean              @default(false)
+  joinedAt  DateTime?            @db.Timestamptz(3)
+  leftAt    DateTime?            @db.Timestamptz(3)
+  createdAt DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime             @updatedAt @db.Timestamptz(3)
+
+  @@index([callId])
+  @@index([deviceId, state])
+  @@index([userId, state])
+  @@map("call_participants")
 }

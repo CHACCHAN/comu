@@ -3,8 +3,9 @@ import type { ReactNode } from "react";
 import { errorMessage } from "../messages";
 import { useDevices, useRooms } from "../queries";
 import { Button } from "../ui/Button";
+import { CARD } from "../ui/Card";
+import { cx } from "../ui/cx";
 import { Notice } from "../ui/Notice";
-import { Spinner } from "../ui/Spinner";
 
 /**
  * 部屋と端末の一覧を取り、そろったら中身を出す。
@@ -34,9 +35,24 @@ export function Lists({ children }: { children: (rooms: Room[], devices: Device[
   }
 
   return (
-    <p className="flex items-center gap-3 text-ink-soft">
-      <Spinner />
-      読み込んでいます
-    </p>
+    <div className="flex flex-col gap-3">
+      <p className="font-display font-extrabold text-ink-soft">読み込んでいます</p>
+      {/* これから並ぶカードの場所を、うすく見せておく（取れた時に、画面が大きく動かないように） */}
+      <div
+        aria-hidden="true"
+        className="grid animate-voice gap-4 sm:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))]"
+      >
+        {[0, 1, 2].map((i) => (
+          <div
+            key={i}
+            className={cx(CARD, "flex flex-col gap-3 p-3.5 sm:p-4", i > 0 && "max-sm:hidden")}
+          >
+            <div className="h-20 rounded-md bg-well" />
+            <div className="h-8 w-28 rounded-full bg-well" />
+            <div className="h-14 rounded-md bg-well" />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

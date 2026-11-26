@@ -3,10 +3,45 @@ import { type FormEvent, useState } from "react";
 import { errorMessage } from "../messages";
 import { useDeleteDevice, useUpdateDevice } from "../queries";
 import { Button } from "../ui/Button";
-import { Dialog, DialogActions } from "../ui/Dialog";
-import { SelectField, TextField } from "../ui/Field";
+import { cx } from "../ui/cx";
+import { Dialog, DialogActions, DialogLead } from "../ui/Dialog";
+import { SelectField, SwitchField, TextField } from "../ui/Field";
+import { TrashIcon } from "../ui/icons";
 import { Notice } from "../ui/Notice";
+import { Picture } from "../ui/Picture";
 import { useToast } from "../ui/Toast";
+
+/** 「暗くするまで」の選択肢（秒）。 */
+const DIM_AFTER_CHOICES: Array<[seconds: number, label: string]> = [
+  [30, "30 秒"],
+  [60, "1 分"],
+  [180, "3 分"],
+  [300, "5 分"],
+  [600, "10 分"],
+  [1800, "30 分"],
+  [3600, "1 時間"],
+];
+/** 「暗くしない」を選んだ時の、欄の値。 */
+const NEVER = "never";
+
+/** 「暗い時の明るさ」の選択肢（%）。 */
+const DIM_BRIGHTNESS_CHOICES: Array<[percent: number, label: string]> = [
+  [1, "いちばん暗く"],
+  [5, "5%"],
+  [10, "10%"],
+  [25, "25%"],
+  [50, "50%"],
+];
+
+/** 選択肢に無い値（api から直接入れた値）も、選べるように足す。 */
+function withCurrent(
+  choices: Array<[number, string]>,
+  current: number | null,
+  label: (value: number) => string,
+): Array<[number, string]> {
+  if (current === null || choices.some(([value]) => value === current)) return choices;
+  return [...choices, [current, label(current)] as [number, string]].sort((a, b) => a[0] - b[0]);
+}
 
 type Props = {
   device: Device;
@@ -14,13 +49,16 @@ type Props = {
   onClose: () => void;
 };
 
-/** 端末の名前を変える・別の部屋へ移す・削除する。 */
+/** 端末の名前を変える・別の部屋へ移す・端末の設定（自動で出る・ディスプレイを暗くする）を決める・削除する。 */
 export function DeviceDialog({ device, rooms, onClose }: Props) {
   const toast = useToast();
   const update = useUpdateDevice();
   const remove = useDeleteDevice();
   const [name, setName] = useState(device.name);
   const [roomId, setRoomId] = useState(device.roomId);
+  const [autoAnswer, setAutoAnswer] = useState(device.autoAnswer);
+  const [dimAfterSeconds, setDimAfterSeconds] = useState(device.dimAfterSeconds);
+  const [dimBrightness, setDimBrightness] = useState(device.dimBrightness);
   const [nameError, setNameError] = useState<string>();
   const [confirming, setConfirming] = useState(false);
 
@@ -36,8 +74,11 @@ export function DeviceDialog({ device, rooms, onClose }: Props) {
     const changes = {
       name: parsed.data === device.name ? undefined : parsed.data,
       roomId: roomId === device.roomId ? undefined : roomId,
+      autoAnswer: autoAnswer === device.autoAnswer ? undefined : autoAnswer,
+      dimAfterSeconds: dimAfterSeconds === device.dimAfterSeconds ? undefined : dimAfterSeconds,
+      dimBrightness: dimBrightness === device.dimBrightness ? undefined : dimBrightness,
     };
-    if (changes.name === undefined && changes.roomId === undefined) {
+    if (Object.values(changes).every((value) => value === undefined)) {
       onClose();
       return;
     }
@@ -54,11 +95,11 @@ export function DeviceDialog({ device, rooms, onClose }: Props) {
 
   if (confirming) {
     return (
-      <Dialog title={`端末「${device.name}」を削除しますか？`} onClose={onClose}>
-        <p className="text-ink-soft">
+      <Dialog tone="danger" title={`端末「${device.name}」を削除しますか？`} onClose={onClose}>
+        <DialogLead tone="danger" picture={<Picture kind="bin" className="h-14 w-auto" />}>
           削除すると、このタブレットでは comu
           を使えなくなります。もう一度使う時は、タブレットで登録をやり直します。
-        </p>
+        </DialogLead>
         {remove.isError && <Notice tone="danger">{errorMessage(remove.error)}</Notice>}
         <DialogActions>
           <Button
@@ -104,6 +145,55 @@ export function DeviceDialog({ device, rooms, onClose }: Props) {
             </option>
           ))}
         </SelectField>
+        {/* 入れると、カメラとマイクがひとりでに入る。気づいてほしい設定なので、入っている間は灯りの色にする */}
+        <div
+          className={cx(
+            "rounded-md border-[0.09rem] px-4 py-3 transition-colors duration-300",
+            autoAnswer ? "border-lamp bg-lamp-wash" : "border-transparent bg-well",
+          )}
+        >
+          <SwitchField
+            label="呼び出しに、自動で出る"
+            hint="呼び出し音を鳴らさずに、すぐ通話が始まります。この端末のカメラとマイクが、ひとりでに入ります。"
+            checked={autoAnswer}
+            onChange={setAutoAnswer}
+          />
+        </div>
+        <fieldset className="flex flex-col gap-4 rounded-md bg-well px-4 py-3">
+          <legend className="sr-only">ディスプレイ</legend>
+          <SelectField
+            label="使っていない時に、ディスプレイを暗くする"
+            hint="誰も触らないまま、この時間が過ぎると、暗くなります。触るか、呼び出しが来ると、戻ります。アプリを入れたタブレットで効きます。"
+            value={dimAfterSeconds === null ? NEVER : String(dimAfterSeconds)}
+            onChange={(event) =>
+              setDimAfterSeconds(event.target.value === NEVER ? null : Number(event.target.value))
+            }
+          >
+            <option value={NEVER}>暗くしない</option>
+            {withCurrent(DIM_AFTER_CHOICES, dimAfterSeconds, (seconds) => `${seconds} 秒`).map(
+              ([seconds, label]) => (
+                <option key={seconds} value={seconds}>
+                  {label}
+                </option>
+              ),
+            )}
+          </SelectField>
+          {dimAfterSeconds !== null && (
+            <SelectField
+              label="暗い時の明るさ"
+              value={String(dimBrightness)}
+              onChange={(event) => setDimBrightness(Number(event.target.value))}
+            >
+              {withCurrent(DIM_BRIGHTNESS_CHOICES, dimBrightness, (percent) => `${percent}%`).map(
+                ([percent, label]) => (
+                  <option key={percent} value={percent}>
+                    {label}
+                  </option>
+                ),
+              )}
+            </SelectField>
+          )}
+        </fieldset>
         {update.isError && <Notice tone="danger">{errorMessage(update.error)}</Notice>}
         <DialogActions>
           <Button type="submit" variant="primary" busy={update.isPending}>
@@ -113,8 +203,9 @@ export function DeviceDialog({ device, rooms, onClose }: Props) {
         </DialogActions>
       </form>
 
-      <div className="flex flex-col items-start border-line border-t pt-4">
-        <Button variant="danger-quiet" className="-ml-5" onClick={() => setConfirming(true)}>
+      <div className="flex flex-col items-start border-line border-t-[0.09rem] pt-4">
+        <Button variant="danger-quiet" className="gap-2" onClick={() => setConfirming(true)}>
+          <TrashIcon className="size-5 shrink-0" />
           この端末を削除する
         </Button>
       </div>

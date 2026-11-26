@@ -9,9 +9,14 @@ import {
   meResponseSchema,
   type Principal,
   type Room,
+  realtimeTicketResponseSchema,
   roomListResponseSchema,
   roomResponseSchema,
+  type Sound,
+  type SoundSlot,
   type StartPairingResponse,
+  soundListResponseSchema,
+  soundResponseSchema,
   startPairingResponseSchema,
   type UpdateDeviceRequest,
 } from "@comu/shared";
@@ -23,13 +28,17 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { api, call, isApiError } from "./api";
+import { api, call, download, isApiError } from "./api";
 import { clearDeviceToken, getDeviceToken, setDeviceToken } from "./device-token";
+
+const ROOM_IMAGE = "room-image";
 
 const keys = {
   me: ["me"],
   rooms: ["rooms"],
   devices: ["devices"],
+  roomImage: (roomId: string, version: string) => [ROOM_IMAGE, roomId, version],
+  sounds: ["sounds"],
   pairing: ["pairing"],
   claim: (pairingSecret: string) => ["pairing", "claim", pairingSecret],
 } as const;
@@ -49,6 +58,13 @@ export function createQueryClient(): QueryClient {
         retry: (count, error) => isApiError(error, "network") && count < 2,
       },
     },
+  });
+  // 部屋の画像は、画面の中の URL（blob:）にして持つ。使わなくなって捨てる時に、URL も手放す
+  client.getQueryCache().subscribe((event) => {
+    const { queryKey, state } = event.query;
+    if (event.type === "removed" && queryKey[0] === ROOM_IMAGE && typeof state.data === "string") {
+      URL.revokeObjectURL(state.data);
+    }
   });
   return client;
 }
@@ -126,6 +142,111 @@ export function useSaveRoom() {
   });
 }
 
+/** 部屋の画像を入れる・入れ替える（`image` あり）か、外す（`image` が null）。 */
+export function useSaveRoomImage() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, image }: { id: string; image: Blob | null }): Promise<void> => {
+      if (image === null) {
+        await call(api.rooms[":id"].image.$delete({ param: { id } }));
+        return;
+      }
+      // 本文は、画像そのもの（形式は、ブラウザが Blob から付ける）
+      const request = api.rooms[":id"].image.$put({ param: { id } }, { init: { body: image } });
+      const { room } = await call(request, roomResponseSchema);
+      // 送ったばかりの物を、取り直さない
+      if (room.imageVersion !== null) {
+        client.setQueryData(keys.roomImage(id, room.imageVersion), URL.createObjectURL(image));
+      }
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: keys.rooms }),
+  });
+}
+
+/**
+ * 部屋の画像（管理者が入れた物）を、`<img>` に渡せる URL で返す。
+ * 画像の無い部屋と、まだ読めていない間は undefined（その間は、名前から選んだ絵を出す）。
+ * `<img src>` に api の URL を直接は書かない: タブレットのアプリは、端末トークンのヘッダを付けないと取れない。
+ */
+export function useRoomImage(
+  room: Pick<Room, "id" | "imageVersion"> | null | undefined,
+): string | undefined {
+  const id = room?.id ?? null;
+  const version = room?.imageVersion ?? null;
+  const { data } = useQuery({
+    queryKey: keys.roomImage(id ?? "", version ?? ""),
+    enabled: id !== null && version !== null,
+    queryFn: async () => {
+      const request = api.rooms[":id"].image.$get({
+        param: { id: id ?? "" },
+        query: { v: version ?? undefined },
+      });
+      return URL.createObjectURL(await download(request));
+    },
+    // 版が同じなら、中身も同じ
+    staleTime: Number.POSITIVE_INFINITY,
+    // 入れ替えた時は、新しい物が読めるまで、前の画像を出しておく（絵に戻って、ちらつかないように）
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[1] === id ? previous : undefined,
+  });
+  return version === null ? undefined : data;
+}
+
+/** 部屋の id だけが分かっている所（通話の相手）で、その部屋の画像を返す。 */
+export function useRoomImageOf(roomId: string | null | undefined): string | undefined {
+  const rooms = useRooms().data;
+  return useRoomImage(roomId ? rooms?.find((room) => room.id === roomId) : undefined);
+}
+
+// --- 家の音 ---
+
+/** 管理者が音を入れた所の一覧（無い所は、初めからの音）。送り主がいる間だけ取る。 */
+export function useSounds(enabled = true) {
+  return useQuery({
+    queryKey: keys.sounds,
+    queryFn: async () => (await call(api.sounds.$get(), soundListResponseSchema)).sounds,
+    enabled,
+    refetchInterval: LIST_REFRESH_MS,
+  });
+}
+
+/** 管理者が入れた音の中身を取る。 */
+export async function fetchSoundFile(sound: Sound): Promise<ArrayBuffer> {
+  const request = api.sounds[":slot"].file.$get({
+    param: { slot: sound.slot },
+    query: { v: sound.version },
+  });
+  return (await download(request)).arrayBuffer();
+}
+
+/** 音を入れる・入れ替える（`file` あり）か、初めからの音に戻す（`file` が null）。入れた時は、その音を返す。 */
+export function useSaveSound() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      slot,
+      file,
+    }: {
+      slot: SoundSlot;
+      file: Blob | null;
+    }): Promise<Sound | null> => {
+      if (file === null) {
+        await call(api.sounds[":slot"].$delete({ param: { slot } }));
+        return null;
+      }
+      // 本文は、音そのもの
+      const request = api.sounds[":slot"].$put({ param: { slot } }, { init: { body: file } });
+      return (await call(request, soundResponseSchema)).sound;
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: keys.sounds }),
+  });
+}
+
+/** 合図で「家の音が変わった」と知った時に、取り直す。 */
+export function refreshSounds(client: QueryClient): void {
+  client.invalidateQueries({ queryKey: keys.sounds });
+}
+
 export function useDeleteRoom() {
   const client = useQueryClient();
   return useMutation({
@@ -155,6 +276,39 @@ export function useDeleteDevice() {
     mutationFn: (id: string) => call(api.devices[":id"].$delete({ param: { id } })),
     onSettled: () => client.invalidateQueries({ queryKey: keys.devices }),
   });
+}
+
+// --- 合図（realtime） ---
+
+/** 合図（WebSocket）の切符をもらう。送り主がいない（ログインが切れた・端末が削除された）なら null。 */
+export async function fetchRealtimeTicket(): Promise<string | null> {
+  try {
+    return (await call(api.realtime.ticket.$post(), realtimeTicketResponseSchema)).ticket;
+  } catch (error) {
+    if (isApiError(error, "unauthenticated")) return null;
+    throw error;
+  }
+}
+
+/** 送り主を確かめ直す。端末が削除されていれば、`fetchMe` がトークンを捨て、入口の画面に戻る。 */
+export function recheckMe(client: QueryClient): Promise<void> {
+  return client.invalidateQueries({ queryKey: keys.me });
+}
+
+/**
+ * 合図で「一覧が変わった」と知った時に、取り直す。
+ * 部屋と端末は互いに関わるので（端末は部屋に属する）、上の操作と同じく、両方を取り直す。
+ * タブレットは、自分の名前と部屋（送り主）も変わっているかもしれない。
+ */
+export function refreshLists(client: QueryClient, principal: Principal["kind"]): void {
+  client.invalidateQueries({ queryKey: keys.rooms });
+  client.invalidateQueries({ queryKey: keys.devices });
+  if (principal === "device") client.invalidateQueries({ queryKey: keys.me });
+}
+
+/** 端末の接続が切れた時に、「最後につながった時」を取り直す。 */
+export function refreshDevices(client: QueryClient): void {
+  client.invalidateQueries({ queryKey: keys.devices });
 }
 
 // --- 端末の登録（ペアリング） ---

@@ -2,34 +2,68 @@ import type { ButtonHTMLAttributes } from "react";
 import { cx } from "./cx";
 import { Spinner } from "./Spinner";
 
-type Variant = "primary" | "secondary" | "quiet" | "danger" | "danger-quiet";
-type Size = "md" | "lg";
+/**
+ * ボタンの色。色には役目がある（index.css の頭を参照）:
+ *   primary       黄。その面・その画面で、いちばんしてほしい事（呼び出す・保存する・登録する）。1 つの面に 1 つ
+ *   secondary     白。そのほかの操作（やめる・もう一度試す）
+ *   blue          青。次へ進む・選ぶ（骨組みの操作）
+ *   quiet         厚みの無い、青い字の小さいボタン。行の端に置く操作（変更）
+ *   danger        赤。「削除する」の確かめだけ
+ *   danger-quiet  厚みの無い、赤い字の小さいボタン。削除へ進む入口
+ *   lamp          灯りの色。気づいてほしい状態になっている物（切ってあるマイク、など）
+ *   answer        緑。通話に出る・入る。通話の操作にだけ使う
+ *   hangup        赤。通話を切る・出ない。通話の操作にだけ使う
+ */
+type Variant =
+  | "primary"
+  | "secondary"
+  | "blue"
+  | "quiet"
+  | "danger"
+  | "danger-quiet"
+  | "lamp"
+  | "answer"
+  | "hangup";
+type Size = "md" | "lg" | "xl";
 
-const VARIANT: Record<Variant, string> = {
-  primary: "bg-ai text-on-ai hover:bg-ai-strong active:bg-ai-strong",
-  secondary:
-    "border-[1.5px] border-line-strong bg-surface text-ink hover:bg-ai-wash active:bg-ai-wash",
-  quiet: "text-ai hover:bg-ai-wash active:bg-ai-wash",
-  danger: "bg-danger text-on-danger hover:bg-danger-strong active:bg-danger-strong",
-  "danger-quiet": "text-danger hover:bg-danger-wash active:bg-danger-wash",
+/** 厚みのあるボタン（面が台に載っている。index.css の `.chunky`）。 */
+const CHUNKY: Partial<Record<Variant, string>> = {
+  primary: "tone-sun",
+  secondary: "tone-surface",
+  blue: "tone-blue",
+  danger: "tone-danger",
+  lamp: "tone-lamp",
+  answer: "tone-answer",
+  hangup: "tone-hangup",
+};
+
+/** 厚みの無い、細い枠だけのボタン。 */
+const FLAT: Partial<Record<Variant, string>> = {
+  quiet:
+    "border-[0.09rem] border-line-strong bg-surface text-blue-ink hover:bg-blue-wash active:bg-blue-wash",
+  "danger-quiet":
+    "border-[0.09rem] border-danger/50 bg-surface text-danger hover:bg-danger-wash active:bg-danger-wash",
 };
 
 const SIZE: Record<Size, string> = {
-  md: "min-h-touch px-5 text-base",
-  lg: "min-h-touch-lg px-7 text-lg",
+  md: "min-h-touch gap-2 px-6 text-base",
+  lg: "min-h-touch-lg gap-2.5 px-8 text-lg [--depth:0.34rem]",
+  // 壁のタブレットの「出る」「切る」
+  xl: "min-h-touch-xl gap-3 px-10 text-2xl [--depth:0.45rem]",
 };
 
 /**
  * ボタンの見た目。`<a>` や `<Link>` をボタンに見せる時にも使う。
- * 指で押す端末が主なので、どの大きさも高さ 48px 以上。押している間は少し沈む。
+ * 指で押す端末が主なので、どの大きさも高さ 48px 以上。押している間は台へ沈み、離すと跳ねて戻る。
+ * 厚みのあるボタンは、台の分だけ下に余白（margin）を持つ。
  */
 export function buttonClass(options: { variant?: Variant; size?: Size; block?: boolean } = {}) {
   const { variant = "secondary", size = "md", block = false } = options;
+  const chunky = CHUNKY[variant];
   return cx(
-    "inline-flex shrink-0 select-none items-center justify-center gap-2 rounded-md font-semibold leading-tight",
-    "transition-[background-color,transform] duration-150 active:scale-[0.98]",
+    "inline-flex shrink-0 select-none items-center justify-center rounded-full font-display font-extrabold leading-tight",
+    chunky ? cx("chunky", chunky) : cx("pressable", FLAT[variant]),
     "disabled:pointer-events-none disabled:opacity-50",
-    VARIANT[variant],
     SIZE[size],
     block && "w-full",
   );
@@ -41,6 +75,8 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   block?: boolean;
   /** 返事を待っている間。押せなくして、くるくるを出す。 */
   busy?: boolean;
+  /** ときどき、つやが走る。その画面の主役の、黄のボタン 1 つだけに付ける。 */
+  shine?: boolean;
 };
 
 export function Button({
@@ -48,6 +84,7 @@ export function Button({
   size,
   block,
   busy = false,
+  shine = false,
   type = "button",
   disabled,
   className,
@@ -62,6 +99,7 @@ export function Button({
       className={cx(buttonClass({ variant, size, block }), className)}
       {...rest}
     >
+      {shine && !disabled && !busy && <span aria-hidden="true" className="shine" />}
       {busy && <Spinner />}
       {children}
     </button>

@@ -1,0 +1,13 @@
+# ビルドした画面（つなぐ先が入っている）と、できた APK
+dist/
+out/
+
+# `cap sync` が毎回作り直す（中の道が、依存を入れたマシンごとに変わる）
+android/capacitor.settings.gradle
+android/app/capacitor.build.gradle
+
+# デバッグ用の APK にだけ入れる物（開発の入口の証明書）。scripts/apk.ts が毎回作り直す
+android/app/src/debug/
+
+# デバッグ用の署名の鍵（マシンごとに作る。消すと、入れてある APK を上書きできなくなる）
+.keys/

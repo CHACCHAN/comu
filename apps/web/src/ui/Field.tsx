@@ -1,16 +1,24 @@
-import { type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, useId } from "react";
+import {
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  useId,
+  useState,
+} from "react";
 import { cx } from "./cx";
-import { ChevronDownIcon } from "./icons";
+import { BangIcon, ChevronDownIcon } from "./icons";
 
+/** 入力欄。面から一段へこんだ、くぼみの色。選ぶと、枠が青くなる。誤りがあると、枠が赤く太くなる。 */
 const CONTROL =
-  "min-h-touch w-full rounded-md border-[1.5px] border-line-strong bg-surface px-4 text-ink " +
-  "placeholder:text-ink-soft/70 aria-invalid:border-danger";
+  "min-h-touch w-full rounded-sm border-[0.12rem] border-line-strong bg-well px-4 text-ink " +
+  "transition-colors duration-150 placeholder:text-ink-soft/70 focus:border-blue " +
+  "aria-invalid:border-[0.16rem] aria-invalid:border-danger";
 
 type FieldProps = {
   label: string;
   /** 入力の助けになる一言。 */
   hint?: string;
-  /** 入力の誤り。あれば欄を朱にして、下に出す。 */
+  /** 入力の誤り。あれば欄の枠を赤くして、すぐ下に、欄を指す吹き出しで出す。 */
   error?: string;
 };
 
@@ -23,7 +31,7 @@ function Field({
 }: FieldProps & { id: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="font-semibold">
+      <label htmlFor={id} className="font-display font-extrabold">
         {label}
       </label>
       {hint && (
@@ -32,12 +40,31 @@ function Field({
         </p>
       )}
       {children}
-      {error && (
-        <p id={`${id}-error`} className="text-sm font-semibold text-danger">
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
     </div>
+  );
+}
+
+/**
+ * 入力の誤り。欄のすぐ下に、欄を指す吹き出しで出す。出た時に 1 度だけ左右に揺れて、見落とさせない。
+ * 大きな声にはしない（赤の地ではなく、うすい赤の地に、赤い字と丸い印）。
+ */
+function FieldError({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p
+      id={id}
+      className="relative mt-1 flex animate-wiggle items-start gap-2 rounded-sm bg-danger-wash py-2 pr-3 pl-2 text-sm font-bold text-danger"
+    >
+      {/* 欄を指す、小さな三角 */}
+      <span
+        aria-hidden="true"
+        className="absolute -top-1 left-5 size-2.5 rotate-45 rounded-[0.15rem] bg-danger-wash"
+      />
+      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-danger text-on-danger">
+        <BangIcon className="size-4" />
+      </span>
+      <span className="min-w-0 self-center">{children}</span>
+    </p>
   );
 }
 
@@ -64,11 +91,103 @@ export function TextField({
         inputMode={digits ? "numeric" : undefined}
         className={cx(
           CONTROL,
-          digits ? "py-1 font-display text-2xl font-bold tracking-[0.3em]" : "text-base",
+          digits ? "py-1 font-display text-2xl font-extrabold tracking-[0.3em]" : "text-base",
           className,
         )}
         {...rest}
       />
+    </Field>
+  );
+}
+
+/**
+ * 決まった桁数の番号を入れる欄。タブレットに出ている番号と同じ形（1 桁ずつの札・3 桁ずつに分ける）で見せる。
+ * 本物の入力は 1 つで、見えないまま札の上に重ねてある（ラベル・貼り付け・読み上げは、ふつうの入力欄と同じ）。
+ * 数字だけにする・桁数で切るのは、呼ぶ側の `onChange` がする（`value` に入っている字を、そのまま札に出す）。
+ */
+export function CodeField({
+  label,
+  hint,
+  error,
+  length = 6,
+  value,
+  className,
+  ...rest
+}: FieldProps &
+  Omit<InputHTMLAttributes<HTMLInputElement>, "value"> & { value: string; length?: number }) {
+  const id = useId();
+  const [focused, setFocused] = useState(false);
+  const { onFocus, onBlur, ...input } = rest;
+  const chars = [...value].slice(0, length);
+  const full = chars.length >= length;
+  // 次に入る桁（全部入っていれば、最後の桁）
+  const active = Math.min(chars.length, length - 1);
+  return (
+    <Field id={id} label={label} hint={hint} error={error}>
+      <div className={cx("relative isolate w-full max-w-[22rem]", className)}>
+        <input
+          id={id}
+          value={value}
+          inputMode="numeric"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(id, { label, hint, error })}
+          onFocus={(event) => {
+            setFocused(true);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            onBlur?.(event);
+          }}
+          // 字は札に出すので、入力そのものは見せない。入れる場所は、いつも末尾
+          onSelect={(event) => {
+            const field = event.currentTarget;
+            if (field.selectionStart !== field.value.length) {
+              field.setSelectionRange(field.value.length, field.value.length);
+            }
+          }}
+          className="absolute inset-0 z-10 size-full cursor-text rounded-sm text-2xl opacity-0"
+          {...input}
+        />
+        <div
+          aria-hidden="true"
+          className="flex font-display text-2xl font-extrabold leading-none tabular-nums"
+        >
+          {Array.from({ length }, (_, index) => {
+            const char = chars[index];
+            const here = focused && index === active;
+            return (
+              <span
+                // biome-ignore lint/suspicious/noArrayIndexKey: 桁の場所ごとに、中の字だけを入れ替える
+                key={index}
+                className={cx(
+                  "flex h-14 min-w-0 flex-1 items-center justify-center rounded-sm transition-colors duration-150",
+                  // 3 桁ずつに分ける
+                  index > 0 && (index === length / 2 ? "ml-[5%]" : "ml-[2%]"),
+                  error
+                    ? "border-[0.16rem] border-danger bg-well"
+                    : here
+                      ? "border-[0.16rem] border-blue bg-surface"
+                      : full
+                        ? "border-[0.12rem] border-blue bg-blue-wash"
+                        : char !== undefined
+                          ? "border-[0.12rem] border-line-strong bg-surface"
+                          : "border-[0.12rem] border-line-strong bg-well",
+                )}
+              >
+                {char !== undefined ? (
+                  <span key={char} className="inline-block animate-roll">
+                    {char}
+                  </span>
+                ) : (
+                  // 次に入る所で点滅する、縦の棒（入力している間だけ）
+                  here && <span className="h-7 w-[0.16rem] animate-blink rounded-full bg-blue" />
+                )}
+              </span>
+            );
+          })}
+        </div>
+      </div>
     </Field>
   );
 }
@@ -98,5 +217,81 @@ export function SelectField({
         <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 text-ink-soft" />
       </div>
     </Field>
+  );
+}
+
+/**
+ * 入・切を選ぶスイッチ。つまみは台に載っていて、入り切りで、ばねで滑る。いまどちらかは、みぞの中の字（入・切）でも言う。
+ * 何が起きるかを、下に 1 行で書く。
+ */
+export function SwitchField({
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="flex min-h-touch cursor-pointer items-center gap-4">
+        <span className="flex-1 font-display font-extrabold">{label}</span>
+        {/* 本物の入力は、見えないまま、つまみの上に重ねる（押す所が、そのまま入力になる） */}
+        <span className="relative flex shrink-0">
+          <input
+            id={id}
+            type="checkbox"
+            role="switch"
+            checked={checked}
+            aria-checked={checked}
+            aria-describedby={hint ? `${id}-hint` : undefined}
+            onChange={(event) => onChange(event.target.checked)}
+            className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
+          />
+          <span
+            aria-hidden="true"
+            className={cx(
+              "relative flex h-11 w-[5.25rem] items-center rounded-full border-[0.12rem] p-1 font-display text-sm font-extrabold transition-colors duration-200",
+              "peer-focus-visible:outline-3 peer-focus-visible:outline-focus peer-focus-visible:outline-offset-2",
+              checked ? "border-blue-deep bg-blue" : "border-line-strong bg-well",
+            )}
+          >
+            {/* みぞの中の字。つまみの無い側に出る */}
+            <span
+              className={cx(
+                "absolute inset-y-0 left-0 flex w-11 items-center justify-center text-on-blue transition-opacity duration-200",
+                checked ? "opacity-100" : "opacity-0",
+              )}
+            >
+              入
+            </span>
+            <span
+              className={cx(
+                "absolute inset-y-0 right-0 flex w-11 items-center justify-center text-ink-soft transition-opacity duration-200",
+                checked ? "opacity-0" : "opacity-100",
+              )}
+            >
+              切
+            </span>
+            {/* つまみ。下に、台の厚み */}
+            <span
+              className={cx(
+                "relative size-8 rounded-full shadow-knob transition-[translate,background-color] duration-300 ease-spring",
+                checked ? "translate-x-[2.6rem] bg-on-blue" : "bg-line-strong",
+              )}
+            />
+          </span>
+        </span>
+      </label>
+      {hint && (
+        <p id={`${id}-hint`} className="text-sm text-ink-soft">
+          {hint}
+        </p>
+      )}
+    </div>
   );
 }

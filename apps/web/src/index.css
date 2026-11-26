@@ -1,72 +1,84 @@
 @import "tailwindcss";
+/* 通話の画面だけの動きと形（src/calls/）。色・字・角丸の決まりは、このファイルの @theme にある物を使う */
+@import "./calls/call.css";
 
 /*
  * comu の見た目の決まり（デザイントークン）。
- * 家の壁に付いた機器として、落ち着いた壁の色・藍の操作色・灯りの色（今ここ／注目）でそろえる。
- * 色・文字・角丸は、ここに無い値を画面で直接書かない。
+ * 店のテーブルにある注文用のタブレットのように、明るく、1 m 離れても読めて、押す所が厚い。
+ *
+ *   青    … 骨組み（選んであるタブ・面の見出し・選んだ物）。押した結果が「移る・選ぶ」の物
+ *   黄    … その面・その画面で、いちばんしてほしい事（呼び出す・保存する）。字は濃い茶
+ *   緑    … 通話に「出る・入る」だけ
+ *   赤    … 「切る・出ない・削除」だけ
+ *   灯り  … つながっている・点いている（橙）。色だけにせず、必ず言葉か印を添える
+ *
+ * 色・文字・角丸・影は、ここに無い値を画面で直接書かない。
+ * 部品は src/ui/、動きは src/ui/motion.tsx にある物を使う。
  */
-
-/* 数字と「comu」の字だけに使う丸ゴシック。日本語は端末に入っている書体で出す（ネットから読まない）。 */
-@font-face {
-  font-family: "M PLUS Rounded 1c";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("@fontsource/m-plus-rounded-1c/files/m-plus-rounded-1c-latin-700-normal.woff2")
-    format("woff2");
-  unicode-range: U+0020-007E;
-}
-
-@font-face {
-  font-family: "M PLUS Rounded 1c";
-  font-style: normal;
-  font-weight: 800;
-  font-display: swap;
-  src: url("@fontsource/m-plus-rounded-1c/files/m-plus-rounded-1c-latin-800-normal.woff2")
-    format("woff2");
-  unicode-range: U+0020-007E;
-}
 
 @theme {
   /* --- 色（明るい時）。Tailwind の既定の色は使わない --- */
   --color-*: initial;
-  /* 壁: 画面の地 */
-  --color-wall: #edf0f1;
-  /* 面: 壁の上に載るもの（一覧・ダイアログ・入力欄） */
+  /* 空: 画面の地 */
+  --color-sky: #e3eefb;
+  --color-sky-deep: #cbddf4;
+  /* 面: 地の上に載る白い面（カード・ダイアログ・入力欄）。くぼみ: 面の中の一段へこんだ所 */
   --color-surface: #ffffff;
+  --color-well: #edf4fd;
   /* 墨: 文字 */
-  --color-ink: #1b2530;
-  --color-ink-soft: #55626e;
-  /* 線: 区切りと、入力欄の枠 */
-  --color-line: #d3dadf;
-  --color-line-strong: #8794a0;
-  /* 藍: 押せるもの */
-  --color-ai: #27477a;
-  --color-ai-strong: #1c3660;
-  --color-on-ai: #ffffff;
-  --color-ai-wash: #e1e8f3;
+  --color-ink: #12213d;
+  --color-ink-soft: #4d5d79;
+  /* 線: 区切り・カードの台・入力欄の枠 */
+  --color-line: #c9d9ee;
+  --color-line-strong: #7f91b0;
+  /* 青: 骨組み。`blue` は塗り（上に白い字）、`blue-ink` は白い面の上の青い字、`blue-deep` は台 */
+  --color-blue: #1763d4;
+  --color-blue-deep: #0d459f;
+  --color-on-blue: #ffffff;
+  --color-blue-ink: #1156be;
+  --color-blue-wash: #dbe8fb;
+  /* 紺: 面の見出しの帯・知らせ */
+  --color-navy: #172a52;
+  --color-on-navy: #ffffff;
   /* 札: 部屋の名札 */
-  --color-plate: #1d2f4d;
-  --color-on-plate: #f6f8fa;
-  /* 灯り: 今ここ・注目 */
-  --color-lamp: #f0a63a;
-  --color-on-lamp: #2a1c05;
-  --color-lamp-wash: #fcefd6;
-  /* 朱: 消す・失敗 */
-  --color-danger: #b3352b;
-  --color-danger-strong: #8f271f;
+  --color-plate: #172a52;
+  --color-on-plate: #ffffff;
+  /* 黄: いちばんしてほしい事。`sun-light` は面の上のつや、`sun-deep` は台 */
+  --color-sun: #ffc61a;
+  --color-sun-light: #ffe272;
+  --color-sun-deep: #c98300;
+  --color-on-sun: #3a2400;
+  --color-sun-wash: #fff3c4;
+  /* 灯り: つながっている・点いている */
+  --color-lamp: #ff9416;
+  --color-on-lamp: #331900;
+  --color-lamp-wash: #ffe9cc;
+  /* 赤（削除・失敗の知らせ）。赤いボタンは「削除」と、通話の「切る・出ない」だけ */
+  --color-danger: #c81e2f;
+  --color-danger-deep: #94101f;
   --color-on-danger: #ffffff;
-  --color-danger-wash: #fbe9e6;
-  /* 緑: うまくいった */
-  --color-ok: #2b7355;
-  --color-ok-wash: #e3f1ea;
+  --color-danger-wash: #fde8ea;
+  /* 通話: 緑は「出る・入る」、赤は「切る・出ない」。通話の操作にだけ使う */
+  --color-answer: #0f8540;
+  --color-answer-deep: #085c2a;
+  --color-on-answer: #ffffff;
+  --color-hangup: #e0283a;
+  --color-hangup-deep: #a31425;
+  --color-on-hangup: #ffffff;
+  /* キーボードで動かした時の枠 */
+  --color-focus: #0b3a8c;
+  /* 夜: 暗くしている間の、真っ黒な画面（明るい時も暗い時も、同じ黒）。時計の字は、まぶしくない薄い色 */
+  --color-night: #000000;
+  --color-on-night: #8496b8;
   /* ダイアログの後ろに掛ける幕 */
-  --color-scrim: rgb(15 23 33 / 0.5);
+  --color-scrim: rgb(13 26 56 / 0.55);
 
   /* --- 文字 --- */
+  /* 本文は、端末に入っている書体 */
   --font-sans:
     "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP",
     "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  /* 見出し・ボタン・名札・数字は、丸ゴシックの太字（自分のサーバーから配る。main.tsx で読み込む） */
   --font-display:
     "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP",
     "Noto Sans CJK JP", system-ui, sans-serif;
@@ -92,38 +104,88 @@
 
   /* --- 角丸 --- */
   --radius-*: initial;
-  /* 札・入力欄・ボタン */
-  --radius-sm: 0.5rem;
-  --radius-md: 0.875rem;
-  /* 面（一覧・ダイアログ） */
-  --radius-lg: 1.375rem;
+  /* 小さい印・入力欄 */
+  --radius-sm: 0.625rem;
+  /* タブ・くぼみ・知らせ */
+  --radius-md: 1rem;
+  /* カード・ダイアログ */
+  --radius-lg: 1.5rem;
+  /* ボタン・名札・灯り（丸薬の形） */
   --radius-full: 999px;
 
   /* --- 間隔 --- */
   /* 4px の刻み（Tailwind の既定）。指で押すものは 48px 以上にする */
   --spacing-touch: 3rem;
   --spacing-touch-lg: 4rem;
+  /* 壁のタブレットで、離れた所から手を伸ばして押すもの（出る・切る） */
+  --spacing-touch-xl: 5.5rem;
+  /* 上の帯（タブ）と下の帯（文字サイズ）の高さ */
+  --spacing-bar: 4.5rem;
 
   /* --- 影 --- */
   --shadow-*: initial;
-  --shadow-raised: 0 1.5rem 3rem -1rem rgb(20 32 51 / 0.35);
+  /* 台: カードの下に見える厚み */
+  --shadow-ledge: 0 0.3rem 0 0 var(--color-line);
+  /* 青い札（選んであるタブ）の台 */
+  --shadow-ledge-blue: 0 0.28rem 0 0 var(--color-blue-deep);
+  /* 紺の札（登録の番号の 1 桁）の台 */
+  --shadow-ledge-plate: 0 0.07em 0 0 color-mix(in srgb, var(--color-plate) 62%, black);
+  /* 黄の丸い印（進む）の台 */
+  --shadow-ledge-sun: 0 0.28rem 0 0 var(--color-sun-deep);
+  /* 浮いている物（ダイアログ・知らせ） */
+  --shadow-raised: 0 1.25rem 2.5rem -0.75rem rgb(13 38 89 / 0.45);
+  /* スイッチのつまみの台 */
+  --shadow-knob: 0 0.14rem 0 0 rgb(13 38 89 / 0.4);
 
-  /* --- 動き --- */
+  /* --- 動き（CSS だけで済む物。React の動きは src/ui/motion.tsx） --- */
   --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --animate-rise: rise 220ms var(--ease-settle) both;
+  /* 行きすぎてから戻る（ばね） */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-rise: rise 260ms var(--ease-settle) both;
   --animate-fade: fade 180ms ease-out both;
+  --animate-pop: pop 320ms var(--ease-spring) both;
   --animate-voice: voice 2.4s ease-in-out infinite;
+  --animate-shine: shine 5.6s ease-in-out 1.2s infinite;
+  --animate-drift: drift 18s ease-in-out infinite alternate;
+  --animate-blink: blink 2s steps(1, end) infinite;
+  /* 同じ場所の言葉・数字・面が入れ替わった時（src/ui/motion.tsx の Swap・Roll、Tabs.tsx の TabPanels） */
+  --animate-swap: swap 200ms var(--ease-settle) both;
+  --animate-roll: roll 340ms var(--ease-spring) both;
+  --animate-slide: slide 300ms var(--ease-settle) both;
+  /* 上から落ちてきて、はまる（登録の番号の 1 桁ずつ）。`animation-delay` で順にずらす */
+  --animate-drop: drop 420ms var(--ease-spring) both;
+  /* その場で 1 度だけ跳ねる（点いた灯り・選んだタブの印・できた印） */
+  --animate-hop: hop 520ms var(--ease-settle) both;
+  /* 左右に 1 度だけ揺れる（入力の誤り。見落とさないように） */
+  --animate-wiggle: wiggle 420ms ease-out both;
+  /* ゆっくり浮き沈みする（絵の中の、生きている物） */
+  --animate-bob: bob 3.2s ease-in-out infinite alternate;
+  /* 輪が広がって消える（声・電波） */
+  --animate-ring: ring 2.6s ease-out infinite;
+  /* 3 つの点が順に跳ねる（待っている） */
+  --animate-wait: wait 1.4s ease-in-out infinite;
+  /* 紙ふぶきの 1 枚。`--dx`・`--dy`（飛ぶ先）と `--turn`（回る角度）を渡す */
+  --animate-confetti: confetti 1100ms cubic-bezier(0.15, 0.7, 0.3, 1) both;
+  /* 知らせが消えるまでの残り（左へ縮む）。長さは `animation-duration` で渡す */
+  --animate-countdown: countdown 4s linear both;
 
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(0.75rem);
+      transform: translateY(1.25rem);
     }
   }
 
   @keyframes fade {
     from {
       opacity: 0;
+    }
+  }
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.9);
     }
   }
 
@@ -136,34 +198,201 @@
       opacity: 1;
     }
   }
+
+  /* つやが、左から右へ 1 度走って、しばらく休む */
+  @keyframes shine {
+    0% {
+      transform: translateX(-130%) skewX(-20deg);
+    }
+    16%,
+    100% {
+      transform: translateX(330%) skewX(-20deg);
+    }
+  }
+
+  @keyframes drift {
+    from {
+      transform: translate3d(-1.5%, 2%, 0) rotate(-2deg);
+    }
+    to {
+      transform: translate3d(2%, -3%, 0) rotate(3deg);
+    }
+  }
+
+  @keyframes swap {
+    from {
+      opacity: 0;
+      transform: translateY(0.3rem);
+    }
+  }
+
+  @keyframes roll {
+    from {
+      opacity: 0;
+      transform: translateY(60%);
+    }
+  }
+
+  /* `--slide-from` が 1 なら右から、-1 なら左から */
+  @keyframes slide {
+    from {
+      opacity: 0;
+      transform: translateX(calc(var(--slide-from, 1) * 2.25rem));
+    }
+  }
+
+  @keyframes blink {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.25;
+    }
+  }
+
+  @keyframes drop {
+    from {
+      opacity: 0;
+      transform: translateY(-55%) scale(0.86);
+    }
+  }
+
+  @keyframes hop {
+    0% {
+      transform: translateY(0) scale(1);
+    }
+    30% {
+      transform: translateY(-22%) scale(1.06, 0.96);
+    }
+    60% {
+      transform: translateY(0) scale(0.97, 1.04);
+    }
+    80% {
+      transform: translateY(-5%) scale(1);
+    }
+    100% {
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes wiggle {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    20% {
+      transform: translateX(-0.4rem);
+    }
+    45% {
+      transform: translateX(0.32rem);
+    }
+    70% {
+      transform: translateX(-0.18rem);
+    }
+    88% {
+      transform: translateX(0.08rem);
+    }
+  }
+
+  @keyframes bob {
+    from {
+      transform: translateY(3%);
+    }
+    to {
+      transform: translateY(-3%);
+    }
+  }
+
+  @keyframes ring {
+    0% {
+      opacity: 0;
+      transform: scale(0.55);
+    }
+    18% {
+      opacity: 0.9;
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.35);
+    }
+  }
+
+  @keyframes wait {
+    0%,
+    60%,
+    100% {
+      opacity: 0.35;
+      transform: translateY(0);
+    }
+    30% {
+      opacity: 1;
+      transform: translateY(-45%);
+    }
+  }
+
+  @keyframes confetti {
+    0% {
+      opacity: 1;
+      transform: translate(0, 0) rotate(0) scale(0.4);
+    }
+    70% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(var(--dx, 0), var(--dy, 0)) rotate(var(--turn, 180deg)) scale(1);
+    }
+  }
+
+  @keyframes countdown {
+    to {
+      transform: scaleX(0);
+    }
+  }
 }
 
-/* 色（暗い時）。夜の部屋で、まぶしくないようにする */
+/* 色（暗い時）。夜の部屋でも同じ形のまま、深い紺の上に載せる */
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-wall: #141a22;
-    --color-surface: #1d2530;
-    --color-ink: #e8edf1;
-    --color-ink-soft: #9aa7b3;
-    --color-line: #303b48;
-    --color-line-strong: #6b7a89;
-    --color-ai: #a6c1ee;
-    --color-ai-strong: #c5d7f6;
-    --color-on-ai: #10203b;
-    --color-ai-wash: #24334b;
-    --color-plate: #38568f;
+    --color-sky: #0a1430;
+    --color-sky-deep: #121f47;
+    --color-surface: #15234b;
+    --color-well: #1c2c5b;
+    --color-ink: #edf3ff;
+    --color-ink-soft: #a9b9d8;
+    --color-line: #2a3b6c;
+    --color-line-strong: #7084b4;
+    --color-blue: #2470df;
+    --color-blue-deep: #113d8c;
+    --color-on-blue: #ffffff;
+    --color-blue-ink: #9cc1ff;
+    --color-blue-wash: #1c3368;
+    --color-navy: #22387a;
+    --color-on-navy: #ffffff;
+    --color-plate: #2b4482;
     --color-on-plate: #ffffff;
-    --color-lamp: #f2b352;
-    --color-on-lamp: #2a1c05;
-    --color-lamp-wash: #3a2f1c;
-    --color-danger: #f0867b;
-    --color-danger-strong: #f6a79e;
-    --color-on-danger: #3b0d08;
-    --color-danger-wash: #3d2220;
-    --color-ok: #7fcaa5;
-    --color-ok-wash: #1e3a2e;
-    --color-scrim: rgb(5 8 12 / 0.65);
-    --shadow-raised: 0 1.5rem 3rem -1rem rgb(0 0 0 / 0.6);
+    --color-sun: #ffc61a;
+    --color-sun-light: #ffe272;
+    --color-sun-deep: #a56b00;
+    --color-on-sun: #3a2400;
+    --color-sun-wash: #3d3413;
+    --color-lamp: #ffa63d;
+    --color-on-lamp: #331900;
+    --color-lamp-wash: #43301a;
+    --color-danger: #ff8f98;
+    --color-danger-deep: #c2505b;
+    --color-on-danger: #3d0508;
+    --color-danger-wash: #47202b;
+    --color-answer: #0f8540;
+    --color-answer-deep: #074d23;
+    --color-on-answer: #ffffff;
+    --color-hangup: #e0283a;
+    --color-hangup-deep: #8f0f1f;
+    --color-on-hangup: #ffffff;
+    --color-focus: #ffd84d;
+    --color-scrim: rgb(2 6 18 / 0.7);
+    --shadow-raised: 0 1.25rem 2.5rem -0.75rem rgb(0 0 0 / 0.7);
   }
 }
 
@@ -172,14 +401,78 @@
     color-scheme: light dark;
   }
 
+  /*
+   * スクロールの棒（マウスで使うブラウザ）: 丸いつまみだけを出す。溝と、上下の矢印のボタンは出さない。
+   * つまみは、ボタンの縁と同じ線の色。指している間・つまんでいる間は、骨組みの青。
+   * Chrome・Safari は ::-webkit-scrollbar で形まで決める。`scrollbar-color` を一緒に書くと、Chrome は
+   * 形の指定を捨てて OS の棒（矢印つき）に戻すので、形を決められないブラウザ（Firefox）にだけ書く。
+   */
+  @supports selector(::-webkit-scrollbar) {
+    ::-webkit-scrollbar {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-track {
+      margin: 0.25rem;
+    }
+    ::-webkit-scrollbar-button {
+      display: none;
+    }
+    /* まわりの透明な縁の分だけ、つまみが細く見える（つかめる幅は、棒の幅のまま） */
+    ::-webkit-scrollbar-thumb {
+      min-height: 3rem;
+      min-width: 3rem;
+      border: 0.25rem solid transparent;
+      border-radius: 999px;
+      background-color: var(--color-line-strong);
+      background-clip: content-box;
+    }
+    ::-webkit-scrollbar-thumb:hover,
+    ::-webkit-scrollbar-thumb:active {
+      background-color: var(--color-blue);
+    }
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-line-strong) transparent;
+    }
+  }
+
+  /* タブレットのアプリ（main.tsx が印を付ける）: スクロールの棒は出さない。指で送るので要らず、出たまま残る端末がある */
+  :root[data-tablet-app],
+  :root[data-tablet-app] * {
+    scrollbar-width: none;
+  }
+  :root[data-tablet-app]::-webkit-scrollbar,
+  :root[data-tablet-app] ::-webkit-scrollbar {
+    display: none;
+  }
+
   html {
     /* 壁の端末では、字を選んだり長押しのメニューを出したりしない操作が多い。字の大きさは端末の設定に従う */
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+    background-color: var(--color-sky);
+  }
+
+  /*
+   * 文字サイズ「大」。大きさは全部 rem で決めているので、根の字を大きくすると、画面の全部が同じ割合で大きくなる。
+   * （切り替えは src/ui/TextSize.tsx）
+   */
+  html[data-text-size="large"] {
+    font-size: 120%;
   }
 
   body {
-    background-color: var(--color-wall);
+    background-color: var(--color-sky);
+    /* 地に、うすい水玉を敷く（動かさない） */
+    background-image: radial-gradient(var(--color-sky-deep) 0.09rem, transparent 0.1rem);
+    background-size: 1.5rem 1.5rem;
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: var(--text-base);
@@ -203,8 +496,8 @@
 
   /* キーボードで動かした時の印。どの部品でも同じ形にする */
   :focus-visible {
-    outline: 3px solid var(--color-lamp);
-    outline-offset: 2px;
+    outline: 3px solid var(--color-focus);
+    outline-offset: 3px;
   }
 
   dialog {
@@ -212,8 +505,239 @@
   }
 }
 
+@layer components {
+  /*
+   * 厚みのある押す所。面（::after）が台（::before）の上に載っていて、押すと台へ沈み、離すと跳ねて戻る。
+   * 動かすのは transform だけ。色は `tone-*` で決める。台の分だけ、下に余白を取る。
+   * ボタンは src/ui/Button.tsx が、この組み合わせを作る。ほかの要素（タブ・リンク）にも、そのまま付けられる。
+   */
+  .chunky {
+    --depth: 0.28rem;
+    --face: var(--color-surface);
+    --face-low: var(--color-well);
+    --ledge: var(--color-line-strong);
+    --edge: var(--color-line-strong);
+    --gloss: 0;
+    position: relative;
+    isolation: isolate;
+    margin-bottom: var(--depth);
+    transition: transform 380ms var(--ease-spring);
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  .chunky::before,
+  .chunky::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  /* 台 */
+  .chunky::before {
+    z-index: -3;
+    background: var(--ledge);
+    transform: translateY(var(--depth));
+    transition: transform 380ms var(--ease-spring);
+  }
+
+  /* 面。上の縁に細い光、上半分にうすいつや */
+  .chunky::after {
+    z-index: -2;
+    background:
+      linear-gradient(to bottom, rgb(255 255 255 / var(--gloss)), rgb(255 255 255 / 0) 52%),
+      linear-gradient(to bottom, var(--face), var(--face-low));
+    box-shadow:
+      inset 0 0 0 0.09rem var(--edge),
+      inset 0 0.22rem 0 -0.06rem rgb(255 255 255 / 0.45);
+  }
+
+  .chunky:disabled,
+  .chunky[aria-disabled="true"] {
+    pointer-events: none;
+    opacity: 0.5;
+  }
+
+  .chunky:active:not(:disabled, [aria-disabled="true"]) {
+    transform: translateY(calc(var(--depth) - 0.06rem));
+    transition-duration: 70ms;
+  }
+
+  .chunky:active:not(:disabled, [aria-disabled="true"])::before {
+    transform: translateY(0.06rem);
+    transition-duration: 70ms;
+  }
+
+  @media (hover: hover) {
+    .chunky:hover:not(:disabled, [aria-disabled="true"])::after {
+      filter: brightness(1.05);
+    }
+  }
+
+  /* 白: ふつうの押す所 */
+  .tone-surface {
+    --face: var(--color-surface);
+    --face-low: var(--color-well);
+    --ledge: var(--color-line-strong);
+    --edge: var(--color-line-strong);
+    color: var(--color-ink);
+  }
+
+  /* 黄: いちばんしてほしい事 */
+  .tone-sun {
+    --face: var(--color-sun-light);
+    --face-low: var(--color-sun);
+    --ledge: var(--color-sun-deep);
+    --edge: var(--color-sun-deep);
+    --gloss: 0.5;
+    color: var(--color-on-sun);
+  }
+
+  /* 青: 選んである・次へ進む */
+  .tone-blue {
+    --face: var(--color-blue);
+    --face-low: color-mix(in srgb, var(--color-blue) 86%, black);
+    --ledge: var(--color-blue-deep);
+    --edge: var(--color-blue-deep);
+    --gloss: 0.1;
+    color: var(--color-on-blue);
+  }
+
+  .tone-answer {
+    --face: var(--color-answer);
+    --face-low: color-mix(in srgb, var(--color-answer) 86%, black);
+    --ledge: var(--color-answer-deep);
+    --edge: var(--color-answer-deep);
+    --gloss: 0.1;
+    color: var(--color-on-answer);
+  }
+
+  .tone-hangup {
+    --face: var(--color-hangup);
+    --face-low: color-mix(in srgb, var(--color-hangup) 88%, black);
+    --ledge: var(--color-hangup-deep);
+    --edge: var(--color-hangup-deep);
+    --gloss: 0.1;
+    color: var(--color-on-hangup);
+  }
+
+  .tone-danger {
+    --face: var(--color-danger);
+    --face-low: color-mix(in srgb, var(--color-danger) 88%, black);
+    --ledge: var(--color-danger-deep);
+    --edge: var(--color-danger-deep);
+    --gloss: 0.1;
+    color: var(--color-on-danger);
+  }
+
+  /* 灯りの色: 気づいてほしい状態になっている物（切ってあるマイク、など） */
+  .tone-lamp {
+    --face: var(--color-lamp-wash);
+    --face-low: var(--color-lamp-wash);
+    --ledge: var(--color-lamp);
+    --edge: var(--color-lamp);
+    color: var(--color-ink);
+  }
+
+  /* 黄のボタンの上を、ときどき走るつや（`<Button shine>`）。1 画面に 1 つまで */
+  .shine {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  .shine::before {
+    content: "";
+    position: absolute;
+    top: -20%;
+    bottom: -20%;
+    left: 0;
+    width: 30%;
+    background: linear-gradient(
+      to right,
+      rgb(255 255 255 / 0),
+      rgb(255 255 255 / 0.75),
+      rgb(255 255 255 / 0)
+    );
+    animation: var(--animate-shine);
+  }
+
+  /* 厚みの無い押す所（字だけのボタン・行）。押している間、少し縮む */
+  .pressable {
+    transition:
+      transform 320ms var(--ease-spring),
+      background-color 150ms;
+    touch-action: manipulation;
+  }
+
+  .pressable:active:not(:disabled) {
+    transform: scale(0.96);
+    transition-duration: 70ms;
+  }
+
+  /* ダイアログ: スマホでは下から出るシート、広い画面では中央に跳ねて出る。閉じる時は短く引っ込む */
+  .dialog-panel {
+    animation: sheet-in 300ms var(--ease-settle) both;
+  }
+
+  .dialog-panel::backdrop {
+    background: var(--color-scrim);
+    animation: fade 200ms ease-out both;
+  }
+
+  .dialog-panel[data-closing] {
+    animation: sheet-out 140ms ease-in both;
+  }
+
+  .dialog-panel[data-closing]::backdrop {
+    animation: fade-out 140ms ease-in both;
+  }
+
+  @media (width >= 40rem) {
+    .dialog-panel {
+      animation: pop 320ms var(--ease-spring) both;
+    }
+
+    .dialog-panel[data-closing] {
+      animation: pop-out 140ms ease-in both;
+    }
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
 /*
- * 動きを減らす設定の端末では、動かさずにすぐ出す。
+ * 動きを減らす設定の端末では、静かにする: くり返す動きは止め、出入りは短いフェードだけ、押した時は沈ませない。
+ * （React の動きは、src/ui/motion.tsx の `MotionRoot` が同じ設定を見て、位置の動きを止める）
  * レイヤーの外に書いているので、Tailwind のユーティリティ（レイヤーの中）より強い。
  */
 @media (prefers-reduced-motion: reduce) {
@@ -222,12 +746,45 @@
   *::after,
   *::backdrop {
     animation: none;
-    transition: none;
+    transition-property: opacity, color, background-color, border-color;
+    transition-duration: 150ms;
+  }
+
+  .animate-rise,
+  .animate-pop,
+  .animate-drop,
+  .animate-swap,
+  .animate-roll,
+  .animate-slide,
+  .dialog-panel,
+  .dialog-panel::backdrop {
+    animation: fade 180ms ease-out both;
+  }
+
+  .dialog-panel[data-closing],
+  .dialog-panel[data-closing]::backdrop {
+    animation: fade-out 120ms ease-in both;
+  }
+
+  .chunky:active:not(:disabled, [aria-disabled="true"]),
+  .pressable:active:not(:disabled) {
+    transform: none;
+    opacity: 0.8;
+  }
+
+  .chunky:active:not(:disabled, [aria-disabled="true"])::before {
+    transform: translateY(var(--depth));
   }
 }
 
+/*
+ * 文字サイズ「大」の時だけ効かせる（`large-text:`）。
+ * 画面の幅で分ける `sm:` などは、字の大きさが変わっても同じ所で切り替わるので、狭い画面で「大」にした時の詰まりは、これで直す。
+ */
+@custom-variant large-text (html[data-text-size="large"] &);
+
 /* 画面の左右の余白。端の切り欠き（ノッチ）より内側にする */
 @utility page-gutter {
-  padding-left: max(clamp(1.25rem, 4vw, 3rem), env(safe-area-inset-left));
-  padding-right: max(clamp(1.25rem, 4vw, 3rem), env(safe-area-inset-right));
+  padding-left: max(clamp(1rem, 2.4vw, 2rem), env(safe-area-inset-left));
+  padding-right: max(clamp(1rem, 2.4vw, 2rem), env(safe-area-inset-right));
 }

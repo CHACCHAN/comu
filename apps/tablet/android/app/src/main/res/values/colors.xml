@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 画面（apps/web/src/index.css）の青と同じ。アイコンの地と、起動の時の画面に使う -->
+    <color name="comu_blue">#2F7BE6</color>
+    <color name="comu_blue_deep">#1763D4</color>
+</resources>

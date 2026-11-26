@@ -1,115 +1,121 @@
 import type { Device, Room } from "@comu/shared";
 import { useId } from "react";
-import { lastSeenText } from "../time";
+import type { useStartCall } from "../calls/CallProvider";
+import { CALL_REACH_REASON } from "../calls/reach";
+import { errorMessage } from "../messages";
 import { Button } from "../ui/Button";
+import { CARD } from "../ui/Card";
 import { cx } from "../ui/cx";
-import { TabletIcon } from "../ui/icons";
-import { ListRow } from "../ui/ListRow";
+import { PhoneIcon } from "../ui/icons";
+import { Item, Stagger } from "../ui/motion";
+import { Notice } from "../ui/Notice";
 import { Plate } from "../ui/Plate";
+import { DeviceRows, devicesOf, ReachLine, ROOM_LAMP, RoomWell, useRoomState } from "./room-parts";
 
 type Props = {
   rooms: Room[];
   devices: Device[];
   /** この画面を出しているタブレット自身。一覧の中で印を付ける。 */
   selfDeviceId?: string;
-  /** 渡すと、部屋・端末に「変更」が出る（管理者だけ）。 */
-  onEditRoom?: (room: Room) => void;
-  onEditDevice?: (device: Device) => void;
-  /** 横に並べる数を控える（狭い場所に置く時）。 */
-  narrow?: boolean;
+  /** 渡すと、いま呼び出せる部屋に「呼び出す」が出る。 */
+  calling?: ReturnType<typeof useStartCall>;
+  /** 管理者か。端末の無い部屋に、登録の入口を案内する。 */
+  canManage?: boolean;
 };
 
-/** 部屋ごとの端末の一覧。部屋は、名札を掛けた 1 枚の面として出す。 */
-export function RoomList({
-  rooms,
-  devices,
-  selfDeviceId,
-  onEditRoom,
-  onEditDevice,
-  narrow = false,
-}: Props) {
+/**
+ * 部屋のカードの並び。1 部屋が 1 枚で、絵・名札・いまつながるか・その部屋の端末・「呼び出す」を載せる。
+ * 部屋がつながると、名札の灯りが点き、絵の中の灯りも点く。
+ * 部屋や端末が増えた・減った時は、カードが跳ねて出て、残りが空いた所へ滑る。
+ */
+export function RoomList({ rooms, devices, selfDeviceId, calling, canManage = false }: Props) {
   return (
-    <div
-      className={cx(
-        "grid items-start gap-x-6 gap-y-10 pt-4 md:grid-cols-2",
-        narrow ? "lg:grid-cols-1 2xl:grid-cols-2" : "xl:grid-cols-3",
-      )}
-    >
+    <Stagger className="grid items-stretch gap-4 sm:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))]">
       {rooms.map((room) => (
-        <RoomPanel
-          key={room.id}
-          room={room}
-          devices={devices.filter((device) => device.roomId === room.id)}
-          selfDeviceId={selfDeviceId}
-          onEditRoom={onEditRoom}
-          onEditDevice={onEditDevice}
-        />
+        <Item key={room.id} className="flex">
+          <RoomCard
+            room={room}
+            devices={devicesOf(devices, room)}
+            selfDeviceId={selfDeviceId}
+            calling={calling}
+            canManage={canManage}
+          />
+        </Item>
       ))}
-    </div>
+    </Stagger>
   );
 }
 
-function RoomPanel({
+function RoomCard({
   room,
   devices,
   selfDeviceId,
-  onEditRoom,
-  onEditDevice,
-}: Omit<Props, "rooms" | "narrow"> & { room: Room }) {
+  calling,
+  canManage,
+}: Omit<Props, "rooms"> & { room: Room }) {
   const headingId = useId();
+  const { reach, presences, callReach, lost } = useRoomState(devices, selfDeviceId);
+  const callReason = calling ? CALL_REACH_REASON[callReach] : null;
+  const callFailure = calling?.failure?.where === room.id ? calling.failure.error : null;
+  const here = devices.some((device) => device.id === selfDeviceId);
+  const lit = reach === "online";
+
   return (
-    <section aria-labelledby={headingId} className="rounded-lg bg-surface px-5 pb-2 sm:px-6">
-      <div className="flex min-h-9 items-start justify-between gap-3">
-        <h2 id={headingId} className="-mt-4 min-w-0">
-          <Plate>{room.name}</Plate>
-        </h2>
-        {onEditRoom && (
-          <Button
-            variant="quiet"
-            className="mt-1 -mr-3 px-3"
-            aria-label={`部屋「${room.name}」を変更`}
-            onClick={() => onEditRoom(room)}
-          >
-            部屋を変更
-          </Button>
-        )}
+    <section
+      aria-labelledby={headingId}
+      className={cx(CARD, "flex w-full flex-col gap-3 p-3.5 sm:p-4", here && "border-blue")}
+    >
+      <div className="flex items-center gap-3.5 sm:flex-col sm:items-stretch sm:gap-3">
+        <RoomWell
+          room={room}
+          lit={lit}
+          className="h-20 w-24 bg-well sm:w-auto"
+          pictureClassName="h-14 w-auto sm:h-16"
+        />
+        <div className="flex min-w-0 flex-col items-start gap-1">
+          <h3 id={headingId} className="max-w-full">
+            <Plate lamp={ROOM_LAMP[reach]}>{room.name}</Plate>
+          </h3>
+          {devices.length > 0 && <ReachLine reach={reach} lost={lost} />}
+        </div>
       </div>
 
       {devices.length === 0 ? (
-        <p className="pt-3 pb-5 text-ink-soft">
+        <p className="text-sm text-ink-soft">
           この部屋には、まだ端末がありません。
-          {onEditRoom && "「端末を追加」から登録できます。"}
+          {canManage && "「管理」のタブで、端末を追加できます。"}
         </p>
       ) : (
-        <ul>
-          {devices.map((device) => (
-            <ListRow
-              key={device.id}
-              icon={<TabletIcon />}
-              title={device.name}
-              detail={lastSeenText(device.lastSeenAt)}
-              badge={
-                device.id === selfDeviceId && (
-                  <span className="rounded-full bg-lamp px-2.5 py-0.5 text-sm font-bold text-on-lamp">
-                    この端末
-                  </span>
-                )
+        <DeviceRows devices={devices} presences={presences} selfDeviceId={selfDeviceId} />
+      )}
+
+      {(calling || callFailure !== null) && (
+        <div className="mt-auto flex flex-col gap-3 pt-1">
+          {calling && callReach === "ok" && (
+            <Button
+              variant="primary"
+              block
+              aria-label={`「${room.name}」を呼び出す`}
+              busy={calling.pending === room.id}
+              disabled={calling.busy}
+              onClick={() =>
+                void calling.start(room.id, {
+                  kind: "call",
+                  target: { type: "rooms", roomIds: [room.id] },
+                })
               }
-              action={
-                onEditDevice && (
-                  <Button
-                    variant="quiet"
-                    className="-mr-3 px-3"
-                    aria-label={`端末「${device.name}」を変更`}
-                    onClick={() => onEditDevice(device)}
-                  >
-                    変更
-                  </Button>
-                )
-              }
-            />
-          ))}
-        </ul>
+            >
+              {calling.pending !== room.id && <PhoneIcon />}
+              呼び出す
+            </Button>
+          )}
+          {callReason && (
+            <p className="flex min-h-touch items-center justify-center rounded-md bg-well px-4 py-2 text-center text-sm text-ink-soft">
+              {callReason}
+            </p>
+          )}
+          {callFailure !== null && <Notice tone="danger">{errorMessage(callFailure)}</Notice>}
+        </div>
       )}
     </section>
   );

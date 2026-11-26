@@ -1,11 +1,15 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { CallProvider } from "./calls/CallProvider";
 import { createQueryClient, useMe } from "./queries";
+import { RealtimeProvider } from "./realtime/RealtimeProvider";
 import { Pair } from "./screens/Pair";
 import { Starting, Unreachable } from "./screens/Status";
 import { TabletHome } from "./screens/TabletHome";
 import { UserHome } from "./screens/UserHome";
 import { Welcome } from "./screens/Welcome";
+import { isTabletApp } from "./tablet-app";
+import { MotionRoot } from "./ui/motion";
 import { ToastProvider } from "./ui/Toast";
 
 const queryClient = createQueryClient();
@@ -13,15 +17,21 @@ const queryClient = createQueryClient();
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/pair" element={<Pair />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </BrowserRouter>
-      </ToastProvider>
+      <MotionRoot>
+        <RealtimeProvider>
+          <ToastProvider>
+            <CallProvider>
+              <BrowserRouter>
+                <Routes>
+                  <Route path="/" element={<Home />} />
+                  <Route path="/pair" element={<Pair />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </BrowserRouter>
+            </CallProvider>
+          </ToastProvider>
+        </RealtimeProvider>
+      </MotionRoot>
     </QueryClientProvider>
   );
 }
@@ -34,6 +44,9 @@ function Home() {
     if (me.isPending) return <Starting />;
     return <Unreachable error={me.error} onRetry={() => me.refetch()} />;
   }
-  if (me.data === null) return <Welcome />;
+  if (me.data === null) {
+    // タブレットのアプリは、部屋に置く端末にしかならない。人のログインは出さず、登録の番号から始める
+    return isTabletApp ? <Navigate to="/pair" replace /> : <Welcome />;
+  }
   return me.data.kind === "user" ? <UserHome user={me.data} /> : <TabletHome device={me.data} />;
 }

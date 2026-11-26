@@ -8,3 +8,10 @@ rtc:
 # 開発専用の鍵。compose.yaml の LIVEKIT_API_KEY・LIVEKIT_API_SECRET と同じ値
 keys:
   devkey: comu-dev-secret-not-for-production-000
+# 参加・退出を api に知らせる。宛先は、開発の api（3000）と e2e の api（3100）。
+# 動いていない方には届かないだけ（LiveKit の記録に警告が出る）。知らない部屋の知らせは、api が捨てる。
+webhook:
+  api_key: devkey
+  urls:
+    - http://app:3000/api/calls/livekit/webhook
+    - http://app:3100/api/calls/livekit/webhook

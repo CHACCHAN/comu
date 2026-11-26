@@ -2,11 +2,20 @@ import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { loginUrl } from "../api";
 import { cx } from "../ui/cx";
+import { ChevronRightIcon } from "../ui/icons";
+import { Item, Stagger } from "../ui/motion";
 import { Notice } from "../ui/Notice";
+import { Picture } from "../ui/Picture";
 import { Plate } from "../ui/Plate";
-import { Wordmark } from "../ui/Wordmark";
+import { RoomPicture } from "../ui/RoomPicture";
+import { Shell } from "../ui/Shell";
+import { TextSizeSwitch } from "../ui/TextSize";
 
-/** ログインも登録もしていない時の入口。 */
+/**
+ * ログインも登録もしていない時の入口。店のタブレットの最初の画面のように、大きな 2 枚の札から選ぶ:
+ * 人が使う（ログイン）か、部屋に置くタブレットにする（登録）か。
+ * くり返す動きは 3 つ: 名札の間を行き来する声・スマホから広がる声の輪・タブレットの灯り。
+ */
 export function Welcome() {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
@@ -17,76 +26,170 @@ export function Welcome() {
   const returnTo = location.pathname + (search ? `?${search}` : "");
 
   return (
-    <main className="page-gutter mx-auto grid min-h-dvh w-full max-w-7xl content-center gap-x-16 gap-y-10 py-10 lg:grid-cols-[1.1fr_1fr] lg:items-center">
-      <div className="flex flex-col gap-6 lg:gap-9">
-        <Wordmark className="text-4xl leading-none lg:text-5xl" />
-        <RoomsTalking />
-        <h1 className="text-2xl font-bold lg:text-3xl">
-          <span className="inline-block">部屋と部屋を、</span>
-          <span className="inline-block">声とカメラでつなぎます</span>
-        </h1>
-      </div>
+    <Shell bottom={<TextSizeSwitch />} className="flex flex-col justify-center">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 lg:gap-7">
+        <div className="flex flex-col items-start gap-3 sm:items-center sm:text-center lg:gap-4">
+          <RoomsTalking />
+          <h1 className="font-display text-2xl font-extrabold lg:text-3xl">
+            <span className="inline-block">部屋と部屋を、</span>
+            <span className="inline-block">声とカメラでつなぎます</span>
+          </h1>
+          <p className="text-lg text-ink-soft">使い方を選んでください。</p>
+        </div>
 
-      <div className="flex flex-col gap-4">
         {loginFailed && (
-          <Notice tone="danger">ログインできませんでした。もう一度試してください。</Notice>
+          <div className="w-full max-w-xl sm:mx-auto">
+            <Notice tone="danger">ログインできませんでした。もう一度試してください。</Notice>
+          </div>
         )}
-        <Choice
-          primary
-          title="ログイン"
-          detail="スマホやパソコンで使う"
-          render={(className, children) => (
-            <a href={loginUrl(returnTo)} className={className}>
-              {children}
-            </a>
-          )}
-        />
-        <Choice
-          title="この端末をタブレットとして登録する"
-          detail="部屋に置くタブレットは、こちら"
-          render={(className, children) => (
-            <Link to="/pair" className={className}>
-              {children}
-            </Link>
-          )}
-        />
+
+        <Stagger className="grid gap-4 sm:grid-cols-2 lg:gap-6">
+          <Item key="login" className="flex">
+            <Choice
+              primary
+              title="ログイン"
+              detail="スマホやパソコンで使う"
+              scene={<PeopleScene />}
+              render={(className, children) => (
+                <a href={loginUrl(returnTo)} className={className}>
+                  {children}
+                </a>
+              )}
+            />
+          </Item>
+          <Item key="pair" className="flex">
+            <Choice
+              title={
+                // 行を折る所を、言葉の切れ目に決める（<wbr> は、読み上げの名前に空白を足さない）
+                <>
+                  この端末を
+                  <wbr />
+                  タブレットとして
+                  <wbr />
+                  登録する
+                </>
+              }
+              detail="部屋に置くタブレットは、こちら"
+              scene={<TabletScene />}
+              render={(className, children) => (
+                <Link to="/pair" className={className}>
+                  {children}
+                </Link>
+              )}
+            />
+          </Item>
+        </Stagger>
       </div>
-    </main>
+    </Shell>
   );
 }
 
-/** 入口の大きな選択肢。行き先がリンクなので、中身と見た目だけを決めて、要素は呼ぶ側が作る。 */
+/**
+ * 入口の大きな選択肢。札の全部が押せて、押すと台へ沈む。上に絵、下に名前と一言、右下に「進む」の丸い印。
+ * 行き先がリンクなので、中身と見た目だけを決めて、要素は呼ぶ側が作る。
+ */
 function Choice({
   title,
   detail,
+  scene,
   primary = false,
   render,
 }: {
-  title: string;
+  title: ReactNode;
   detail: string;
+  scene: ReactNode;
+  /** その画面でいちばん選ばれる方（進む印が黄になる）。 */
   primary?: boolean;
   render: (className: string, children: ReactNode) => ReactNode;
 }) {
   return render(
-    cx(
-      "flex min-h-24 flex-col justify-center gap-1 rounded-md px-6 py-5 transition-[background-color,transform] duration-150 active:scale-[0.99]",
-      primary
-        ? "bg-ai text-on-ai hover:bg-ai-strong active:bg-ai-strong"
-        : "border-[1.5px] border-line-strong bg-surface text-ink hover:bg-ai-wash active:bg-ai-wash",
-    ),
+    "chunky tone-surface group flex w-full flex-col gap-3 rounded-lg p-3.5 [--depth:0.45rem] sm:gap-4 sm:p-5",
     <>
-      <span className="text-balance text-xl font-bold leading-snug">{title}</span>
-      <span className={cx("text-base", primary ? "text-on-ai/85" : "text-ink-soft")}>{detail}</span>
+      <span
+        aria-hidden="true"
+        className={cx(
+          "relative flex flex-1 items-center justify-center overflow-hidden rounded-md py-3 sm:py-[2.5vh]",
+          primary ? "bg-sun-wash" : "bg-blue-wash",
+        )}
+      >
+        {scene}
+      </span>
+      <span className="flex min-w-0 items-end gap-3">
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="break-keep font-display text-lg font-extrabold leading-snug sm:text-xl lg:text-2xl">
+            {title}
+          </span>
+          <span className="text-sm text-ink-soft leading-snug sm:text-base">{detail}</span>
+        </span>
+        <span
+          aria-hidden="true"
+          className={cx(
+            "flex size-11 shrink-0 items-center justify-center rounded-full transition-transform duration-300 ease-spring group-active:translate-x-1 sm:size-13",
+            primary
+              ? "bg-sun text-on-sun shadow-ledge-sun"
+              : "bg-blue text-on-blue shadow-ledge-blue",
+          )}
+        >
+          <ChevronRightIcon className="size-6 sm:size-7" />
+        </span>
+      </span>
     </>,
+  );
+}
+
+/** 絵の大きさ。広い画面では、画面の高さに合わせる（文字サイズ「大」でも、2 枚の札が 1 画面に収まるように）。 */
+const SCENE = "relative h-16 w-auto sm:h-[min(9rem,14vh)]";
+
+/** 広がって消える輪。`className` で、場所・大きさ・色を決める。 */
+function Rings({ className }: { className: string }) {
+  return (
+    <>
+      {[0, 1.3].map((delay) => (
+        <span
+          key={delay}
+          style={{ animationDelay: `${delay}s` }}
+          className={cx(
+            "absolute -translate-x-1/2 -translate-y-1/2 animate-ring rounded-full",
+            className,
+          )}
+        />
+      ))}
+    </>
+  );
+}
+
+/** パソコンとスマホ。スマホから、声の輪が広がる。 */
+function PeopleScene() {
+  return (
+    <span className="relative flex">
+      <Rings className="top-[60%] left-[75%] aspect-square w-[70%] border-[0.3rem] border-lamp" />
+      <Picture kind="devices" className={SCENE} />
+    </span>
+  );
+}
+
+/** 部屋（ソファ）と、壁のタブレット。画面の灯りから、光の輪が広がる。 */
+function TabletScene() {
+  return (
+    <span className="flex items-end gap-[6%]">
+      <RoomPicture name="リビング" lit className="h-11 w-auto sm:h-[min(6rem,9.5vh)]" />
+      <span className="relative flex">
+        <Picture kind="tablet" className={SCENE} />
+        <Rings className="top-[51%] left-[68%] aspect-square w-[24%] border-[0.2rem] border-lamp" />
+      </span>
+    </span>
   );
 }
 
 /** 名札と名札の間を声が行き来する絵。comu が何をするものかを、言葉より先に見せる。 */
 function RoomsTalking() {
   return (
-    <div aria-hidden="true" className="flex items-center gap-3 sm:gap-4">
-      <Plate size="lg">リビング</Plate>
-      <span className="flex max-w-24 min-w-0 flex-1 items-center justify-between">
+    <div aria-hidden="true" className="flex max-w-full items-center gap-2.5 sm:gap-4">
+      <Plate size="lg" lamp="lit" className="shrink-0 whitespace-nowrap">
+        リビング
+      </Plate>
+      {/* 狭い画面では、入るだけの点を出す */}
+      <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden sm:w-24 sm:flex-none sm:justify-between sm:gap-0">
         {[0, 1, 2, 3, 4].map((i) => (
           <span
             key={i}
@@ -95,7 +198,9 @@ function RoomsTalking() {
           />
         ))}
       </span>
-      <Plate size="lg">キッチン</Plate>
+      <Plate size="lg" lamp="lit" className="shrink-0 whitespace-nowrap">
+        キッチン
+      </Plate>
     </div>
   );
 }

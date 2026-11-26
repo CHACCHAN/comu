@@ -4,6 +4,7 @@ import {
   expect,
   expirePairings,
   login,
+  openManage,
   openPage,
   readCode,
   roomPanel,
@@ -25,6 +26,7 @@ test("端末の名前を変え、別の部屋へ移す", async ({ page }) => {
   await expect(roomPanel(page, "リビング").getByText("タブレット 1")).toBeVisible();
   await expect(roomPanel(page, "リビング")).toContainText("まだ使われていません");
 
+  await openManage(page);
   await page.getByRole("button", { name: "端末「タブレット 1」を変更" }).click();
   const dialog = page.getByRole("dialog", { name: "端末の変更" });
   await dialog.getByLabel("端末の名前").fill("キッチンのタブレット");
@@ -64,6 +66,7 @@ test("番号・名前・部屋が足りないと、欄ごとに理由が出る",
   await seedRoom(page, "キッチン");
   await page.reload();
 
+  await openManage(page);
   await page.getByRole("button", { name: "端末を追加" }).click();
   const dialog = page.getByRole("dialog", { name: "端末を追加" });
   await dialog.getByLabel("タブレットに出ている番号").fill("12");

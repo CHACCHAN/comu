@@ -15,6 +15,8 @@
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun run --filter '*' test",
     "e2e": "bun run --filter '@comu/web' e2e",
+    "apk": "bun run --filter '@comu/tablet' apk",
+    "apk:install": "bun run --filter '@comu/tablet' apk:install",
     "postinstall": "bun run --filter '@comu/api' db:generate"
   },
   "devDependencies": {

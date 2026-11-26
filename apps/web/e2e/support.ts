@@ -1,14 +1,33 @@
 // e2e の試験で使う道具。画面の操作は、人が見るもの（役割・ラベル・文字）で書く。
-import { type Browser, test as base, expect, type Page } from "@playwright/test";
+import {
+  type Browser,
+  type BrowserContext,
+  test as base,
+  expect,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { ORIGIN, SUPPORT_URL } from "./stack/env";
 
-/** 試験ごとに、DB と Redis を空にしてから始める。 */
+/** `openPage` が開いた画面の入れ物。試験が終わるたびに閉じる。 */
+const opened = new Set<BrowserContext>();
+
+/** `openPage` を通さずに開いた画面の入れ物も、試験が終わったら閉じるようにする。 */
+export function closeAfterTest(context: BrowserContext): void {
+  opened.add(context);
+}
+
+/** 試験ごとに、DB と Redis を空にしてから始める。終わったら、開いた画面を閉じる。 */
 export const test = base.extend<{ cleanStack: undefined }>({
   cleanStack: [
     // biome-ignore lint/correctness/noEmptyPattern: Playwright の fixture は、1 つ目の引数を分割代入で書く決まり
     async ({}, use) => {
       await support("/reset");
       await use(undefined);
+      // 試験が開いた画面は、ここで閉じる。開いたままだと、通話（映像の送り出し）が裏で続き、後の試験が遅くなる
+      const contexts = [...opened];
+      opened.clear();
+      await Promise.all(contexts.map((context) => context.close().catch(() => {})));
     },
     { auto: true },
   ],
@@ -46,6 +65,7 @@ export async function openPage(
     isMobile: size === "phone",
     deviceScaleFactor: size === "phone" ? 2 : 1,
   });
+  opened.add(context);
   return context.newPage();
 }
 
@@ -62,8 +82,87 @@ export function roomPanel(page: Page, name: string) {
   return page.getByRole("region", { name, exact: true });
 }
 
-/** 管理者の画面で、部屋を追加する。 */
-export async function addRoom(page: Page, name: string): Promise<void> {
+/** 部屋の面に出ている、管理者が入れた画像（無い時は、名前から選んだ絵が出ていて、これは 0 個）。 */
+export function roomPhoto(page: Page, name: string): Locator {
+  return roomPanel(page, name).locator("img");
+}
+
+/** 画像が、絵として開けて、見えているか。返すのは、元の大きさ（px）。 */
+export async function expectPhotoShown(photo: Locator): Promise<{ width: number; height: number }> {
+  await expect(photo).toBeVisible();
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).not.toBe(0);
+  return photo.evaluate((img: HTMLImageElement) => ({
+    width: img.naturalWidth,
+    height: img.naturalHeight,
+  }));
+}
+
+/** 試験に使う画像（PNG）を、ブラウザに描かせて作る。 */
+export async function drawPng(page: Page, width: number, height: number): Promise<Buffer> {
+  const base64 = await page.evaluate(
+    ({ w, h }) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const context = canvas.getContext("2d");
+      if (context === null) throw new Error("canvas が使えない");
+      const sky = context.createLinearGradient(0, 0, w, h);
+      sky.addColorStop(0, "#ffd166");
+      sky.addColorStop(1, "#3a86ff");
+      context.fillStyle = sky;
+      context.fillRect(0, 0, w, h);
+      return canvas.toDataURL("image/png").slice("data:image/png;base64,".length);
+    },
+    { w: width, h: height },
+  );
+  return Buffer.from(base64, "base64");
+}
+
+/** 試験に使う音（WAV。決めた長さの、1 つの高さの音）を作る。 */
+export function makeWav(seconds: number, hz = 660): Buffer {
+  const rate = 8_000;
+  const samples = Math.round(seconds * rate);
+  const wav = Buffer.alloc(44 + samples * 2);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + samples * 2, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  // 圧縮していない（PCM）・1 つの声・16 ビット
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(samples * 2, 40);
+  for (let i = 0; i < samples; i++) {
+    wav.writeInt16LE(Math.round(Math.sin((2 * Math.PI * hz * i) / rate) * 8_000), 44 + i * 2);
+  }
+  return wav;
+}
+
+/** 部屋の面の中の、端末の 1 行。 */
+export function deviceRow(page: Page, room: string, device: string) {
+  return roomPanel(page, room).getByRole("listitem").filter({ hasText: device });
+}
+
+/** 管理者の画面で、「管理」のタブ（部屋と端末を、追加する・変える）を開く。 */
+export async function openManage(page: Page): Promise<void> {
+  await page.getByRole("tab", { name: "管理" }).click();
+  await expect(page.getByRole("heading", { name: "部屋と端末の管理" })).toBeVisible();
+}
+
+/**
+ * 管理者の画面で、部屋を追加する。入口は「管理」のタブ。
+ * `from` が "home" の時は、いま出ている画面のボタンから（部屋がまだ無い時の、ホームの案内）。
+ */
+export async function addRoom(
+  page: Page,
+  name: string,
+  from: "manage" | "home" = "manage",
+): Promise<void> {
+  if (from === "manage") await openManage(page);
   await page.getByRole("button", { name: "部屋を追加" }).click();
   const dialog = page.getByRole("dialog", { name: "部屋を追加" });
   await dialog.getByLabel("部屋の名前").fill(name);
@@ -72,12 +171,13 @@ export async function addRoom(page: Page, name: string): Promise<void> {
   await expect(roomPanel(page, name)).toBeVisible();
 }
 
-/** 管理者の画面で「端末を追加」を開き、番号・名前・部屋を入れて「登録する」を押す。 */
+/** 管理者の画面で、「管理」のタブの「端末を追加」を開き、番号・名前・部屋を入れて「登録する」を押す。 */
 export async function submitAddDevice(
   page: Page,
   device: { code: string; name: string; room: string },
 ): Promise<void> {
   if (!(await page.getByRole("dialog", { name: "端末を追加" }).isVisible())) {
+    await openManage(page);
     await page.getByRole("button", { name: "端末を追加" }).click();
   }
   const dialog = page.getByRole("dialog", { name: "端末を追加" });
@@ -103,6 +203,18 @@ export async function readCode(tablet: Page): Promise<string> {
   return code;
 }
 
+/** タブレットで番号を出し、管理者の画面でその番号を入れて、登録を済ませる。 */
+export async function registerTablet(
+  admin: Page,
+  tablet: Page,
+  device: { name: string; room: string },
+): Promise<void> {
+  const code = await startRegistration(tablet);
+  await submitAddDevice(admin, { code, ...device });
+  await expect(admin.getByText(`端末「${device.name}」を登録しました`)).toBeVisible();
+  await expect(tablet.getByRole("heading", { level: 1 })).toContainText(device.name);
+}
+
 // --- 下ごしらえ（確かめたい操作の前に要るものを、api で直接作る） ---
 
 type Room = { id: string; name: string };
@@ -116,8 +228,23 @@ export async function seedRoom(admin: Page, name: string): Promise<Room> {
   return (await response.json()).room;
 }
 
-/** 管理者としてログイン済みのページから、端末を登録する（タブレットの側の手順も api で済ませる）。 */
-export async function seedDevice(admin: Page, device: { name: string; room: Room }): Promise<void> {
+/** 管理者としてログイン済みのページから、部屋に画像を入れる。 */
+export async function seedRoomImage(admin: Page, roomId: string, png: Buffer): Promise<void> {
+  const response = await admin.request.put(`/api/rooms/${roomId}/image`, {
+    headers: { ...json, "content-type": "image/png" },
+    data: png,
+  });
+  expect(response.status()).toBe(200);
+}
+
+/**
+ * 管理者としてログイン済みのページから、端末を登録する（タブレットの側の手順も api で済ませる）。
+ * 返る端末トークンを持ったページが、そのタブレットになる（`openTablet`）。
+ */
+export async function seedDevice(
+  admin: Page,
+  device: { name: string; room: Room },
+): Promise<{ deviceToken: string }> {
   const started = await admin.request.post("/api/pairing", { headers: json });
   expect(started.status()).toBe(201);
   const { code, pairingSecret } = await started.json();
@@ -131,4 +258,48 @@ export async function seedDevice(admin: Page, device: { name: string; room: Room
     data: { pairingSecret },
   });
   expect(claimed.status()).toBe(200);
+  const { deviceToken } = await claimed.json();
+  expect(deviceToken).toEqual(expect.any(String));
+  return { deviceToken };
+}
+
+/**
+ * 登録済みのタブレットとして、新しいブラウザでホームを開く（登録の手順は api で済ませる）。
+ * 登録の画面そのものは acceptance.spec.ts が確かめているので、通話の試験では手順を省く。
+ */
+export async function openTablet(
+  browser: Browser,
+  admin: Page,
+  device: { name: string; room: Room },
+  options: { colorScheme?: "light" | "dark"; prepare?: (page: Page) => Promise<unknown> } = {},
+): Promise<Page> {
+  const { deviceToken } = await seedDevice(admin, device);
+  const tablet = await openPage(browser, "tablet", options.colorScheme);
+  await options.prepare?.(tablet);
+  // 端末トークンは、タブレットが自分で保存している物（src/device-token.ts と同じ鍵）
+  await tablet.goto("/");
+  await tablet.evaluate((token) => localStorage.setItem("comu.deviceToken", token), deviceToken);
+  await tablet.goto("/");
+  await expect(tablet.getByRole("heading", { level: 1 })).toContainText(device.name);
+  return tablet;
+}
+
+// --- 通話 ---
+
+/** 映像がつながるまで（LiveKit につなぎ、相手の映像が流れ始めるまで）に待つ長さ。 */
+export const MEDIA = { timeout: 20_000 };
+
+/** 映像（名前の付いた `<video>`）。相手は部屋か人の名前、自分は「こちら」。 */
+export function videoOf(page: Page, name: string): Locator {
+  return page.getByLabel(`${name}の映像`, { exact: true });
+}
+
+/** 映像が本当に流れている: 絵の大きさが分かっていて、再生の時刻が進んでいる。 */
+export async function expectPlaying(video: Locator): Promise<void> {
+  await expect(video).toBeVisible(MEDIA);
+  const width = () => video.evaluate((element: HTMLVideoElement) => element.videoWidth);
+  const time = () => video.evaluate((element: HTMLVideoElement) => element.currentTime);
+  await expect.poll(width, MEDIA).toBeGreaterThan(0);
+  const before = await time();
+  await expect.poll(time, MEDIA).toBeGreaterThan(before);
 }

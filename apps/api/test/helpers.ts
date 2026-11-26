@@ -2,6 +2,7 @@
 import type { DevicePrincipal, Principal, UserPrincipal } from "@comu/shared";
 import { Hono } from "hono";
 import { db } from "../src/platform/db";
+import { type DomainEvents, events } from "../src/platform/events";
 import type { AppEnv } from "../src/platform/principal";
 import { redis } from "../src/platform/redis";
 
@@ -57,4 +58,28 @@ export async function resetDb(): Promise<void> {
 /** 試験用の Redis（今の番号だけ）を空にする。各試験の前に呼ぶ。 */
 export async function resetRedis(): Promise<void> {
   await redis.send("FLUSHDB", []);
+}
+
+/**
+ * `fn` の間に `platform/events` へ知らされたものを、知らされた順に返す。
+ * 聞く側のモジュールを載せずに、「知らせたこと」だけを確かめる。
+ */
+export async function eventsDuring(
+  fn: () => unknown,
+): Promise<{ name: string; payload: unknown }[]> {
+  const seen: { name: string; payload: unknown }[] = [];
+  const names: (keyof DomainEvents)[] = [
+    "rooms.changed",
+    "devices.changed",
+    "sounds.changed",
+    "device.deleted",
+    "device.offline",
+  ];
+  const offs = names.map((name) => events.on(name, (payload) => void seen.push({ name, payload })));
+  try {
+    await fn();
+  } finally {
+    for (const off of offs) off();
+  }
+  return seen;
 }

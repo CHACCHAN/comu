@@ -1,0 +1,148 @@
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { realtimeSocketUrl } from "../api";
+import {
+  fetchRealtimeTicket,
+  recheckMe,
+  refreshDevices,
+  refreshLists,
+  refreshSounds,
+  useMe,
+} from "../queries";
+import { connectRealtime, type RealtimeEvent } from "./client";
+
+/** 端末（タブレット）が、いまつながっているか。サーバーとつながっていない間は、分からない。 */
+export type Presence = "online" | "offline" | "unknown";
+
+type Realtime = {
+  /** サーバーとの接続が、しばらく切れたままになっている。 */
+  lost: boolean;
+  presenceOf: (deviceId: string) => Presence;
+  /** 届いた合図を、そのまま受け取る（通話が使う）。返る関数で、やめる。 */
+  subscribe: (listener: (event: RealtimeEvent) => void) => () => void;
+};
+
+/**
+ * 接続が切れてから、「切れている」と見せるまでの長さ。
+ * 一瞬の切れ目（サーバーの入れ替え・Wi-Fi の切り替え）では、知らせも灯りも変えない。
+ */
+const LOST_AFTER_MS = 4_000;
+
+const RealtimeContext = createContext<Realtime>({
+  lost: false,
+  presenceOf: () => "unknown",
+  subscribe: () => () => {},
+});
+
+/**
+ * 送り主（利用者・端末）がいる間、サーバーと合図（WebSocket）でつなぎ続ける。
+ * 届いた合図で、一覧を取り直し、つながっている端末を覚える。
+ */
+export function RealtimeProvider({ children }: { children: ReactNode }) {
+  const client = useQueryClient();
+  const principal = useMe().data ?? null;
+  const kind = principal?.kind ?? null;
+  const id =
+    principal === null ? null : principal.kind === "user" ? principal.userId : principal.deviceId;
+
+  /** いまつながっている端末。最初の `hello` が届くまでは null。 */
+  const [online, setOnline] = useState<ReadonlySet<string> | null>(null);
+  const [lost, setLost] = useState(false);
+
+  const listeners = useRef(new Set<(event: RealtimeEvent) => void>());
+  const subscribe = useCallback((listener: (event: RealtimeEvent) => void) => {
+    listeners.current.add(listener);
+    return () => {
+      listeners.current.delete(listener);
+    };
+  }, []);
+
+  useEffect(() => {
+    // 送り主が同じ間は、つなぎっぱなしにする（名前や部屋が変わっただけでは、つなぎ直さない）
+    if (kind === null || id === null) return;
+
+    let lostTimer: number | undefined = window.setTimeout(() => setLost(true), LOST_AFTER_MS);
+
+    const stop = connectRealtime({
+      requestTicket: fetchRealtimeTicket,
+      socketUrl: realtimeSocketUrl,
+      onState: (state) => {
+        if (state === "open") {
+          window.clearTimeout(lostTimer);
+          lostTimer = undefined;
+          setLost(false);
+        } else if (lostTimer === undefined) {
+          lostTimer = window.setTimeout(() => setLost(true), LOST_AFTER_MS);
+        }
+      },
+      onEvent: (event) => {
+        if (event.type === "hello") {
+          // つながっていなかった間の変化は届いていないので、一覧も取り直す
+          setOnline(new Set(event.onlineDeviceIds));
+          refreshLists(client, kind);
+          refreshSounds(client);
+        } else if (event.type === "presence") {
+          setOnline((current) => {
+            if (current === null) return current;
+            const next = new Set(current);
+            if (event.online) next.add(event.deviceId);
+            else next.delete(event.deviceId);
+            return next;
+          });
+          if (!event.online) refreshDevices(client);
+        } else if (event.type === "changed") {
+          if (event.topic === "sounds") refreshSounds(client);
+          else refreshLists(client, kind);
+        }
+        for (const listener of listeners.current) listener(event);
+      },
+      onPrincipalGone: () => void recheckMe(client),
+    });
+
+    return () => {
+      stop();
+      window.clearTimeout(lostTimer);
+      setOnline(null);
+      setLost(false);
+    };
+  }, [client, kind, id]);
+
+  const value = useMemo<Realtime>(
+    () => ({
+      lost,
+      presenceOf: (deviceId) =>
+        lost || online === null ? "unknown" : online.has(deviceId) ? "online" : "offline",
+      subscribe,
+    }),
+    [lost, online, subscribe],
+  );
+
+  return <RealtimeContext value={value}>{children}</RealtimeContext>;
+}
+
+/** サーバーとの接続が、しばらく切れたままか。 */
+export function useConnectionLost(): boolean {
+  return useContext(RealtimeContext).lost;
+}
+
+/** 届いた合図を、そのまま受け取る。`listener` は、描き直しのたびに変わってもよい。 */
+export function useRealtimeEvents(listener: (event: RealtimeEvent) => void): void {
+  const { subscribe } = useContext(RealtimeContext);
+  const latest = useRef(listener);
+  latest.current = listener;
+  useEffect(() => subscribe((event) => latest.current(event)), [subscribe]);
+}
+
+/** 端末の id から、いまつながっているかを返す関数。 */
+export function usePresence(): (deviceId: string) => Presence {
+  return useContext(RealtimeContext).presenceOf;
+}

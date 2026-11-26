@@ -4,9 +4,10 @@ import { isApiError } from "../api";
 import { errorMessage } from "../messages";
 import { useApprovePairing } from "../queries";
 import { Button } from "../ui/Button";
-import { Dialog, DialogActions } from "../ui/Dialog";
-import { SelectField, TextField } from "../ui/Field";
+import { Dialog, DialogActions, DialogLead } from "../ui/Dialog";
+import { CodeField, SelectField, TextField } from "../ui/Field";
 import { Notice } from "../ui/Notice";
+import { Picture } from "../ui/Picture";
 import { useToast } from "../ui/Toast";
 
 type Errors = { code?: string; name?: string; roomId?: string };
@@ -55,6 +56,9 @@ export function AddDeviceDialog({ rooms, onClose }: { rooms: Room[]; onClose: ()
     });
   };
 
+  const roomName = rooms.find((room) => room.id === roomId)?.name;
+  const suggestedName = roomName && `${roomName}のタブレット`.slice(0, 40);
+
   // 番号の誤りは、番号の欄の下に出す。それ以外は、まとめて出す
   const otherError =
     approve.isError &&
@@ -63,29 +67,18 @@ export function AddDeviceDialog({ rooms, onClose }: { rooms: Room[]; onClose: ()
 
   return (
     <Dialog title="端末を追加" onClose={onClose}>
-      <p className="text-ink-soft">
+      <DialogLead picture={<Picture kind="tablet-code" className="h-14 w-auto" />}>
         登録するタブレットで comu を開き、登録を始めると、画面に 6 桁の番号が出ます。
-      </p>
+      </DialogLead>
       <form onSubmit={submit} noValidate className="flex flex-col gap-5">
-        <TextField
+        <CodeField
           label="タブレットに出ている番号"
           value={code}
           onChange={(event) => setCode(digitsOf(event.target.value))}
           error={errors.code}
-          digits
           autoComplete="off"
           enterKeyHint="next"
           data-autofocus
-        />
-        <TextField
-          label="端末の名前"
-          hint="リビングのタブレット など"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          error={errors.name}
-          maxLength={40}
-          autoComplete="off"
-          enterKeyHint="done"
         />
         <SelectField
           label="置く部屋"
@@ -102,6 +95,31 @@ export function AddDeviceDialog({ rooms, onClose }: { rooms: Room[]; onClose: ()
             </option>
           ))}
         </SelectField>
+        <div className="flex flex-col gap-2">
+          <TextField
+            label="端末の名前"
+            hint={`${roomName ?? "リビング"}のタブレット など`}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            error={errors.name}
+            maxLength={40}
+            autoComplete="off"
+            enterKeyHint="done"
+          />
+          {/* 立ったまま字を打たなくて済むように、部屋の名前から作った名前を、押すだけで入れられる */}
+          {suggestedName && name.trim() === "" && (
+            <button
+              type="button"
+              onClick={() => {
+                setName(suggestedName);
+                setErrors((current) => ({ ...current, name: undefined }));
+              }}
+              className="pressable inline-flex min-h-touch items-center self-start rounded-full border-[0.09rem] border-line-strong bg-surface px-4 text-left font-display font-extrabold text-blue-ink hover:bg-blue-wash active:bg-blue-wash"
+            >
+              「{suggestedName}」にする
+            </button>
+          )}
+        </div>
         {otherError && <Notice tone="danger">{errorMessage(approve.error)}</Notice>}
         <DialogActions>
           <Button type="submit" variant="primary" busy={approve.isPending}>

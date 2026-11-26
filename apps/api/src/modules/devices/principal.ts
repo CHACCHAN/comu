@@ -34,6 +34,11 @@ export async function resolveDevicePrincipal(c: Context): Promise<DevicePrincipa
   return { kind: "device", deviceId: device.id, name: device.name, roomId: device.roomId };
 }
 
+/** 端末の最後の接続が切れた時刻を残す（一覧の「最後につながった時」）。消された端末なら何もしない。 */
+export async function recordDeviceSeen(deviceId: string, at: Date): Promise<void> {
+  await db.device.updateMany({ where: { id: deviceId }, data: { lastSeenAt: at } });
+}
+
 function bearerToken(header: string | undefined): string | null {
   return header === undefined ? null : (/^Bearer +(\S+)$/i.exec(header)?.[1] ?? null);
 }

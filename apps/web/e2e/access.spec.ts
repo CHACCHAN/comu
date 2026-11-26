@@ -65,6 +65,9 @@ test("家族（管理者でない人）は、一覧を見られるが、変え�
   await expect(roomPanel(page, "書斎")).toContainText("この部屋には、まだ端末がありません。");
 
   await expect(page.getByRole("button", { name: /追加|変更|削除/ })).toHaveCount(0);
+  // 変える操作の入口（「管理」のタブ）も、家族には出ない
+  await expect(page.getByRole("tab", { name: "ホーム" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "管理" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "ログアウト" })).toBeVisible();
 });
 

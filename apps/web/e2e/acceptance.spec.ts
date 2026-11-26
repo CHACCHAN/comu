@@ -51,7 +51,9 @@ for (const adminSize of ["desktop", "phone"] as const) {
       const heading = tablet.getByRole("heading", { level: 1 });
       await expect(heading).toContainText("リビング");
       await expect(heading).toContainText("リビングのタブレット");
-      await expect(roomPanel(tablet, "リビング").getByText("この端末")).toBeVisible();
+      await expect(
+        roomPanel(tablet, "リビング").getByText("この端末", { exact: true }),
+      ).toBeVisible();
     };
 
     await test.step("タブレットは、ひとりでにホームへ切り替わる", async () => {
@@ -59,6 +61,7 @@ for (const adminSize of ["desktop", "phone"] as const) {
       await expect(tablet).toHaveURL("/");
       // タブレットには、管理の操作を出さない
       await expect(tablet.getByRole("button", { name: /追加|変更|ログアウト/ })).toHaveCount(0);
+      await expect(tablet.getByRole("tab", { name: "管理" })).toHaveCount(0);
     });
 
     await test.step("読み込み直しても、登録されたまま", async () => {
@@ -68,13 +71,8 @@ for (const adminSize of ["desktop", "phone"] as const) {
 
     await test.step("管理者の一覧で、部屋の下に端末が出る", async () => {
       await expect(roomPanel(admin, "リビング").getByText("リビングのタブレット")).toBeVisible();
-      // タブレットが api を呼んだあとは、いつ使われたかも出る
-      await expect(async () => {
-        await admin.reload();
-        await expect(roomPanel(admin, "リビング")).toContainText("さっきつながりました", {
-          timeout: 2_000,
-        });
-      }).toPass();
+      // タブレットがつながっていることも、読み込み直さずに出る（フェーズ 2）
+      await expect(roomPanel(admin, "リビング")).toContainText("つながっています");
     });
 
     await test.step("管理者が端末を削除する", async () => {
@@ -91,12 +89,11 @@ for (const adminSize of ["desktop", "phone"] as const) {
       );
     });
 
-    await test.step("タブレットは、次に読み込んだ時に未登録へ戻る", async () => {
-      await tablet.reload();
+    await test.step("タブレットは未登録へ戻り、読み込み直しても、そのまま", async () => {
       await expect(
         tablet.getByRole("link", { name: /この端末をタブレットとして登録する/ }),
       ).toBeVisible();
-      // 使えなくなったトークンを持ち続けない: もう 1 度読み込んでも入口のまま
+      // 使えなくなったトークンを持ち続けない: 読み込み直しても入口のまま
       await tablet.reload();
       await expect(tablet.getByRole("link", { name: /^ログイン/ })).toBeVisible();
     });

@@ -1,8 +1,16 @@
 import { beforeEach, expect, test } from "bun:test";
 import { deviceListResponseSchema, deviceResponseSchema, type Principal } from "@comu/shared";
-import { adminUser, devicePrincipal, memberUser, resetDb, resetRedis } from "../../../test/helpers";
+import {
+  adminUser,
+  devicePrincipal,
+  eventsDuring,
+  memberUser,
+  resetDb,
+  resetRedis,
+} from "../../../test/helpers";
 import { Prisma } from "../../generated/prisma/client";
 import { db } from "../../platform/db";
+import { recordDeviceSeen } from "./index";
 import { createRoom, devices, errorCode, pairDevice, UNKNOWN_ID, whoami } from "./test-support";
 
 beforeEach(async () => {
@@ -46,6 +54,9 @@ test("一覧は作った順で、家族の利用者にも端末にも見える�
     id: expect.any(String),
     name: "1 番目",
     roomId: room.id,
+    autoAnswer: false,
+    dimAfterSeconds: 180,
+    dimBrightness: 1,
     lastSeenAt: null,
     createdAt: at(1).toISOString(),
   });
@@ -76,6 +87,62 @@ test("一覧も変更の返事も、トークンのハッシュを出さない�
   }
   const [seen] = await list();
   expect(seen?.lastSeenAt).not.toBeNull();
+});
+
+test("変更: 自動応答は、ほかを変えずに入り切りできる。登録した時は切", async () => {
+  const room = await createRoom();
+  const { device } = await pairDevice(room.id);
+  expect(device.autoAnswer).toBe(false);
+
+  expect(await patch(device.id, { autoAnswer: true })).toEqual({ ...device, autoAnswer: true });
+  expect(await patch(device.id, { name: "書斎の端末" })).toEqual({
+    ...device,
+    name: "書斎の端末",
+    autoAnswer: true,
+  });
+  expect(await patch(device.id, { autoAnswer: false })).toMatchObject({ autoAnswer: false });
+
+  const bad = await devices(adminUser, "PATCH", `/${device.id}`, { autoAnswer: "yes" });
+  expect(bad.status).toBe(400);
+});
+
+test("変更: ディスプレイを暗くするまでの時間と、暗い時の明るさ。登録した時は 3 分・1%", async () => {
+  const room = await createRoom();
+  const { device } = await pairDevice(room.id);
+  expect(device).toMatchObject({ dimAfterSeconds: 180, dimBrightness: 1 });
+
+  expect(await patch(device.id, { dimAfterSeconds: 30 })).toEqual({
+    ...device,
+    dimAfterSeconds: 30,
+  });
+  expect(await patch(device.id, { dimBrightness: 25 })).toEqual({
+    ...device,
+    dimAfterSeconds: 30,
+    dimBrightness: 25,
+  });
+  // null は「暗くしない」。明るさは残る
+  expect(await patch(device.id, { dimAfterSeconds: null })).toEqual({
+    ...device,
+    dimAfterSeconds: null,
+    dimBrightness: 25,
+  });
+  expect(await patch(device.id, { dimAfterSeconds: 600, dimBrightness: 0 })).toMatchObject({
+    dimAfterSeconds: 600,
+    dimBrightness: 0,
+  });
+
+  for (const body of [
+    { dimAfterSeconds: 5 },
+    { dimAfterSeconds: 1.5 },
+    { dimAfterSeconds: "180" },
+    { dimBrightness: -1 },
+    { dimBrightness: 101 },
+    { dimBrightness: null },
+  ]) {
+    const bad = await devices(adminUser, "PATCH", `/${device.id}`, body);
+    expect(bad.status).toBe(400);
+  }
+  expect(await list()).toEqual([{ ...device, dimAfterSeconds: 600, dimBrightness: 0 }]);
 });
 
 test("変更: 名前だけ・部屋だけ・両方", async () => {
@@ -221,4 +288,42 @@ test("削除: 204 で消え、2 度目は 404。消した端末のトークン�
   const unknown = await devices(adminUser, "DELETE", `/${UNKNOWN_ID}`);
   expect(unknown.status).toBe(404);
   expect(await errorCode(unknown)).toBe("device_not_found");
+});
+
+test("承認・変更・削除を知らせる。削除は device.deleted が先。変わらなかった時は知らせない", async () => {
+  const changed = { name: "devices.changed", payload: {} };
+  const room = await createRoom();
+  let deviceId = "";
+
+  expect(
+    await eventsDuring(async () => {
+      deviceId = (await pairDevice(room.id)).device.id;
+    }),
+  ).toEqual([changed]);
+  expect(await eventsDuring(() => patch(deviceId, { name: "書斎の端末" }))).toEqual([changed]);
+  expect(await eventsDuring(() => devices(adminUser, "DELETE", `/${deviceId}`))).toEqual([
+    { name: "device.deleted", payload: { deviceId } },
+    changed,
+  ]);
+
+  expect(
+    await eventsDuring(async () => {
+      await list();
+      await devices(memberUser, "DELETE", `/${deviceId}`);
+      await devices(adminUser, "DELETE", `/${deviceId}`);
+      await devices(adminUser, "PATCH", `/${UNKNOWN_ID}`, { name: "書斎の端末" });
+    }),
+  ).toEqual([]);
+});
+
+test("recordDeviceSeen は lastSeenAt を書く。消された端末なら何もしない", async () => {
+  const room = await createRoom();
+  const { device } = await pairDevice(room.id);
+  const at = new Date("2026-11-26T09:00:00.000Z");
+
+  await recordDeviceSeen(device.id, at);
+  expect((await list())[0]?.lastSeenAt).toBe(at.toISOString());
+
+  await recordDeviceSeen(UNKNOWN_ID, at);
+  expect(await db.device.count()).toBe(1);
 });
