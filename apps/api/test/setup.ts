@@ -1,0 +1,56 @@
+// 試験の前に 1 度だけ走る（bunfig.toml の preload）。
+// 試験は本物の PostgreSQL・Redis を使うが、開発のデータには触らない: DB は「<元の名前>_test」、Redis は 1 番。
+// 同時に別の所でも試験を回す時は、COMU_TEST_SLOT=1〜14 を付けて DB と Redis を分ける。
+import { fakeUsers, startFakeOidc } from "@comu/fake-oidc";
+import { SQL } from "bun";
+
+const slot = Number(process.env.COMU_TEST_SLOT ?? "0");
+if (!Number.isInteger(slot) || slot < 0 || slot > 14) {
+  throw new Error("COMU_TEST_SLOT は 0〜14");
+}
+
+const devDbUrl = new URL(requireEnv("DATABASE_URL"));
+const testDbName = `${devDbUrl.pathname.slice(1)}_test${slot === 0 ? "" : `_${slot}`}`;
+
+const admin = new SQL(devDbUrl.href);
+const found = await admin`SELECT 1 FROM pg_database WHERE datname = ${testDbName}`;
+if (found.length === 0) {
+  await admin.unsafe(`CREATE DATABASE "${testDbName}"`);
+}
+await admin.close();
+
+const testDbUrl = new URL(devDbUrl);
+testDbUrl.pathname = `/${testDbName}`;
+process.env.DATABASE_URL = testDbUrl.href;
+
+const testRedisUrl = new URL(requireEnv("REDIS_URL"));
+testRedisUrl.pathname = `/${1 + slot}`;
+process.env.REDIS_URL = testRedisUrl.href;
+
+const migrate = Bun.spawnSync(["bun", "run", "db:deploy"], {
+  cwd: `${import.meta.dir}/..`,
+  env: process.env,
+  stdout: "pipe",
+  stderr: "pipe",
+});
+if (migrate.exitCode !== 0) {
+  throw new Error(`prisma migrate deploy が失敗:\n${migrate.stdout}\n${migrate.stderr}`);
+}
+
+// OIDC は作り物の IdP（@comu/fake-oidc）を相手にする。利用者は fakeUsers の admin と member
+process.env.PUBLIC_ORIGIN = "https://comu.test";
+process.env.OIDC_CLIENT_ID = "comu-test";
+process.env.OIDC_CLIENT_SECRET = "comu-test-secret";
+process.env.OIDC_ADMIN_GROUP = fakeUsers.admin.groups[0];
+const idp = await startFakeOidc({
+  clientId: process.env.OIDC_CLIENT_ID,
+  clientSecret: process.env.OIDC_CLIENT_SECRET,
+  redirectUris: [`${process.env.PUBLIC_ORIGIN}/api/auth/callback`],
+});
+process.env.OIDC_ISSUER = idp.issuer;
+
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} が無い`);
+  return value;
+}

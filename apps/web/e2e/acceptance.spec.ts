@@ -1,0 +1,104 @@
+// フェーズ 1 の受け入れ: 管理者がログインして部屋を作り、タブレットを番号で登録し、最後に削除する。
+import {
+  addRoom,
+  expect,
+  login,
+  openPage,
+  roomPanel,
+  startRegistration,
+  submitAddDevice,
+  test,
+  VIEWPORT,
+} from "./support";
+
+for (const adminSize of ["desktop", "phone"] as const) {
+  const label = adminSize === "desktop" ? "パソコン" : "スマホ";
+
+  test(`管理者（${label}）がタブレットを登録し、削除すると、タブレットは未登録に戻る`, async ({
+    browser,
+  }) => {
+    const admin = await openPage(browser, adminSize);
+    const tablet = await openPage(browser, "tablet");
+
+    await test.step("管理者がログインして、部屋を追加する", async () => {
+      await login(admin, "admin");
+      await expect(admin.getByText("管理者（試験用） さん")).toBeVisible();
+      await addRoom(admin, "リビング");
+    });
+
+    const code = await test.step("タブレットで登録を始めると、番号が出る", () =>
+      startRegistration(tablet));
+
+    await test.step("管理者が、番号・名前・部屋を入れて登録する", async () => {
+      await admin.getByRole("button", { name: "端末を追加" }).click();
+      const dialog = admin.getByRole("dialog", { name: "端末を追加" });
+      await expect(dialog).toBeVisible();
+      if (adminSize === "phone") {
+        // スマホでは、画面の下いっぱいに付いたシートとして出る
+        await expect
+          .poll(async () => {
+            const box = await dialog.boundingBox();
+            return box && { width: box.width, bottom: Math.round(box.y + box.height) };
+          })
+          .toEqual({ width: VIEWPORT.phone.width, bottom: VIEWPORT.phone.height });
+      }
+      await submitAddDevice(admin, { code, name: "リビングのタブレット", room: "リビング" });
+      await expect(admin.getByText("端末「リビングのタブレット」を登録しました")).toBeVisible();
+      await expect(dialog).toBeHidden();
+    });
+
+    const expectTabletHome = async () => {
+      const heading = tablet.getByRole("heading", { level: 1 });
+      await expect(heading).toContainText("リビング");
+      await expect(heading).toContainText("リビングのタブレット");
+      await expect(roomPanel(tablet, "リビング").getByText("この端末")).toBeVisible();
+    };
+
+    await test.step("タブレットは、ひとりでにホームへ切り替わる", async () => {
+      await expectTabletHome();
+      await expect(tablet).toHaveURL("/");
+      // タブレットには、管理の操作を出さない
+      await expect(tablet.getByRole("button", { name: /追加|変更|ログアウト/ })).toHaveCount(0);
+    });
+
+    await test.step("読み込み直しても、登録されたまま", async () => {
+      await tablet.reload();
+      await expectTabletHome();
+    });
+
+    await test.step("管理者の一覧で、部屋の下に端末が出る", async () => {
+      await expect(roomPanel(admin, "リビング").getByText("リビングのタブレット")).toBeVisible();
+      // タブレットが api を呼んだあとは、いつ使われたかも出る
+      await expect(async () => {
+        await admin.reload();
+        await expect(roomPanel(admin, "リビング")).toContainText("さっきつながりました", {
+          timeout: 2_000,
+        });
+      }).toPass();
+    });
+
+    await test.step("管理者が端末を削除する", async () => {
+      await admin.getByRole("button", { name: "端末「リビングのタブレット」を変更" }).click();
+      await admin.getByRole("button", { name: "この端末を削除する" }).click();
+      const confirm = admin.getByRole("dialog", {
+        name: "端末「リビングのタブレット」を削除しますか？",
+      });
+      await expect(confirm).toContainText("タブレットで登録をやり直します");
+      await confirm.getByRole("button", { name: "削除する" }).click();
+      await expect(admin.getByText("端末「リビングのタブレット」を削除しました")).toBeVisible();
+      await expect(roomPanel(admin, "リビング")).toContainText(
+        "この部屋には、まだ端末がありません。",
+      );
+    });
+
+    await test.step("タブレットは、次に読み込んだ時に未登録へ戻る", async () => {
+      await tablet.reload();
+      await expect(
+        tablet.getByRole("link", { name: /この端末をタブレットとして登録する/ }),
+      ).toBeVisible();
+      // 使えなくなったトークンを持ち続けない: もう 1 度読み込んでも入口のまま
+      await tablet.reload();
+      await expect(tablet.getByRole("link", { name: /^ログイン/ })).toBeVisible();
+    });
+  });
+}

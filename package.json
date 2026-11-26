@@ -1,0 +1,25 @@
+{
+  "name": "comu",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run --parallel --filter '@comu/api' --filter '@comu/web' --filter '@comu/fake-oidc' dev",
+    "build": "bun run --filter '@comu/web' build",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "bun run --filter '*' typecheck",
+    "test": "bun run --filter '*' test",
+    "e2e": "bun run --filter '@comu/web' e2e",
+    "postinstall": "bun run --filter '@comu/api' db:generate"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@types/bun": "1.4.5",
+    "typescript": "7.0.2"
+  }
+}

@@ -1,0 +1,29 @@
+# 開発用の入口。自己署名（Caddy の内部 CA）の HTTPS で受け、1 つの origin にまとめる。
+# 初めて開く端末では証明書の警告が出るので、そのまま進む。
+{
+	# IP で開くと SNI が付かないので、その時に出す証明書を決めておく
+	default_sni {$COMU_DEV_HOST_IP}
+	auto_https disable_redirects
+}
+
+https://localhost:8443, https://{$COMU_DEV_HOST_IP}:8443 {
+	tls internal
+
+	@livekit path /rtc /rtc/* /twirp/*
+	handle @livekit {
+		reverse_proxy livekit:7880
+	}
+
+	handle /api/* {
+		reverse_proxy app:3000
+	}
+
+	# 試験用の IdP（packages/fake-oidc）のログイン画面
+	handle /dev-oidc/* {
+		reverse_proxy app:3001
+	}
+
+	handle {
+		reverse_proxy app:5173
+	}
+}

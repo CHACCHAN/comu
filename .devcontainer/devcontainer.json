@@ -1,0 +1,63 @@
+{
+  "name": "COMU Dev",
+  "remoteUser": "vscode",
+  "updateRemoteUserUID": true,
+  "dockerComposeFile": "compose.yaml",
+  "service": "app",
+  "workspaceFolder": "/comu",
+  "features": {
+    "ghcr.io/chacchan/devcontainer-features/my-assets:latest": {},
+    "ghcr.io/devcontainers-extra/features/bun:1": {},
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "lts"
+    },
+    "ghcr.io/devcontainers/features/kubectl-helm-minikube:1": {
+      "helm": "latest",
+      "kubectl": "latest",
+      "minikube": "none"
+    }
+  },
+  "initializeCommand": "bash .devcontainer/init-host.sh",
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "oven.bun-vscode",
+        "biomejs.biome",
+        "prisma.prisma",
+        "bradlc.vscode-tailwindcss",
+        "usernamehw.errorlens",
+        "yoavbls.pretty-ts-errors",
+        "redhat.vscode-yaml",
+        "ms-kubernetes-tools.vscode-kubernetes-tools",
+        "eamodio.gitlens",
+        "mhutchie.git-graph",
+        "editorconfig.editorconfig",
+        "streetsidesoftware.code-spell-checker",
+        "timonwong.shellcheck",
+        "mikestead.dotenv",
+        "pkief.material-icon-theme"
+      ],
+      "settings": {
+        "editor.tabSize": 2,
+        "editor.formatOnSave": true,
+        "editor.defaultFormatter": "biomejs.biome",
+        "editor.codeActionsOnSave": {
+          "source.organizeImports.biome": "explicit",
+          "quickfix.biome": "explicit"
+        },
+        "[prisma]": {
+          "editor.defaultFormatter": "prisma.prisma"
+        },
+        "[yaml]": {
+          "editor.defaultFormatter": "redhat.vscode-yaml"
+        },
+        "js/ts.tsdk.path": "node_modules/typescript/lib",
+        "js/ts.tsdk.promptToUseWorkspaceVersion": true,
+        "files.eol": "\n",
+        "files.insertFinalNewline": true,
+        "files.trimTrailingWhitespace": true
+      }
+    }
+  }
+}

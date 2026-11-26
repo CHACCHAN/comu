@@ -1,0 +1,24 @@
+// devices テーブルの行を返事の形に直すところと、Prisma のエラーコード。
+import type { Device } from "@comu/shared";
+
+// Prisma のエラーコード。driver adapter（@prisma/adapter-pg）でも、このコードで届く（device-routes.test.ts が確かめる）
+/** 外部キーが断った。devices の外部キーは roomId だけなので、作る・変える時は「その部屋は無い」。 */
+export const FOREIGN_KEY_VIOLATION = "P2003";
+export const RECORD_NOT_FOUND = "P2025";
+
+/** 返事に出す端末。`tokenHash` は出さない。 */
+export function toDevice(row: {
+  id: string;
+  name: string;
+  roomId: string;
+  lastSeenAt: Date | null;
+  createdAt: Date;
+}): Device {
+  return {
+    id: row.id,
+    name: row.name,
+    roomId: row.roomId,
+    lastSeenAt: row.lastSeenAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+  };
+}

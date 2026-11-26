@@ -1,0 +1,21 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+.env
+.env.*
+!.env.example
+
+# Prisma が生成する client
+**/generated/prisma/
+
+# Playwright
+test-results/
+playwright-report/
+
+.DS_Store
+*.log
+
+# Caddy の内部 CA（秘密鍵を含む）。開発のマシンごとに作られる
+.devcontainer/caddy/data/

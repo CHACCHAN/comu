@@ -1,0 +1,57 @@
+// テーブルには持ち主のモジュールがある（docs/plan.md「モジュールの決まり」）。モデルの上に持ち主を書く。
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  runtime  = "bun"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// 持ち主: auth。OIDC でログインした利用者。
+model User {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  /// IdP が決める利用者の ID（ID トークンの sub）
+  oidcSubject String   @unique
+  name        String
+  email       String?
+  /// 最後のログインの時に、IdP のグループから決めた値
+  isAdmin     Boolean  @default(false)
+  lastLoginAt DateTime @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@map("users")
+}
+
+/// 持ち主: rooms。端末を置く部屋。
+model Room {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  /// 外部キーのためだけの関連。rooms のコードからは辿らない
+  devices Device[]
+
+  @@map("rooms")
+}
+
+/// 持ち主: devices。ペアリング済みの端末（タブレット）。
+model Device {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  name       String
+  roomId     String    @db.Uuid
+  /// 外部キーのためだけの関連。devices のコードからは辿らない。端末が残っている部屋は消せない
+  room       Room      @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  /// 端末トークンの SHA-256（16 進）。トークンそのものは置かない
+  tokenHash  String    @unique
+  lastSeenAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@index([roomId])
+  @@map("devices")
+}

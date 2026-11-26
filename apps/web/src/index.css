@@ -1,0 +1,233 @@
+@import "tailwindcss";
+
+/*
+ * comu の見た目の決まり（デザイントークン）。
+ * 家の壁に付いた機器として、落ち着いた壁の色・藍の操作色・灯りの色（今ここ／注目）でそろえる。
+ * 色・文字・角丸は、ここに無い値を画面で直接書かない。
+ */
+
+/* 数字と「comu」の字だけに使う丸ゴシック。日本語は端末に入っている書体で出す（ネットから読まない）。 */
+@font-face {
+  font-family: "M PLUS Rounded 1c";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/m-plus-rounded-1c/files/m-plus-rounded-1c-latin-700-normal.woff2")
+    format("woff2");
+  unicode-range: U+0020-007E;
+}
+
+@font-face {
+  font-family: "M PLUS Rounded 1c";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("@fontsource/m-plus-rounded-1c/files/m-plus-rounded-1c-latin-800-normal.woff2")
+    format("woff2");
+  unicode-range: U+0020-007E;
+}
+
+@theme {
+  /* --- 色（明るい時）。Tailwind の既定の色は使わない --- */
+  --color-*: initial;
+  /* 壁: 画面の地 */
+  --color-wall: #edf0f1;
+  /* 面: 壁の上に載るもの（一覧・ダイアログ・入力欄） */
+  --color-surface: #ffffff;
+  /* 墨: 文字 */
+  --color-ink: #1b2530;
+  --color-ink-soft: #55626e;
+  /* 線: 区切りと、入力欄の枠 */
+  --color-line: #d3dadf;
+  --color-line-strong: #8794a0;
+  /* 藍: 押せるもの */
+  --color-ai: #27477a;
+  --color-ai-strong: #1c3660;
+  --color-on-ai: #ffffff;
+  --color-ai-wash: #e1e8f3;
+  /* 札: 部屋の名札 */
+  --color-plate: #1d2f4d;
+  --color-on-plate: #f6f8fa;
+  /* 灯り: 今ここ・注目 */
+  --color-lamp: #f0a63a;
+  --color-on-lamp: #2a1c05;
+  --color-lamp-wash: #fcefd6;
+  /* 朱: 消す・失敗 */
+  --color-danger: #b3352b;
+  --color-danger-strong: #8f271f;
+  --color-on-danger: #ffffff;
+  --color-danger-wash: #fbe9e6;
+  /* 緑: うまくいった */
+  --color-ok: #2b7355;
+  --color-ok-wash: #e3f1ea;
+  /* ダイアログの後ろに掛ける幕 */
+  --color-scrim: rgb(15 23 33 / 0.5);
+
+  /* --- 文字 --- */
+  --font-sans:
+    "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP",
+    "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --font-display:
+    "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP",
+    "Noto Sans CJK JP", system-ui, sans-serif;
+
+  /* 大きさの段（およそ 1.25 倍ずつ）。日本語は行間を広めに取る */
+  --text-*: initial;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.6;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.7;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.6;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.45;
+  --text-2xl: 1.875rem;
+  --text-2xl--line-height: 1.35;
+  --text-3xl: 2.5rem;
+  --text-3xl--line-height: 1.25;
+  --text-4xl: 3.5rem;
+  --text-4xl--line-height: 1.15;
+  --text-5xl: 5rem;
+  --text-5xl--line-height: 1.1;
+
+  /* --- 角丸 --- */
+  --radius-*: initial;
+  /* 札・入力欄・ボタン */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.875rem;
+  /* 面（一覧・ダイアログ） */
+  --radius-lg: 1.375rem;
+  --radius-full: 999px;
+
+  /* --- 間隔 --- */
+  /* 4px の刻み（Tailwind の既定）。指で押すものは 48px 以上にする */
+  --spacing-touch: 3rem;
+  --spacing-touch-lg: 4rem;
+
+  /* --- 影 --- */
+  --shadow-*: initial;
+  --shadow-raised: 0 1.5rem 3rem -1rem rgb(20 32 51 / 0.35);
+
+  /* --- 動き --- */
+  --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-rise: rise 220ms var(--ease-settle) both;
+  --animate-fade: fade 180ms ease-out both;
+  --animate-voice: voice 2.4s ease-in-out infinite;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(0.75rem);
+    }
+  }
+
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes voice {
+    0%,
+    100% {
+      opacity: 0.25;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+}
+
+/* 色（暗い時）。夜の部屋で、まぶしくないようにする */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-wall: #141a22;
+    --color-surface: #1d2530;
+    --color-ink: #e8edf1;
+    --color-ink-soft: #9aa7b3;
+    --color-line: #303b48;
+    --color-line-strong: #6b7a89;
+    --color-ai: #a6c1ee;
+    --color-ai-strong: #c5d7f6;
+    --color-on-ai: #10203b;
+    --color-ai-wash: #24334b;
+    --color-plate: #38568f;
+    --color-on-plate: #ffffff;
+    --color-lamp: #f2b352;
+    --color-on-lamp: #2a1c05;
+    --color-lamp-wash: #3a2f1c;
+    --color-danger: #f0867b;
+    --color-danger-strong: #f6a79e;
+    --color-on-danger: #3b0d08;
+    --color-danger-wash: #3d2220;
+    --color-ok: #7fcaa5;
+    --color-ok-wash: #1e3a2e;
+    --color-scrim: rgb(5 8 12 / 0.65);
+    --shadow-raised: 0 1.5rem 3rem -1rem rgb(0 0 0 / 0.6);
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  html {
+    /* 壁の端末では、字を選んだり長押しのメニューを出したりしない操作が多い。字の大きさは端末の設定に従う */
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--color-wall);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    font-feature-settings: "palt" 0;
+    /* 日本語の行の折り返しを、文節の切れ目に寄せる（対応している環境だけ）。長い名前は途中で折る */
+    line-break: strict;
+    word-break: auto-phrase;
+    overflow-wrap: anywhere;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* キーボードで動かした時の印。どの部品でも同じ形にする */
+  :focus-visible {
+    outline: 3px solid var(--color-lamp);
+    outline-offset: 2px;
+  }
+
+  dialog {
+    color: inherit;
+  }
+}
+
+/*
+ * 動きを減らす設定の端末では、動かさずにすぐ出す。
+ * レイヤーの外に書いているので、Tailwind のユーティリティ（レイヤーの中）より強い。
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* 画面の左右の余白。端の切り欠き（ノッチ）より内側にする */
+@utility page-gutter {
+  padding-left: max(clamp(1.25rem, 4vw, 3rem), env(safe-area-inset-left));
+  padding-right: max(clamp(1.25rem, 4vw, 3rem), env(safe-area-inset-right));
+}

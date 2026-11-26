@@ -1,0 +1,93 @@
+# comu の開発環境。VS Code の「Reopen in Container」で app に入り、ほかのサービスも一緒に上がる。
+# 手で動かす時: bash .devcontainer/init-host.sh && docker compose -f .devcontainer/compose.yaml up -d
+#
+# このマシンだけの値（LAN の IP など）は、リポジトリ直下の .env にある。compose はこのファイルを自分では読まないので、
+# ${...} での埋め込みは使わず、要るサービスに env_file で渡す。
+#
+# 入口は 1 つ: https://<COMU_DEV_HOST_IP>:8443（caddy）。/api → app:3000、/dev-oidc → app:3001（試験用の IdP）、
+# /rtc・/twirp → livekit、ほか → app:5173（Vite）。
+# カメラとマイクは HTTPS でしか使えないので、タブレットなど別の端末からは必ずこの入口で開く。
+name: comu-dev
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    init: true
+    command: ["sleep", "infinity"]
+    volumes:
+      - ..:/comu:cached
+    environment:
+      DATABASE_URL: postgresql://comu:comu@postgres:5432/comu
+      REDIS_URL: redis://redis:6379
+      # サーバーから LiveKit の API を呼ぶ先（端末がつなぐ先 LIVEKIT_PUBLIC_URL は .env）
+      LIVEKIT_URL: http://livekit:7880
+      # livekit.yaml の keys と同じ値（開発専用）
+      LIVEKIT_API_KEY: devkey
+      LIVEKIT_API_SECRET: comu-dev-secret-not-for-production-000
+    # COMU_DEV_HOST_IP・PUBLIC_ORIGIN・LIVEKIT_PUBLIC_URL・OIDC_*
+    env_file: ../.env
+    # 直接つなぐ口（デバッグ用・このマシンからだけ）。ふだんは caddy の 8443 を使う
+    ports:
+      - "127.0.0.1:5173:5173"
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # 本番（CloudNativePG）と同じメジャーバージョンにする
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: comu
+      POSTGRES_PASSWORD: comu
+      POSTGRES_DB: comu
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U comu -d comu"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  livekit:
+    image: livekit/livekit-server:v1.13
+    restart: unless-stopped
+    # --node-ip: 端末に知らせる映像・音声の宛先。コンテナの IP では LAN の端末から届かないので、ホストの IP を渡す。
+    # IP は .env から環境変数で来るので、sh を挟んで引数にする（$$ は compose に埋めさせないため）
+    env_file: ../.env
+    entrypoint: ["sh", "-c"]
+    command: ['exec /livekit-server --config /etc/livekit.yaml --node-ip "$$COMU_DEV_HOST_IP"']
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "127.0.0.1:7880:7880" # API と WebSocket（デバッグ用。端末は caddy 経由）
+      - "7881:7881" # 映像・音声（TCP。UDP が通らない時の控え）
+      - "7882:7882/udp" # 映像・音声（UDP）
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    # Caddyfile が COMU_DEV_HOST_IP を読む
+    env_file: ../.env
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy/data:/data
+    ports:
+      - "8443:8443"
+
+volumes:
+  postgres-data:

@@ -1,0 +1,22 @@
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+// 既定は開発（`bun dev`）の値。e2e（playwright.config.ts）は、開発と重ならないポートを環境変数で渡す。
+const port = Number(process.env.COMU_WEB_PORT ?? 5173);
+const hmrClientPort = Number(process.env.COMU_WEB_HMR_CLIENT_PORT ?? 8443);
+const apiTarget = process.env.COMU_WEB_API_TARGET ?? "http://localhost:3000";
+const oidcTarget = process.env.COMU_WEB_OIDC_TARGET ?? "http://localhost:3001";
+
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  server: {
+    host: true,
+    port,
+    strictPort: true,
+    // 開発の入口は Caddy（https://<COMU_DEV_HOST_IP>:8443）。HMR の WebSocket もそこを通す
+    hmr: { clientPort: hmrClientPort },
+    // Caddy を通さず、このポートに直接つないだ時も、api と試験用の IdP に届くようにする
+    proxy: { "/api": apiTarget, "/dev-oidc": oidcTarget },
+  },
+});

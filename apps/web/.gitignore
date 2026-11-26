@@ -1,0 +1,5 @@
+# 見た目を確かめるための写真（e2e/design-preview/shoot.ts が作る）
+e2e/design-preview/shots/
+
+# 本物の api を相手に撮った写真（e2e/shots.spec.ts が作る）
+e2e/real-shots/
