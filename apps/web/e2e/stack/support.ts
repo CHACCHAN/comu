@@ -41,7 +41,7 @@ const sql = new SQL(databaseUrl);
 const redis = new RedisClient(redisUrl);
 
 /** 全部のテーブル（migration の記録のほか）と、e2e の Redis を空にする。 */
-async function reset(): Promise<void> {
+async function resetOnce(): Promise<void> {
   const tables: Array<{ tablename: string }> = await sql`
     SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'
   `;
@@ -50,6 +50,36 @@ async function reset(): Promise<void> {
     await sql.unsafe(`TRUNCATE ${names} RESTART IDENTITY CASCADE`);
   }
   await redis.send("FLUSHDB", []);
+}
+
+const RESET_TRIES = 5;
+
+/**
+ * 片付ける。失敗したら、少し待って、やり直す。
+ * 前の試験の画面を閉じた後も、api は、少しの間 DB に書いている（在席・通話の後始末）。そこへ TRUNCATE が重なると、
+ * PostgreSQL が「デッドロック」として、どちらかを止めることがある（CI で、1 度起きた）。やり直せば、通る。
+ */
+async function reset(): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await resetOnce();
+      return;
+    } catch (error) {
+      console.error(`e2e: 片付けが失敗（${attempt} 度目）:`, error);
+      if (attempt >= RESET_TRIES) throw error;
+      await Bun.sleep(200 * attempt);
+    }
+  }
+}
+
+/** 片付けの口の返事。失敗の訳を、試験の側でも読めるように、本文に入れる。 */
+async function reply(work: () => Promise<void>): Promise<Response> {
+  try {
+    await work();
+    return Response.json({ ok: true });
+  } catch (error) {
+    return Response.json({ ok: false, error: String(error) }, { status: 500 });
+  }
 }
 
 /**
@@ -90,10 +120,8 @@ const server = Bun.serve({
       },
     },
     "/quake-listeners": () => Response.json({ count: quakeListeners }),
-    "/reset": { POST: async () => Response.json(await reset().then(() => ({ ok: true }))) },
-    "/expire-pairings": {
-      POST: async () => Response.json(await expirePairings().then(() => ({ ok: true }))),
-    },
+    "/reset": { POST: () => reply(reset) },
+    "/expire-pairings": { POST: () => reply(expirePairings) },
   },
 });
 console.log(`e2e: 試験用の IdP ${idp.issuer}、片付けの口 ${SUPPORT_PORT}`);

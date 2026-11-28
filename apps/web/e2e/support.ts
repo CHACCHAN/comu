@@ -37,7 +37,10 @@ export { expect };
 
 async function support(path: string): Promise<void> {
   const response = await fetch(SUPPORT_URL + path, { method: "POST" });
-  if (!response.ok) throw new Error(`e2e の片付けが失敗: ${path} → ${response.status}`);
+  if (!response.ok) {
+    const why = await response.text().catch(() => "");
+    throw new Error(`e2e の片付けが失敗: ${path} → ${response.status} ${why}`);
+  }
 }
 
 /** 進行中のペアリングを、期限が切れたのと同じ状態にする。 */
