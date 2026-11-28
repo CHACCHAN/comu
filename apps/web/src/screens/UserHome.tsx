@@ -1,33 +1,38 @@
 import type { Device, Room, UserPrincipal } from "@comu/shared";
 import { useId, useState } from "react";
-import { useStartCall } from "../calls/CallProvider";
+import { useCallView, useStartCall } from "../calls/CallProvider";
 import { StartCallDialog } from "../calls/StartCallDialog";
 import { AddDeviceDialog } from "../manage/AddDeviceDialog";
 import { DeviceDialog } from "../manage/DeviceDialog";
+import { HomeLayoutDialog } from "../manage/HomeLayoutDialog";
+import { HomePhotosDialog } from "../manage/HomePhotosDialog";
+import { HomeSettingsDialog } from "../manage/HomeSettingsDialog";
+import { QuakeSettingsDialog } from "../manage/QuakeSettingsDialog";
 import { RoomDialog } from "../manage/RoomDialog";
 import { SoundsDialog } from "../manage/SoundsDialog";
 import { errorMessage } from "../messages";
-import { useDevices, useLogout, useRooms } from "../queries";
-import { useConnectionLost } from "../realtime/RealtimeProvider";
+import { useDevices, useHome, useLogout, useRooms } from "../queries";
 import { Button } from "../ui/Button";
+import { cx } from "../ui/cx";
 import { EmptyState } from "../ui/EmptyState";
-import { Clock, greetingAt, Hero } from "../ui/Hero";
-import { GearIcon, HomeIcon, LogoutIcon, MegaphoneIcon, PlusIcon } from "../ui/icons";
+import { GearIcon, HomeIcon, LogoutIcon, PeopleIcon, PlusIcon, RoomsIcon } from "../ui/icons";
 import { Presence } from "../ui/motion";
 import { Notice } from "../ui/Notice";
 import { AppShell } from "../ui/Shell";
 import { type TabDef, TabPanels, Tabs } from "../ui/Tabs";
 import { TextSizeSwitch } from "../ui/TextSize";
-import { useWide } from "../ui/use-wide";
+import { useTapSound } from "../ui/use-tap-sound";
+import { useRoomy, useWide } from "../ui/use-wide";
+import { HomeBoard } from "./home/HomeBoard";
 import { Lists } from "./Lists";
 import { Manage } from "./Manage";
 import { NowPanel, NowStrip } from "./NowPanel";
-import { RoomList } from "./RoomList";
+import { PeopleTab, useOnlinePeopleCount } from "./PeopleList";
+import { RoomsTab } from "./RoomsTab";
+import { useRememberedTab } from "./use-tab";
 
-type TabId = "home" | "manage";
-
-const HOME: TabDef<TabId> = { id: "home", label: "ホーム", icon: <HomeIcon /> };
-const MANAGE: TabDef<TabId> = { id: "manage", label: "管理", icon: <GearIcon /> };
+const TAB_IDS = ["home", "rooms", "people", "manage"] as const;
+type TabId = (typeof TAB_IDS)[number];
 
 type Open =
   | { kind: "add-room" }
@@ -35,37 +40,61 @@ type Open =
   | { kind: "add-device" }
   | { kind: "edit-device"; device: Device }
   | { kind: "sounds" }
+  | { kind: "home-layout" }
+  | { kind: "home-settings" }
+  | { kind: "quake-settings" }
+  | { kind: "home-photos" }
   | { kind: "start-call" };
 
 /**
- * ログインした利用者のホーム。
- *   ホーム … あいさつと「放送・まとめて呼ぶ」、部屋のカード（呼び出す）
- *   管理   … 部屋と端末を、追加する・変える・削除する（管理者だけ）
- * 右（狭い画面では上）に「いまの様子」、下の帯に文字サイズとログアウト。
+ * ログインした利用者の画面。
+ *   ホーム … 家の入口の画面（時計・天気予報・ニュース・写真・いまの様子）。広い画面では、送らずに全部が見える
+ *   部屋   … 部屋のカード（呼び出す）と、「放送・まとめて呼ぶ」
+ *   人     … いま comu を開いている、ほかの人のカード（呼び出す）。タブの肩に、人数
+ *   管理   … 部屋と端末・ホームの画面・家の音を、変える（管理者だけ）
+ * ホームのほかでは、右（狭い画面では上）に「いまの様子」。下の帯に文字サイズとログアウト。
  */
 export function UserHome({ user }: { user: UserPrincipal }) {
   const logout = useLogout();
   const calling = useStartCall();
   const wide = useWide();
-  const lost = useConnectionLost();
+  const roomy = useRoomy();
   const base = useId();
-  const [tab, setTab] = useState<TabId>("home");
+  // 管理のタブは、管理者にだけある
+  const [tab, setTab] = useRememberedTab<TabId>(
+    user.isAdmin ? TAB_IDS : TAB_IDS.filter((id) => id !== "manage"),
+    "home",
+  );
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
   // ダイアログに渡す一覧（タブの中身と同じ問い合わせ。まだ取れていない間は、ダイアログも開かない）
   const rooms = useRooms().data ?? [];
   const devices = useDevices().data ?? [];
+  const home = useHome().data;
+  const online = useOnlinePeopleCount(user.userId);
+  // 押した時の音（通話の間は、マイクが拾うので鳴らさない）
+  useTapSound(useCallView().screen === "none");
 
-  const tabs = user.isAdmin ? [HOME, MANAGE] : [HOME];
-  const startCall = () => {
-    calling.clearFailure();
-    setOpen({ kind: "start-call" });
-  };
+  const tabs: Array<TabDef<TabId>> = [
+    { id: "home", label: "ホーム", icon: <HomeIcon /> },
+    { id: "rooms", label: "部屋", icon: <RoomsIcon /> },
+    {
+      id: "people",
+      label: "人",
+      icon: <PeopleIcon />,
+      badge: online,
+      badgeLabel: `いま ${online} 人`,
+    },
+    ...(user.isAdmin ? [{ id: "manage" as const, label: "管理", icon: <GearIcon /> }] : []),
+  ];
+  // ホームは、広い画面では、見えている広さにぴったり収める
+  const fit = tab === "home" && roomy;
 
   return (
     <AppShell
       tabs={<Tabs base={base} label="画面" tabs={tabs} value={tab} onChange={setTab} />}
-      side={wide ? <NowPanel /> : undefined}
+      fit={fit}
+      side={tab !== "home" && wide ? <NowPanel calling={calling} /> : undefined}
       bottom={
         <>
           <TextSizeSwitch />
@@ -82,91 +111,80 @@ export function UserHome({ user }: { user: UserPrincipal }) {
         </div>
       )}
 
-      <TabPanels base={base} tabs={tabs} value={tab} className="flex flex-col gap-4 sm:gap-5">
+      <TabPanels
+        base={base}
+        tabs={tabs}
+        value={tab}
+        className={cx("flex flex-col gap-4 sm:gap-5", fit && "min-h-0 flex-1")}
+      >
         {(id) =>
-          id === "manage" ? (
+          id === "home" ? (
             <>
-              {!wide && <NowStrip />}
-              <Lists>
-                {(rooms, devices) => (
-                  <Manage
-                    rooms={rooms}
-                    devices={devices}
-                    onAddRoom={() => setOpen({ kind: "add-room" })}
-                    onAddDevice={() => setOpen({ kind: "add-device" })}
-                    onEditRoom={(room) => setOpen({ kind: "edit-room", room })}
-                    onEditDevice={(device) => setOpen({ kind: "edit-device", device })}
-                    onEditSounds={() => setOpen({ kind: "sounds" })}
-                  />
-                )}
-              </Lists>
+              <h1 className="sr-only">ホーム</h1>
+              {!fit && <NowStrip calling={calling} />}
+              <HomeBoard
+                owner={{ kind: "user", name: user.name }}
+                fit={fit}
+                calling={calling}
+                canManage={user.isAdmin}
+              />
             </>
           ) : (
             <>
-              <Hero className="grid items-center gap-x-8 gap-y-4 p-5 sm:grid-cols-[minmax(0,1fr)_auto]">
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <h1 className="font-display text-2xl font-extrabold lg:text-3xl">
-                    <span className="inline-block">{greetingAt(new Date().getHours())}、</span>
-                    <span className="inline-block">{user.name} さん</span>
-                  </h1>
-                  <p className="max-w-[26em] text-ink-soft">
-                    呼びたい部屋の「呼び出す」を押してください。家じゅうへの放送もできます。
-                  </p>
-                </div>
-                <div className="flex flex-col gap-3 sm:items-end">
-                  <Clock className="hidden items-end sm:flex" />
-                  {devices.length > 0 && (
-                    <Button
-                      variant="primary"
-                      size="lg"
-                      // くり返す動きは 3 つまで。つなぎ直している印が回っている間は、つやを休ませる
-                      shine={!lost}
-                      // 狭い画面で文字サイズ「大」にしても、1 行に収める
-                      className="w-full whitespace-nowrap sm:w-auto large-text:max-sm:px-4! large-text:max-sm:text-base!"
-                      onClick={startCall}
-                    >
-                      <MegaphoneIcon className="size-7 shrink-0" />
-                      放送・まとめて呼ぶ
-                    </Button>
-                  )}
-                </div>
-              </Hero>
-
-              {!wide && <NowStrip />}
-
-              <section className="flex flex-col gap-3">
-                <h2 className="font-display text-xl font-extrabold">部屋と端末</h2>
-                <Lists>
-                  {(rooms, devices) =>
-                    rooms.length === 0 ? (
-                      user.isAdmin ? (
-                        <EmptyState
-                          title="まず、部屋を追加しましょう"
-                          action={
-                            <Button variant="primary" onClick={() => setOpen({ kind: "add-room" })}>
-                              <PlusIcon />
-                              部屋を追加
-                            </Button>
-                          }
-                        >
-                          リビングやキッチンなど、タブレットを置く部屋の名前を登録します。そのあと、部屋に置くタブレットを登録できます。
-                        </EmptyState>
-                      ) : (
-                        <EmptyState title="まだ部屋がありません">
-                          管理者が部屋とタブレットを登録すると、ここに出ます。
-                        </EmptyState>
-                      )
+              {!wide && <NowStrip calling={calling} />}
+              {id === "rooms" && (
+                <RoomsTab
+                  calling={calling}
+                  canManage={user.isAdmin}
+                  onBroadcast={
+                    devices.length > 0
+                      ? () => {
+                          calling.clearFailure();
+                          setOpen({ kind: "start-call" });
+                        }
+                      : undefined
+                  }
+                  empty={
+                    user.isAdmin ? (
+                      <EmptyState
+                        title="まず、部屋を追加しましょう"
+                        action={
+                          <Button variant="primary" onClick={() => setOpen({ kind: "add-room" })}>
+                            <PlusIcon />
+                            部屋を追加
+                          </Button>
+                        }
+                      >
+                        リビングやキッチンなど、タブレットを置く部屋の名前を登録します。そのあと、部屋に置くタブレットを登録できます。
+                      </EmptyState>
                     ) : (
-                      <RoomList
-                        rooms={rooms}
-                        devices={devices}
-                        calling={calling}
-                        canManage={user.isAdmin}
-                      />
+                      <EmptyState title="まだ部屋がありません">
+                        管理者が部屋とタブレットを登録すると、ここに出ます。
+                      </EmptyState>
                     )
                   }
+                />
+              )}
+              {id === "people" && <PeopleTab selfUserId={user.userId} calling={calling} />}
+              {id === "manage" && (
+                <Lists>
+                  {(rooms, devices) => (
+                    <Manage
+                      rooms={rooms}
+                      devices={devices}
+                      onAddRoom={() => setOpen({ kind: "add-room" })}
+                      onAddDevice={() => setOpen({ kind: "add-device" })}
+                      onEditRoom={(room) => setOpen({ kind: "edit-room", room })}
+                      onEditDevice={(device) => setOpen({ kind: "edit-device", device })}
+                      onEditSounds={() => setOpen({ kind: "sounds" })}
+                      onEditHomeLayout={() => setOpen({ kind: "home-layout" })}
+                      onEditHomeSettings={() => setOpen({ kind: "home-settings" })}
+                      onEditQuakeSettings={() => setOpen({ kind: "quake-settings" })}
+                      onEditHomePhotos={() => setOpen({ kind: "home-photos" })}
+                    />
+                  )}
                 </Lists>
-              </section>
+              )}
             </>
           )
         }
@@ -189,6 +207,18 @@ export function UserHome({ user }: { user: UserPrincipal }) {
           <DeviceDialog key="edit-device" device={open.device} rooms={rooms} onClose={close} />
         )}
         {open?.kind === "sounds" && <SoundsDialog key="sounds" onClose={close} />}
+        {open?.kind === "home-layout" && home && (
+          <HomeLayoutDialog key="home-layout" home={home} onClose={close} />
+        )}
+        {open?.kind === "home-settings" && home && (
+          <HomeSettingsDialog key="home-settings" home={home} onClose={close} />
+        )}
+        {open?.kind === "quake-settings" && home && (
+          <QuakeSettingsDialog key="quake-settings" home={home} onClose={close} />
+        )}
+        {open?.kind === "home-photos" && home && (
+          <HomePhotosDialog key="home-photos" home={home} onClose={close} />
+        )}
         {open?.kind === "start-call" && (
           <StartCallDialog
             key="start-call"

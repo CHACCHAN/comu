@@ -290,3 +290,92 @@ export function SpeakerIcon(props: Props) {
     </Icon>
   );
 }
+
+/** 部屋（扉のある家の中）。 */
+export function RoomsIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="2.8" />
+      <path d="M9.5 20.5v-8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v8M3.5 9h17" />
+    </Icon>
+  );
+}
+
+/** 人（つながっている人）。 */
+export function PeopleIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <circle cx="9" cy="8.5" r="3.5" />
+      <path d="M2.5 19.5c.4-3.6 3.1-5.5 6.5-5.5s6.1 1.9 6.5 5.5" />
+      <path d="M15.5 5.3a3.5 3.5 0 0 1 0 6.4M18 14.5c2 .7 3.2 2.4 3.5 5" />
+    </Icon>
+  );
+}
+
+/** 配置（大きさの違う面を並べた板）。 */
+export function BoardIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="4" width="7.5" height="9" rx="1.8" />
+      <rect x="14" y="4" width="6.5" height="5" rx="1.8" />
+      <rect x="14" y="12" width="6.5" height="8" rx="1.8" />
+      <rect x="3.5" y="16" width="7.5" height="4" rx="1.8" />
+    </Icon>
+  );
+}
+
+/** ニュース（新聞）。 */
+export function NewsIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M4 5.5h12.5v12a2 2 0 0 0 4 0V9.5h-4" />
+      <path d="M4 5.5v12a2 2 0 0 0 2 2h12.5M7.5 9.5h5.5M7.5 13h5.5M7.5 16.5h3" />
+    </Icon>
+  );
+}
+
+/** 天気（雲と日）。 */
+export function WeatherIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3.5v1.5M5.6 6.1l1.1 1.1M18.4 6.1l-1.1 1.1M8.3 11a4 4 0 0 1 7.4-1" />
+      <path d="M7.5 19.5a3.5 3.5 0 0 1-.3-7 5 5 0 0 1 9.6 1.2 3 3 0 0 1-.3 5.8Z" />
+    </Icon>
+  );
+}
+
+/** つかんで動かす所（6 つの点）。 */
+export function GripIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" strokeWidth="3" />
+    </Icon>
+  );
+}
+
+/** 大きさを変える所（右下の角）。 */
+/** 広げる（四隅へ向かう矢印）。 */
+export function ExpandIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M14 5h5v5M19 5l-5.5 5.5M10 19H5v-5M5 19l5.5-5.5" />
+    </Icon>
+  );
+}
+
+/** 戻る（左向き）。 */
+export function ChevronLeftIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="m14.5 5.5-6 6.5 6 6.5" />
+    </Icon>
+  );
+}
+
+export function ResizeIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M19 9.5V19H9.5M19 19 8 8" />
+    </Icon>
+  );
+}

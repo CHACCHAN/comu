@@ -6,7 +6,7 @@ import { ApiError } from "../api";
 import { createCallController, NOTE_MS, ROOM_CLOSED_GRACE_MS } from "./controller";
 import type { MediaLink, MediaSession, MediaSnapshot } from "./media";
 import { NOTE } from "./state";
-import { ended, ID, KITCHEN, LIVING, makeCall, STUDY, USER } from "./testing";
+import { ended, ID, KITCHEN, LIVING, makeCall, STUDY, USER, withJoiner } from "./testing";
 
 const MEDIA: CallMedia = { url: "ws://livekit.test", token: "token", canPublish: true };
 
@@ -38,6 +38,7 @@ function setup(options: { mine?: string[]; heldElsewhere?: boolean } = {}) {
   const pending = {
     start: [] as Reply<{ call: Call; media: CallMedia }>[],
     answer: [] as Reply<{ call: Call; media: CallMedia }>[],
+    join: [] as Reply<{ call: Call; media: CallMedia }>[],
     current: [] as Reply<Call | null>[],
   };
   const mine = new Set(options.mine ?? []);
@@ -58,6 +59,10 @@ function setup(options: { mine?: string[]; heldElsewhere?: boolean } = {}) {
       answer: (id) => {
         log.push(`answer:${id}`);
         return wait(pending.answer);
+      },
+      join: (id) => {
+        log.push(`join:${id}`);
+        return wait(pending.join);
       },
       decline: async (id) => {
         log.push(`decline:${id}`);
@@ -491,6 +496,159 @@ test("開いた時（利用者）: このタブがかけた通話だけを切る
   await restored;
   expect(reloaded.log).toEqual(["current", `leave:${ID.call}`]);
   expect(reloaded.mine.has(ID.call)).toBe(false);
+});
+
+test("人が呼び出された時: 開いている画面の全部が鳴り、1 つで出ると、ほかは黙って鳴りやむ。その通話を、ほかの画面は切らない", async () => {
+  const toUser = makeCall({ caller: KITCHEN, callees: [USER] });
+  const userAnswered = makeCall({ caller: KITCHEN, callees: [{ ...USER, state: "joined" }] });
+  const phone = setup();
+  const pc = setup();
+  for (const t of [phone, pc]) {
+    t.controller.setMe(USER);
+    t.controller.onCallEvent(toUser);
+    expect(t.screen()).toBe("incoming");
+  }
+
+  // スマホで出る
+  phone.controller.answer();
+  phone.pending.answer[0]?.resolve({ call: userAnswered, media: MEDIA });
+  await settle();
+  expect(phone.controller.getView()).toMatchObject({ screen: "talking", auto: false });
+
+  // パソコンには「出た」の合図が届く。知らせも出さず、断りもせずに、鳴りやむ
+  pc.controller.onCallEvent(userAnswered);
+  expect(pc.screen()).toBe("none");
+  expect(pc.log).toEqual(["ring", "ring-stop"]);
+  expect(pc.sessions).toHaveLength(0);
+
+  // パソコンの合図がつながり直しても、スマホで話している通話は、切らない
+  const restored = pc.controller.restore();
+  pc.pending.current[0]?.resolve(userAnswered);
+  await restored;
+  expect(pc.log).toEqual(["ring", "ring-stop", "current"]);
+  expect(pc.screen()).toBe("none");
+
+  // 終わった時も、話していない画面には、何も出さない
+  pc.controller.onCallEvent({ ...userAnswered, status: "ended", endReason: "hung_up" });
+  expect(pc.screen()).toBe("none");
+});
+
+// --- 途中から入る ---
+
+/** キッチンとリビングの、始まっている通話。 */
+const kitchenAndLiving = makeCall({ caller: KITCHEN, callees: [{ ...LIVING, state: "joined" }] });
+
+test("途中から入る: 続いている通話に入り、映像と音声をつなぐ。返事より先に届いた合図も使う", async () => {
+  const t = setup();
+  t.controller.setMe(USER);
+  const joined = withJoiner(kitchenAndLiving, USER, 1);
+
+  const joining = t.controller.join(ID.call);
+  expect(t.controller.getView()).toEqual({ screen: "none", starting: true });
+  expect(t.log).toEqual([`join:${ID.call}`]);
+  // 返事より先に、「入った」の合図と、その後で書斎も入った合図が届く
+  const withStudy = withJoiner(joined, STUDY, 2);
+  t.controller.onCallEvent(joined);
+  t.controller.onCallEvent(withStudy);
+  expect(t.screen()).toBe("none");
+
+  t.pending.join[0]?.resolve({ call: joined, media: MEDIA });
+  await joining;
+  const view = t.controller.getView();
+  expect(view).toMatchObject({ screen: "talking", auto: false });
+  if (view.screen !== "talking") throw new Error("通話の画面でない");
+  expect(view.self).toMatchObject({ userId: ID.user, state: "joined" });
+  expect(view.call.participants.map((p) => p.state)).toEqual([
+    "joined",
+    "joined",
+    "joined",
+    "joined",
+  ]);
+  expect(t.sessions).toHaveLength(1);
+  expect(t.mine.has(ID.call)).toBe(true);
+
+  // 切ると、ふつうの通話と同じに片付く
+  t.controller.hangUp();
+  expect(t.screen()).toBe("none");
+  expect(t.log).toEqual([`join:${ID.call}`, `leave:${ID.call}`]);
+  expect(t.sessions[0]?.closed).toBe(true);
+});
+
+test("途中から入る: 断られたら、何も出さずに元に戻り、理由を投げる。通話の途中は、入れない", async () => {
+  const t = setup();
+  t.controller.setMe(USER);
+  const joining = t.controller.join(ID.call);
+  t.pending.join[0]?.reject(new ApiError("call_ended", 409));
+  await expect(joining).rejects.toMatchObject({ code: "call_ended" });
+  expect(t.controller.getView()).toEqual({ screen: "none", starting: false });
+  expect(t.sessions).toHaveLength(0);
+
+  // 呼び出されている間は、ほかの通話に入れない
+  t.controller.onCallEvent(makeCall({ id: ID.otherCall, caller: KITCHEN, callees: [USER] }));
+  expect(t.screen()).toBe("incoming");
+  await expect(t.controller.join(ID.call)).rejects.toMatchObject({ code: "already_in_call" });
+  expect(t.log.filter((entry) => entry.startsWith("join:"))).toHaveLength(1);
+});
+
+test("途中から入る: 切った通話に、入り直せる。画面には、同じ人を 1 行だけ出す", async () => {
+  const t = setup();
+  t.controller.setMe(USER);
+  const first = withJoiner(kitchenAndLiving, USER, 1);
+  let joining = t.controller.join(ID.call);
+  t.pending.join[0]?.resolve({ call: first, media: MEDIA });
+  await joining;
+  t.controller.hangUp();
+  const left = withJoiner(kitchenAndLiving, USER, 1, "left");
+  // 切った後の合図は、もう見ない
+  t.controller.onCallEvent(left);
+  expect(t.screen()).toBe("none");
+
+  // 入り直すと、新しい行が足される（前の行は「切った」のまま）
+  const again = withJoiner(left, USER, 2);
+  joining = t.controller.join(ID.call);
+  t.pending.join[1]?.resolve({ call: again, media: MEDIA });
+  await joining;
+  const view = t.controller.getView();
+  if (view.screen !== "talking") throw new Error("通話の画面でない");
+  expect(view.self.id).toBe(again.participants.at(-1)?.id ?? "");
+  expect(view.call.participants.map((p) => [p.userId ?? p.deviceId, p.state])).toEqual([
+    [ID.kitchen, "joined"],
+    [ID.living, "joined"],
+    [ID.user, "joined"],
+  ]);
+  expect(t.sessions).toHaveLength(2);
+
+  // 入り直した通話の合図は、また見る（相手が切って、終わった）
+  t.controller.onCallEvent(ended(again, "hung_up"));
+  expect(t.controller.getView()).toEqual({ screen: "ended", note: NOTE.callOver });
+});
+
+test("通話の途中で、誰かが入ると、音で知らせる。前からいる相手の様子が変わっただけでは、鳴らさない", async () => {
+  const t = setup();
+  t.controller.setMe(KITCHEN);
+  const started = t.controller.start({ kind: "call", target: { type: "all" } });
+  const toTwo = makeCall({ caller: KITCHEN, callees: [LIVING, STUDY] });
+  t.pending.start[0]?.resolve({ call: toTwo, media: MEDIA });
+  await started;
+  const livingIn = makeCall({
+    caller: KITCHEN,
+    callees: [{ ...LIVING, state: "joined" }, STUDY],
+  });
+  t.controller.onCallEvent(livingIn);
+  // 呼び出していた書斎が出たのは、途中から入ったのとは違う
+  const studyIn = makeCall({
+    caller: KITCHEN,
+    callees: [
+      { ...LIVING, state: "joined" },
+      { ...STUDY, state: "joined" },
+    ],
+  });
+  t.controller.onCallEvent(studyIn);
+  expect(t.log.filter((entry) => entry.startsWith("chime"))).toEqual([]);
+
+  t.controller.onCallEvent(withJoiner(studyIn, USER, 1));
+  expect(t.log.filter((entry) => entry.startsWith("chime"))).toEqual(["chime:auto-answer"]);
+  expect(t.screen()).toBe("talking");
 });
 
 test("合図がつながり直した時: つないでいる通話は続け、その間に終わっていたら片付ける", async () => {

@@ -5,7 +5,7 @@ import { events } from "../../platform/events";
 import { redis } from "../../platform/redis";
 import { HUB_CLOSE } from "./hub";
 import { realtimeRoutes, startRealtime, stopRealtime } from "./index";
-import { sweepDeadInstances, syncInstance } from "./presence";
+import { sweepDeadInstances, syncInstance, userEntry } from "./presence";
 import { channelName } from "./subscriber";
 import {
   cleanup,
@@ -36,7 +36,18 @@ function presence(deviceId: string, online: boolean): RealtimeServerMessage {
   return { type: "presence", deviceId, online };
 }
 
-function changed(topic: "rooms" | "devices" | "sounds"): RealtimeServerMessage {
+function userPresence(userId: string, online: boolean): RealtimeServerMessage {
+  return { type: "userPresence", userId, online };
+}
+
+/** 在席の合計（Redis）の中の、人の分。 */
+function usersOnline(...users: { userId: string }[]): Record<string, string> {
+  return Object.fromEntries(users.map((user) => [userEntry(user.userId), "1"]));
+}
+
+function changed(
+  topic: "rooms" | "devices" | "sounds" | "users" | "calls" | "home",
+): RealtimeServerMessage {
   return { type: "changed", topic };
 }
 
@@ -58,8 +69,8 @@ test("つなぐと hello でいまの在席が届き、端末がつながる・�
 
   const admin = await api.connect(adminUser);
   expect(await admin.next()).toEqual({ type: "hello", onlineDeviceIds: [] });
-  // 利用者は在席に数えない
-  expect(await redis.exists(ONLINE_KEY)).toBe(false);
+  // 人（利用者）も在席に数える（別の試験で見る）。端末は、まだいない
+  expect(await redis.hgetall(ONLINE_KEY)).toEqual(usersOnline(adminUser));
 
   const wall = await api.connect(tablet);
   expect(await wall.next()).toEqual({ type: "hello", onlineDeviceIds: [tablet.deviceId] });
@@ -79,7 +90,100 @@ test("つなぐと hello でいまの在席が届き、端末がつながる・�
   expect(offline[0]?.deviceId).toBe(tablet.deviceId);
   expect(offline[0]?.at.getTime()).toBeGreaterThanOrEqual(before);
   expect(offline[0]?.at.getTime()).toBeLessThanOrEqual(Date.now());
-  expect(await redis.exists(ONLINE_KEY)).toBe(false);
+  expect(await redis.hgetall(ONLINE_KEY)).toEqual(usersOnline(adminUser, memberUser));
+});
+
+test("人（利用者）も在席に数える: 画面をいくつ開いていても 1 人。最後の 1 つを閉じると「いなくなった」が届く", async () => {
+  const a = await startInstance();
+  const b = await startInstance({ bus: createBus() });
+  const offline = offlineEvents();
+
+  // タブレットにも、人がつながった・いなくなったが届く（タブレットから、人を呼び出せるように）
+  const wall = await a.connect(tablet);
+  expect(await wall.nextRaw()).toEqual({
+    type: "hello",
+    onlineDeviceIds: [tablet.deviceId],
+    onlineUserIds: [],
+  });
+  expect(await wall.nextRaw()).toEqual(presence(tablet.deviceId, true));
+
+  const phone = await a.connect(memberUser);
+  // hello には、自分も入っている。自分がつながったことは、自分にも届く
+  expect(await phone.nextRaw()).toEqual({
+    type: "hello",
+    onlineDeviceIds: [tablet.deviceId],
+    onlineUserIds: [memberUser.userId],
+  });
+  expect(await phone.nextRaw()).toEqual(userPresence(memberUser.userId, true));
+  expect(await wall.nextRaw()).toEqual(userPresence(memberUser.userId, true));
+
+  // 同じ人が、もう 1 つの画面（パソコン）を、別の api につなぐ。「つながった」は、もう送らない
+  const pc = await b.connect(memberUser);
+  expect(await pc.nextRaw()).toEqual({
+    type: "hello",
+    onlineDeviceIds: [tablet.deviceId],
+    onlineUserIds: [memberUser.userId],
+  });
+  expect(await redis.hget(ONLINE_KEY, userEntry(memberUser.userId))).toBe("2");
+  await events.emit("rooms.changed", {});
+  for (const client of [wall, phone, pc]) expect(await client.nextRaw()).toEqual(changed("rooms"));
+
+  // 1 つ閉じても、まだいる
+  phone.socket.close();
+  await until(
+    async () => (await redis.hget(ONLINE_KEY, userEntry(memberUser.userId))) === "1",
+    "1 つに減る",
+  );
+  await events.emit("devices.changed", {});
+  expect(await wall.nextRaw()).toEqual(changed("devices"));
+  expect(await pc.nextRaw()).toEqual(changed("devices"));
+
+  // 後から来た人にも、いまいる人が分かる
+  const admin = await a.connect(adminUser);
+  const hello = await admin.nextRaw();
+  expect(hello).toMatchObject({ type: "hello", onlineDeviceIds: [tablet.deviceId] });
+  // 並ぶ順は、決まっていない
+  expect(hello.type === "hello" && [...(hello.onlineUserIds ?? [])].sort()).toEqual(
+    [adminUser.userId, memberUser.userId].sort(),
+  );
+  expect(await admin.nextRaw()).toEqual(userPresence(adminUser.userId, true));
+  expect(await wall.nextRaw()).toEqual(userPresence(adminUser.userId, true));
+
+  // 最後の 1 つを閉じると、いなくなった
+  pc.socket.close();
+  expect(await wall.nextRaw()).toEqual(userPresence(memberUser.userId, false));
+  expect(await admin.nextRaw()).toEqual(userPresence(memberUser.userId, false));
+  expect(await redis.hgetall(ONLINE_KEY)).toEqual({
+    [tablet.deviceId]: "1",
+    ...usersOnline(adminUser),
+  });
+  // device.offline（最後につながった時を残す）は、端末だけ
+  expect(offline).toEqual([]);
+});
+
+test("api が落ちた・止まった時も、そこにつながっていた人は、いなくなったことになる", async () => {
+  const fast = { heartbeatMs: 30, staleAfterMs: 300 };
+  const a = await startInstance(fast);
+  // b は、WebSocket が開いた・閉じた時にしか「生きている」と書かない（= その後は落ちたのと同じ）
+  const b = await startInstance({ bus: createBus(), heartbeatMs: 1_000_000 });
+  const offline = offlineEvents();
+
+  const wall = await a.join(tablet);
+  expect(await wall.nextRaw()).toEqual(presence(tablet.deviceId, true));
+  await b.join(memberUser);
+  expect(await wall.nextRaw()).toEqual(userPresence(memberUser.userId, true));
+
+  // b が黙ったまま staleAfterMs が過ぎると、a が掃く
+  expect(await wall.nextRaw()).toEqual(userPresence(memberUser.userId, false));
+  expect(await redis.hgetall(ONLINE_KEY)).toEqual({ [tablet.deviceId]: "1" });
+  expect(offline).toEqual([]);
+
+  // 止める時は、自分で外す
+  const c = await startInstance({ bus: createBus() });
+  await c.join(adminUser);
+  expect(await wall.nextRaw()).toEqual(userPresence(adminUser.userId, true));
+  await c.hub.stop();
+  expect(await wall.nextRaw()).toEqual(userPresence(adminUser.userId, false));
 });
 
 test("ping には pong を返す。読めない物が来ても落ちず、つながったまま", async () => {
@@ -127,7 +231,7 @@ test("同じ端末が 2 本つないでいる間は、1 本閉じても「切れ
   expect(offline.map((event) => event.deviceId)).toEqual([tablet.deviceId]);
 });
 
-test("rooms.changed・devices.changed・sounds.changed は、つながっている全員に changed で届く", async () => {
+test("rooms.changed・devices.changed・sounds.changed・users.changed は、つながっている全員に changed で届く", async () => {
   const api = await startInstance();
   const admin = await api.join(adminUser);
   const wall = await api.join(tablet);
@@ -137,11 +241,57 @@ test("rooms.changed・devices.changed・sounds.changed は、つながってい�
   await events.emit("rooms.changed", {});
   await events.emit("devices.changed", {});
   await events.emit("sounds.changed", {});
+  await events.emit("users.changed", {});
+  await events.emit("calls.changed", {});
+  await events.emit("home.changed", {});
   for (const client of [admin, wall]) {
     expect(await client.next()).toEqual(changed("rooms"));
     expect(await client.next()).toEqual(changed("devices"));
     expect(await client.next()).toEqual(changed("sounds"));
+    expect(await client.next()).toEqual(changed("users"));
+    expect(await client.next()).toEqual(changed("calls"));
+    expect(await client.next()).toEqual(changed("home"));
   }
+});
+
+test("home.alert（地震の知らせ）は、端末（タブレット）にだけ alert で届く。人の画面には、届かない", async () => {
+  const api = await startInstance();
+  const admin = await api.join(adminUser);
+  const wall = await api.join(tablet);
+  expect(await admin.next()).toEqual(presence(tablet.deviceId, true));
+  expect(await wall.next()).toEqual(presence(tablet.deviceId, true));
+
+  const eew = {
+    kind: "eew" as const,
+    id: "eew-1",
+    eventId: "20261119022225",
+    cancelled: false,
+    issuedAt: "2026-11-18T17:22:30.000Z",
+    hypocenter: "千葉県東方沖",
+    areas: [{ name: "千葉県北東部", scaleFrom: 45, scaleTo: 50, mine: true }],
+  };
+  const cancelled = { ...eew, id: "eew-2", cancelled: true, areas: [] };
+  const quake = {
+    kind: "quake" as const,
+    id: "quake-1",
+    occurredAt: "2026-11-18T17:22:00.000Z",
+    hypocenter: "千葉県東方沖",
+    magnitude: 5.8,
+    maxScale: 45,
+    localScale: 40,
+    localName: "千葉",
+    tsunami: "none" as const,
+  };
+  await events.emit("home.alert", { alert: eew });
+  await events.emit("home.alert", { alert: cancelled });
+  await events.emit("home.alert", { alert: quake });
+  expect(await wall.next()).toEqual({ type: "alert", alert: eew });
+  expect(await wall.next()).toEqual({ type: "alert", alert: cancelled });
+  expect(await wall.next()).toEqual({ type: "alert", alert: quake });
+  // 人の画面には、どれも届かない（次に届くのは、後から出した知らせ）
+  await events.emit("home.changed", {});
+  expect(await admin.next()).toEqual(changed("home"));
+  expect(await wall.next()).toEqual(changed("home"));
 });
 
 test("端末が消されたら、その WebSocket は 4403 で閉じ、在席から外れる。消される前の切符も通らない", async () => {
@@ -165,7 +315,10 @@ test("端末が消されたら、その WebSocket は 4403 で閉じ、在席か
 
   const fresh = await api.connect(memberUser);
   expect(await fresh.next()).toEqual({ type: "hello", onlineDeviceIds: [bedroom.deviceId] });
-  expect(await redis.hgetall(ONLINE_KEY)).toEqual({ [bedroom.deviceId]: "1" });
+  expect(await redis.hgetall(ONLINE_KEY)).toEqual({
+    [bedroom.deviceId]: "1",
+    ...usersOnline(adminUser, memberUser),
+  });
   // ほかの端末はそのまま。管理者に余計な在席の知らせも届いていない（次に届くのは、いま流した changed）
   await events.emit("devices.changed", {});
   expect(await admin.next()).toEqual(changed("devices"));
@@ -289,8 +442,12 @@ test("落ちた api の分は、残った api が掃いて、「切れた」と 
   await events.emit("rooms.changed", {});
   expect(await admin.next()).toEqual(changed("rooms"));
   expect(await watcher.next()).toEqual(changed("rooms"));
+  // 残っているのは、a と c と、そこにつながっている人だけ（端末と b の分は、掃かれた）
   expect(await dumpPresence()).toEqual({
     [INSTANCES_KEY]: expect.arrayContaining([a.hub.instanceId, c.hub.instanceId]),
+    [ONLINE_KEY]: usersOnline(adminUser, memberUser),
+    [`realtime:presence:instance:${a.hub.instanceId}`]: usersOnline(adminUser),
+    [`realtime:presence:instance:${c.hub.instanceId}`]: usersOnline(memberUser),
   });
   expect(await redis.send("ZSCORE", [INSTANCES_KEY, b.hub.instanceId ?? ""])).toBeNull();
 
@@ -370,7 +527,12 @@ test("stopRealtime は、WebSocket を閉じ、この api の在席を外して�
   expect(await wall.closed).toBe(HUB_CLOSE.goingAway);
   expect(await watcher.next()).toEqual(presence(tablet.deviceId, false));
   expect(offline.map((event) => event.deviceId)).toEqual([tablet.deviceId]);
-  expect(await dumpPresence()).toEqual({ [INSTANCES_KEY]: [b.hub.instanceId] });
+  // 残るのは、b と、b につながっている人だけ
+  expect(await dumpPresence()).toEqual({
+    [INSTANCES_KEY]: [b.hub.instanceId],
+    [ONLINE_KEY]: usersOnline(memberUser),
+    [`realtime:presence:instance:${b.hub.instanceId}`]: usersOnline(memberUser),
+  });
   await stopRealtime();
 
   // 止めた後は、知らせを流さず、WebSocket も受けない

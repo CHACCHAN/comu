@@ -22,7 +22,11 @@ export type DimSettings = {
  * 設定がまだ分からない間（`undefined`）は、暗くしない。
  * 効くのは、タブレットのアプリ（APK）の中だけ（ブラウザは明るさを変えられないので、何もしない）。
  */
-export function useDimWhenIdle(settings: DimSettings | undefined): {
+export function useDimWhenIdle(
+  settings: DimSettings | undefined,
+  /** 暗くしない間（緊急地震速報が出ている時など）。暗くしていれば、すぐに戻す。 */
+  keepAwake = false,
+): {
   dark: boolean;
   wake: () => void;
 } {
@@ -30,7 +34,7 @@ export function useDimWhenIdle(settings: DimSettings | undefined): {
   const afterSeconds = isTabletApp ? (settings?.afterSeconds ?? null) : null;
   const brightness = settings?.brightness ?? null;
   const [dark, setDark] = useState(false);
-  const off = inCall || afterSeconds === null;
+  const off = inCall || keepAwake || afterSeconds === null;
 
   // 読み込み直した直後は、前の画面が下げた明るさのままかもしれないので、戻してから始める
   useEffect(() => setDisplayBrightness(null), []);

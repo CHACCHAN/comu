@@ -97,6 +97,10 @@ redis:
   # enabled が false の時に使う、外の Redis（例: redis://redis.example.svc.cluster.local:6379）
   url: ""
 
+# 家の外へ出る通信: 管理者が、管理の画面で「天気・ニュース・地震」を選んだ時だけ、api が、
+#   api.open-meteo.com（天気予報）・news.google.com（ニュース）・api.p2pquake.net（地震の知らせ。WebSocket）
+# へ HTTPS（443）でつなぐ。選ばなければ、外へは出ない。外へ出る通信を絞っている所では、この 3 つを通す。
+
 # Pod が受ける通信を絞る。
 # infrastructure の k3s では、NetworkPolicy を向こうの表（helm_network_policies）で宣言するので、ここは false のままにする。
 # そこでは、LiveKit の namespace を「追加で通す namespace」に入れる（LiveKit が、参加・退出を api に知らせるため）

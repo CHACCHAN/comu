@@ -6,7 +6,13 @@ import {
   type Device,
   deviceListResponseSchema,
   deviceResponseSchema,
+  type Home,
+  type HomeLayout,
+  homeResponseSchema,
+  listPeopleResponseSchema,
   meResponseSchema,
+  newsResponseSchema,
+  ongoingCallsResponseSchema,
   type Principal,
   type Room,
   realtimeTicketResponseSchema,
@@ -19,6 +25,8 @@ import {
   soundResponseSchema,
   startPairingResponseSchema,
   type UpdateDeviceRequest,
+  type UpdateHomeSettingsRequest,
+  weatherResponseSchema,
 } from "@comu/shared";
 import {
   MutationCache,
@@ -32,13 +40,20 @@ import { api, call, download, isApiError } from "./api";
 import { clearDeviceToken, getDeviceToken, setDeviceToken } from "./device-token";
 
 const ROOM_IMAGE = "room-image";
+const HOME_PHOTO = "home-photo";
 
 const keys = {
   me: ["me"],
   rooms: ["rooms"],
   devices: ["devices"],
+  people: ["people"],
+  ongoingCalls: ["ongoing-calls"],
   roomImage: (roomId: string, version: string) => [ROOM_IMAGE, roomId, version],
   sounds: ["sounds"],
+  home: ["home"],
+  weather: ["home-weather"],
+  news: ["home-news"],
+  homePhoto: (photoId: string) => [HOME_PHOTO, photoId],
   pairing: ["pairing"],
   claim: (pairingSecret: string) => ["pairing", "claim", pairingSecret],
 } as const;
@@ -59,10 +74,11 @@ export function createQueryClient(): QueryClient {
       },
     },
   });
-  // 部屋の画像は、画面の中の URL（blob:）にして持つ。使わなくなって捨てる時に、URL も手放す
+  // 部屋の画像と、写真立ての写真は、画面の中の URL（blob:）にして持つ。使わなくなって捨てる時に、URL も手放す
   client.getQueryCache().subscribe((event) => {
     const { queryKey, state } = event.query;
-    if (event.type === "removed" && queryKey[0] === ROOM_IMAGE && typeof state.data === "string") {
+    const held = queryKey[0] === ROOM_IMAGE || queryKey[0] === HOME_PHOTO;
+    if (event.type === "removed" && held && typeof state.data === "string") {
       URL.revokeObjectURL(state.data);
     }
   });
@@ -102,6 +118,11 @@ export function useLogout() {
       client.setQueryData<Principal | null>(keys.me, null);
       client.removeQueries({ queryKey: keys.rooms });
       client.removeQueries({ queryKey: keys.devices });
+      client.removeQueries({ queryKey: keys.people });
+      client.removeQueries({ queryKey: keys.ongoingCalls });
+      client.removeQueries({ queryKey: keys.home });
+      client.removeQueries({ queryKey: keys.weather });
+      client.removeQueries({ queryKey: keys.news });
     },
   });
 }
@@ -124,6 +145,31 @@ export function useDevices() {
     queryKey: keys.devices,
     queryFn: async () => (await call(api.devices.$get(), deviceListResponseSchema)).devices,
     refetchInterval: LIST_REFRESH_MS,
+  });
+}
+
+/**
+ * 家の人（ログインしたことのある利用者）。通話の宛先に出す。
+ * いま画面を開いているかは、合図で分かる（`useUserPresence`）。
+ */
+export function usePeople() {
+  return useQuery({
+    queryKey: keys.people,
+    queryFn: async () => (await call(api.users.$get(), listPeopleResponseSchema)).users,
+    refetchInterval: LIST_REFRESH_MS,
+  });
+}
+
+/**
+ * 家の中で、いま続いている通話と放送（誰が、どことつないでいるか）。
+ * 変わるたびに、合図（`changed` の `calls`）で取り直す。古い api には無いので、その時は、空のまま。
+ */
+export function useOngoingCalls() {
+  return useQuery({
+    queryKey: keys.ongoingCalls,
+    queryFn: async () => (await call(api.calls.ongoing.$get(), ongoingCallsResponseSchema)).calls,
+    refetchInterval: LIST_REFRESH_MS,
+    retry: false,
   });
 }
 
@@ -196,6 +242,112 @@ export function useRoomImage(
 export function useRoomImageOf(roomId: string | null | undefined): string | undefined {
   const rooms = useRooms().data;
   return useRoomImage(roomId ? rooms?.find((room) => room.id === roomId) : undefined);
+}
+
+// --- ホームの画面（配置・設定・写真・天気・ニュース） ---
+
+/** ホームの画面の全部（配置・設定・写真の一覧）。変わるたびに、合図（`changed` の `home`）で取り直す。 */
+export function useHome(enabled = true) {
+  return useQuery({
+    queryKey: keys.home,
+    queryFn: async () => (await call(api.home.$get(), homeResponseSchema)).home,
+    enabled,
+    refetchInterval: LIST_REFRESH_MS,
+  });
+}
+
+/** 天気とニュースを、画面が取り直す間隔（api が答えを覚えているので、外へは、もっと間を空けて尋ねる）。 */
+const FEED_REFRESH_MS = 5 * 60_000;
+
+/** 選んでいない（404）のは、繰り返しても同じ。取れない（502）時は、次の取り直しを待つ。 */
+const feedQuery = { refetchInterval: FEED_REFRESH_MS, staleTime: 60_000, retry: false } as const;
+
+/** 天気予報。`enabled` は、管理者が場所を選んでいる時だけ true にする。 */
+export function useWeather(enabled: boolean) {
+  return useQuery({
+    queryKey: keys.weather,
+    queryFn: async () => (await call(api.home.weather.$get(), weatherResponseSchema)).weather,
+    enabled,
+    ...feedQuery,
+  });
+}
+
+/** ニュースの見出し。`enabled` は、管理者が出どころを選んでいる時だけ true にする。 */
+export function useNews(enabled: boolean) {
+  return useQuery({
+    queryKey: keys.news,
+    queryFn: async () => (await call(api.home.news.$get(), newsResponseSchema)).news,
+    enabled,
+    ...feedQuery,
+  });
+}
+
+/** ホームの配置を、丸ごと入れ替える。 */
+export function useSaveHomeLayout() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (layout: HomeLayout): Promise<Home> =>
+      (await call(api.home.layout.$put({ json: { layout } }), homeResponseSchema)).home,
+    onSuccess: (home) => client.setQueryData(keys.home, home),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.home }),
+  });
+}
+
+/** ホームの設定（天気の場所・ニュースの出どころ・写真を替える間隔）を変える。 */
+export function useUpdateHomeSettings() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (json: UpdateHomeSettingsRequest): Promise<Home> =>
+      (await call(api.home.settings.$patch({ json }), homeResponseSchema)).home,
+    onSuccess: (home) => client.setQueryData(keys.home, home),
+    onSettled: () => refreshHome(client),
+  });
+}
+
+/** 写真立てに、写真を 1 枚足す。 */
+export function useAddHomePhoto() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (photo: Blob): Promise<Home> =>
+      // 本文は、写真そのもの（形式は、ブラウザが Blob から付ける）
+      (await call(api.home.photos.$post({}, { init: { body: photo } }), homeResponseSchema)).home,
+    onSuccess: (home) => client.setQueryData(keys.home, home),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.home }),
+  });
+}
+
+/** 写真立てから、写真を 1 枚外す。 */
+export function useDeleteHomePhoto() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => call(api.home.photos[":id"].$delete({ param: { id } })),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.home }),
+  });
+}
+
+/**
+ * 写真立ての写真を、`<img>` に渡せる URL で返す。まだ読めていない間は undefined。
+ * `<img src>` に api の URL を直接は書かない: タブレットのアプリは、端末トークンのヘッダを付けないと取れない。
+ */
+export function useHomePhoto(photoId: string | null | undefined): string | undefined {
+  const { data } = useQuery({
+    queryKey: keys.homePhoto(photoId ?? ""),
+    enabled: typeof photoId === "string",
+    queryFn: async () =>
+      URL.createObjectURL(
+        await download(api.home.photos[":id"].$get({ param: { id: photoId ?? "" } })),
+      ),
+    // 写真は、入れ替わらない（入れ替える時は、消して足す）
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  return data;
+}
+
+/** 合図で「ホームの画面が変わった」と知った時に、取り直す（場所や出どころが変わると、天気とニュースも変わる）。 */
+export function refreshHome(client: QueryClient): void {
+  client.invalidateQueries({ queryKey: keys.home });
+  client.invalidateQueries({ queryKey: keys.weather });
+  client.invalidateQueries({ queryKey: keys.news });
 }
 
 // --- 家の音 ---
@@ -307,6 +459,16 @@ export function refreshLists(client: QueryClient, principal: Principal["kind"]):
 }
 
 /** 端末の接続が切れた時に、「最後につながった時」を取り直す。 */
+/** 人の一覧を取り直す（人が増えた・名前が変わった・合図がつながり直した）。 */
+export function refreshPeople(client: QueryClient): void {
+  client.invalidateQueries({ queryKey: keys.people });
+}
+
+/** 続いている通話を取り直す（通話が変わった・合図がつながり直した）。 */
+export function refreshOngoingCalls(client: QueryClient): void {
+  client.invalidateQueries({ queryKey: keys.ongoingCalls });
+}
+
 export function refreshDevices(client: QueryClient): void {
   client.invalidateQueries({ queryKey: keys.devices });
 }

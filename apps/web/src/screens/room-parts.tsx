@@ -1,6 +1,7 @@
 // 部屋の面の中身。ホームのカード（RoomList）と、管理の面（Manage）で、同じ言葉・同じ印を使う。
 import type { Device, Room } from "@comu/shared";
 import { useRef } from "react";
+import { ACTIVITY_WORDS } from "../calls/ongoing";
 import { type CallReach, callReachOf } from "../calls/reach";
 import { useRoomImage } from "../queries";
 import { type Presence, useConnectionLost, usePresence } from "../realtime/RealtimeProvider";
@@ -13,6 +14,7 @@ import { Stagger, Swap } from "../ui/motion";
 import type { PlateLamp } from "../ui/Plate";
 import { RoomPhoto } from "../ui/RoomPhoto";
 import { RoomPicture } from "../ui/RoomPicture";
+import { useActivity } from "./OngoingCalls";
 
 export const ROOM_LAMP: Record<Presence, PlateLamp> = {
   online: "lit",
@@ -189,11 +191,17 @@ function DeviceIcon({ presence }: { presence: Presence }) {
   );
 }
 
-/** 端末がいまつながっているか。つながっていなければ、いつからか。分からない間は、最後につながった時だけ。 */
+/**
+ * 端末がいまつながっているか。つながっていなければ、いつからか。分からない間は、最後につながった時だけ。
+ * 通話の途中の端末は、していること（通話中・呼び出し中・放送中）を言う。
+ */
 function DeviceDetail({ device, presence }: { device: Device; presence: Presence }) {
+  const activity = useActivity()(device.id);
   return (
-    <Swap id={presence}>
-      {presence === "online" ? (
+    <Swap id={activity ?? presence}>
+      {activity !== null ? (
+        <span className="font-bold text-ink">{ACTIVITY_WORDS[activity]}</span>
+      ) : presence === "online" ? (
         <span className="font-bold text-ink">つながっています</span>
       ) : presence === "offline" ? (
         offlineSinceText(device.lastSeenAt)

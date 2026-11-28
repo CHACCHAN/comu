@@ -65,6 +65,42 @@ model Sound {
   @@map("sounds")
 }
 
+/// 持ち主: home。ホームの画面（スマートホームのトップ画面）の配置と設定。家じゅうで同じなので、行は 1 つだけ（id は 1）。
+/// 行が無い間は、初めの配置（`packages/shared` の `DEFAULT_HOME_LAYOUT`）。
+model HomeBoard {
+  id                Int      @id @default(1)
+  /// 置いてある物の並び（`packages/shared` の `homeLayoutSchema`）
+  layout            Json
+  /// 家のある場所（`WEATHER_PLACES` の id）。天気予報に使う。NULL は、選んでいない
+  weatherPlace      String?
+  /// ニュースの分野（`NEWS_SOURCES` の id の並び）。空は、出さない（家の外へ尋ねない）
+  newsTopics        String[] @default([])
+  /// 写真立ての、1 枚を出しておく秒数
+  photoSeconds      Int      @default(20)
+  /// 地震の知らせを、どこの物まで受けるか（`QUAKE_SCOPES`）。off は、受けない（家の外へ、つながない）
+  quakeScope        String   @default("off")
+  /// 地震情報を知らせる、いちばん小さい震度（`QUAKE_SCALES`）。NULL は、知らせない
+  quakeInfoMinScale Int?
+  /// 地震の知らせを絞る都道府県（`WEATHER_PLACES` の id で言う）。NULL の間は、weatherPlace の都道府県で絞る（前の版の設定）
+  quakePlace        String?
+  /// 緊急地震速報の音（`QUAKE_ALARM_SOUNDS` の id か、custom＝家の音の alarm に入れた音）
+  quakeAlarmSound   String   @default("two-tone")
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+
+  @@map("home_board")
+}
+
+/// 持ち主: home。ホームの写真立てに出す写真（管理者が入れる）。
+model HomePhoto {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  /// 中身の先頭のバイトから見分けた形式（送り主の言う形式は信じない）
+  contentType String
+  bytes       Bytes
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@map("home_photos")
+}
+
 /// 持ち主: devices。ペアリング済みの端末（タブレット）。
 model Device {
   id              String    @id @default(uuid(7)) @db.Uuid
@@ -80,6 +116,8 @@ model Device {
   dimAfterSeconds Int?      @default(180)
   /// 暗くした時の、ディスプレイの明るさ（%）
   dimBrightness   Int       @default(1)
+  /// 画面のボタンを押した時に、音を鳴らす
+  tapSound        Boolean   @default(true)
   lastSeenAt      DateTime? @db.Timestamptz(3)
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @db.Timestamptz(3)

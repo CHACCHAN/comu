@@ -1,13 +1,17 @@
-// 在席（どの端末がつながっているか）を Redis に置く。api が何台あっても、同じものを見る。
+// 在席（どの端末・どの人がつながっているか）を Redis に置く。api が何台あっても、同じものを見る。
 //
-//   realtime:presence:online          → ハッシュ { 端末の id → 開いている WebSocket の数（全部の api の合計） }
+//   realtime:presence:online          → ハッシュ { 相手 → 開いている WebSocket の数（全部の api の合計） }
 //   realtime:presence:instances       → 整列集合 { api（インスタンス）の id → 最後に「生きている」と書いた時 }
-//   realtime:presence:instance:<id>   → ハッシュ { 端末の id → その api で開いている数 }
+//   realtime:presence:instance:<id>   → ハッシュ { 相手 → その api で開いている数 }
 //   realtime:revoked:<端末の id>      → 消された端末の印（期限つき。消される前にもらった切符を断るため）
+//
+// 「相手」は、端末（タブレット）なら端末の id そのまま、人（ログインした利用者）なら `user:<利用者の id>`
+// （`userEntry`）。人は、スマホとパソコンなど、いくつも画面を開くので、数の合計で「1 つでも開いているか」を見る。
 //
 // 合計が 0 → 1 以上になったら「つながった」、0 になったら「切れた」。数を変えるのと、それを知らせる
 // （PUBLISH）のを Lua で 1 回にまとめるので、知らせの順は、起きた順と同じになる。「切れた」を受け取るのも、
-// 数を 0 にした 1 回だけ（api が何台あっても、`device.offline` は 1 度）。
+// 数を 0 にした 1 回だけ（api が何台あっても、`device.offline` は 1 度）。Lua が「切れた」として返すのは、
+// 端末だけ（人には、最後につながった時を残さない）。
 //
 // api が落ちると、その api の分は誰も減らせない。だから api は「生きている」と書き続け、
 // 書かなくなった api の分は、ほかの api が掃く（`sweepDeadInstances`）。
@@ -19,14 +23,28 @@ const ONLINE_KEY = "realtime:presence:online";
 const INSTANCES_KEY = "realtime:presence:instances";
 const INSTANCE_KEY_PREFIX = "realtime:presence:instance:";
 const REVOKED_KEY_PREFIX = "realtime:revoked:";
+/** 在席の中で、人（利用者）を表す名前の頭。Lua（`announce`）も、この頭で見分ける。 */
+const USER_ENTRY_PREFIX = "user:";
+
+/** 在席の中での、人（利用者）の名前。端末は、端末の id をそのまま使う。 */
+export function userEntry(userId: string): string {
+  return USER_ENTRY_PREFIX + userId;
+}
 
 // どの Lua も、KEYS[1] = 合計、KEYS[2] = api の一覧、ARGV[1] = 知らせる先、ARGV[2] = api ごとの鍵の頭
 const PRELUDE = `
 local offline = {}
+local function is_user(id)
+  return string.sub(id, 1, 5) == 'user:'
+end
 local function announce(id, online)
-  redis.call('PUBLISH', ARGV[1], cjson.encode({
-    kind = 'send', message = { type = 'presence', deviceId = id, online = online }
-  }))
+  local message
+  if is_user(id) then
+    message = { type = 'userPresence', userId = string.sub(id, 6), online = online }
+  else
+    message = { type = 'presence', deviceId = id, online = online }
+  end
+  redis.call('PUBLISH', ARGV[1], cjson.encode({ kind = 'send', message = message }))
 end
 local function adjust(id, delta)
   if delta == 0 then return end
@@ -35,7 +53,7 @@ local function adjust(id, delta)
     redis.call('HDEL', KEYS[1], id)
     if total - delta > 0 then
       announce(id, false)
-      offline[#offline + 1] = id
+      if not is_user(id) then offline[#offline + 1] = id end
     end
   elseif total == delta then
     announce(id, true)
@@ -50,7 +68,7 @@ end
 // 「この api では、いまこれだけ開いている」を丸ごと渡し、前に書いた分との差だけ合計を動かす。
 // 掃かれた後でも、Redis が空になった後でも、次の 1 回で元に戻る。
 // KEYS[3] = この api の鍵、ARGV[3] = api の id、ARGV[4] = 消された印の頭、ARGV[5] = alive か release、
-// ARGV[6..] = 端末の id と数の組
+// ARGV[6..] = 相手（端末の id か `user:<id>`）と数の組
 const SYNC_SCRIPT = `${PRELUDE}
 local wanted, revoked = {}, {}
 for i = 6, #ARGV, 2 do
@@ -112,7 +130,7 @@ export type SyncResult = {
 };
 
 /**
- * この api で開いている数（端末の id → 数）を書き、「生きている」ことも書く。
+ * この api で開いている数（相手 → 数。相手は、端末の id か `userEntry(利用者の id)`）を書き、「生きている」ことも書く。
  * `release` を付けると、この api の分を全部外して、api の一覧からも抜ける（止まる時）。
  */
 export async function syncInstance(input: {
@@ -132,7 +150,7 @@ export async function syncInstance(input: {
     input.instanceId,
     REVOKED_KEY_PREFIX,
     input.release ? "release" : "alive",
-    ...[...input.counts].flatMap(([deviceId, count]) => [deviceId, String(count)]),
+    ...[...input.counts].flatMap(([entry, count]) => [entry, String(count)]),
   ]);
   return { offline, revoked };
 }
@@ -178,7 +196,23 @@ export async function revokeDevice(input: {
   ]);
 }
 
-/** いまつながっている端末（全部の api の合計）。 */
+/** いまつながっている端末と人（全部の api の合計）。 */
+export async function onlineNow(): Promise<{ deviceIds: string[]; userIds: string[] }> {
+  const deviceIds: string[] = [];
+  const userIds: string[] = [];
+  for (const entry of await redis.hkeys(ONLINE_KEY)) {
+    if (entry.startsWith(USER_ENTRY_PREFIX)) userIds.push(entry.slice(USER_ENTRY_PREFIX.length));
+    else deviceIds.push(entry);
+  }
+  return { deviceIds, userIds };
+}
+
+/** いまつながっている端末（タブレット）。 */
 export async function onlineDeviceIds(): Promise<string[]> {
-  return await redis.hkeys(ONLINE_KEY);
+  return (await onlineNow()).deviceIds;
+}
+
+/** いま画面を開いている人（ログインした利用者）。 */
+export async function onlineUserIds(): Promise<string[]> {
+  return (await onlineNow()).userIds;
 }

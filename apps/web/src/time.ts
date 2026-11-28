@@ -21,6 +21,11 @@ export function offlineSinceText(lastSeenAt: string | null, now: number = Date.n
   return `${ago(Date.parse(lastSeenAt), now)}から、つながっていません`;
 }
 
+/** 「さっき」「3 時間前」「昨日」のような、前の時を言う言葉。 */
+export function agoText(then: number, now: number = Date.now()): string {
+  return ago(then, now);
+}
+
 function ago(then: number, now: number): string {
   const elapsed = now - then;
   // 端末の時計が少し進んでいても「さっき」にする

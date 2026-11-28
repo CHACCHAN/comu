@@ -1,6 +1,7 @@
 // モジュールの間で「起きたこと」を知らせる道。モジュールどうしは import しないので、
 // 知らせる側はここに emit し、聞く側はここで on する（つなぐのは app.ts か、聞く側のモジュール）。
 // 同じプロセスの中だけに届く。ほかのレプリカへ伝えるのは、聞いた側（realtime）の仕事。
+import type { HomeAlert } from "@comu/shared";
 
 export type DomainEvents = {
   /** 部屋が増えた・名前が変わった・消えた。 */
@@ -9,6 +10,14 @@ export type DomainEvents = {
   "devices.changed": Record<string, never>;
   /** 管理者が、家の音を入れた・入れ替えた・初めの音に戻した。 */
   "sounds.changed": Record<string, never>;
+  /** 人（利用者）が増えた・名前が変わった。 */
+  "users.changed": Record<string, never>;
+  /** 家の中で続いている通話が、始まった・変わった（誰かが出た・入った・切った）・終わった。 */
+  "calls.changed": Record<string, never>;
+  /** ホームの画面（配置・設定・写真）を、管理者が変えた。 */
+  "home.changed": Record<string, never>;
+  /** 地震の知らせ（緊急地震速報・地震情報）が届いた。家じゅうの画面へ送る。 */
+  "home.alert": { alert: HomeAlert };
   /** 端末が消された。その端末のトークンはもう通らない。 */
   "device.deleted": { deviceId: string };
   /** 端末（タブレット）の最後の接続が切れた。 */

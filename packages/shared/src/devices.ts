@@ -19,6 +19,8 @@ export const deviceSchema = z.object({
   autoAnswer: z.boolean(),
   dimAfterSeconds: dimAfterSecondsSchema,
   dimBrightness: dimBrightnessSchema,
+  /** 画面のボタンを押した時に、音を鳴らすか。古い api は返さない（その時は、鳴らす）。 */
+  tapSound: z.boolean().optional(),
   /** 端末トークンで最後に api を呼んだ時刻。まだ無ければ null。 */
   lastSeenAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
@@ -32,6 +34,7 @@ export const updateDeviceRequestSchema = z
     autoAnswer: z.boolean().optional(),
     dimAfterSeconds: dimAfterSecondsSchema.optional(),
     dimBrightness: dimBrightnessSchema.optional(),
+    tapSound: z.boolean().optional(),
   })
   .refine((v) => Object.values(v).some((value) => value !== undefined), {
     message: "変えるものが、どれか 1 つは要る",

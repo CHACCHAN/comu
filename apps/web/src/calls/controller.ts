@@ -2,6 +2,7 @@
 // React には頼らない（画面とのつなぎは CallProvider）。決まりは state.ts にあり、ここは手を動かす所。
 //
 //   かける:  start → POST /api/calls → 映像・音声をつなぐ
+//   途中から入る: join → POST /api/calls/:id/join → 映像・音声をつなぐ（家の中で続いている通話に、後から入る）
 //   受ける:  合図 → 呼び出し音 → answer（自動で出る端末は、合図が届いたらすぐ）→ つなぐ
 //   終わる:  切る・断る・相手が切った（合図）・接続が切れた
 //   取り戻す: 合図がつながるたびに GET /api/calls/current と照らす
@@ -22,6 +23,7 @@ import {
   latestOf,
   type Me,
   NOTE,
+  presentParticipants,
   screenOf,
   selfIn,
 } from "./state";
@@ -65,6 +67,8 @@ export type CallController = {
   setMe: (me: Me | null) => void;
   /** かける。断られた時は `ApiError` を投げる（画面が、理由を出す）。 */
   start: (request: StartCallRequest) => Promise<void>;
+  /** 家の中で続いている通話に、途中から入る。断られた時は `ApiError` を投げる。 */
+  join: (callId: string) => Promise<void>;
   answer: () => void;
   decline: () => void;
   /** 切る。まだ誰も出ていない時は、呼び出しをやめる。 */
@@ -114,6 +118,11 @@ export function createCallController(deps: CallDeps): CallController {
   const kept = new Map<string, Call>();
   /** この画面が、もう片付けた通話。 */
   const closed = new Set<string>();
+  /**
+   * この画面が、入った（入ろうとした）通話。鳴っただけの通話は、入れない
+   * （同じ人の、ほかの画面が出た通話を、自分の通話と取り違えて切らないように）。
+   */
+  const entered = new Set<string>();
   /** 送り主が変わるたびに進める。古い送り主の時に始めた返事を、捨てるのに使う。 */
   let epoch = 0;
   let restoreSeq = 0;
@@ -130,11 +139,13 @@ export function createCallController(deps: CallDeps): CallController {
     const self = selfIn(local.call, me);
     const screen = screenOf(local, me);
     if (self === null || screen === null) return NONE;
-    if (screen === "incoming") return { screen, call: local.call, self, problem };
+    // 画面には、同じ端末・人を 1 行だけ出す（入り直した相手の、前の行は出さない）
+    const call = { ...local.call, participants: presentParticipants(local.call) };
+    if (screen === "incoming") return { screen, call, self, problem };
     if (screen === "joining" || session === null) {
-      return { screen: "joining", call: local.call, self, auto };
+      return { screen: "joining", call, self, auto };
     }
-    return { screen, call: local.call, self, session, auto };
+    return { screen, call, self, session, auto };
   };
 
   /** 状態を変えたあとに呼ぶ。音と、期限の見張りを合わせ、画面に知らせる。 */
@@ -212,13 +223,16 @@ export function createCallController(deps: CallDeps): CallController {
     }, NOTE_MS);
   };
 
-  const close = (callId: string) => {
-    closed.add(callId);
-    if (closed.size > CLOSED_KEPT) {
-      const oldest = closed.values().next().value;
-      if (oldest !== undefined) closed.delete(oldest);
+  /** 覚えておく数を超えたら、古い物から忘れる。 */
+  const remember = (set: Set<string>, callId: string) => {
+    set.add(callId);
+    if (set.size > CLOSED_KEPT) {
+      const oldest = set.values().next().value;
+      if (oldest !== undefined) set.delete(oldest);
     }
   };
+
+  const close = (callId: string) => remember(closed, callId);
 
   const dropSession = () => {
     if (roomClosedTimer !== null) deps.clearTimeout(roomClosedTimer);
@@ -251,6 +265,7 @@ export function createCallController(deps: CallDeps): CallController {
       return;
     }
     deps.tabs.record(call.id);
+    remember(entered, call.id);
     clearNote();
     local = { phase: "in", call };
     auto = autoJoined;
@@ -297,6 +312,7 @@ export function createCallController(deps: CallDeps): CallController {
     if (local.phase !== "incoming") return;
     const call = local.call;
     const at = epoch;
+    remember(entered, call.id);
     local = { phase: "joining", call };
     auto = autoJoined;
     problem = null;
@@ -343,14 +359,25 @@ export function createCallController(deps: CallDeps): CallController {
         return;
       case "update":
         if (local.phase === "incoming" || local.phase === "joining" || local.phase === "in") {
+          const newcomer = local.phase === "in" && hasNewcomer(local.call, decision.call);
           local = { ...local, call: decision.call };
           publish();
+          // 途中から誰かが入った時は、通話の中の人に分かるように、音で知らせる（黙って入ることは、できない）
+          if (newcomer) deps.sounds.chime("auto-answer");
         }
         return;
       case "finish":
         finish(decision.call, decision.note);
         return;
     }
+  };
+
+  /** 待っていた返事（かけた・途中から入った）が届いた。通話の画面に入る。 */
+  const enterReply = (reply: { call: Call; media: CallMedia }) => {
+    // 返事より先に、合図で新しい様子が届いていることがある
+    const ahead = kept.get(reply.call.id);
+    kept.clear();
+    enter(ahead ? latestOf(reply.call, ahead) : reply.call, reply.media, false);
   };
 
   /** この画面が、その通話を持っているか（ほかのタブに聞かれた時の答え）。 */
@@ -382,10 +409,11 @@ export function createCallController(deps: CallDeps): CallController {
       return;
     }
     // 入ったままの通話を、この画面はつないでいない。
-    // 利用者は、ほかのブラウザでも同じ人なので、このタブがかけた通話（読み込み直す前の自分）だけを切る。
+    // 利用者は、ほかのブラウザ（スマホ・パソコン）でも同じ人なので、この画面が入った通話（読み込み直す前の
+    // 自分も含む）だけを切る。鳴っただけで、ほかの画面が出た通話には、触らない。
     // 端末は 1 台だけなので、ほかのタブが持っていなければ、切る
     const callId = decision.callId;
-    const ownedHere = me.kind === "device" || deps.tabs.isMine(callId) || closed.has(callId);
+    const ownedHere = me.kind === "device" || deps.tabs.isMine(callId) || entered.has(callId);
     if (!ownedHere) return;
     if (await deps.tabs.heldElsewhere(callId)) return;
     if (at !== epoch || holds(callId)) return;
@@ -431,6 +459,7 @@ export function createCallController(deps: CallDeps): CallController {
       me = next;
       local = { phase: "idle" };
       kept.clear();
+      entered.clear();
       problem = null;
       clearNote();
       publish();
@@ -458,10 +487,35 @@ export function createCallController(deps: CallDeps): CallController {
         void deps.api.leave(reply.call.id).catch(noop);
         return;
       }
-      // 返事より先に、合図で新しい様子が届いていることがある
-      const ahead = kept.get(reply.call.id);
+      enterReply(reply);
+    },
+
+    join: async (callId) => {
+      if (me === null || local.phase !== "idle") throw new ApiError("already_in_call", 409);
+      const at = epoch;
+      clearNote();
       kept.clear();
-      enter(ahead ? latestOf(reply.call, ahead) : reply.call, reply.media, false);
+      // 前に、この画面が切った・断った通話でも、入り直せる（その合図を、また見る）
+      const wasClosed = closed.delete(callId);
+      local = { phase: "starting" };
+      publish();
+      let reply: { call: Call; media: CallMedia };
+      try {
+        reply = await deps.api.join(callId);
+      } catch (error) {
+        if (wasClosed) close(callId);
+        if (at === epoch && local.phase === "starting") {
+          local = { phase: "idle" };
+          publish();
+        }
+        throw error;
+      }
+      if (at !== epoch || local.phase !== "starting") {
+        // 待っている間に、送り主が変わった。入った通話からは、出る
+        void deps.api.leave(callId).catch(noop);
+        return;
+      }
+      enterReply(reply);
     },
 
     answer: () => void answerNow(false),
@@ -508,6 +562,13 @@ export function createCallController(deps: CallDeps): CallController {
 
     attach: () => deps.tabs.serve(holds),
   };
+}
+
+/** 前の写しにいなかった参加者が、入っているか（途中から、誰かが入った）。 */
+function hasNewcomer(before: Call, after: Call): boolean {
+  if (before.status !== "active") return false;
+  const known = new Set(before.participants.map((p) => p.id));
+  return after.participants.some((p) => !known.has(p.id) && p.state === "joined");
 }
 
 function noop(): void {}

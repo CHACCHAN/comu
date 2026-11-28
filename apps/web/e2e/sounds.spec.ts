@@ -7,6 +7,7 @@ import {
   login,
   makeWav,
   openManage,
+  openRooms,
   openTablet,
   roomPanel,
   seedRoom,
@@ -120,8 +121,10 @@ test("管理者が呼び出し音を入れると、呼び出されたタブレ�
   });
 
   await test.step("呼び出されたタブレットは、入れた音を、繰り返し鳴らす", async () => {
-    await admin.getByRole("tab", { name: "ホーム" }).click();
+    await openRooms(admin);
     await expect(roomPanel(admin, "リビング")).toContainText("いま、つながります");
+    // ここまでに鳴った音（タブを押した音）は、数えない
+    await forget(tablet);
     await call.click();
     await expect(ringing).toBeVisible();
     await expect.poll(async () => (await filesHeard(tablet)).slice(0, 2)).toEqual([0.4, 0.4]);
@@ -138,7 +141,7 @@ test("管理者が呼び出し音を入れると、呼び出されたタブレ�
     await expect(soundRow(admin, "呼び出し音")).toContainText("初めの音");
     await admin.getByRole("dialog").getByRole("button", { name: "閉じる" }).last().click();
 
-    await admin.getByRole("tab", { name: "ホーム" }).click();
+    await openRooms(admin);
     // 終わりの音（さっきの取り消し）が鳴り終わるのを待ってから、数え直す
     await expect(tablet.getByText("呼び出しは、取り消されました。")).toHaveCount(0);
     await forget(tablet);
@@ -160,7 +163,10 @@ test("入れた音は、読み込み直しても残る。「聞く」で、そ�
 
   await test.step("入れる前は、初めから入っている音が鳴る。鳴っている間は「止める」になる", async () => {
     await admin.getByRole("button", { name: "「放送の始まりの音」を聞く" }).click();
-    await expect.poll(async () => (await heard(admin)).at(-1)?.kind).toBe("built-in");
+    // 押した音（1 つ）のほかに、放送の始まりの音（いくつかの音）が鳴る
+    await expect
+      .poll(async () => (await heard(admin)).filter((sound) => sound.kind === "built-in").length)
+      .toBeGreaterThan(1);
     await admin.getByRole("button", { name: "「放送の始まりの音」を止める" }).click();
     await expect(admin.getByRole("button", { name: "「放送の始まりの音」を聞く" })).toBeVisible();
   });

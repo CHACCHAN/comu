@@ -1,5 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { AlertProvider } from "./alerts/AlertProvider";
 import { CallProvider } from "./calls/CallProvider";
 import { createQueryClient, useMe } from "./queries";
 import { RealtimeProvider } from "./realtime/RealtimeProvider";
@@ -21,13 +22,15 @@ export function App() {
         <RealtimeProvider>
           <ToastProvider>
             <CallProvider>
-              <BrowserRouter>
-                <Routes>
-                  <Route path="/" element={<Home />} />
-                  <Route path="/pair" element={<Pair />} />
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
-              </BrowserRouter>
+              <AlertProvider>
+                <BrowserRouter>
+                  <Routes>
+                    <Route path="/" element={<Home />} />
+                    <Route path="/pair" element={<Pair />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </BrowserRouter>
+              </AlertProvider>
             </CallProvider>
           </ToastProvider>
         </RealtimeProvider>

@@ -17,11 +17,46 @@ export function meOf(principal: Principal | null | undefined): Me | null {
     : { kind: "device", id: principal.deviceId };
 }
 
-/** 通話の中の自分。いなければ null。 */
+const isLive = (p: CallParticipant) => p.state === "ringing" || p.state === "joined";
+
+/** 後から足された行（参加者の id は、足した順に大きくなる）。 */
+const later = (a: CallParticipant, b: CallParticipant) => (b.id > a.id ? b : a);
+
+/**
+ * 通話の中の自分。いなければ null。
+ * 途中から入り直すと、同じ端末・人の行が 2 つ以上になる（前の行は「出なかった・切った」のまま残る）。
+ * いまの自分は、呼び出されている・入っている行。無ければ、いちばん後に足された行。
+ */
 export function selfIn(call: Call, me: Me): CallParticipant | null {
-  return (
-    call.participants.find((p) => (me.kind === "user" ? p.userId : p.deviceId) === me.id) ?? null
+  const mine = call.participants.filter(
+    (p) => (me.kind === "user" ? p.userId : p.deviceId) === me.id,
   );
+  return mine.find(isLive) ?? (mine.length > 0 ? mine.reduce(later) : null);
+}
+
+/**
+ * 画面に出すための、参加者の並び。同じ端末・人の行は、いまの 1 行だけにする
+ * （入り直した相手が、「切った」と「通話中」の 2 つで出ないように）。並びの順は、元のまま。
+ */
+export function presentParticipants(call: Call): CallParticipant[] {
+  const current = new Map<string, CallParticipant>();
+  for (const p of call.participants) {
+    const key = p.deviceId ?? p.userId ?? p.id;
+    const held = current.get(key);
+    if (held === undefined) current.set(key, p);
+    else if (isLive(held) !== isLive(p)) current.set(key, isLive(p) ? p : held);
+    else current.set(key, later(held, p));
+  }
+  const kept = new Set(current.values());
+  return kept.size === call.participants.length
+    ? call.participants
+    : call.participants.filter((p) => kept.has(p));
+}
+
+/** 相手の呼び名。端末は部屋の名前、人は「〇〇 さん」。 */
+export function nameOf(participant: CallParticipant): string {
+  if (participant.roomName !== null) return participant.roomName;
+  return participant.userId !== null ? `${participant.name} さん` : participant.name;
 }
 
 const STATUS_RANK = { ringing: 0, active: 1, ended: 2 } as const;
@@ -30,6 +65,7 @@ const STATE_RANK = { ringing: 0, joined: 1, declined: 2, missed: 2, left: 2 } as
 /**
  * 通話がどこまで進んだか。通話の状態は後戻りしないので、同じ通話の 2 つの写しは、この数で新旧が分かる。
  * （合図は WebSocket、返事は HTTP で届くので、順番が入れ替わることがある）
+ * 途中から入った参加者は、新しい行として足される（前の行は戻らない）ので、足されるたびに、数は増える。
  */
 export function progressOf(call: Call): number {
   return (
@@ -46,7 +82,10 @@ export function latestOf(held: Call, arrived: Call): Call {
 /** この画面（タブ）が、いましていること。 */
 export type Local =
   | { phase: "idle" }
-  /** かけている途中（`POST /api/calls` の返事を待っている）。通話の id は、まだ分からない。 */
+  /**
+   * かけている途中（`POST /api/calls` の返事を待っている）。通話の id は、まだ分からない。
+   * 途中から入ろうとしている間（`POST /api/calls/:id/join` の返事を待っている）も、これ。
+   */
   | { phase: "starting" }
   /** 呼び出されている。人が出るのを待っている。 */
   | { phase: "incoming"; call: Call }
@@ -174,7 +213,8 @@ export function decideOnEvent(
       : IGNORE;
   }
   if (local.phase === "starting") {
-    return self.role === "caller" ? { do: "keep", call } : IGNORE;
+    // かけた通話か、途中から入った通話（どちらも、自分は、もう入っている）
+    return self.role === "caller" || self.state === "joined" ? { do: "keep", call } : IGNORE;
   }
   // ほかの通話の合図は、いまの通話が終わるまで見ない
   if (call.id !== local.call.id) return IGNORE;

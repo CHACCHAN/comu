@@ -69,12 +69,46 @@ export async function openPage(
   return context.newPage();
 }
 
-/** 入口の画面から、試験用の IdP の利用者を選んでログインする。 */
-export async function login(page: Page, who: keyof typeof USERS): Promise<void> {
+/** 開いた直後に出しておくタブ。通話や管理の試験は「部屋」から、ホームの画面の試験は「ホーム」から始める。 */
+type StartTab = "home" | "rooms";
+
+/**
+ * 入口の画面から、試験用の IdP の利用者を選んでログインする。
+ * ログインすると「ホーム」が出る。`tab` が "rooms"（既定）の時は、続けて「部屋」のタブを開く。
+ */
+export async function login(
+  page: Page,
+  who: keyof typeof USERS,
+  tab: StartTab = "rooms",
+): Promise<void> {
   await page.goto("/");
   await page.getByRole("link", { name: /^ログイン/ }).click();
   await page.getByRole("link", { name: USERS[who] }).click();
-  await expect(page.getByRole("heading", { name: "部屋と端末" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ホーム", level: 1 })).toBeAttached();
+  if (tab === "rooms") await openRooms(page);
+}
+
+/** 「部屋」のタブ（部屋のカードと、「放送・まとめて呼ぶ」）を開く。 */
+export async function openRooms(page: Page): Promise<void> {
+  await page.getByRole("tab", { name: "部屋" }).click();
+  await expect(page.getByRole("heading", { name: "部屋と端末", exact: true })).toBeVisible();
+}
+
+/** 「人」のタブ（いま comu を開いている人）を開く。タブの名前には、人数が付くことがある。 */
+export async function openPeople(page: Page): Promise<void> {
+  await page.getByRole("tab", { name: /^人/ }).click();
+  await expect(page.getByRole("heading", { name: "つながっている人" })).toBeVisible();
+}
+
+/** 「ホーム」のタブ（時計・天気予報・ニュース・写真・いまの様子）を開く。 */
+export async function openHome(page: Page): Promise<void> {
+  await page.getByRole("tab", { name: "ホーム" }).click();
+  await expect(page.getByRole("heading", { name: "ホーム", level: 1 })).toBeAttached();
+}
+
+/** タブレットの画面が出ている: 上の帯に、その端末の名前がある。 */
+export async function expectTablet(tablet: Page, deviceName: string | RegExp): Promise<void> {
+  await expect(tablet.getByRole("banner")).toContainText(deviceName);
 }
 
 /** 部屋の面（名札の付いた 1 枚）。 */
@@ -155,7 +189,7 @@ export async function openManage(page: Page): Promise<void> {
 
 /**
  * 管理者の画面で、部屋を追加する。入口は「管理」のタブ。
- * `from` が "home" の時は、いま出ている画面のボタンから（部屋がまだ無い時の、ホームの案内）。
+ * `from` が "home" の時は、いま出ている画面のボタンから（部屋がまだ無い時の、「部屋」のタブの案内）。
  */
 export async function addRoom(
   page: Page,
@@ -203,7 +237,7 @@ export async function readCode(tablet: Page): Promise<string> {
   return code;
 }
 
-/** タブレットで番号を出し、管理者の画面でその番号を入れて、登録を済ませる。 */
+/** タブレットで番号を出し、管理者の画面でその番号を入れて、登録を済ませる。タブレットは「部屋」のタブまで進める。 */
 export async function registerTablet(
   admin: Page,
   tablet: Page,
@@ -212,7 +246,8 @@ export async function registerTablet(
   const code = await startRegistration(tablet);
   await submitAddDevice(admin, { code, ...device });
   await expect(admin.getByText(`端末「${device.name}」を登録しました`)).toBeVisible();
-  await expect(tablet.getByRole("heading", { level: 1 })).toContainText(device.name);
+  await expectTablet(tablet, device.name);
+  await openRooms(tablet);
 }
 
 // --- 下ごしらえ（確かめたい操作の前に要るものを、api で直接作る） ---
@@ -271,7 +306,12 @@ export async function openTablet(
   browser: Browser,
   admin: Page,
   device: { name: string; room: Room },
-  options: { colorScheme?: "light" | "dark"; prepare?: (page: Page) => Promise<unknown> } = {},
+  options: {
+    colorScheme?: "light" | "dark";
+    prepare?: (page: Page) => Promise<unknown>;
+    /** 開いた直後に出しておくタブ（既定は「部屋」）。 */
+    tab?: StartTab;
+  } = {},
 ): Promise<Page> {
   const { deviceToken } = await seedDevice(admin, device);
   const tablet = await openPage(browser, "tablet", options.colorScheme);
@@ -280,7 +320,8 @@ export async function openTablet(
   await tablet.goto("/");
   await tablet.evaluate((token) => localStorage.setItem("comu.deviceToken", token), deviceToken);
   await tablet.goto("/");
-  await expect(tablet.getByRole("heading", { level: 1 })).toContainText(device.name);
+  await expectTablet(tablet, device.name);
+  if ((options.tab ?? "rooms") === "rooms") await openRooms(tablet);
   return tablet;
 }
 

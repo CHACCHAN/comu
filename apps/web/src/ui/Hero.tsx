@@ -8,9 +8,18 @@ import { Roll } from "./motion";
  * ホームのいちばん上の、大きな面。後ろで、声の輪（comu の印）が、ゆっくり漂う。
  * 中身（ここがどこか・時計・主なボタン）は、置く側が決める。
  */
-export function Hero({ className, children }: { className?: string; children: ReactNode }) {
+export function Hero({
+  className,
+  children,
+  "aria-label": label,
+}: {
+  className?: string;
+  children: ReactNode;
+  /** 面の名前（読み上げ用）。 */
+  "aria-label"?: string;
+}) {
   return (
-    <section className={cx(CARD, "relative isolate overflow-hidden", className)}>
+    <section aria-label={label} className={cx(CARD, "relative isolate overflow-hidden", className)}>
       <VoiceRings />
       {children}
     </section>
@@ -37,7 +46,7 @@ function VoiceRings() {
 }
 
 /** いまの時刻を、分が変わるたびに返す（次の分の頭に合わせて描き直す）。 */
-function useMinute(): Date {
+export function useMinute(): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = setTimeout(() => setNow(new Date()), 60_000 - (now.getTime() % 60_000) + 50);

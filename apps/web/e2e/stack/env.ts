@@ -20,6 +20,8 @@ const E2E_REDIS_INDEX = 15;
  * ほかの所（CI は localhost）で回す時は、`COMU_E2E_LIVEKIT_URL` で変える。
  */
 export const E2E_LIVEKIT_URL = process.env.COMU_E2E_LIVEKIT_URL ?? "ws://livekit:7880";
+/** 作り物の、地震の配信（e2e/stack/support.ts の中の WebSocket）。本物の P2P地震情報には、つながない。 */
+export const QUAKE_WS_URL = `ws://127.0.0.1:${SUPPORT_PORT}/quake`;
 /** e2e の api が、呼び出しを続ける秒数（本番は `CALL_RING_SECONDS` の 45 秒）。 */
 export const E2E_RING_SECONDS = 12;
 
@@ -77,6 +79,8 @@ export function apiEnv(env: Record<string, string | undefined>): Record<string, 
     LIVEKIT_PUBLIC_URL: E2E_LIVEKIT_URL,
     // 「誰も出ない」を待てる長さにする。短すぎると、呼び出しの間の操作（出る・読み込み直す）が間に合わない
     CALL_RING_SECONDS: String(E2E_RING_SECONDS),
+    // 地震の知らせ: 管理者が「受ける」にした時だけ、api がつなぎに来る。相手は、作り物の配信
+    QUAKE_WS_URL,
   };
 }
 

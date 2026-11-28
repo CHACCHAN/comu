@@ -3,6 +3,7 @@ export { websocket } from "hono/bun";
 export {
   type Audience,
   listOnlineDeviceIds,
+  listOnlineUserIds,
   sendRealtime,
   startRealtime,
   stopRealtime,

@@ -49,7 +49,7 @@ type Props = {
   onClose: () => void;
 };
 
-/** 端末の名前を変える・別の部屋へ移す・端末の設定（自動で出る・ディスプレイを暗くする）を決める・削除する。 */
+/** 端末の名前を変える・別の部屋へ移す・端末の設定（自動で出る・ディスプレイを暗くする・押した時の音）を決める・削除する。 */
 export function DeviceDialog({ device, rooms, onClose }: Props) {
   const toast = useToast();
   const update = useUpdateDevice();
@@ -59,6 +59,8 @@ export function DeviceDialog({ device, rooms, onClose }: Props) {
   const [autoAnswer, setAutoAnswer] = useState(device.autoAnswer);
   const [dimAfterSeconds, setDimAfterSeconds] = useState(device.dimAfterSeconds);
   const [dimBrightness, setDimBrightness] = useState(device.dimBrightness);
+  // 古い api は、この設定を返さない（その間は、鳴らす）
+  const [tapSound, setTapSound] = useState(device.tapSound ?? true);
   const [nameError, setNameError] = useState<string>();
   const [confirming, setConfirming] = useState(false);
 
@@ -77,6 +79,7 @@ export function DeviceDialog({ device, rooms, onClose }: Props) {
       autoAnswer: autoAnswer === device.autoAnswer ? undefined : autoAnswer,
       dimAfterSeconds: dimAfterSeconds === device.dimAfterSeconds ? undefined : dimAfterSeconds,
       dimBrightness: dimBrightness === device.dimBrightness ? undefined : dimBrightness,
+      tapSound: tapSound === (device.tapSound ?? true) ? undefined : tapSound,
     };
     if (Object.values(changes).every((value) => value === undefined)) {
       onClose();
@@ -194,6 +197,14 @@ export function DeviceDialog({ device, rooms, onClose }: Props) {
             </SelectField>
           )}
         </fieldset>
+        <div className="rounded-md bg-well px-4 py-3">
+          <SwitchField
+            label="押した時に、音を鳴らす"
+            hint="ボタンやタブを押した時に、小さな音が鳴ります。通話の間は、鳴りません。"
+            checked={tapSound}
+            onChange={setTapSound}
+          />
+        </div>
         {update.isError && <Notice tone="danger">{errorMessage(update.error)}</Notice>}
         <DialogActions>
           <Button type="submit" variant="primary" busy={update.isPending}>

@@ -11,22 +11,24 @@ import {
   test,
 } from "./support";
 
-test("管理者は、タブで「ホーム」と「管理」を行き来する。変える操作は「管理」にだけ出る", async ({
+test("管理者は、タブで「部屋」と「管理」を行き来する。変える操作は「管理」にだけ出る", async ({
   page,
 }) => {
   await login(page, "admin");
   await seedRoom(page, "リビング");
   await page.reload();
-  const home = page.getByRole("tab", { name: "ホーム" });
+  const rooms = page.getByRole("tab", { name: "部屋" });
+  const people = page.getByRole("tab", { name: /^人/ });
   const manage = page.getByRole("tab", { name: "管理" });
 
-  await expect(home).toHaveAttribute("aria-selected", "true");
+  // 読み込み直しても、選んでいたタブのまま
+  await expect(rooms).toHaveAttribute("aria-selected", "true");
   await expect(roomPanel(page, "リビング")).toBeVisible();
   await expect(page.getByRole("button", { name: /追加|変更|削除/ })).toHaveCount(0);
 
   await openManage(page);
   await expect(manage).toHaveAttribute("aria-selected", "true");
-  await expect(home).toHaveAttribute("aria-selected", "false");
+  await expect(rooms).toHaveAttribute("aria-selected", "false");
   const panel = page.getByRole("tabpanel", { name: "管理" });
   await expect(panel.getByRole("button", { name: "部屋を追加" })).toBeVisible();
   await expect(panel.getByRole("button", { name: "端末を追加" })).toBeVisible();
@@ -35,8 +37,11 @@ test("管理者は、タブで「ホーム」と「管理」を行き来する�
 
   // キーボードでは、左右の矢印で選ぶ
   await manage.press("ArrowLeft");
-  await expect(home).toHaveAttribute("aria-selected", "true");
-  await expect(home).toBeFocused();
+  await expect(people).toHaveAttribute("aria-selected", "true");
+  await expect(people).toBeFocused();
+  await expect(page.getByRole("heading", { name: "つながっている人" })).toBeVisible();
+  await people.press("ArrowLeft");
+  await expect(rooms).toBeFocused();
   await expect(page.getByRole("heading", { name: "部屋と端末", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /追加|変更|削除/ })).toHaveCount(0);
 });
@@ -48,7 +53,8 @@ test("文字サイズを「大」にすると、画面の全部が大きくな�
   const rootSize = () =>
     page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).fontSize));
   const headingHeight = async () =>
-    (await page.getByRole("heading", { name: "部屋と端末" }).boundingBox())?.height ?? 0;
+    (await page.getByRole("heading", { name: "部屋と端末", exact: true }).boundingBox())?.height ??
+    0;
 
   const sizes = page.getByRole("radiogroup", { name: "文字サイズ" });
   await expect(sizes.getByRole("radio", { name: "標準" })).toBeChecked();

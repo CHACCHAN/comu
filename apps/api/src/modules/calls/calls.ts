@@ -11,7 +11,7 @@ import { createCallRoutes } from "./routes";
 import { createCallService } from "./service";
 
 /** 知らせの道（platform/events）のうち、通話が聞く所。 */
-export type CallBus = Pick<typeof events, "on">;
+export type CallBus = Pick<typeof events, "on" | "emit">;
 
 /** 試験で、長さと相手を差し替えるためのもの。ふだんは渡さない。 */
 export type CallOptions = {
@@ -35,13 +35,19 @@ export function createCalls(ports: CallPorts, options: CallOptions = {}) {
   const tickMs = options.tickMs ?? 1_000;
   const reconcileMs = options.reconcileMs ?? 5_000;
   const media = createLiveKit(options.livekit);
-  const service = createCallService(ports, media, {
-    ringMs: options.ringMs ?? env.CALL_RING_SECONDS * 1000,
-    // 画面がカメラとマイクの許しを待つ間も入るので、長めに待つ
-    joinGraceMs: options.joinGraceMs ?? 30_000,
-    // 終わる直前に渡したトークンが切れるまでは、部屋を作り直せてしまう
-    endedSweepMs: options.endedSweepMs ?? 15 * 60_000,
-  });
+  const service = createCallService(
+    ports,
+    media,
+    {
+      ringMs: options.ringMs ?? env.CALL_RING_SECONDS * 1000,
+      // 画面がカメラとマイクの許しを待つ間も入るので、長めに待つ
+      joinGraceMs: options.joinGraceMs ?? 30_000,
+      // 終わる直前に渡したトークンが切れるまでは、部屋を作り直せてしまう
+      endedSweepMs: options.endedSweepMs ?? 15 * 60_000,
+    },
+    // 家じゅうの画面が、「誰が、どことつないでいるか」を取り直す（届けるのは realtime）
+    () => bus.emit("calls.changed", {}),
+  );
 
   type Running = { timer: ReturnType<typeof setTimeout> | null; off: () => void };
   let running: Running | null = null;

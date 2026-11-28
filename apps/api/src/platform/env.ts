@@ -20,6 +20,11 @@ const schema = z.object({
   LIVEKIT_API_SECRET: z.string().min(32),
   /** 呼び出してから、誰も出ないまま通話を終えるまでの秒数（試験で短くする時だけ変える）。 */
   CALL_RING_SECONDS: z.coerce.number().int().positive().default(CALL_RING_SECONDS),
+  /**
+   * 地震の知らせ（緊急地震速報・地震情報）を受ける口。P2P地震情報の WebSocket。
+   * つなぐのは、管理者が「地震の知らせ」を入れている間だけ。試験では、作り物の口に向ける。
+   */
+  QUAKE_WS_URL: z.url().default("wss://api.p2pquake.net/v2/ws"),
   /** ビルド済みの画面（apps/web/dist）の場所。本番のイメージが入れる。あれば、api が画面も配る（開発では Vite が配る）。 */
   WEB_DIST: z.string().min(1).optional(),
 });

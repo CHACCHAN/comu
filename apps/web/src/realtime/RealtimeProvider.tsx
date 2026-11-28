@@ -14,20 +14,25 @@ import {
   fetchRealtimeTicket,
   recheckMe,
   refreshDevices,
+  refreshHome,
   refreshLists,
+  refreshOngoingCalls,
+  refreshPeople,
   refreshSounds,
   useMe,
 } from "../queries";
 import { noteServedBuild } from "../web-build";
 import { connectRealtime, type RealtimeEvent } from "./client";
 
-/** 端末（タブレット）が、いまつながっているか。サーバーとつながっていない間は、分からない。 */
+/** 端末（タブレット）や人が、いまつながっているか。サーバーとつながっていない間は、分からない。 */
 export type Presence = "online" | "offline" | "unknown";
 
 type Realtime = {
   /** サーバーとの接続が、しばらく切れたままになっている。 */
   lost: boolean;
   presenceOf: (deviceId: string) => Presence;
+  /** 人（ログインした利用者）が、いま画面を開いているか。 */
+  userPresenceOf: (userId: string) => Presence;
   /** 届いた合図を、そのまま受け取る（通話が使う）。返る関数で、やめる。 */
   subscribe: (listener: (event: RealtimeEvent) => void) => () => void;
 };
@@ -41,12 +46,13 @@ const LOST_AFTER_MS = 4_000;
 const RealtimeContext = createContext<Realtime>({
   lost: false,
   presenceOf: () => "unknown",
+  userPresenceOf: () => "unknown",
   subscribe: () => () => {},
 });
 
 /**
  * 送り主（利用者・端末）がいる間、サーバーと合図（WebSocket）でつなぎ続ける。
- * 届いた合図で、一覧を取り直し、つながっている端末を覚える。
+ * 届いた合図で、一覧を取り直し、つながっている端末と人を覚える。
  */
 export function RealtimeProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient();
@@ -57,6 +63,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
 
   /** いまつながっている端末。最初の `hello` が届くまでは null。 */
   const [online, setOnline] = useState<ReadonlySet<string> | null>(null);
+  /** いま画面を開いている人（利用者）。最初の `hello` が届くまでは null。 */
+  const [onlineUsers, setOnlineUsers] = useState<ReadonlySet<string> | null>(null);
   const [lost, setLost] = useState(false);
 
   const listeners = useRef(new Set<(event: RealtimeEvent) => void>());
@@ -89,8 +97,13 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         if (event.type === "hello") {
           // つながっていなかった間の変化は届いていないので、一覧も取り直す
           setOnline(new Set(event.onlineDeviceIds));
+          // 古い api は、人の在席を知らせない（その間は、誰も呼び出せない）
+          setOnlineUsers(new Set(event.onlineUserIds ?? []));
           refreshLists(client, kind);
+          refreshPeople(client);
+          refreshOngoingCalls(client);
           refreshSounds(client);
+          refreshHome(client);
           // サーバーが入れ替わって、新しい画面が出ているかもしれない
           noteServedBuild(event.webBuild);
         } else if (event.type === "presence") {
@@ -102,8 +115,19 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
             return next;
           });
           if (!event.online) refreshDevices(client);
+        } else if (event.type === "userPresence") {
+          setOnlineUsers((current) => {
+            if (current === null) return current;
+            const next = new Set(current);
+            if (event.online) next.add(event.userId);
+            else next.delete(event.userId);
+            return next;
+          });
         } else if (event.type === "changed") {
           if (event.topic === "sounds") refreshSounds(client);
+          else if (event.topic === "users") refreshPeople(client);
+          else if (event.topic === "calls") refreshOngoingCalls(client);
+          else if (event.topic === "home") refreshHome(client);
           else refreshLists(client, kind);
         }
         for (const listener of listeners.current) listener(event);
@@ -115,6 +139,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       stop();
       window.clearTimeout(lostTimer);
       setOnline(null);
+      setOnlineUsers(null);
       setLost(false);
     };
   }, [client, kind, id]);
@@ -124,9 +149,11 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       lost,
       presenceOf: (deviceId) =>
         lost || online === null ? "unknown" : online.has(deviceId) ? "online" : "offline",
+      userPresenceOf: (userId) =>
+        lost || onlineUsers === null ? "unknown" : onlineUsers.has(userId) ? "online" : "offline",
       subscribe,
     }),
-    [lost, online, subscribe],
+    [lost, online, onlineUsers, subscribe],
   );
 
   return <RealtimeContext value={value}>{children}</RealtimeContext>;
@@ -143,6 +170,11 @@ export function useRealtimeEvents(listener: (event: RealtimeEvent) => void): voi
   const latest = useRef(listener);
   latest.current = listener;
   useEffect(() => subscribe((event) => latest.current(event)), [subscribe]);
+}
+
+/** 人（利用者）の id から、いま画面を開いているかを返す関数。 */
+export function useUserPresence(): (userId: string) => Presence {
+  return useContext(RealtimeContext).userPresenceOf;
 }
 
 /** 端末の id から、いまつながっているかを返す関数。 */

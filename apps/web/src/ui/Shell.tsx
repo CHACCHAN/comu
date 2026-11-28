@@ -56,20 +56,26 @@ function BottomBar({ children }: { children: ReactNode }) {
  *   上の帯 … 「comu」と主なタブ（`tabs`）。画面の上に付いたまま
  *   中身   … 左に `children`、右に、出したままの面（`side`。広い画面だけ。狭い画面では、中身の側が畳んで出す）
  *   下の帯 … 文字サイズなどの道具（`bottom`）。画面の下に付いたまま
+ * `fit` の時は、中身を、見えている広さ（上の帯と下の帯の間）にぴったり収める。中身は、高さを使い切る物（ホームの配置）にする。
  */
 export function AppShell({
   tabs,
+  aside,
   side,
   bottom,
+  fit = false,
   children,
 }: {
   tabs?: ReactNode;
+  /** 上の帯の右に置くもの（この端末がどこの物か、など）。 */
+  aside?: ReactNode;
   side?: ReactNode;
   bottom?: ReactNode;
+  fit?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className={cx("flex flex-col", fit ? "h-dvh" : "min-h-dvh")}>
       <header className="sticky top-0 z-20 border-line border-b-[0.09rem] bg-sky pt-[env(safe-area-inset-top)]">
         <div className="page-gutter mx-auto flex min-h-bar w-full max-w-[100rem] items-center gap-4 sm:gap-6">
           <Wordmark className="text-2xl sm:text-3xl" />
@@ -77,16 +83,18 @@ export function AppShell({
           <div className="-my-1 min-w-0 flex-1 overflow-x-auto px-1 pt-2 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {tabs}
           </div>
+          {aside}
         </div>
       </header>
 
       <div
         className={cx(
-          "page-gutter mx-auto grid w-full max-w-[100rem] flex-1 items-start gap-x-6 py-4 sm:py-5",
+          "page-gutter mx-auto grid w-full max-w-[100rem] flex-1 gap-x-6 py-4 sm:py-5",
+          fit ? "min-h-0 grid-rows-[minmax(0,1fr)]" : "items-start",
           side !== undefined && side !== null && "lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]",
         )}
       >
-        <main className="min-w-0">{children}</main>
+        <main className={cx("min-w-0", fit && "flex min-h-0 flex-col")}>{children}</main>
         {side !== undefined && side !== null && (
           <aside className="sticky top-[calc(var(--spacing-bar)+env(safe-area-inset-top)+1.25rem)] hidden max-h-[calc(100dvh-2*var(--spacing-bar)-env(safe-area-inset-top)-env(safe-area-inset-bottom)-2.5rem)] min-h-0 lg:flex lg:flex-col">
             {side}

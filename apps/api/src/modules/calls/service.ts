@@ -7,7 +7,17 @@
 //   合図も鍵の中で送るので、api が何台あっても、変わった順に届く。
 //   LiveKit の部屋を消すのは、commit の後（外への呼び出しを、鍵を持ったまま待たない）。
 //
-//   「かける」だけは、別々の通話の間で端末を取り合うので、通話の行ではなく、DB の勧告ロックで 1 つずつにする。
+//   「かける」だけは、別々の通話の間で端末・人を取り合うので、通話の行ではなく、DB の勧告ロックで 1 つずつにする。
+//
+//   受ける側は、端末（タブレット）か、人（ログインした利用者）。人は、開いている画面（スマホ・パソコン）の
+//   全部に合図が届き、どれか 1 つで出れば「出た」になる（参加者の行は、人ごと。画面ごとではない）。
+//
+//   始まっている通話には、呼ばれていない端末・人も、途中から入れる（`join`）。入るたびに、参加者の行を 1 つ足す
+//   （前の行の状態は、後戻りさせない。画面は、状態が進む一方であることを頼りに、合図の新旧を見分ける）。
+//   だから、同じ端末・人の行が、1 つの通話に 2 つ以上あることがある。「いまの自分」は `mine` で引く。
+//
+//   通話が変わるたびに、家じゅうの画面へ「続いている通話が変わった」と知らせる（`onChanged`。
+//   画面は `GET /ongoing` を取り直して、「誰が、どことつないでいるか」を出す）。
 import type {
   Call,
   CallMedia,
@@ -19,7 +29,7 @@ import type { Prisma } from "../../generated/prisma/client";
 import { db } from "../../platform/db";
 import { env } from "../../platform/env";
 import type { LiveKit } from "./livekit";
-import type { CallPorts, DirectoryDevice } from "./ports";
+import type { CallPorts, DirectoryDevice, DirectoryUser } from "./ports";
 import { judge, type Verdict } from "./rules";
 
 type CallRow = Prisma.CallGetPayload<{ include: { participants: true } }>;
@@ -43,6 +53,7 @@ export type StartError =
   | "nobody_reachable"
   | "media_unavailable";
 export type AnswerError = "call_not_found" | "call_ended" | "not_ringing";
+export type JoinError = "call_not_found" | "call_ended" | "not_joinable" | "already_in_call";
 export type LeaveError = "call_not_found";
 
 type Result<Value, Code> = ({ ok: true } & Value) | { ok: false; error: Code };
@@ -53,12 +64,23 @@ type Draft = {
   /** この変更の時刻。 */
   readonly at: Date;
   set(participant: ParticipantRow, state: CallParticipantState): void;
+  /** 途中から入る参加者を、入った状態で足す。 */
+  add(joiner: Joiner): void;
   /** 呼び出しの期限が過ぎたための変更だと伝える（「出なかった」として終わる）。 */
   ringTimedOut(): void;
   /** api か LiveKit の失敗として、通話を終える。 */
   fail(): void;
   /** commit の後で、LiveKit の部屋から出す（通話が続く時だけ。終わる時は、部屋ごと消える）。 */
   kick(participant: ParticipantRow): void;
+};
+
+/** 途中から入る参加者（通話の記録に写す、いまの名前と部屋）。 */
+type Joiner = {
+  deviceId: string | null;
+  userId: string | null;
+  name: string;
+  roomId: string | null;
+  roomName: string | null;
 };
 
 const UNFINISHED = { not: "ended" } as const;
@@ -72,17 +94,24 @@ const TX_OPTIONS = { maxWait: 10_000, timeout: 15_000 } as const;
 
 export type CallService = ReturnType<typeof createCallService>;
 
-export function createCallService(ports: CallPorts, media: LiveKit, timings: CallTimings) {
+export function createCallService(
+  ports: CallPorts,
+  media: LiveKit,
+  timings: CallTimings,
+  /** 続いている通話が変わった（始まった・誰かが出た・入った・切った・終わった）。 */
+  onChanged: () => void | Promise<void> = () => {},
+) {
   // --- 通話を変える ---
 
   /**
    * 通話を 1 つ変える。`decide` は、鍵を持って読んだいまの状態を見て変える（断る時は、理由を返す）。
+   * ほかの通話も見て決める時（途中から入る）は、渡された `tx` で、同じトランザクションの中から読む。
    * 通話が無ければ null。変わった時だけ、参加者の全員に合図を 1 度送る。
    * `announce` は、作ったばかりの通話を初めて知らせる時（変わっていなくても送る）。
    */
   async function change<Code extends string = never>(
     callId: string,
-    decide: (draft: Draft) => Code | null,
+    decide: (draft: Draft, tx: Prisma.TransactionClient) => Code | null | Promise<Code | null>,
     options: { announce?: boolean } = {},
   ): Promise<{ call: Call; error: Code | null } | null> {
     const outcome = await db.$transaction(async (tx) => {
@@ -98,7 +127,8 @@ export function createCallService(ports: CallPorts, media: LiveKit, timings: Cal
       const before = new Map(row.participants.map((p) => [p.id, p.state]));
       const flags = { ringTimedOut: false, failed: false };
       const kicked: string[] = [];
-      const error = decide({
+      const joiners: Joiner[] = [];
+      const draft: Draft = {
         call: row,
         at,
         set(participant, state) {
@@ -115,13 +145,27 @@ export function createCallService(ports: CallPorts, media: LiveKit, timings: Cal
         kick(participant) {
           kicked.push(participant.id);
         },
-      });
-      if (error !== null) return { call: toCall(row), error, ended: false, kicked: [] };
+        add(joiner) {
+          joiners.push(joiner);
+        },
+      };
+      const error = await decide(draft, tx);
+      if (error !== null) {
+        return { call: toCall(row), error, ended: false, changed: false, kicked: [] };
+      }
 
       const wasEnded = row.status === "ended";
+      for (const joiner of wasEnded ? [] : joiners) {
+        const added = await tx.callParticipant.create({
+          data: { callId, role: "callee", ...joiner, state: "joined", joinedAt: at },
+        });
+        row.participants.push(added);
+        before.set(added.id, added.state);
+      }
       if (!wasEnded) settle(row, at, flags);
       const dirty = row.participants.filter((p) => p.state !== before.get(p.id));
-      const changed = dirty.length > 0 || (!wasEnded && row.status === "ended");
+      const changed =
+        dirty.length > 0 || (!wasEnded && (joiners.length > 0 || row.status === "ended"));
       if (changed) {
         for (const state of new Set(dirty.map((p) => p.state))) {
           await tx.callParticipant.updateMany({
@@ -150,6 +194,7 @@ export function createCallService(ports: CallPorts, media: LiveKit, timings: Cal
       return {
         call,
         error: null,
+        changed: changed || options.announce === true,
         // 知らせる前から終わっていた通話（かけた直後に終わった、など）も、部屋を消し直す
         ended: row.status === "ended" && (changed || options.announce === true),
         kicked,
@@ -157,6 +202,14 @@ export function createCallService(ports: CallPorts, media: LiveKit, timings: Cal
     }, TX_OPTIONS);
     if (outcome === null) return null;
 
+    if (outcome.changed) {
+      try {
+        await onChanged();
+      } catch (error) {
+        // 届かなくても、変更は取り消さない（画面は、つなぎ直した時に取り直す）
+        console.error("calls: 続いている通話が変わったことを、知らせられない", error);
+      }
+    }
     if (outcome.ended) {
       await cleanUp("部屋を消せない", () => media.deleteRoom(callId));
     } else {
@@ -240,28 +293,69 @@ export function createCallService(ports: CallPorts, media: LiveKit, timings: Cal
 
   // --- かける ---
 
+  /**
+   * 宛先のうち、いまつながっている相手（自分を除く）。宛先が無ければ null。
+   * 端末の宛先（1 台・部屋・全部）に、人は入らない。人の宛先は、その 1 人だけ。
+   */
+  async function findReachable(
+    principal: Principal,
+    target: StartCallRequest["target"],
+  ): Promise<{
+    /** 全部の端末（かけた端末の部屋の名前を引くのにも使う）。 */
+    devices: DirectoryDevice[];
+    ownDeviceId: string | null;
+    reachable: { devices: DirectoryDevice[]; users: DirectoryUser[] };
+  } | null> {
+    const ownDeviceId = principal.kind === "device" ? principal.deviceId : null;
+    if (target.type === "user") {
+      const [devices, users, onlineIds] = await Promise.all([
+        // かけたのが端末の時だけ、その部屋の名前のために要る
+        ownDeviceId === null ? [] : ports.listDevices(),
+        ports.listUsers(),
+        ports.onlineUserIds(),
+      ]);
+      const user = users.find((u) => u.id === target.userId);
+      if (!user) return null;
+      const ownUserId = principal.kind === "user" ? principal.userId : null;
+      const callable = user.id !== ownUserId && onlineIds.includes(user.id);
+      return { devices, ownDeviceId, reachable: { devices: [], users: callable ? [user] : [] } };
+    }
+    const [devices, onlineIds] = await Promise.all([ports.listDevices(), ports.onlineDeviceIds()]);
+    const targets = resolveTarget(target, devices);
+    if (targets === null) return null;
+    const online = new Set(onlineIds);
+    return {
+      devices,
+      ownDeviceId,
+      reachable: {
+        devices: targets.filter((d) => d.id !== ownDeviceId && online.has(d.id)),
+        users: [],
+      },
+    };
+  }
+
   async function start(
     principal: Principal,
     request: StartCallRequest,
   ): Promise<Result<{ call: Call; media: CallMedia }, StartError>> {
     const who = whoOf(principal);
-    const [devices, onlineIds] = await Promise.all([ports.listDevices(), ports.onlineDeviceIds()]);
-    const targets = resolveTarget(request.target, devices);
-    if (targets === null) return { ok: false, error: "target_not_found" };
-
-    const online = new Set(onlineIds);
-    const ownDeviceId = principal.kind === "device" ? principal.deviceId : null;
-    const candidates = targets.filter((d) => d.id !== ownDeviceId && online.has(d.id));
+    const found = await findReachable(principal, request.target);
+    if (found === null) return { ok: false, error: "target_not_found" };
+    const { devices, ownDeviceId, reachable } = found;
     const autoJoinAll = request.kind === "broadcast";
 
     const created = await db.$transaction(async (tx) => {
-      // 同時に来た「かける」が、同じ端末を 2 つの通話に入れないように、1 つずつ見る
+      // 同時に来た「かける」が、同じ端末・人を 2 つの通話に入れないように、1 つずつ見る
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${START_LOCK}))`;
       const busy = await tx.callParticipant.findMany({
         where: {
           state: { in: IN_CALL },
           call: { status: UNFINISHED },
-          OR: [who, { deviceId: { in: candidates.map((d) => d.id) } }],
+          OR: [
+            who,
+            { deviceId: { in: reachable.devices.map((d) => d.id) } },
+            { userId: { in: reachable.users.map((u) => u.id) } },
+          ],
         },
         select: { deviceId: true, userId: true },
       });
@@ -270,8 +364,10 @@ export function createCallService(ports: CallPorts, media: LiveKit, timings: Cal
       );
       if (callerBusy) return "already_in_call" as const;
       const busyDeviceIds = new Set(busy.map((p) => p.deviceId));
-      const callees = candidates.filter((d) => !busyDeviceIds.has(d.id));
-      if (callees.length === 0) return "nobody_reachable" as const;
+      const busyUserIds = new Set(busy.map((p) => p.userId));
+      const calleeDevices = reachable.devices.filter((d) => !busyDeviceIds.has(d.id));
+      const calleeUsers = reachable.users.filter((u) => !busyUserIds.has(u.id));
+      if (calleeDevices.length + calleeUsers.length === 0) return "nobody_reachable" as const;
 
       const now = new Date();
       const ownDevice = devices.find((d) => d.id === ownDeviceId);
@@ -293,7 +389,7 @@ export function createCallService(ports: CallPorts, media: LiveKit, timings: Cal
                 state: "joined",
                 joinedAt: now,
               },
-              ...callees.map((device) => ({
+              ...calleeDevices.map((device) => ({
                 role: "callee" as const,
                 deviceId: device.id,
                 name: device.name,
@@ -301,6 +397,14 @@ export function createCallService(ports: CallPorts, media: LiveKit, timings: Cal
                 roomName: device.roomName,
                 state: "ringing" as const,
                 autoJoin: autoJoinAll || device.autoAnswer,
+              })),
+              // 人は、必ず自分で出る（ひとりでに入る設定は、端末にしか無い）
+              ...calleeUsers.map((user) => ({
+                role: "callee" as const,
+                userId: user.id,
+                name: user.name,
+                state: "ringing" as const,
+                autoJoin: false,
               })),
             ],
           },
@@ -375,6 +479,52 @@ export function createCallService(ports: CallPorts, media: LiveKit, timings: Cal
     return { ok: true, call: changed.call };
   }
 
+  /**
+   * 途中から入る。始まっている通話（放送でない）に、呼ばれていない端末・人も入れる
+   * （出なかった・断った・切った後で、入り直すのも同じ）。入るたびに、参加者の行を 1 つ足す。
+   * まだ呼び出されている最中の相手が呼んだ時は、「出る」と同じ。
+   */
+  async function join(
+    callId: string,
+    principal: Principal,
+  ): Promise<Result<{ call: Call; media: CallMedia }, JoinError>> {
+    const who = whoOf(principal);
+    // 端末は、いま置いてある部屋の名前を、通話の記録に写す
+    const roomName =
+      principal.kind === "device"
+        ? ((await ports.listDevices()).find((d) => d.id === principal.deviceId)?.roomName ?? null)
+        : null;
+    const changed = await change<JoinError>(callId, async (draft, tx) => {
+      if (draft.call.status === "ended") return "call_ended";
+      const me = mine(draft.call, who);
+      if (me?.state === "joined") return "already_in_call";
+      if (me?.state === "ringing") {
+        draft.set(me, "joined");
+        return null;
+      }
+      if (draft.call.kind !== "call" || draft.call.status !== "active") return "not_joinable";
+      // 「かける」と同じ鍵で、同じ端末・人が 2 つの通話に入らないようにする
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${START_LOCK}))`;
+      const elsewhere = await tx.callParticipant.count({
+        where: { ...who, state: { in: IN_CALL }, call: { status: UNFINISHED } },
+      });
+      if (elsewhere > 0) return "already_in_call";
+      draft.add({
+        deviceId: principal.kind === "device" ? principal.deviceId : null,
+        userId: principal.kind === "user" ? principal.userId : null,
+        name: principal.name,
+        roomId: principal.kind === "device" ? principal.roomId : null,
+        roomName,
+      });
+      return null;
+    });
+    if (changed === null) return { ok: false, error: "call_not_found" };
+    if (changed.error !== null) return { ok: false, error: changed.error };
+    const me = mine(changed.call, who);
+    if (!me) throw new Error("入った参加者の行が無い");
+    return { ok: true, call: changed.call, media: await mediaFor(changed.call, me) };
+  }
+
   /** 切る・やめる。もう出ていても、通話が終わっていても、そのまま通話を返す（何度呼んでもよい）。 */
   async function leave(
     callId: string,
@@ -412,6 +562,16 @@ export function createCallService(ports: CallPorts, media: LiveKit, timings: Cal
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
     return row ? toCall(row) : null;
+  }
+
+  /** 家の中で、いま続いている通話と放送の全部（呼び出している最中の物も）。古い順。 */
+  async function ongoing(): Promise<Call[]> {
+    const rows = await db.call.findMany({
+      where: { status: UNFINISHED },
+      include: { participants: true },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    });
+    return rows.map(toCall);
   }
 
   // --- 人の操作でない変更 ---
@@ -538,8 +698,10 @@ export function createCallService(ports: CallPorts, media: LiveKit, timings: Cal
     start,
     answer,
     decline,
+    join,
     leave,
     current,
+    ongoing,
     deviceDeleted,
     participantGone,
     expireRings,
@@ -562,12 +724,27 @@ function whoOf(principal: Principal): Who {
     : { userId: principal.userId };
 }
 
-function mine<P extends { deviceId: string | null; userId: string | null }>(
-  call: { readonly participants: readonly P[] },
-  who: Who,
-): P | undefined {
-  return call.participants.find((p) =>
+/**
+ * 通話の中の、いまの自分。途中から入り直すと、同じ端末・人の行が 2 つ以上になるので、
+ * 呼び出されている・入っている行を選ぶ。無ければ、いちばん後に足された行（id は、作った順に大きくなる）。
+ */
+function mine<
+  P extends {
+    id: string;
+    deviceId: string | null;
+    userId: string | null;
+    state: CallParticipantState;
+  },
+>(call: { readonly participants: readonly P[] }, who: Who): P | undefined {
+  const rows = call.participants.filter((p) =>
     "deviceId" in who ? p.deviceId === who.deviceId : p.userId === who.userId,
+  );
+  return (
+    rows.find((p) => IN_CALL.includes(p.state)) ??
+    rows.reduce<P | undefined>(
+      (last, p) => (last === undefined || p.id > last.id ? p : last),
+      undefined,
+    )
   );
 }
 
@@ -579,9 +756,9 @@ function isUntouched(row: CallRow): boolean {
   );
 }
 
-/** 宛先を端末の一覧に直す。知らない端末・部屋が入っていれば null。 */
+/** 端末の宛先（1 台・部屋・全部）を、端末の一覧に直す。知らない端末・部屋が入っていれば null。 */
 function resolveTarget(
-  target: StartCallRequest["target"],
+  target: Exclude<StartCallRequest["target"], { type: "user" }>,
   devices: DirectoryDevice[],
 ): DirectoryDevice[] | null {
   switch (target.type) {

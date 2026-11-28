@@ -161,18 +161,18 @@ test("管理者が変えたことが、家族とタブレットの画面にも�
 
     await expect(roomPanel(member, "居間")).toBeVisible(SOON);
     await expect(roomPanel(member, "リビング")).toHaveCount(0);
-    await expect(tablet.getByRole("heading", { level: 1 })).toContainText("居間", SOON);
+    await expect(tablet.getByRole("banner")).toContainText("居間", SOON);
     await expect(roomPanel(tablet, "居間")).toBeVisible();
   });
 
-  await test.step("端末の名前を変えると、そのタブレットの大きな名前も変わる", async () => {
+  await test.step("端末の名前を変えると、そのタブレットの上の帯の名前も変わる", async () => {
     await admin.getByRole("button", { name: `端末「${TABLET.name}」を変更` }).click();
     const dialog = admin.getByRole("dialog", { name: "端末の変更" });
     await dialog.getByLabel("端末の名前").fill("テレビの横");
     await dialog.getByRole("button", { name: "保存する" }).click();
     await expect(admin.getByText("端末の変更を保存しました")).toBeVisible();
 
-    await expect(tablet.getByRole("heading", { level: 1 })).toContainText("テレビの横", SOON);
+    await expect(tablet.getByRole("banner")).toContainText("テレビの横", SOON);
     await expect(deviceRow(member, "居間", "テレビの横")).toContainText("つながっています", SOON);
   });
 

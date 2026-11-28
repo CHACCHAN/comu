@@ -1,58 +1,94 @@
 import type { DevicePrincipal } from "@comu/shared";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { useAlertShowing } from "../alerts/AlertProvider";
 import { useCallView, useStartCall } from "../calls/CallProvider";
 import { StartCallDialog } from "../calls/StartCallDialog";
 import { useDevices, useRooms } from "../queries";
-import { useConnectionLost } from "../realtime/RealtimeProvider";
 import { AppBuild } from "../ui/AppBuild";
-import { Button } from "../ui/Button";
-import { Clock, Hero } from "../ui/Hero";
-import { HomeIcon, MegaphoneIcon } from "../ui/icons";
+import { cx } from "../ui/cx";
+import { HomeIcon, PeopleIcon, RoomsIcon } from "../ui/icons";
 import { Presence } from "../ui/motion";
 import { Plate } from "../ui/Plate";
 import { AppShell } from "../ui/Shell";
 import { type TabDef, TabPanels, Tabs } from "../ui/Tabs";
 import { TextSizeSwitch } from "../ui/TextSize";
-import { useWide } from "../ui/use-wide";
+import { useTapSound } from "../ui/use-tap-sound";
+import { useRoomy, useWide } from "../ui/use-wide";
 import { useReloadOnNewBuild } from "../web-build";
 import { DarkScreen } from "./DarkScreen";
-import { Lists } from "./Lists";
+import { HomeBoard } from "./home/HomeBoard";
 import { NowPanel, NowStrip } from "./NowPanel";
-import { RoomList } from "./RoomList";
+import { PeopleTab, useOnlinePeopleCount } from "./PeopleList";
+import { RoomsTab } from "./RoomsTab";
 import { useDimWhenIdle } from "./use-dim-when-idle";
+import { useRememberedTab } from "./use-tab";
 
-/** いまあるのは、ホームだけ。自宅内サービス（フェーズ 5）などは、ここにタブを足す。 */
-const TABS: Array<TabDef<"home">> = [{ id: "home", label: "ホーム", icon: <HomeIcon /> }];
+const TAB_IDS = ["home", "rooms", "people"] as const;
+type TabId = (typeof TAB_IDS)[number];
 
 /**
- * 登録済みのタブレットのホーム。壁に掛けたまま、1 m 離れても読める。
- * 上の面に、この端末の部屋（名札）と名前・時計・「放送・まとめて呼ぶ」。下に、部屋のカード（呼び出す）。
- * 右に「いまの様子」、下の帯に文字サイズ。管理の操作とログアウトは出さない。
+ * 登録済みのタブレットの画面。壁に掛けたまま、1 m 離れても読める。
+ *   ホーム … 家の入口の画面（時計・天気予報・ニュース・写真・いまの様子）。管理者が決めた配置で、送らずに全部が見える
+ *   部屋   … 部屋のカード（呼び出す）と、「放送・まとめて呼ぶ」
+ *   人     … いま comu を開いている人（スマホ・パソコン）のカード（呼び出す）。タブの肩に、人数
+ * 上の帯の右に、この端末の部屋（名札）と名前。下の帯に文字サイズ。管理の操作とログアウトは出さない。
  * アプリの中では、しばらく誰も触らないと、ディスプレイが暗くなり、真っ黒な画面に時計だけになる
- * （`useDimWhenIdle`・`DarkScreen`。時間と明るさは、端末ごとの設定）。
+ * （`useDimWhenIdle`・`DarkScreen`。時間と明るさは、端末ごとの設定）。暗くなったら、ホームに戻しておく。
  */
 export function TabletHome({ device }: { device: DevicePrincipal }) {
   const calling = useStartCall();
   const wide = useWide();
-  const lost = useConnectionLost();
+  const roomy = useRoomy();
   const base = useId();
+  const [tab, setTab] = useRememberedTab<TabId>(TAB_IDS, "home");
   const [choosing, setChoosing] = useState(false);
   const rooms = useRooms().data ?? [];
   const devices = useDevices().data ?? [];
+  const online = useOnlinePeopleCount();
+  const inCall = useCallView().screen !== "none";
   // この端末の設定（管理者が「端末の変更」で決める）。一覧が変わると、すぐに追いかける
   const self = devices.find((other) => other.id === device.deviceId);
+  // 緊急地震速報が出ている間は、暗くしない（暗くしていれば、戻す）
   const dim = useDimWhenIdle(
     self && { afterSeconds: self.dimAfterSeconds, brightness: self.dimBrightness },
+    useAlertShowing(),
   );
   // サーバーに新しい画面が出たら、自分で読み込み直す（壁に掛けたままなので、人は読み込み直さない）。通話の間は待つ
-  useReloadOnNewBuild(useCallView().screen !== "none");
+  useReloadOnNewBuild(inCall);
+  // 押した時の音（端末ごとの設定。通話の間は、マイクが拾うので鳴らさない）
+  useTapSound((self?.tapSound ?? true) && !inCall);
+  // 次に来た人が、家の入口の画面から始められるように
+  useEffect(() => {
+    if (dim.dark) setTab("home");
+  }, [dim.dark, setTab]);
   // 部屋の名前は、一覧が取れるまで分からない
   const roomName = rooms.find((room) => room.id === device.roomId)?.name ?? "部屋";
 
+  const tabs: Array<TabDef<TabId>> = [
+    { id: "home", label: "ホーム", icon: <HomeIcon /> },
+    { id: "rooms", label: "部屋", icon: <RoomsIcon /> },
+    {
+      id: "people",
+      label: "人",
+      icon: <PeopleIcon />,
+      badge: online,
+      badgeLabel: `いま ${online} 人`,
+    },
+  ];
+  // ホームは、広い画面では、見えている広さにぴったり収める
+  const fit = tab === "home" && roomy;
+
   return (
     <AppShell
-      tabs={<Tabs base={base} label="画面" tabs={TABS} value="home" onChange={() => {}} />}
-      side={wide ? <NowPanel /> : undefined}
+      tabs={<Tabs base={base} label="画面" tabs={tabs} value={tab} onChange={setTab} />}
+      aside={
+        <p className="hidden min-w-0 shrink-0 items-center gap-3 md:flex">
+          <Plate>{roomName}</Plate>
+          <span className="max-w-[12em] truncate font-display font-extrabold">{device.name}</span>
+        </p>
+      }
+      fit={fit}
+      side={tab !== "home" && wide ? <NowPanel calling={calling} /> : undefined}
       bottom={
         <>
           <TextSizeSwitch />
@@ -60,60 +96,47 @@ export function TabletHome({ device }: { device: DevicePrincipal }) {
         </>
       }
     >
-      <TabPanels base={base} tabs={TABS} value="home" className="flex flex-col gap-4 sm:gap-5">
-        {() => (
-          <>
-            <Hero className="grid items-center gap-x-8 gap-y-4 p-5 sm:grid-cols-[minmax(0,1fr)_auto]">
-              <h1 className="flex min-w-0 flex-col items-start gap-2.5">
-                <span className="flex max-w-full flex-wrap items-center gap-x-4 gap-y-1">
-                  <span className="font-display text-xl font-extrabold text-ink-soft lg:text-2xl">
-                    ここは
-                  </span>
-                  <Plate size="hero">{roomName}</Plate>
-                </span>
-                <span className="font-display text-xl font-extrabold lg:text-2xl">
-                  {device.name}
-                </span>
-              </h1>
-              <div className="flex flex-col gap-3 sm:items-end">
-                <Clock className="sm:items-end" />
-                {devices.length > 1 && (
-                  <Button
-                    variant="primary"
-                    size="lg"
-                    // くり返す動きは 3 つまで。つなぎ直している印が回っている間は、つやを休ませる
-                    shine={!lost}
-                    // 狭い画面で文字サイズ「大」にしても、1 行に収める
-                    className="w-full whitespace-nowrap sm:w-auto large-text:max-sm:px-4! large-text:max-sm:text-base!"
-                    onClick={() => {
-                      calling.clearFailure();
-                      setChoosing(true);
-                    }}
-                  >
-                    <MegaphoneIcon className="size-7 shrink-0" />
-                    放送・まとめて呼ぶ
-                  </Button>
-                )}
-              </div>
-            </Hero>
-
-            {!wide && <NowStrip />}
-
-            <section className="flex flex-col gap-3">
-              <h2 className="font-display text-xl font-extrabold">部屋と端末</h2>
-              <Lists>
-                {(rooms, devices) => (
-                  <RoomList
-                    rooms={rooms}
-                    devices={devices}
-                    selfDeviceId={device.deviceId}
-                    calling={calling}
-                  />
-                )}
-              </Lists>
-            </section>
-          </>
-        )}
+      <TabPanels
+        base={base}
+        tabs={tabs}
+        value={tab}
+        className={cx("flex flex-col gap-4 sm:gap-5", fit && "min-h-0 flex-1")}
+      >
+        {(id) =>
+          id === "home" ? (
+            <>
+              <h1 className="sr-only">ホーム</h1>
+              {!fit && <NowStrip calling={calling} />}
+              <HomeBoard
+                // 暗くなったら、広げていた面も、元の配置に戻す
+                key={dim.dark ? "dark" : "awake"}
+                owner={{ kind: "device", roomName, deviceName: device.name }}
+                fit={fit}
+                calling={calling}
+              />
+            </>
+          ) : (
+            <>
+              {!wide && <NowStrip calling={calling} />}
+              {id === "rooms" ? (
+                <RoomsTab
+                  selfDeviceId={device.deviceId}
+                  calling={calling}
+                  onBroadcast={
+                    devices.length > 1
+                      ? () => {
+                          calling.clearFailure();
+                          setChoosing(true);
+                        }
+                      : undefined
+                  }
+                />
+              ) : (
+                <PeopleTab calling={calling} />
+              )}
+            </>
+          )
+        }
       </TabPanels>
 
       <Presence>

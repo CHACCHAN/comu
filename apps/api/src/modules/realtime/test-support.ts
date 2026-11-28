@@ -69,8 +69,14 @@ export type Client = {
   socket: WebSocket;
   /** 届いて、まだ `next` で受け取っていない物。 */
   inbox: RealtimeServerMessage[];
-  /** 次に届く物。待っても届かなければ失敗。 */
+  /**
+   * 次に届く物。待っても届かなければ失敗。
+   * 端末（タブレット）の在席を見る試験が多いので、人（利用者）の在席は、ここでは見せない:
+   * `userPresence` は飛ばし、`hello` からは `onlineUserIds` を外す。人の在席を見る試験は `nextRaw` を使う。
+   */
   next(): Promise<RealtimeServerMessage>;
+  /** 次に届く物を、届いたまま。 */
+  nextRaw(): Promise<RealtimeServerMessage>;
   /** `pong` を飛ばして、次に届く物。 */
   nextEvent(): Promise<RealtimeServerMessage>;
   /** 閉じた時のコード。 */
@@ -103,6 +109,16 @@ export function openSocket(url: string): Client {
   });
 
   async function next(): Promise<RealtimeServerMessage> {
+    for (;;) {
+      const message = await nextRaw();
+      if (message.type === "userPresence") continue;
+      if (message.type !== "hello") return message;
+      const { onlineUserIds: _users, ...hello } = message;
+      return hello;
+    }
+  }
+
+  async function nextRaw(): Promise<RealtimeServerMessage> {
     const deadline = Date.now() + WAIT_MS;
     while (inbox.length === 0) {
       if (broken) throw broken;
@@ -119,6 +135,7 @@ export function openSocket(url: string): Client {
     inbox,
     closed,
     next,
+    nextRaw,
     async nextEvent() {
       for (;;) {
         const message = await next();

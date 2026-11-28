@@ -7,6 +7,13 @@ type Props = {
   title: string;
   /** 見出しの帯の色。`danger` は、削除を確かめる時だけ。 */
   tone?: "navy" | "danger";
+  /** 広い画面での幅。`wide` は、並べて見る物（ホームの配置・写真の並び）の時。 */
+  size?: "md" | "wide";
+  /**
+   * いったん引っ込める（中身と、入れかけの値は、そのまま持っておく）。false に戻すと、また前に出る。
+   * 後ろの画面に出る物を、確かめる時に使う（地震情報の知らせを、試しに出す）。
+   */
+  away?: boolean;
   /** 閉じるボタン・Esc・戻るボタン・外側を押した時に呼ばれる。開け閉めは親が決める。 */
   onClose: () => void;
   children: ReactNode;
@@ -20,18 +27,34 @@ const CLOSE_MS = 140;
  * 親が出している間だけ開く。スマホでは下から出るシート、広い画面では中央に跳ねて出る。
  * 親が `<Presence>`（src/ui/motion.tsx）で包んでいれば、閉じる時にも短い動きが付く。
  */
-export function Dialog({ title, tone = "navy", onClose, children }: Props) {
+export function Dialog({
+  title,
+  tone = "navy",
+  size = "md",
+  away = false,
+  onClose,
+  children,
+}: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [present, safeToRemove] = usePresence();
+  /** 1 度は、前に出したか（最初に入れる欄へ行くのは、初めの 1 度だけ）。 */
+  const shown = useRef(false);
 
   useEffect(() => {
     const dialog = ref.current;
-    if (!dialog || dialog.open) return;
+    if (!dialog) return;
+    if (away) {
+      if (dialog.open) dialog.close();
+      return;
+    }
+    if (dialog.open) return;
     dialog.showModal();
+    if (shown.current) return;
+    shown.current = true;
     // 最初に入れる欄がある時は、そこから始める（`data-autofocus` を付けた欄）
     dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
-  }, []);
+  }, [away]);
 
   // 親が消したら、閉じる動きが終わるのを待ってから、本当に消える
   useEffect(() => {
@@ -57,7 +80,8 @@ export function Dialog({ title, tone = "navy", onClose, children }: Props) {
       className={cx(
         "dialog-panel fixed inset-0 mx-0 mt-auto mb-0 max-h-[92dvh] w-full max-w-full overflow-hidden",
         "rounded-t-lg bg-surface shadow-raised",
-        "sm:m-auto sm:max-w-md sm:rounded-lg",
+        "sm:m-auto sm:rounded-lg",
+        size === "wide" ? "sm:max-w-[min(64rem,calc(100vw-3rem))]" : "sm:max-w-md",
       )}
     >
       {/* 見出しの帯は動かさず、中身だけを送る（スクロールの棒が、帯や角の丸みにかからない） */}

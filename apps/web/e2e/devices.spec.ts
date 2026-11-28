@@ -2,6 +2,7 @@
 import {
   addRoom,
   expect,
+  expectTablet,
   expirePairings,
   login,
   openManage,
@@ -57,7 +58,7 @@ test("違う番号を入れると理由が出て、正しい番号に直せば�
   await dialog.getByLabel("タブレットに出ている番号").fill(code);
   await dialog.getByRole("button", { name: "登録する" }).click();
   await expect(page.getByText("端末「リビングのタブレット」を登録しました")).toBeVisible();
-  await expect(tablet.getByRole("heading", { level: 1 })).toContainText("リビングのタブレット");
+  await expectTablet(tablet, "リビングのタブレット");
 });
 
 test("番号・名前・部屋が足りないと、欄ごとに理由が出る", async ({ page }) => {
@@ -102,6 +103,6 @@ test("期限が切れた番号は使えず、タブレットで取り直した�
     const renewed = await readCode(tablet);
     await submitAddDevice(page, { code: renewed, name: "リビングのタブレット", room: "リビング" });
     await expect(page.getByText("端末「リビングのタブレット」を登録しました")).toBeVisible();
-    await expect(tablet.getByRole("heading", { level: 1 })).toContainText("リビングのタブレット");
+    await expectTablet(tablet, "リビングのタブレット");
   });
 });

@@ -129,7 +129,7 @@ test("読めないメッセージ・約束に無いメッセージは捨てる",
   socket.handlers.onMessage(
     JSON.stringify({ type: "presence", deviceId: "uuid ではない", online: true }),
   );
-  socket.handlers.onMessage(JSON.stringify({ type: "changed", topic: "calls" }));
+  socket.handlers.onMessage(JSON.stringify({ type: "changed", topic: "weather" }));
   socket.handlers.onMessage(new ArrayBuffer(4));
   socket.handlers.onMessage(JSON.stringify({ type: "changed", topic: "rooms" }));
   socket.handlers.onMessage(JSON.stringify({ type: "presence", deviceId: DEVICE, online: false }));
@@ -139,6 +139,34 @@ test("読めないメッセージ・約束に無いメッセージは捨てる",
     { type: "presence", deviceId: DEVICE, online: false },
   ]);
   expect(t.states).toEqual(["open"]);
+});
+
+test("ホームの画面が変わった合図と、地震の知らせを、受けて渡す。形の違う知らせは捨てる", async () => {
+  const t = start();
+  await t.settle();
+  const socket = t.last();
+  socket.handlers.onMessage(HELLO);
+
+  const alert = {
+    kind: "eew" as const,
+    id: "e1",
+    eventId: "20261128210000",
+    cancelled: false,
+    issuedAt: "2026-11-28T12:00:00.000Z",
+    hypocenter: "千葉県東方沖",
+    areas: [{ name: "千葉県北東部", scaleFrom: 45, scaleTo: 99, mine: true }],
+  };
+  socket.handlers.onMessage(JSON.stringify({ type: "changed", topic: "home" }));
+  socket.handlers.onMessage(JSON.stringify({ type: "alert", alert }));
+  // 知らない種類の知らせ（新しい api が足した物）は、古い画面では捨てる
+  socket.handlers.onMessage(
+    JSON.stringify({ type: "alert", alert: { kind: "tsunami", id: "t1" } }),
+  );
+
+  expect(t.events.slice(1)).toEqual([
+    { type: "changed", topic: "home" },
+    { type: "alert", alert },
+  ]);
 });
 
 test("切れたら 1 秒 → 2 → 5 → 10 → 10 秒と間を空けてつなぎ直し、つながったら数え直す", async () => {

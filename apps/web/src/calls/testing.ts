@@ -76,3 +76,19 @@ export const ended = (call: Call, endReason: NonNullable<Call["endReason"]>): Ca
   endReason,
   endedAt: "2026-11-26T09:01:00.000Z",
 });
+
+/**
+ * 通話に、途中から入った（入り直した）参加者の行を足す。行の id は、足した順（`n`）に大きくなる。
+ * 前の行は、そのまま残る。
+ */
+export function withJoiner(
+  call: Call,
+  who: Me,
+  n: number,
+  state: CallParticipant["state"] = "joined",
+): Call {
+  return {
+    ...call,
+    participants: [...call.participants, { ...participant({ ...who, state }, "callee", 800 + n) }],
+  };
+}

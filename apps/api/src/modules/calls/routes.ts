@@ -3,6 +3,7 @@ import {
   type CallResponse,
   type CurrentCallResponse,
   type JoinCallResponse,
+  type OngoingCallsResponse,
   startCallRequestSchema,
 } from "@comu/shared";
 import { Hono } from "hono";
@@ -38,6 +39,10 @@ export function createCallRoutes(service: CallService, livekit: LiveKit) {
         const call = await service.current(c.get("principal"));
         return c.json({ call } satisfies CurrentCallResponse, 200);
       })
+      // 家の中で、いま続いている通話（誰が、どことつないでいるか）。ログインした人と、登録済みの端末が読める
+      .get("/ongoing", requirePrincipal, async (c) => {
+        return c.json({ calls: await service.ongoing() } satisfies OngoingCallsResponse, 200);
+      })
       .post("/", requirePrincipal, validate("json", startCallRequestSchema), async (c) => {
         const result = await service.start(c.get("principal"), c.req.valid("json"));
         if (result.ok) {
@@ -60,6 +65,23 @@ export function createCallRoutes(service: CallService, livekit: LiveKit) {
         if (!result.ok) return answerError(c, result.error);
         const { call, media } = result;
         return c.json({ call, media } satisfies JoinCallResponse, 200);
+      })
+      .post("/:id/join", requirePrincipal, idParam, async (c) => {
+        const result = await service.join(c.req.valid("param").id, c.get("principal"));
+        if (result.ok) {
+          const { call, media } = result;
+          return c.json({ call, media } satisfies JoinCallResponse, 200);
+        }
+        switch (result.error) {
+          case "call_not_found":
+            return notFound(c);
+          case "call_ended":
+            return jsonError(c, 409, "call_ended", "その通話は、もう終わった");
+          case "not_joinable":
+            return jsonError(c, 409, "not_joinable", "その通話には、途中から入れない");
+          case "already_in_call":
+            return jsonError(c, 409, "already_in_call", "もう通話の中にいる");
+        }
       })
       .post("/:id/decline", requirePrincipal, idParam, async (c) => {
         const result = await service.decline(c.req.valid("param").id, c.get("principal"));

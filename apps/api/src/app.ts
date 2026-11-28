@@ -5,7 +5,7 @@ import { cors } from "hono/cors";
 import { csrf } from "hono/csrf";
 import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
-import { authRoutes, resolveSessionPrincipal } from "./modules/auth";
+import { authRoutes, listUsers, resolveSessionPrincipal, userRoutes } from "./modules/auth";
 import { createCalls } from "./modules/calls";
 import {
   deviceRoutes,
@@ -14,8 +14,10 @@ import {
   recordDeviceSeen,
   resolveDevicePrincipal,
 } from "./modules/devices";
+import { createHome } from "./modules/home";
 import {
   listOnlineDeviceIds,
+  listOnlineUserIds,
   realtimeRoutes,
   sendRealtime,
   startRealtime,
@@ -44,7 +46,7 @@ const principal = createMiddleware<AppEnv>(async (c, next) => {
 // モジュールをまたぐ知らせ: 端末の接続が切れた（realtime）→ 最後につながった時を残す（devices）
 events.on("device.offline", ({ deviceId, at }) => recordDeviceSeen(deviceId, at));
 
-// 通話（calls）が頼むこと: 端末と部屋は devices・rooms から、在席と合図は realtime から
+// 通話（calls）が頼むこと: 端末と部屋は devices・rooms から、人は auth から、在席と合図は realtime から
 const calls = createCalls({
   async listDevices() {
     const [devices, rooms] = await Promise.all([listDevices(), listRooms()]);
@@ -58,17 +60,24 @@ const calls = createCalls({
     }));
   },
   onlineDeviceIds: listOnlineDeviceIds,
+  listUsers,
+  onlineUserIds: listOnlineUserIds,
   notify: sendRealtime,
 });
 
-/** 裏で動く仕事（合図・在席・通話の期限）を始める。サーバーを立てる時に 1 度呼ぶ。 */
+// ホームの画面（配置・天気・ニュース・写真）と、地震の知らせ。知らせは、platform/events を通って realtime が画面へ送る
+const home = createHome({ quakeUrl: env.QUAKE_WS_URL });
+
+/** 裏で動く仕事（合図・在席・通話の期限・地震の知らせ）を始める。サーバーを立てる時に 1 度呼ぶ。 */
 export async function startApp(): Promise<void> {
   await startRealtime();
   await calls.start();
+  await home.start();
 }
 
 /** 裏で動く仕事を止める。つながっている端末は、在席から外れる。 */
 export async function stopApp(): Promise<void> {
+  await home.stop();
   await calls.stop();
   await stopRealtime();
 }
@@ -88,8 +97,10 @@ const api = new Hono<AppEnv>()
   .use(principal)
   .get("/me", (c) => c.json({ principal: c.get("principal") } satisfies MeResponse))
   .route("/auth", authRoutes)
+  .route("/users", userRoutes)
   .route("/rooms", roomRoutes)
   .route("/sounds", soundRoutes)
+  .route("/home", home.routes)
   .route("/devices", deviceRoutes)
   .route("/pairing", pairingRoutes)
   .route("/realtime", realtimeRoutes)

@@ -14,6 +14,10 @@ export type PictureKind =
   | "room-add"
   | "server"
   | "bell"
+  | "board"
+  | "sky"
+  | "photo"
+  | "quake"
   | "bin";
 
 const B = "fill-blue";
@@ -141,6 +145,44 @@ const PICTURES: Record<PictureKind, (G: string) => ReactNode> = {
       <rect x="20" y="8" width="40" height="48" rx="6" className={B} />
       <path d="M29 20h22M29 30h22" className={ON_B} />
       <circle cx="40" cy="44" r="5" className={G} />
+    </>
+  ),
+  // ホームの配置（ます目に置いた面）
+  board: (G) => (
+    <>
+      <rect x="7" y="8" width="66" height="48" rx="7.5" className={W} />
+      <rect x="14" y="15" width="20" height="14" rx="3" className={B} />
+      <rect x="14" y="35" width="20" height="14" rx="3" className={G} />
+      <rect x="40" y="15" width="26" height="34" rx="3" className={B} />
+      <path d="M46 24h14M46 31h9" className={ON_B} />
+    </>
+  ),
+  // 天気（日と雲）
+  sky: (G) => (
+    <>
+      <circle cx="29" cy="24" r="10.5" className={G} />
+      <path d="M29 5.5v3M10.5 24h3M15.5 10.5l2.2 2.2M42.5 10.5l-2.2 2.2" />
+      <path
+        d="M31 55h29a10.5 10.5 0 0 0 1.5-20.9 14.5 14.5 0 0 0-27.8 2.4A9.5 9.5 0 0 0 31 55Z"
+        className={W}
+      />
+    </>
+  ),
+  // 写真立て
+  photo: (G) => (
+    <>
+      <rect x="9" y="8" width="62" height="48" rx="6.5" className={B} />
+      <rect x="16.5" y="15.5" width="47" height="33" rx="2.5" className={W} />
+      <circle cx="29" cy="26.5" r="4.5" className={G} />
+      <path d="M18 47l13.5-12 8 7.5 7-6L62 47" />
+    </>
+  ),
+  // 地震の知らせ（揺れを書いた紙）
+  quake: (G) => (
+    <>
+      <rect x="8" y="9" width="64" height="46" rx="6.5" className={W} />
+      <path d="M14 32h8l3.5-9 6 21 6.5-27 6 23 4.5-12 3 4H66" />
+      <circle cx="62" cy="18.5" r="5" className={G} />
     </>
   ),
   // ごみ箱（削除）

@@ -9,6 +9,8 @@ const MESSAGES: Record<string, string> = {
   file_too_large: "ファイルが大きすぎます。もっと小さい物を選んでください。",
   unsupported_sound: "この音は使えません。MP3 か WAV の音を選んでください。",
   unsupported_image: "この画像は使えません。写真（JPEG）か PNG・WebP の画像を選んでください。",
+  too_many_photos: "写真が、もういっぱいです。どれかを外してから、もう一度試してください。",
+  photo_not_found: "その写真が見つかりません。ほかの人が外したかもしれません。",
   device_not_found: "その端末が見つかりません。もう削除されているかもしれません。",
   pairing_not_found:
     "番号が違うか、期限が切れています。タブレットに出ている番号を確かめてください。",
@@ -24,6 +26,7 @@ const MESSAGES: Record<string, string> = {
   call_not_found: "この呼び出しは、もう終わっています。",
   call_ended: "この呼び出しは、もう終わっています。",
   not_ringing: "この呼び出しは、もう終わっています。",
+  not_joinable: "この通話には、いまは入れません。",
   forbidden: "この操作は、管理者だけができます。",
   invalid_request: "入力した内容を確かめてください。",
   unauthenticated: "ログインが切れました。もう一度ログインしてください。",

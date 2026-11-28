@@ -8,11 +8,13 @@ import {
   latestOf,
   meOf,
   NOTE,
+  nameOf,
+  presentParticipants,
   progressOf,
   screenOf,
   selfIn,
 } from "./state";
-import { ended, ID, KITCHEN, LIVING, makeCall, STUDY, USER } from "./testing";
+import { ended, ID, KITCHEN, LIVING, makeCall, STUDY, USER, withJoiner } from "./testing";
 
 const NOTHING_CLOSED: ReadonlySet<string> = new Set();
 const IDLE: Local = { phase: "idle" };
@@ -35,6 +37,53 @@ describe("自分を見つける", () => {
     expect(
       meOf({ kind: "device", deviceId: ID.living, name: "リビング", roomId: ID.livingRoom }),
     ).toEqual(LIVING);
+  });
+});
+
+describe("途中から入る・入り直す（同じ端末・人の行が、2 つ以上になる）", () => {
+  const talking = makeCall({ caller: KITCHEN, callees: [{ ...LIVING, state: "joined" }] });
+  const left = withJoiner(talking, USER, 1, "left");
+  const back = withJoiner(left, USER, 2);
+
+  test("いまの自分は、入っている行。入っている行が無ければ、いちばん後に足された行", () => {
+    expect(selfIn(back, USER)).toMatchObject({ id: back.participants.at(-1)?.id, state: "joined" });
+    const leftAgain = withJoiner(withJoiner(left, USER, 3, "declined"), STUDY, 2);
+    expect(selfIn(leftAgain, USER)?.state).toBe("declined");
+    // 行の並びが入れ替わっていても、同じ
+    const shuffled = { ...back, participants: [...back.participants].reverse() };
+    expect(selfIn(shuffled, USER)?.state).toBe("joined");
+  });
+
+  test("画面に出す並びは、同じ端末・人を 1 行にする（いまの行。無ければ、後の行）", () => {
+    expect(presentParticipants(talking)).toBe(talking.participants);
+    expect(presentParticipants(back).map((p) => [nameOf(p), p.state])).toEqual([
+      ["キッチン", "joined"],
+      ["リビング", "joined"],
+      ["田中 みのり さん", "joined"],
+    ]);
+    expect(presentParticipants(left).map((p) => p.state)).toEqual(["joined", "joined", "left"]);
+  });
+
+  test("行が足されるたびに、通話は「進んだ」ことになる（古い写しで、上書きしない）", () => {
+    expect(progressOf(left)).toBeGreaterThan(progressOf(withJoiner(talking, USER, 1)));
+    expect(progressOf(back)).toBeGreaterThan(progressOf(left));
+    expect(latestOf(back, left)).toBe(back);
+    expect(latestOf(left, back)).toBe(back);
+  });
+
+  test("入ろうとしている間に届いた、自分が入った通話の合図は、返事が来るまで取っておく", () => {
+    const joined = withJoiner(talking, USER, 1);
+    expect(decideOnEvent({ phase: "starting" }, joined, USER, NOTHING_CLOSED)).toEqual({
+      do: "keep",
+      call: joined,
+    });
+    // 何もしていない画面（同じ人の、ほかの画面）は、鳴らさず、何も出さない
+    expect(decideOnEvent(IDLE, joined, USER, NOTHING_CLOSED)).toEqual({ do: "ignore" });
+    // 呼び出されただけの合図は、かけている途中には、取っておかない
+    const called = makeCall({ id: ID.otherCall, caller: KITCHEN, callees: [USER] });
+    expect(decideOnEvent({ phase: "starting" }, called, USER, NOTHING_CLOSED)).toEqual({
+      do: "ignore",
+    });
   });
 });
 

@@ -1,8 +1,15 @@
-// 通話の音。初めから入っている音は、ファイルを持たず、その場で作る（WebAudio）。家の LAN だけで動くので、外からは読まない。
+// 通話の音と、画面の音（押した音・知らせの音）。初めから入っている音は、ファイルを持たず、その場で作る（WebAudio）。家の LAN だけで動くので、外からは読まない。
 // 管理者が音のファイルを入れた所（`packages/shared` の `SOUND_SLOTS`）は、作った音の代わりに、その音を鳴らす。
 //
 // ブラウザは、人が画面に触るまで音を出させないことがある。その間は鳴らない（画面は、音が無くても分かるように作る）。
-import type { Sound, SoundSlot } from "@comu/shared";
+import {
+  DEFAULT_QUAKE_ALARM_SOUND,
+  type QuakeAlarmChoice,
+  type QuakeAlarmSound,
+  quakeAlarmChoiceSchema,
+  type Sound,
+  type SoundSlot,
+} from "@comu/shared";
 
 export type Chime =
   /** 呼び出しに、ひとりでに出た（自動応答）。 */
@@ -20,8 +27,20 @@ export type CallSounds = {
   chime: (kind: Chime) => void;
 };
 
-/** 1 つの音: 高さ（Hz）・始まり（秒）・長さ（秒）・大きさ。 */
-type Note = [frequency: number, at: number, length: number, level: number];
+/** 画面の音（通話のほか）。 */
+export type UiSound =
+  /** ボタンを押した。 */
+  | "tap"
+  /** タブを替えた。 */
+  | "tab"
+  /** 知らせが出た（地震情報）。 */
+  | "notice";
+
+/**
+ * 1 つの音: 高さ（Hz）・始まり（秒）・長さ（秒）・大きさ。
+ * `wave` を付けると、その波の形で、鳴っている間、同じ大きさのまま鳴らす（ブザー）。無ければ、鐘のように消えていく音。
+ */
+type Note = [frequency: number, at: number, length: number, level: number, wave?: OscillatorType];
 
 const RING: Note[] = [
   [880, 0, 0.32, 0.22],
@@ -54,8 +73,61 @@ const CHIMES: Record<Chime, Note[]> = {
   ],
 };
 
-/** 初めから入っている音。 */
-const BUILT_IN: Record<SoundSlot, Note[]> = { ring: RING, ringback: RINGBACK, ...CHIMES };
+/** 画面の音。短く、小さく（通話の音の邪魔をしない）。家の音（`SOUND_SLOTS`）とは別で、入れ替えはできない。 */
+const UI_SOUNDS: Record<UiSound, Note[]> = {
+  tap: [[1174.7, 0, 0.09, 0.07]],
+  tab: [
+    [880, 0, 0.08, 0.06],
+    [1318.5, 0.05, 0.11, 0.06],
+  ],
+  notice: [
+    [659.25, 0, 0.5, 0.2],
+    [659.25, 0.6, 0.5, 0.2],
+    [880, 1.2, 0.9, 0.2],
+  ],
+};
+
+/**
+ * 緊急地震速報の音（初めから入っている物。管理の「地震の知らせ」で、聞き比べて選ぶ）。どれも、急いで知らせる、くり返しの音。
+ * 放送や携帯電話の、決まった報知音（NHK のチャイム音など）とは別の、comu の音（まねもしない。権利を持つ所の許しが要る）。
+ * `everyMs` は、鳴らし始めから、次に鳴らし始めるまで。
+ */
+const ALARMS: Record<QuakeAlarmSound, { notes: Note[]; everyMs: number }> = {
+  "two-tone": {
+    notes: [0, 0.5, 1].flatMap((at): Note[] => [
+      [1046.5, at, 0.2, 0.32],
+      [1396.9, at + 0.22, 0.24, 0.32],
+    ]),
+    everyMs: 2_000,
+  },
+  "hi-lo": {
+    notes: [
+      [932.33, 0, 0.42, 0.2, "triangle"],
+      [698.46, 0.45, 0.42, 0.2, "triangle"],
+      [932.33, 0.9, 0.42, 0.2, "triangle"],
+      [698.46, 1.35, 0.42, 0.2, "triangle"],
+    ],
+    everyMs: 1_800,
+  },
+  buzzer: {
+    notes: [0, 0.3, 0.6, 0.9].map((at): Note => [520, at, 0.2, 0.11, "square"]),
+    everyMs: 1_700,
+  },
+  bell: {
+    notes: [0, 0.16, 0.32, 0.48, 0.64, 0.8].map((at): Note => [1760, at, 0.3, 0.3]),
+    everyMs: 1_500,
+  },
+};
+/** 入れた音（家の音の `alarm`）を、くり返す時の、鳴り終わってから、次に鳴らし始めるまで。 */
+const ALARM_CUSTOM_GAP_MS = 400;
+
+/** 初めから入っている音（`alarm` は、選んである音を `playAlarm` が鳴らす。ここは、その初めの物）。 */
+const BUILT_IN: Record<SoundSlot, Note[]> = {
+  ring: RING,
+  ringback: RINGBACK,
+  ...CHIMES,
+  alarm: ALARMS[DEFAULT_QUAKE_ALARM_SOUND].notes,
+};
 
 // --- 管理者が入れた音 ---
 
@@ -133,15 +205,22 @@ function play(ctx: AudioContext, notes: Note[]): () => void {
   out.connect(ctx.destination);
   const start = ctx.currentTime + 0.03;
   let end = start;
-  for (const [frequency, at, length, level] of notes) {
+  for (const [frequency, at, length, level, wave] of notes) {
     const oscillator = ctx.createOscillator();
     const gain = ctx.createGain();
-    oscillator.type = "sine";
+    oscillator.type = wave ?? "sine";
     oscillator.frequency.value = frequency;
-    // 鐘のように、すぐ立ち上がって、ゆっくり消える
     gain.gain.setValueAtTime(0.0001, start + at);
-    gain.gain.exponentialRampToValueAtTime(level, start + at + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + at + length);
+    if (wave === undefined) {
+      // 鐘のように、すぐ立ち上がって、ゆっくり消える
+      gain.gain.exponentialRampToValueAtTime(level, start + at + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + at + length);
+    } else {
+      // ブザーのように、鳴っている間は、同じ大きさ
+      gain.gain.linearRampToValueAtTime(level, start + at + 0.015);
+      gain.gain.setValueAtTime(level, start + at + length - 0.03);
+      gain.gain.linearRampToValueAtTime(0.0001, start + at + length);
+    }
     oscillator.connect(gain).connect(out);
     oscillator.start(start + at);
     oscillator.stop(start + at + length + 0.05);
@@ -218,6 +297,76 @@ export const sounds: CallSounds = {
     });
   },
 };
+
+/**
+ * 画面の音（押した・タブを替えた）を鳴らす。押した所（`src/ui/use-tap-sound.ts`）から呼ぶ。
+ * 人が触った時に呼ばれるので、ここで、ブラウザが音を出せるようになる（後の呼び出し音も、鳴らせるようになる）。
+ */
+export function playUiSound(kind: UiSound): void {
+  void audio().then((ctx) => {
+    if (ctx) play(ctx, UI_SOUNDS[kind]);
+  });
+}
+
+/**
+ * 緊急地震速報の音を、止めるまで（長くても `forMs` の間）くり返す。返る関数で止める。通話の途中でも鳴らす。
+ * `choice` が `custom` で、入れた音が無い・開けていない時は、初めの音で代える（音が鳴らないままにはしない）。
+ * `onEnd` は、`forMs` が過ぎて、鳴り終わった時（途中で止めた時は、呼ばない）。
+ */
+function loopAlarm(choice: QuakeAlarmChoice, forMs: number, onEnd?: () => void): () => void {
+  let stopped = false;
+  let stopSound: (() => void) | null = null;
+  let timer: number | undefined;
+  const until = Date.now() + forMs;
+  const once = async () => {
+    const ctx = await audio();
+    if (stopped) return;
+    if (Date.now() >= until || ctx === null) {
+      // 音を出せない時（人がまだ触っていない）も、速報の間は、出せるようになるのを待って、くり返し試す
+      if (Date.now() >= until) {
+        onEnd?.();
+        return;
+      }
+      timer = window.setTimeout(once, 1_000);
+      return;
+    }
+    const own = choice === "custom" ? custom.get("alarm") : undefined;
+    if (own) {
+      stopSound = playBuffer(ctx, own.buffer);
+      timer = window.setTimeout(once, own.buffer.duration * 1_000 + ALARM_CUSTOM_GAP_MS);
+      return;
+    }
+    const alarm = ALARMS[choice === "custom" ? DEFAULT_QUAKE_ALARM_SOUND : choice];
+    stopSound = play(ctx, alarm.notes);
+    timer = window.setTimeout(once, alarm.everyMs);
+  };
+  void once();
+  return () => {
+    stopped = true;
+    window.clearTimeout(timer);
+    stopSound?.();
+  };
+}
+
+/**
+ * 緊急地震速報の音を鳴らす: 管理者が選んである音（`chosen`。comu の音のどれか、または、自分で入れた音）。
+ * 知らない名前（新しい api が足した音）は、初めの音で代える。
+ */
+export function playAlarm(forMs: number, chosen?: string): () => void {
+  const choice = quakeAlarmChoiceSchema.safeParse(chosen).data ?? DEFAULT_QUAKE_ALARM_SOUND;
+  return loopAlarm(choice, forMs);
+}
+
+/** 試しに聞く長さ（本番と同じ鳴り方を、数回くり返す）。 */
+const ALARM_PREVIEW_MS = 5_000;
+
+/**
+ * 緊急地震速報の音を、本番と同じ大きさ・同じくり返しで、少しの間だけ試しに鳴らす（管理の「地震の知らせ」）。
+ * 鳴るのは、この画面だけ（家じゅうには、鳴らさない）。鳴り終わると `onEnd` を呼ぶ。返る関数で、途中でも止める。
+ */
+export function previewAlarm(choice: QuakeAlarmChoice, onEnd: () => void): () => void {
+  return loopAlarm(choice, ALARM_PREVIEW_MS, onEnd);
+}
 
 /**
  * その所の音を、1 度だけ試しに鳴らす（管理の「音を変える」）。鳴り終わるか、鳴らせなかった時に `onEnd` を呼ぶ。

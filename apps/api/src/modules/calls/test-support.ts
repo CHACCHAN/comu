@@ -11,18 +11,19 @@ import {
   errorResponseSchema,
   type JoinCallResponse,
   joinCallResponseSchema,
+  ongoingCallsResponseSchema,
   type Principal,
   type RealtimeServerMessage,
   realtimeServerMessageSchema,
   type StartCallRequest,
 } from "@comu/shared";
 import { AccessToken, RoomServiceClient, TokenVerifier } from "livekit-server-sdk";
-import { appAs, devicePrincipal } from "../../../test/helpers";
+import { adminUser, appAs, devicePrincipal, memberUser } from "../../../test/helpers";
 import { db } from "../../platform/db";
 import { env } from "../../platform/env";
 import type { DomainEvents } from "../../platform/events";
 import { type CallOptions, createCalls } from "./calls";
-import type { CallPorts, DirectoryDevice } from "./ports";
+import type { CallPorts, DirectoryDevice, DirectoryUser } from "./ports";
 
 /** 待つ長さの上限（ms）。なるはずの物は、ふつう数十 ms でなる。 */
 const WAIT_MS = 3000;
@@ -116,25 +117,33 @@ export type Sent = {
   call: Call;
 };
 
-/** api が何台あっても同じ物を見る所: 端末の一覧・在席・送られた合図。 */
+/** api が何台あっても同じ物を見る所: 端末と人の一覧・在席・送られた合図。 */
 export type Home = {
   devices: DirectoryDevice[];
   /** つながっている端末の id。試験が足し引きする。 */
   online: Set<string>;
+  /** 家の人（ログインしたことのある利用者）。 */
+  users: DirectoryUser[];
+  /** いま画面を開いている人の id。試験が足し引きする。 */
+  onlineUsers: Set<string>;
   /** 送られた合図（送られた順）。 */
   sent: Sent[];
   ports: CallPorts;
 };
 
-/** 既定は、4 台とも つながっている家。 */
+/** 既定は、4 台とも つながっている家。人は 2 人いるが、誰も画面を開いていない。 */
 export function createHome(devices = [living, livingWall, bedroom, kitchen]): Home {
   const home: Home = {
     devices: devices.map((d) => ({ ...d })),
     online: new Set(devices.map((d) => d.id)),
+    users: [adminUser, memberUser].map((user) => ({ id: user.userId, name: user.name })),
+    onlineUsers: new Set(),
     sent: [],
     ports: {
       listDevices: async () => home.devices.map((d) => ({ ...d })),
       onlineDeviceIds: async () => [...home.online],
+      listUsers: async () => home.users.map((u) => ({ ...u })),
+      onlineUserIds: async () => [...home.onlineUsers],
       async notify(audience, message) {
         // 合図は、約束（`realtimeServerMessageSchema`）に合う形で出ていること
         const parsed: RealtimeServerMessage = realtimeServerMessageSchema.parse(message);
@@ -164,9 +173,13 @@ export type Api = {
   start(principal: Principal, body: StartCallRequest): Promise<JoinCallResponse>;
   /** 出る。200 で返った物。 */
   answer(principal: Principal, callId: string): Promise<JoinCallResponse>;
+  /** 途中から入る。200 で返った物。 */
+  join(principal: Principal, callId: string): Promise<JoinCallResponse>;
   decline(principal: Principal, callId: string): Promise<Call>;
   leave(principal: Principal, callId: string): Promise<Call>;
   current(principal: Principal): Promise<Call | null>;
+  /** 家の中で続いている通話の全部。 */
+  ongoing(principal: Principal): Promise<Call[]>;
 };
 
 /**
@@ -210,6 +223,10 @@ export function createApi(options: CallOptions = {}, home: Home = createHome()):
       const res = await request(principal, "POST", `/${callId}/answer`);
       return joinCallResponseSchema.parse(await ok(res, 200));
     },
+    async join(principal, callId) {
+      const res = await request(principal, "POST", `/${callId}/join`);
+      return joinCallResponseSchema.parse(await ok(res, 200));
+    },
     async decline(principal, callId) {
       const res = await request(principal, "POST", `/${callId}/decline`);
       return callResponseSchema.parse(await ok(res, 200)).call;
@@ -221,6 +238,10 @@ export function createApi(options: CallOptions = {}, home: Home = createHome()):
     async current(principal) {
       const res = await request(principal, "GET", "/current");
       return currentCallResponseSchema.parse(await ok(res, 200)).call;
+    },
+    async ongoing(principal) {
+      const res = await request(principal, "GET", "/ongoing");
+      return ongoingCallsResponseSchema.parse(await ok(res, 200)).calls;
     },
   };
 }

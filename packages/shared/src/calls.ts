@@ -10,22 +10,34 @@ export const CALL_RING_SECONDS = 45;
  */
 export const callKindSchema = z.enum(["call", "broadcast"]);
 
-/** 宛先。部屋を選ぶと、その部屋の端末の全部が宛先になる。 */
+/**
+ * 宛先。部屋を選ぶと、その部屋の端末の全部が宛先になる。
+ * `user` は、ログインして画面を開いている人（スマホ・パソコン）。その人の開いている画面の全部が鳴り、
+ * どれか 1 つで出ると、ほかは鳴りやむ。人にかけられるのは、通話（`call`）だけ（放送は、端末にだけ流れる）。
+ * `all` と `rooms` に、人は入らない。
+ */
 export const callTargetSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("device"), deviceId: z.uuid() }),
   z.object({ type: z.literal("rooms"), roomIds: z.array(z.uuid()).min(1).max(50) }),
   z.object({ type: z.literal("all") }),
+  z.object({ type: z.literal("user"), userId: z.uuid() }),
 ]);
 
 /**
  * `POST /api/calls` の本文。
- * 断る時: 404 `target_not_found`（宛先が無い）、409 `already_in_call`（自分がもう通話の中）、
- * 409 `nobody_reachable`（宛先に、つながっていて空いている端末が無い）、503 `media_unavailable`（LiveKit が使えない）。
+ * 断る時: 400（人への放送）、404 `target_not_found`（宛先が無い）、409 `already_in_call`（自分がもう通話の中）、
+ * 409 `nobody_reachable`（宛先に、つながっていて空いている端末・人がいない。自分自身も呼べない）、
+ * 503 `media_unavailable`（LiveKit が使えない）。
  */
-export const startCallRequestSchema = z.object({
-  kind: callKindSchema,
-  target: callTargetSchema,
-});
+export const startCallRequestSchema = z
+  .object({
+    kind: callKindSchema,
+    target: callTargetSchema,
+  })
+  .refine((request) => request.kind === "call" || request.target.type !== "user", {
+    path: ["target"],
+    message: "人にかけられるのは、通話だけ",
+  });
 
 /**
  * 通話の中の 1 人（1 台）の状態。
@@ -46,14 +58,19 @@ export const callParticipantStateSchema = z.enum([
 export const callParticipantSchema = z.object({
   /** LiveKit の中での名乗り（identity）も、この id。 */
   id: z.uuid(),
+  /**
+   * `caller` は、かけた側。`callee` は、そのほかの全部（呼び出された側と、途中から入った側）。
+   * 同じ端末・同じ人の行が、1 つの通話に 2 つ以上あることがある（出なかった・切った後で、途中から入り直した時。
+   * 入り直すたびに、新しい行が足される）。「いまの自分」は、`ringing` か `joined` の行。無ければ、いちばん後ろの行。
+   */
   role: z.enum(["caller", "callee"]),
-  /** 端末（タブレット）なら、その id。利用者なら null。 */
+  /** 端末（タブレット）なら、その id。利用者なら null。受ける側は、端末のことも、利用者のこともある。 */
   deviceId: z.uuid().nullable(),
   /** 利用者（ブラウザ）なら、その id。端末なら null。 */
   userId: z.uuid().nullable(),
   /** 通話を始めた時の、端末か利用者の名前。 */
   name: z.string(),
-  /** 端末なら、通話を始めた時に置いてあった部屋。 */
+  /** 端末なら、通話を始めた時に置いてあった部屋。利用者なら null。 */
   roomId: z.uuid().nullable(),
   roomName: z.string().nullable(),
   state: callParticipantStateSchema,
@@ -108,7 +125,14 @@ export const callMediaSchema = z.object({
   canPublish: z.boolean(),
 });
 
-/** `POST /api/calls`（かける）と `POST /api/calls/:id/answer`（出る）の返事。 */
+/**
+ * `POST /api/calls`（かける）・`POST /api/calls/:id/answer`（出る）・`POST /api/calls/:id/join`（途中から入る）の返事。
+ *
+ * 途中から入る（`join`）: 始まっている通話（`kind` が `call`、`status` が `active`）に、呼ばれていない端末・人も入れる
+ * （出なかった・断った・切った後で、入り直すのも同じ）。まだ呼び出されている最中の相手が呼ぶと、「出る」と同じになる。
+ * 断る時: 404 `call_not_found`、409 `call_ended`、409 `not_joinable`（放送・まだ誰も出ていない通話）、
+ * 409 `already_in_call`（自分が、もうどこかの通話の中）。
+ */
 export const joinCallResponseSchema = z.object({
   call: callSchema,
   media: callMediaSchema,
@@ -122,10 +146,19 @@ export const callResponseSchema = z.object({
 /**
  * `GET /api/calls/current` の返事。自分が `ringing` か `joined` の通話（無ければ null）。
  * 画面を開き直した時に、鳴っている呼び出しを取り戻すために使う。
- * 「自分」は利用者か端末で、ブラウザやタブごとではない（同じ利用者が別のブラウザでかけた通話も返る）。
+ * 「自分」は利用者か端末で、ブラウザやタブごとではない（同じ利用者が別のブラウザでかけた・出た通話も返る）。
  */
 export const currentCallResponseSchema = z.object({
   call: callSchema.nullable(),
+});
+
+/**
+ * `GET /api/calls/ongoing` の返事。家の中で、いま続いている通話と放送の全部（呼び出している最中の物も。古い順）。
+ * ログインした人と、登録済みの端末なら、誰でも読める（「誰が、どことつないでいるか」を画面に出すため）。
+ * 変わった時は、合図 `{ type: "changed", topic: "calls" }` が全部の画面に届くので、取り直す。
+ */
+export const ongoingCallsResponseSchema = z.object({
+  calls: z.array(callSchema),
 });
 
 export type CallKind = z.infer<typeof callKindSchema>;
@@ -140,3 +173,4 @@ export type CallMedia = z.infer<typeof callMediaSchema>;
 export type JoinCallResponse = z.infer<typeof joinCallResponseSchema>;
 export type CallResponse = z.infer<typeof callResponseSchema>;
 export type CurrentCallResponse = z.infer<typeof currentCallResponseSchema>;
+export type OngoingCallsResponse = z.infer<typeof ongoingCallsResponseSchema>;

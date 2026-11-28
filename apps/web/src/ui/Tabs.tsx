@@ -2,7 +2,14 @@ import { type CSSProperties, type KeyboardEvent, type ReactNode, useId, useRef }
 import { cx } from "./cx";
 import { SlidingPill } from "./motion";
 
-export type TabDef<T extends string> = { id: T; label: string; icon?: ReactNode };
+export type TabDef<T extends string> = {
+  id: T;
+  label: string;
+  icon?: ReactNode;
+  /** タブの肩に出す、灯りの色の数（いま、つながっている人の数など）。0 は出さない。`badgeLabel` は、その読み方。 */
+  badge?: number;
+  badgeLabel?: string;
+};
 
 const tabId = (base: string, id: string) => `${base}-tab-${id}`;
 const panelId = (base: string, id: string) => `${base}-panel-${id}`;
@@ -49,7 +56,7 @@ export function Tabs<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className={cx("flex items-start gap-2 sm:gap-3", className)}
+      className={cx("flex items-start gap-1.5 sm:gap-3", className)}
     >
       {tabs.map((tab) => {
         const selected = tab.id === value;
@@ -66,6 +73,8 @@ export function Tabs<T extends string>({
             onKeyDown={onKeyDown}
             className={cx(
               "chunky tone-surface inline-flex min-h-touch shrink-0 items-center gap-2 rounded-md px-4 font-display text-base font-extrabold leading-tight sm:px-6 sm:text-lg",
+              // スマホでは、印の下に名前を置いて、幅を詰める（4 つのタブが、送らずに並ぶ）
+              "max-sm:min-w-14 max-sm:flex-col max-sm:justify-center max-sm:gap-0 max-sm:px-2 max-sm:py-1 max-sm:text-sm",
               "transition-[color,transform] duration-200",
               // 青い札は、選んだタブの中に描いてある。滑っている間、前のタブの字を覆わないように、選んでいないタブを手前にする
               selected ? "z-0 text-on-blue" : "z-1",
@@ -86,6 +95,13 @@ export function Tabs<T extends string>({
               </span>
             )}
             {tab.label}
+            {tab.badge !== undefined && tab.badge > 0 && (
+              // スマホでは、タブの肩に載せる（幅を取らない）
+              <span className="flex h-6 min-w-6 animate-pop items-center justify-center rounded-full bg-lamp px-1.5 text-sm leading-none text-on-lamp max-sm:absolute max-sm:-top-1.5 max-sm:-right-1">
+                <span aria-hidden="true">{tab.badge}</span>
+                <span className="sr-only">（{tab.badgeLabel ?? tab.badge}）</span>
+              </span>
+            )}
           </button>
         );
       })}

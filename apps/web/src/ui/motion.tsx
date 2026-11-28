@@ -6,6 +6,7 @@
  *   <Stagger> + <Item>      並んだ物（カード・行）。最初は順にばねで出て、あとから増えた・減った・並びが変わった時も動く
  *   <Swap id={状態}>         同じ場所の言葉が変わる時に、新しい言葉を短く出す（「つながります」⇄「つながりません」）
  *   <Presence> + <PopIn>    出たり消えたりする物（知らせ）。ダイアログは <Presence> で包むだけで、閉じる動きが付く
+ *   <Glide>                 ます目の上の物が、置き直した所へ滑って移る（ホームの配置）
  *   <SlidingPill>           選んである印が、選び直した所へ滑って移る（タブ・文字サイズ）
  *   <Roll value="12:05">     数字が 1 字ずつ、めくれて変わる（時計）
  *
@@ -161,6 +162,31 @@ export function PopIn({
       initial={{ opacity: 0, scale: 0.92, y: 8 }}
       animate={{ opacity: 1, scale: 1, y: 0, transition: SPRING.bounce }}
       exit={{ opacity: 0, scale: 0.96, transition: LEAVE }}
+      className={className}
+      {...rest}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/**
+ * 置いた場所（`style` の left・top など）が変わると、そこへ滑って移る。大きさが変わった時は、動かさない。
+ * `still` の間は、滑らせない（指でつかんで動かしている物は、指に付いて来るので）。
+ */
+export function Glide({
+  still = false,
+  className,
+  children,
+  ...rest
+}: { still?: boolean; className?: string; children: ReactNode } & Pick<
+  HTMLMotionProps<"div">,
+  "style"
+>) {
+  return (
+    <motion.div
+      layout={still ? false : "position"}
+      transition={SPRING.snap}
       className={className}
       {...rest}
     >

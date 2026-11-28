@@ -72,6 +72,8 @@ export async function eventsDuring(
     "rooms.changed",
     "devices.changed",
     "sounds.changed",
+    "home.changed",
+    "home.alert",
     "device.deleted",
     "device.offline",
   ];

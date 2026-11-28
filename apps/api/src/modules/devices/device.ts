@@ -14,6 +14,7 @@ export function toDevice(row: {
   autoAnswer: boolean;
   dimAfterSeconds: number | null;
   dimBrightness: number;
+  tapSound: boolean;
   lastSeenAt: Date | null;
   createdAt: Date;
 }): Device {
@@ -24,6 +25,7 @@ export function toDevice(row: {
     autoAnswer: row.autoAnswer,
     dimAfterSeconds: row.dimAfterSeconds,
     dimBrightness: row.dimBrightness,
+    tapSound: row.tapSound,
     lastSeenAt: row.lastSeenAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };

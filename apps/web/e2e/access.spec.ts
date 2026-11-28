@@ -1,8 +1,10 @@
 // だれに何が見えるか: 入口・家族（管理者でない人）・ログアウト。
 import {
   expect,
+  expectTablet,
   login,
   openPage,
+  openRooms,
   readCode,
   roomPanel,
   seedDevice,
@@ -28,7 +30,7 @@ test("ログインに失敗して戻ってくると、知らせが出て、や�
 
   await page.getByRole("link", { name: /^ログイン/ }).click();
   await page.getByRole("link", { name: "管理者（試験用）" }).click();
-  await expect(page.getByRole("heading", { name: "部屋と端末" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "ホーム" })).toBeVisible();
   // ログインのあとに、失敗の知らせを持ち越さない
   await expect(page).toHaveURL("/");
 });
@@ -59,8 +61,9 @@ test("家族（管理者でない人）は、一覧を見られるが、変え�
   await seedRoom(admin, "書斎");
   await seedDevice(admin, { name: "リビングのタブレット", room: living });
 
-  await login(page, "member");
+  await login(page, "member", "home");
   await expect(page.getByText("家族（試験用） さん")).toBeVisible();
+  await openRooms(page);
   await expect(roomPanel(page, "リビング").getByText("リビングのタブレット")).toBeVisible();
   await expect(roomPanel(page, "書斎")).toContainText("この部屋には、まだ端末がありません。");
 
@@ -91,7 +94,7 @@ test("ログアウトすると入口に戻り、一覧には届かなくなる",
   // 開き直しても入口のまま。api も、もう一覧を返さない
   await page.goto("/");
   await expect(page.getByRole("link", { name: /^ログイン/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "部屋と端末" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "ホーム" })).toHaveCount(0);
   expect((await page.request.get("/api/rooms")).status()).toBe(401);
   expect((await page.request.get("/api/devices")).status()).toBe(401);
 });
@@ -106,9 +109,9 @@ test("登録済みのタブレットで登録の画面を開いても、ホー�
   await tablet.goto("/pair");
   const code = await readCode(tablet);
   await submitAddDevice(page, { code, name: "リビングのタブレット", room: "リビング" });
-  await expect(tablet.getByRole("heading", { level: 1 })).toContainText("リビングのタブレット");
+  await expectTablet(tablet, "リビングのタブレット");
 
   await tablet.goto("/pair");
   await expect(tablet).toHaveURL("/");
-  await expect(tablet.getByRole("heading", { level: 1 })).toContainText("リビングのタブレット");
+  await expectTablet(tablet, "リビングのタブレット");
 });

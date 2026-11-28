@@ -94,7 +94,7 @@ export function useCallActions(): Pick<
 }
 
 /**
- * 通話をかける。`start` は、かけ始めたら true、断られたら false を返す（理由は `error`）。
+ * 通話をかける・途中から入る。`start`・`join` は、始めたら true、断られたら false を返す（理由は `failure`）。
  * `where` は、どこから始めたかの印（その場所に、待っている印と失敗の理由を出す）。
  */
 export function useStartCall() {
@@ -103,11 +103,11 @@ export function useStartCall() {
   const [pending, setPending] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ where: string; error: unknown } | null>(null);
 
-  const start = async (where: string, request: StartCallRequest): Promise<boolean> => {
+  const run = async (where: string, work: () => Promise<void>): Promise<boolean> => {
     setFailure(null);
     setPending(where);
     try {
-      await controller.start(request);
+      await work();
       return true;
     } catch (error) {
       setFailure({ where, error });
@@ -118,7 +118,10 @@ export function useStartCall() {
   };
 
   return {
-    start,
+    start: (where: string, request: StartCallRequest) =>
+      run(where, () => controller.start(request)),
+    /** 家の中で続いている通話に、途中から入る。入り始めたら true、断られたら false。 */
+    join: (where: string, callId: string) => run(where, () => controller.join(callId)),
     /** かけている途中の場所。 */
     pending,
     /** 通話の途中・かけている途中は、新しくかけられない。 */

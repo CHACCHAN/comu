@@ -11,6 +11,7 @@ import {
   MEDIA,
   openManage,
   openPage,
+  openRooms,
   openTablet,
   roomPanel,
   roomPhoto,
@@ -42,12 +43,10 @@ const callButton = (page: Page, room: string) =>
   page.getByRole("button", { name: `「${room}」を呼び出す` });
 const hangUpButton = (page: Page) => page.getByRole("button", { name: "切る", exact: true });
 
-/** 通話の画面が片付いて、ホームに戻っている。 */
-async function expectHome(page: Page, kind: "user" | "tablet"): Promise<void> {
+/** 通話の画面が片付いて、元の画面（「部屋」のタブ）に戻っている。 */
+async function expectHome(page: Page, _kind: "user" | "tablet"): Promise<void> {
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  if (kind === "user")
-    await expect(page.getByRole("heading", { name: "部屋と端末" })).toBeVisible();
-  else await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "部屋と端末", exact: true })).toBeVisible();
 }
 
 /** 終わった知らせが出て、ひとりでに消える。 */
@@ -608,17 +607,18 @@ test("つながっていない部屋・通話中の部屋は呼び出せず、�
     await dialog.getByRole("button", { name: "やめる" }).click();
   });
 
-  await test.step("ほかの人と通話中の部屋を呼び出すと、出られないと分かる", async () => {
+  await test.step("ほかの人と通話中の部屋は、呼び出すボタンの代わりに、理由が出る。まとめて呼んでも、出られないと分かる", async () => {
     await callButton(phone, "リビング").click();
     await incoming(living).getByRole("button", { name: "出る" }).click();
     await expectPlaying(videoOf(phone, "リビング"));
 
     await admin.reload();
-    await callButton(admin, "リビング").click();
-    await expect(roomPanel(admin, "リビング").getByRole("alert")).toContainText(
-      "いま出られる端末がありません。",
-    );
-    await expect(admin.getByRole("dialog")).toHaveCount(0);
+    await expect(roomPanel(admin, "リビング")).toContainText("通話が終わると、呼び出せます。");
+    await expect(callButton(admin, "リビング")).toHaveCount(0);
+    await startTogether(admin, "通話する", ["リビング"]);
+    const dialog = admin.getByRole("dialog", { name: "放送・まとめて呼ぶ" });
+    await expect(dialog.getByRole("alert")).toContainText("いま出られる端末がありません。");
+    await expect(admin.getByRole("dialog")).toHaveCount(1);
     // 通話は、じゃまされずに続いている
     await expectPlaying(videoOf(living, MEMBER));
   });
@@ -632,6 +632,7 @@ test("同じ人が 2 つのタブを開いていても、通話が出るのは�
   const first = await openMember(browser, "リビング");
   const second = await first.context().newPage();
   await second.goto("/");
+  await openRooms(second);
   await expect(roomPanel(second, "リビング")).toContainText("いま、つながります");
 
   await callButton(first, "リビング").click();
@@ -655,8 +656,13 @@ test("同じ人が 2 つのタブを開いていても、通話が出るのは�
   });
 
   await test.step("通話中は、もう 1 つのタブからは、かけられない", async () => {
-    await callButton(second, "リビング").click();
-    await expect(roomPanel(second, "リビング").getByRole("alert")).toBeVisible();
-    await expect(second.getByRole("dialog")).toHaveCount(0);
+    // 通話中の部屋には、呼び出すボタンが出ない
+    await expect(roomPanel(second, "リビング")).toContainText("通話が終わると、呼び出せます。");
+    await expect(callButton(second, "リビング")).toHaveCount(0);
+    // まとめて呼ぼうとしても、断られる
+    await startTogether(second, "通話する", ["リビング"]);
+    const dialog = second.getByRole("dialog", { name: "放送・まとめて呼ぶ" });
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await expect(second.getByRole("dialog")).toHaveCount(1);
   });
 });

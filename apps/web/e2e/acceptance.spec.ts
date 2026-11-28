@@ -2,8 +2,10 @@
 import {
   addRoom,
   expect,
+  expectTablet,
   login,
   openPage,
+  openRooms,
   roomPanel,
   startRegistration,
   submitAddDevice,
@@ -21,8 +23,10 @@ for (const adminSize of ["desktop", "phone"] as const) {
     const tablet = await openPage(browser, "tablet");
 
     await test.step("管理者がログインして、部屋を追加する", async () => {
-      await login(admin, "admin");
+      // ログインすると「ホーム」が出て、時計の面に、誰の画面かが出る
+      await login(admin, "admin", "home");
       await expect(admin.getByText("管理者（試験用） さん")).toBeVisible();
+      await openRooms(admin);
       await addRoom(admin, "リビング");
     });
 
@@ -50,9 +54,9 @@ for (const adminSize of ["desktop", "phone"] as const) {
     });
 
     const expectTabletHome = async () => {
-      const heading = tablet.getByRole("heading", { level: 1 });
-      await expect(heading).toContainText("リビング");
-      await expect(heading).toContainText("リビングのタブレット");
+      // 上の帯に、この端末の部屋（名札）と名前
+      await expectTablet(tablet, /リビング.*リビングのタブレット/);
+      await openRooms(tablet);
       await expect(
         roomPanel(tablet, "リビング").getByText("この端末", { exact: true }),
       ).toBeVisible();

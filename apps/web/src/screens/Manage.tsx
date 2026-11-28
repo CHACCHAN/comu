@@ -18,13 +18,17 @@ type Props = {
   onEditRoom: (room: Room) => void;
   onEditDevice: (device: Device) => void;
   onEditSounds: () => void;
+  onEditHomeLayout: () => void;
+  onEditHomeSettings: () => void;
+  onEditQuakeSettings: () => void;
+  onEditHomePhotos: () => void;
 };
 
 /**
  * 管理のタブ（管理者だけ）。部屋と端末を、追加する・変える・削除する作業台。
  * 上に、絵の付いた大きな「追加」の札。下に、部屋ごとの面（絵・名札・その部屋の端末）。
  * 様子（灯り・つながっているか）は、ホームと同じ言葉で出す。
- * いちばん下に、家じゅうで同じになる物（音）を変える札。
+ * その下に、家じゅうで同じになる物（ホームの画面・音）を変える札。
  */
 export function Manage({
   rooms,
@@ -34,8 +38,14 @@ export function Manage({
   onEditRoom,
   onEditDevice,
   onEditSounds,
+  onEditHomeLayout,
+  onEditHomeSettings,
+  onEditQuakeSettings,
+  onEditHomePhotos,
 }: Props) {
   const soundsHeadingId = useId();
+  const homeHeadingId = useId();
+  const quakeHeadingId = useId();
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
@@ -91,6 +101,46 @@ export function Manage({
           ))}
         </Stagger>
       )}
+
+      <section aria-labelledby={homeHeadingId} className="flex flex-col gap-3 pt-2">
+        <h2 id={homeHeadingId} className="font-display text-xl font-extrabold">
+          ホームの画面
+        </h2>
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+          <AddTile
+            picture="board"
+            label="ホームの配置を変える"
+            detail="時計や天気予報を、つかんで動かします"
+            onClick={onEditHomeLayout}
+          />
+          <AddTile
+            picture="sky"
+            label="天気・ニュース"
+            detail="家のある所や、ニュースの分野を選びます"
+            onClick={onEditHomeSettings}
+          />
+          <AddTile
+            picture="photo"
+            label="写真を入れる"
+            detail="ホームに、順に出す写真を入れます"
+            onClick={onEditHomePhotos}
+          />
+        </div>
+      </section>
+
+      <section aria-labelledby={quakeHeadingId} className="flex flex-col gap-3 pt-2">
+        <h2 id={quakeHeadingId} className="font-display text-xl font-extrabold">
+          地震の知らせ
+        </h2>
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
+          <AddTile
+            picture="quake"
+            label="地震の知らせを決める"
+            detail="緊急地震速報を受けるか、鳴らす音を選びます"
+            onClick={onEditQuakeSettings}
+          />
+        </div>
+      </section>
 
       <section aria-labelledby={soundsHeadingId} className="flex flex-col gap-3 pt-2">
         <h2 id={soundsHeadingId} className="font-display text-xl font-extrabold">

@@ -3,7 +3,7 @@
 //   送る物は、全部いったん Redis の pub/sub に流し、聞こえた物を自分の WebSocket へ配る。
 //   api が何台あっても同じ道を通るので、どの api につながっていても、同じ物が同じ順で届く。
 //
-//   在席は「この api で開いている端末の WebSocket の数」を Redis に書いて保つ（presence.ts）。
+//   在席は「この api で開いている、端末と人（利用者）の WebSocket の数」を Redis に書いて保つ（presence.ts）。
 //   開いた・閉じたのたびに、いまの数を丸ごと書き直す。書くのは 1 つずつ順に行う（同時に走らせない）。
 //
 // 試験では、1 つのプロセスの中に何台分も作る（`createHub`）。ルートが使うのは `defaultHub`。
@@ -21,7 +21,15 @@ import { env } from "../../platform/env";
 import { events } from "../../platform/events";
 import { redis } from "../../platform/redis";
 import { readWebBuild } from "../../platform/web-dist";
-import { onlineDeviceIds, revokeDevice, sweepDeadInstances, syncInstance } from "./presence";
+import {
+  onlineDeviceIds,
+  onlineNow,
+  onlineUserIds,
+  revokeDevice,
+  sweepDeadInstances,
+  syncInstance,
+  userEntry,
+} from "./presence";
 import { channelName, createSubscriber, type Subscriber } from "./subscriber";
 
 /** サーバーが閉じる時のコード（`REALTIME_CLOSE` のほか）。どれも、画面はつなぎ直せばよい。 */
@@ -85,9 +93,9 @@ export type Hub = {
 
 type Connection = {
   socket: HubSocket;
-  /** 端末（タブレット）なら、その id。利用者は在席に数えない。 */
+  /** 端末（タブレット）なら、その id。 */
   deviceId: string | null;
-  /** 利用者（ブラウザ）なら、その id。 */
+  /** 利用者（ブラウザ）なら、その id。端末と同じに、在席に数える（開いている間は、通話で呼び出せる）。 */
   userId: string | null;
   /** `opening` は `hello` を送る前。その間に来た物は `pending` にためて、`hello` の後で送る。 */
   state: "opening" | "open" | "closed";
@@ -102,6 +110,8 @@ const fanoutSchema = z.discriminatedUnion("kind", [
     message: realtimeServerMessageSchema,
     /** 無ければ全員。あれば、その端末と利用者だけ。 */
     to: z.object({ deviceIds: z.array(z.uuid()), userIds: z.array(z.uuid()) }).optional(),
+    /** あれば、端末（タブレット）にだけ。人の画面（スマホ・パソコン）には、送らない。 */
+    only: z.literal("devices").optional(),
   }),
   z.object({ kind: z.literal("revoke"), deviceId: z.uuid() }),
 ]);
@@ -171,8 +181,9 @@ export function createHub(options: HubOptions = {}): Hub {
     if (!running) return;
     const counts = new Map<string, number>();
     for (const connection of connections) {
-      if (connection.deviceId === null) continue;
-      counts.set(connection.deviceId, (counts.get(connection.deviceId) ?? 0) + 1);
+      const entry =
+        connection.deviceId ?? (connection.userId === null ? null : userEntry(connection.userId));
+      if (entry !== null) counts.set(entry, (counts.get(entry) ?? 0) + 1);
     }
     const { offline, revoked } = await syncInstance({
       instanceId: running.instanceId,
@@ -197,15 +208,16 @@ export function createHub(options: HubOptions = {}): Hub {
 
   async function open(connection: Connection): Promise<void> {
     try {
-      // 端末なら、先に在席へ入れる（消された端末なら、ここで閉じられる）。hello には自分も入る
-      if (connection.deviceId !== null) await sync();
+      // 先に在席へ入れる（消された端末なら、ここで閉じられる）。hello には自分も入る
+      await sync();
       if (connection.state !== "opening") return;
-      const [onlineIds, build] = await Promise.all([onlineDeviceIds(), webBuild()]);
+      const [online, build] = await Promise.all([onlineNow(), webBuild()]);
       if (connection.state !== "opening") return;
       connection.state = "open";
       const hello: RealtimeServerMessage = {
         type: "hello",
-        onlineDeviceIds: onlineIds,
+        onlineDeviceIds: online.deviceIds,
+        onlineUserIds: online.userIds,
         // 画面を配っている時だけ（開発では、付けない）
         ...(build === null ? {} : { webBuild: build }),
       };
@@ -267,7 +279,7 @@ export function createHub(options: HubOptions = {}): Hub {
     } catch (error) {
       console.error("realtime: WebSocket を閉じられない", error);
     }
-    if (connection.deviceId !== null) syncInBackground();
+    syncInBackground();
   }
 
   function closeDevice(deviceId: string): void {
@@ -309,8 +321,9 @@ export function createHub(options: HubOptions = {}): Hub {
       return;
     }
     const text = JSON.stringify(parsed.data.message);
-    const { to } = parsed.data;
+    const { to, only } = parsed.data;
     for (const connection of connections) {
+      if (only === "devices" && connection.deviceId === null) continue;
       const wanted =
         to === undefined ||
         (connection.deviceId !== null && to.deviceIds.includes(connection.deviceId)) ||
@@ -360,6 +373,19 @@ export function createHub(options: HubOptions = {}): Hub {
       ),
       bus.on("sounds.changed", () =>
         publish({ kind: "send", message: { type: "changed", topic: "sounds" } }),
+      ),
+      bus.on("users.changed", () =>
+        publish({ kind: "send", message: { type: "changed", topic: "users" } }),
+      ),
+      bus.on("calls.changed", () =>
+        publish({ kind: "send", message: { type: "changed", topic: "calls" } }),
+      ),
+      bus.on("home.changed", () =>
+        publish({ kind: "send", message: { type: "changed", topic: "home" } }),
+      ),
+      // 地震の知らせ（緊急地震速報・その取り消し・地震情報）は、タブレットだけの働き（利用者が決めた）
+      bus.on("home.alert", ({ alert }) =>
+        publish({ kind: "send", message: { type: "alert", alert }, only: "devices" }),
       ),
       bus.on("device.deleted", ({ deviceId }) =>
         revokeDevice({ deviceId, channel, ttlMs: revokedTtlMs }),
@@ -417,7 +443,7 @@ export function createHub(options: HubOptions = {}): Hub {
       return {
         message: (data) => receive(connection, data),
         closed: () => {
-          if (detach(connection) && connection.deviceId !== null) syncInBackground();
+          if (detach(connection)) syncInBackground();
         },
       };
     },
@@ -452,6 +478,11 @@ export async function sendRealtime(
 /** いまつながっている端末（タブレット）の id。 */
 export async function listOnlineDeviceIds(): Promise<string[]> {
   return await onlineDeviceIds();
+}
+
+/** いま画面を開いている人（ログインした利用者）の id。 */
+export async function listOnlineUserIds(): Promise<string[]> {
+  return await onlineUserIds();
 }
 
 /** つながっている WebSocket を閉じ、在席から外し、聞くのをやめる。サーバーを止める時に呼ぶ。 */

@@ -8,8 +8,16 @@ import { z } from "zod";
  * - `auto-answer`: 呼び出しに、ひとりでに出た（自動応答）
  * - `broadcast`: 放送が始まる
  * - `end`: 通話・放送が終わった
+ * - `alarm`: 緊急地震速報（止めるまで、くり返す。鳴るのは、管理者が「自分で入れた音」を選んでいる時。ほかの時は、選んである comu の音 `QUAKE_ALARM_SOUNDS`）
  */
-export const SOUND_SLOTS = ["ring", "ringback", "auto-answer", "broadcast", "end"] as const;
+export const SOUND_SLOTS = [
+  "ring",
+  "ringback",
+  "auto-answer",
+  "broadcast",
+  "end",
+  "alarm",
+] as const;
 export const soundSlotSchema = z.enum(SOUND_SLOTS);
 
 /** 入れられる音の形式（MP3・WAV・Ogg・M4A）。 */

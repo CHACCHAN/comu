@@ -10,6 +10,7 @@ import { PhoneIcon } from "../ui/icons";
 import { Item, Stagger } from "../ui/motion";
 import { Notice } from "../ui/Notice";
 import { Plate } from "../ui/Plate";
+import { useActivity } from "./OngoingCalls";
 import { DeviceRows, devicesOf, ReachLine, ROOM_LAMP, RoomWell, useRoomState } from "./room-parts";
 
 type Props = {
@@ -26,6 +27,8 @@ type Props = {
 /**
  * 部屋のカードの並び。1 部屋が 1 枚で、絵・名札・いまつながるか・その部屋の端末・「呼び出す」を載せる。
  * 部屋がつながると、名札の灯りが点き、絵の中の灯りも点く。
+ * つながっている端末の全部が、通話の途中の部屋は、「呼び出す」の代わりに、そのことを言う
+ * （その通話に入るのは、「いまの様子」の「参加する」から）。
  * 部屋や端末が増えた・減った時は、カードが跳ねて出て、残りが空いた所へ滑る。
  */
 export function RoomList({ rooms, devices, selfDeviceId, calling, canManage = false }: Props) {
@@ -55,7 +58,21 @@ function RoomCard({
 }: Omit<Props, "rooms"> & { room: Room }) {
   const headingId = useId();
   const { reach, presences, callReach, lost } = useRoomState(devices, selfDeviceId);
-  const callReason = calling ? CALL_REACH_REASON[callReach] : null;
+  const activityOf = useActivity();
+  // 呼び出せるのは、つながっていて、通話の途中でない端末（自分を除く）が、1 台でもある時
+  const allBusy =
+    callReach === "ok" &&
+    !devices.some(
+      (device, index) =>
+        device.id !== selfDeviceId &&
+        presences[index] === "online" &&
+        activityOf(device.id) === null,
+    );
+  const callReason = !calling
+    ? null
+    : allBusy
+      ? "通話が終わると、呼び出せます。"
+      : CALL_REACH_REASON[callReach];
   const callFailure = calling?.failure?.where === room.id ? calling.failure.error : null;
   const here = devices.some((device) => device.id === selfDeviceId);
   const lit = reach === "online";
@@ -91,7 +108,7 @@ function RoomCard({
 
       {(calling || callFailure !== null) && (
         <div className="mt-auto flex flex-col gap-3 pt-1">
-          {calling && callReach === "ok" && (
+          {calling && callReach === "ok" && !allBusy && (
             <Button
               variant="primary"
               block

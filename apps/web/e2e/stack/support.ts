@@ -2,6 +2,7 @@
 //   1. e2e 専用の DB（comu_e2e）を、無ければ作り、migration を当てる
 //   2. 試験用の IdP を起動する
 //   3. 試験の前の片付け（DB と Redis を空にする）を受ける口を開く
+//   4. 作り物の、地震の配信（WebSocket）。試験が頼んだ知らせを、つないで来た api へ流す
 // api の試験の道具（apps/api/test）は使わない。api の中身には、DB と Redis の外からだけ触る。
 import { startFakeOidc } from "@comu/fake-oidc";
 import { RedisClient, SQL } from "bun";
@@ -60,11 +61,35 @@ async function expirePairings(): Promise<void> {
   if (keys.length > 0) await redis.send("DEL", keys);
 }
 
-Bun.serve({
+// 4. 地震の配信。api は、管理者が「受ける」にした時だけ、ここ（`QUAKE_WS_URL`）へつなぎに来る
+const QUAKE_TOPIC = "quake";
+let quakeListeners = 0;
+
+const server = Bun.serve({
   port: SUPPORT_PORT,
   hostname: "127.0.0.1",
+  websocket: {
+    open(socket) {
+      socket.subscribe(QUAKE_TOPIC);
+      quakeListeners += 1;
+    },
+    close() {
+      quakeListeners -= 1;
+    },
+    message() {},
+  },
   routes: {
     "/ready": new Response("ok"),
+    "/quake": {
+      GET: (request, server) =>
+        server.upgrade(request) ? undefined : new Response("WebSocket だけ", { status: 426 }),
+      // 試験が頼んだ知らせ（P2P地震情報の形の JSON）を、つないでいる api へ流す
+      POST: async (request) => {
+        server.publish(QUAKE_TOPIC, await request.text());
+        return Response.json({ ok: true });
+      },
+    },
+    "/quake-listeners": () => Response.json({ count: quakeListeners }),
     "/reset": { POST: async () => Response.json(await reset().then(() => ({ ok: true }))) },
     "/expire-pairings": {
       POST: async () => Response.json(await expirePairings().then(() => ({ ok: true }))),

@@ -2,6 +2,7 @@
 // （e2e/tablet-app.ts）: サーバーの画面・本物の Capacitor の橋・アプリの名乗り。
 // 実機でしか確かめられないこと（カメラとマイクの許可・全画面・証明書）は、ここでは見ない。
 import type { Browser, Page } from "@playwright/test";
+import { eew, eewScreen, expectQuakeFeedOpen, seedHomeSettings, sendQuake } from "./home-support";
 import { MEDIA_BROWSER_ARGS, ORIGIN } from "./stack/env";
 import {
   addRoom,
@@ -9,8 +10,10 @@ import {
   expect,
   expectPhotoShown,
   expectPlaying,
+  expectTablet,
   login,
   openPage,
+  openRooms,
   readCode,
   roomPanel,
   roomPhoto,
@@ -66,11 +69,13 @@ async function installAndRegister(browser: Browser, prepare?: (app: Page) => Pro
   await submitAddDevice(admin, { code, ...TABLET });
   await expect(admin.getByText(`端末「${TABLET.name}」を登録しました`)).toBeVisible();
   await expectTabletHome(app);
+  // アプリを開くと「ホーム」から始まる。部屋のカードは、「部屋」のタブ
+  await openRooms(app);
   return { admin, app, device };
 }
 
 async function expectTabletHome(app: Page): Promise<void> {
-  await expect(app.getByRole("heading", { level: 1 })).toContainText(TABLET.name);
+  await expectTablet(app, TABLET.name);
 }
 
 test("アプリを初めて開くと、登録の番号から始まる。人のログインや、やめる先は出ない", async ({
@@ -95,7 +100,7 @@ test("アプリで登録すると、ホームになり、つながっている�
   const { admin, app, device } = await installAndRegister(browser);
 
   // 合図（WebSocket）がつながり、在席が付く
-  await admin.getByRole("tab", { name: "ホーム" }).click();
+  await openRooms(admin);
   await expect(roomPanel(admin, TABLET.room)).toContainText("いま、つながります");
 
   expect(device.storage.get(TOKEN_KEY)).toEqual(expect.any(String));
@@ -152,6 +157,7 @@ test("管理者が部屋に画像を入れると、アプリのカードにも�
   const again = await openTabletApp(browser, device);
   await again.goto("/");
   await expectTabletHome(again);
+  await openRooms(again);
   await expectPhotoShown(roomPhoto(again, TABLET.room));
 });
 
@@ -214,15 +220,27 @@ test("アプリは、しばらく誰も触らないと、ディスプレイを�
     await app.waitForTimeout(400);
     await expect(app.getByRole("radio", { name: "標準" })).toBeChecked();
     await expectTabletHome(app);
+    // 暗くなった時に、「ホーム」へ戻してある（次に来た人が、家の入口の画面から始められる）
+    await expect(app.getByRole("tab", { name: "ホーム" })).toHaveAttribute("aria-selected", "true");
   });
 
   await test.step("触ってから、また同じ長さだけ待つと、暗くなる", async () => {
+    // ホームの面を広げたままにしておく
+    await app.getByRole("region", { name: "時計", exact: true }).click();
+    await expect(app.getByRole("button", { name: "ホームに戻る" })).toBeVisible();
     await app.clock.fastForward(DIM_AFTER_MS - 5_000);
     await app.waitForTimeout(300);
     expect(device.brightness).toBe(SYSTEM_BRIGHTNESS);
     await app.clock.fastForward(5_000);
     await expect.poll(() => device.brightness).toBe(DIMMEST);
     await expect(darkScreen(app)).toBeVisible();
+  });
+
+  await test.step("暗くなると、広げていた面は、元の配置に戻る", async () => {
+    await app.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(darkScreen(app)).toHaveCount(0);
+    await expect(app.getByRole("button", { name: "ホームに戻る" })).toHaveCount(0);
+    await expect(app.getByRole("region", { name: "天気予報", exact: true })).toBeVisible();
   });
 });
 
@@ -248,6 +266,37 @@ test("暗い間に呼び出されると、ひとりでに明るくなる。通�
   await app.clock.fastForward(DIM_AFTER_MS);
   await app.waitForTimeout(300);
   expect(device.brightness).toBe(SYSTEM_BRIGHTNESS);
+});
+
+test("暗い間に緊急地震速報が届くと、ひとりでに明るくなって、画面に出る。出ている間は、暗くならない", async ({
+  browser,
+}) => {
+  const { admin, app, device } = await installAndRegister(browser, (page) => page.clock.install());
+  await seedHomeSettings(admin, { quakeScope: "all" });
+  await expectQuakeFeedOpen();
+
+  await app.clock.fastForward(DIM_AFTER_MS);
+  await expect.poll(() => device.brightness).toBe(DIMMEST);
+  await expect(darkScreen(app)).toBeVisible();
+
+  await sendQuake(
+    eew({
+      eventId: `e2e-app-${Date.now()}`,
+      areas: [{ pref: "千葉", name: "千葉県北東部", scaleFrom: 45, scaleTo: 99 }],
+    }),
+  );
+  await expect(eewScreen(app)).toContainText("強い揺れに、警戒してください");
+  await expect.poll(() => device.brightness).toBe(SYSTEM_BRIGHTNESS);
+  await expect(darkScreen(app)).toHaveCount(0);
+
+  // 出ている間は、暗くならない。閉じると、また数え始める
+  await app.clock.fastForward(60_000);
+  await app.waitForTimeout(300);
+  expect(device.brightness).toBe(SYSTEM_BRIGHTNESS);
+  await eewScreen(app).getByRole("button", { name: "閉じる" }).click();
+  await expect(eewScreen(app)).toHaveCount(0);
+  await app.clock.fastForward(DIM_AFTER_MS);
+  await expect.poll(() => device.brightness).toBe(DIMMEST);
 });
 
 /** 管理者の画面で、端末のディスプレイの設定を変える。タブレットに新しい設定が届くまで待つ。 */

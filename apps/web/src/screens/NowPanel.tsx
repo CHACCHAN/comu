@@ -1,4 +1,6 @@
 import { useId, useState } from "react";
+import type { useStartCall } from "../calls/CallProvider";
+import { ACTIVITY_WORDS, type Activity } from "../calls/ongoing";
 import { useDevices, useRooms } from "../queries";
 import { ConnectionNotice } from "../realtime/ConnectionNotice";
 import { type Presence, useConnectionLost, usePresence } from "../realtime/RealtimeProvider";
@@ -7,6 +9,7 @@ import { cx } from "../ui/cx";
 import { ChevronDownIcon, PulseIcon } from "../ui/icons";
 import { Presence as Appear, Item, PopIn, Roll, Stagger, Swap } from "../ui/motion";
 import { Lamp } from "../ui/Plate";
+import { OngoingCalls, useActivity } from "./OngoingCalls";
 import { ROOM_LAMP } from "./room-parts";
 
 const TITLE = "いまの様子";
@@ -17,13 +20,24 @@ const WORDS: Record<Presence, string> = {
   unknown: "いまは分かりません",
 };
 
-type Row = { id: string; name: string; roomName: string; presence: Presence };
+type Row = {
+  id: string;
+  name: string;
+  roomName: string;
+  presence: Presence;
+  /** 通話中・呼び出し中・放送中。何もしていなければ null。 */
+  activity: Activity | null;
+};
+
+/** 渡すと、続いている通話に「参加する」が出る。 */
+type Calling = ReturnType<typeof useStartCall>;
 
 /** 家の中の端末と、いまつながっているか。つながっている端末を上に並べる。 */
 function useNow(): { rows: Row[] | null; online: number; lost: boolean } {
   const rooms = useRooms().data;
   const devices = useDevices().data;
   const presenceOf = usePresence();
+  const activityOf = useActivity();
   const lost = useConnectionLost();
   if (!rooms || !devices) return { rows: null, online: 0, lost };
   const rows = devices
@@ -32,6 +46,7 @@ function useNow(): { rows: Row[] | null; online: number; lost: boolean } {
       name: device.name,
       roomName: rooms.find((room) => room.id === device.roomId)?.name ?? "",
       presence: presenceOf(device.id),
+      activity: activityOf(device.id),
     }))
     // 並び替えは安定なので、同じ様子の端末どうしは、元の順のまま
     .sort((a, b) => Number(b.presence === "online") - Number(a.presence === "online"));
@@ -57,8 +72,16 @@ function Rows({ rows, lost }: { rows: Row[]; lost: boolean }) {
               {(row.presence !== "unknown" || lost) && (
                 <>
                   {"　"}
-                  <Swap id={row.presence} className={cx(row.presence === "online" && "text-ink")}>
-                    {WORDS[row.presence]}
+                  {/* 通話の途中の端末は、「つながっています」の代わりに、していることを言う */}
+                  <Swap
+                    id={row.activity ?? row.presence}
+                    className={cx(
+                      row.activity !== null
+                        ? "font-bold text-ink"
+                        : row.presence === "online" && "text-ink",
+                    )}
+                  >
+                    {row.activity !== null ? ACTIVITY_WORDS[row.activity] : WORDS[row.presence]}
                   </Swap>
                 </>
               )}
@@ -92,16 +115,17 @@ function Count({ online, total, lost }: { online: number; total: number; lost: b
 }
 
 /**
- * 「いまの様子」の面。どの端末がいまつながっているか・サーバーとつながっているか。
- * 広い画面（`useWide()`）で、画面の右に出したままにする（`<AppShell side>`）。通話の様子も、あとでここに足す。
+ * 「いまの様子」の面。誰が、どことつないでいるか（続いている通話）・どの端末がいまつながっているか・
+ * サーバーとつながっているか。続いている通話には、途中から入れる（`calling` を渡した時）。
+ * 広い画面（`useWide()`）で、画面の右に出したままにする（`<AppShell side>`）。ホームでは、配置の中の 1 つとして置く。
  */
-export function NowPanel() {
+export function NowPanel({ calling, className }: { calling?: Calling; className?: string }) {
   const { rows, online, lost } = useNow();
   return (
     <Panel
       title={TITLE}
       icon={<PulseIcon />}
-      className="max-h-full"
+      className={className ?? "max-h-full"}
       footer={
         rows && (
           <p className="flex items-center justify-between gap-3">
@@ -115,6 +139,7 @@ export function NowPanel() {
     >
       <div className="flex max-h-full flex-col gap-3 overflow-y-auto p-4">
         <ConnectionNotice />
+        <OngoingCalls calling={calling} />
         {rows && <Rows rows={rows} lost={lost} />}
       </div>
     </Panel>
@@ -123,15 +148,17 @@ export function NowPanel() {
 
 /**
  * 狭い画面（スマホ。`useWide()` が false）の「いまの様子」。1 行にたたんであり、押すと端末の一覧が開く。
- * サーバーとつながっていない知らせは、たたんであっても上に出す。
+ * サーバーとつながっていない知らせと、続いている通話（誰が、どことつないでいるか・「参加する」）は、
+ * たたんであっても上に出す。
  */
-export function NowStrip({ className }: { className?: string }) {
+export function NowStrip({ calling, className }: { calling?: Calling; className?: string }) {
   const { rows, online, lost } = useNow();
   const [open, setOpen] = useState(false);
   const listId = useId();
   return (
     <div className={cx("flex flex-col gap-3", className)}>
       <ConnectionNotice />
+      <OngoingCalls calling={calling} heading="h2" className={cx(CARD, "p-3")} />
       {rows && rows.length > 0 && (
         <section className={cx(CARD, "overflow-hidden")}>
           <h2>

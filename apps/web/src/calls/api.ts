@@ -14,6 +14,8 @@ export type CallsApi = {
   start: (request: StartCallRequest) => Promise<JoinCallResponse>;
   /** 出る。 */
   answer: (callId: string) => Promise<JoinCallResponse>;
+  /** 家の中で続いている通話に、途中から入る。 */
+  join: (callId: string) => Promise<JoinCallResponse>;
   /** 出ない。 */
   decline: (callId: string) => Promise<Call>;
   /** 切る・呼び出しをやめる。何度呼んでもよい。 */
@@ -29,6 +31,7 @@ const one = api.calls[":id"];
 export const callsApi: CallsApi = {
   start: (json) => call(api.calls.$post({ json }), joinCallResponseSchema),
   answer: (id) => call(one.answer.$post({ param: { id } }), joinCallResponseSchema),
+  join: (id) => call(one.join.$post({ param: { id } }), joinCallResponseSchema),
   decline: async (id) =>
     (await call(one.decline.$post({ param: { id } }), callResponseSchema)).call,
   leave: async (id) => (await call(one.leave.$post({ param: { id } }), callResponseSchema)).call,

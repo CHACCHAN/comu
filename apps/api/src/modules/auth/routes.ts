@@ -5,6 +5,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { db } from "../../platform/db";
 import { env } from "../../platform/env";
+import { events } from "../../platform/events";
 import { validate } from "../../platform/http";
 import type { AppEnv } from "../../platform/principal";
 import { redis } from "../../platform/redis";
@@ -94,6 +95,8 @@ async function upsertUser(identity: OidcIdentity): Promise<UserPrincipal> {
     create: { oidcSubject: identity.subject, ...fields },
     update: fields,
   });
+  // 人の一覧（通話の宛先）に出ている名前が、変わったかもしれない
+  await events.emit("users.changed", {});
   return {
     kind: "user",
     userId: user.id,

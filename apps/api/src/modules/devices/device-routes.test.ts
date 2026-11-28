@@ -57,6 +57,7 @@ test("一覧は作った順で、家族の利用者にも端末にも見える�
     autoAnswer: false,
     dimAfterSeconds: 180,
     dimBrightness: 1,
+    tapSound: true,
     lastSeenAt: null,
     createdAt: at(1).toISOString(),
   });
@@ -143,6 +144,19 @@ test("変更: ディスプレイを暗くするまでの時間と、暗い時の
     expect(bad.status).toBe(400);
   }
   expect(await list()).toEqual([{ ...device, dimAfterSeconds: 600, dimBrightness: 0 }]);
+});
+
+test("変更: 押した時の音。登録した時は、鳴らす", async () => {
+  const room = await createRoom();
+  const { device } = await pairDevice(room.id);
+  expect(device.tapSound).toBe(true);
+
+  expect(await patch(device.id, { tapSound: false })).toEqual({ ...device, tapSound: false });
+  expect(await list()).toEqual([{ ...device, tapSound: false }]);
+  expect(await patch(device.id, { tapSound: true })).toEqual(device);
+
+  const bad = await devices(adminUser, "PATCH", `/${device.id}`, { tapSound: "off" });
+  expect(bad.status).toBe(400);
 });
 
 test("変更: 名前だけ・部屋だけ・両方", async () => {

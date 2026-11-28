@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { callSchema } from "./calls";
+import { homeAlertSchema } from "./home";
 
 /**
  * `POST /api/realtime/ticket` の返事。
@@ -29,23 +30,38 @@ export const REALTIME_CLOSE = {
 export const realtimeServerMessageSchema = z.discriminatedUnion("type", [
   /**
    * つながった直後に 1 度だけ届く。いまつながっている端末（タブレット）の一覧。
+   * `onlineUserIds` は、いま画面を開いている人（ログインした利用者。スマホ・パソコン）。
    * `webBuild` は、サーバーがいま配っている画面の版（開発では null）。開いている画面の版と違えば、
    * タブレットは自分で読み込み直す（`apps/web/src/web-build.ts`）。
    */
   z.object({
     type: z.literal("hello"),
     onlineDeviceIds: z.array(z.uuid()),
+    onlineUserIds: z.array(z.uuid()).optional(),
     webBuild: z.string().nullable().optional(),
   }),
   /** 端末（タブレット）がつながった・切れた。 */
   z.object({ type: z.literal("presence"), deviceId: z.uuid(), online: z.boolean() }),
-  /** 部屋・端末の一覧か、家の音が変わった。画面は、それを取り直す。 */
-  z.object({ type: z.literal("changed"), topic: z.enum(["rooms", "devices", "sounds"]) }),
+  /**
+   * 人（ログインした利用者）が、画面を開いた・全部閉じた。
+   * 同じ人が、いくつ画面を開いていても、届くのは、最初の 1 つが開いた時と、最後の 1 つが閉じた時だけ。
+   */
+  z.object({ type: z.literal("userPresence"), userId: z.uuid(), online: z.boolean() }),
+  /**
+   * 部屋・端末・人の一覧、家の音、家の中で続いている通話（`calls`）、ホームの画面（`home`。配置・設定・写真）が変わった。
+   * 画面は、それを取り直す。
+   */
+  z.object({
+    type: z.literal("changed"),
+    topic: z.enum(["rooms", "devices", "sounds", "users", "calls", "home"]),
+  }),
   /**
    * 自分が入っている（呼び出されている）通話が、変わった。その通話にいる端末と利用者にだけ届く。
    * 通話のいまの全部が入っているので、画面は前の物と置き換える。`status` が `ended` なら、片付ける。
    */
   z.object({ type: z.literal("call"), call: callSchema }),
+  /** 地震の知らせ（緊急地震速報・地震情報）。家じゅうの画面に届く。 */
+  z.object({ type: z.literal("alert"), alert: homeAlertSchema }),
   z.object({ type: z.literal("pong") }),
 ]);
 

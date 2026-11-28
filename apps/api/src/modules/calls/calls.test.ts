@@ -42,6 +42,17 @@ function toAll(kind: CallKind = "call"): StartCallRequest {
   return { kind, target: { type: "all" } };
 }
 
+function toUser(userId: string, kind: CallKind = "call"): StartCallRequest {
+  return { kind, target: { type: "user", userId } };
+}
+
+/** 人（利用者）が、画面を開いている家。 */
+function homeWithOnline(...users: { userId: string }[]) {
+  const home = createHome();
+  for (const user of users) home.onlineUsers.add(user.userId);
+  return home;
+}
+
 // --- かける ---
 
 test("送り主がいなければ 401。本文や id の形が違えば 400", async () => {
@@ -138,7 +149,7 @@ test("端末から端末へかける: かけた側は入っていて、受ける
   expect(await api.current(as(kitchen))).toBeNull();
 });
 
-test("利用者から部屋へかける: 選んだ部屋の端末の全部が宛先。利用者は、かける側にだけなれる", async () => {
+test("利用者から部屋へかける: 選んだ部屋の端末の全部が宛先", async () => {
   const api = createApi();
   const { call, media } = await api.start(memberUser, toRooms([ROOM.living, ROOM.kitchen]));
 
@@ -180,6 +191,151 @@ test("全端末へかける: 自分の端末と、つながっていない端末
     [livingWall.name]: "ringing",
     [bedroom.name]: "ringing",
   });
+});
+
+// --- 人（ログインして、画面を開いている利用者）にかける ---
+
+test("端末から人へかける: その人が呼び出され、合図は、端末と、その人の画面の全部に届く", async () => {
+  const api = createApi({}, homeWithOnline(memberUser));
+  const { call } = await api.start(as(living), toUser(memberUser.userId));
+
+  expect(call.kind).toBe("call");
+  expect(call.status).toBe("ringing");
+  expect(participantOf(call, memberUser.userId)).toEqual({
+    id: expect.any(String),
+    role: "callee",
+    deviceId: null,
+    userId: memberUser.userId,
+    name: memberUser.name,
+    roomId: null,
+    roomName: null,
+    state: "ringing",
+    // 人は、必ず自分で出る
+    autoJoin: false,
+  });
+  expect(states(call)).toEqual({ [living.name]: "joined", [memberUser.name]: "ringing" });
+  // 合図の宛先は、利用者の id。その人が開いている画面（スマホ・パソコン）の全部に届く（realtime の仕事）
+  expect(api.home.sent).toEqual([{ deviceIds: [living.id], userIds: [memberUser.userId], call }]);
+  expect(await api.current(memberUser)).toEqual(call);
+  expect(await api.current(adminUser)).toBeNull();
+});
+
+test("人が出ると通話が始まり、その人のトークンで LiveKit の部屋に入れる。切ると終わる", async () => {
+  const api = createApi({}, homeWithOnline(memberUser));
+  const { call } = await api.start(as(living), toUser(memberUser.userId));
+
+  const answered = await api.answer(memberUser, call.id);
+  expect(answered.call.status).toBe("active");
+  expect(states(answered.call)).toEqual({ [living.name]: "joined", [memberUser.name]: "joined" });
+  expect(answered.media.canPublish).toBe(true);
+  const me = participantOf(answered.call, memberUser.userId);
+  const seen = await enterRoom(call.id, answered.media.token);
+  expect(seen).toMatchObject({ identity: me.id, name: memberUser.name, canPublish: true });
+
+  // 同じ人の、もう 1 つの画面が「出る」を押しても、2 度は出られない
+  expect(await failure(api.request(memberUser, "POST", `/${call.id}/answer`))).toEqual([
+    409,
+    "not_ringing",
+  ]);
+
+  const ended = await api.leave(memberUser, call.id);
+  expect(ended.status).toBe("ended");
+  expect(ended.endReason).toBe("hung_up");
+  expect(await api.current(memberUser)).toBeNull();
+  expect(await unfinishedCount(living)).toBe(0);
+});
+
+test("利用者から利用者へかける。断ると declined で終わる", async () => {
+  const api = createApi({}, homeWithOnline(adminUser, memberUser));
+  const { call } = await api.start(adminUser, toUser(memberUser.userId));
+  expect(states(call)).toEqual({ [adminUser.name]: "joined", [memberUser.name]: "ringing" });
+  expect(api.home.sent.at(-1)).toEqual({
+    deviceIds: [],
+    userIds: [adminUser.userId, memberUser.userId].sort(),
+    call,
+  });
+
+  const declined = await api.decline(memberUser, call.id);
+  expect(declined.status).toBe("ended");
+  expect(declined.endReason).toBe("declined");
+  expect(states(declined)).toEqual({ [adminUser.name]: "left", [memberUser.name]: "declined" });
+});
+
+test("人が出ないまま期限が過ぎると no_answer で終わる", async () => {
+  const api = createApi({ ringMs: 1 }, homeWithOnline(memberUser));
+  const { call } = await api.start(as(living), toUser(memberUser.userId));
+  await Bun.sleep(5);
+  await api.calls.tick();
+  const row = await stored(call.id);
+  expect(row.status).toBe("ended");
+  expect(row.endReason).toBe("no_answer");
+  expect(row.participants.find((p) => p.userId === memberUser.userId)?.state).toBe("missed");
+});
+
+test("画面を開いていない人・自分自身には、かけられない（409 nobody_reachable）。知らない人は 404", async () => {
+  const home = homeWithOnline(adminUser);
+  const api = createApi({}, home);
+  // 家族は、画面を開いていない
+  expect(await failure(api.request(as(living), "POST", "/", toUser(memberUser.userId)))).toEqual([
+    409,
+    "nobody_reachable",
+  ]);
+  // 自分自身
+  expect(await failure(api.request(adminUser, "POST", "/", toUser(adminUser.userId)))).toEqual([
+    409,
+    "nobody_reachable",
+  ]);
+  expect(await failure(api.request(as(living), "POST", "/", toUser(UNKNOWN_ID)))).toEqual([
+    404,
+    "target_not_found",
+  ]);
+  expect(await db.call.count()).toBe(0);
+});
+
+test("人への放送は 400。部屋・全端末への通話や放送に、人は入らない", async () => {
+  const api = createApi({}, homeWithOnline(adminUser, memberUser));
+  expect(
+    await failure(api.request(as(living), "POST", "/", toUser(memberUser.userId, "broadcast"))),
+  ).toEqual([400, "invalid_request"]);
+  expect(await db.call.count()).toBe(0);
+
+  const { call } = await api.start(as(living), toAll("broadcast"));
+  expect(call.participants.every((p) => p.userId === null)).toBe(true);
+});
+
+test("通話の中にいる人には、かけられない。呼び出されている人は、自分からもかけられない", async () => {
+  const api = createApi({}, homeWithOnline(adminUser, memberUser));
+  // 家族は、台所を呼び出している（かけた側として、通話の中）
+  await api.start(memberUser, toDevice(kitchen));
+  expect(await failure(api.request(as(living), "POST", "/", toUser(memberUser.userId)))).toEqual([
+    409,
+    "nobody_reachable",
+  ]);
+
+  // 管理者は、リビングから呼び出されている
+  const { call } = await api.start(as(living), toUser(adminUser.userId));
+  expect(await failure(api.request(adminUser, "POST", "/", toDevice(bedroom)))).toEqual([
+    409,
+    "already_in_call",
+  ]);
+  // 断れば、またかけられる
+  await api.decline(adminUser, call.id);
+  await api.start(adminUser, toDevice(bedroom));
+});
+
+test("同時に同じ人へかけても、その人が入る通話は 1 つだけ", async () => {
+  const api = createApi({}, homeWithOnline(memberUser));
+  const results = await Promise.all(
+    [living, bedroom, kitchen].map((from) =>
+      api.request(as(from), "POST", "/", toUser(memberUser.userId)),
+    ),
+  );
+  expect(results.map((res) => res.status).sort()).toEqual([201, 409, 409]);
+  expect(
+    await db.callParticipant.count({
+      where: { userId: memberUser.userId, state: "ringing", call: { status: { not: "ended" } } },
+    }),
+  ).toBe(1);
 });
 
 test("知らない端末・知らない部屋が宛先なら 404 target_not_found。通話は作らない", async () => {
@@ -595,6 +751,289 @@ test("放送: 受ける側が何台残っていても、かけた側が切れば
     status: "ended",
     endReason: "hung_up",
   });
+});
+
+// --- 途中から入る・家の中で続いている通話 ---
+
+/** リビングと寝室の、始まっている通話。 */
+async function activeCall(api: ReturnType<typeof createApi>) {
+  const { call } = await api.start(as(living), toDevice(bedroom));
+  await api.answer(as(bedroom), call.id);
+  return call;
+}
+
+/** その端末（人）の行の状態を、足された順に。 */
+function rowsOf(
+  call: {
+    participants: { deviceId: string | null; userId: string | null; id: string; state: string }[];
+  },
+  who: DirectoryDevice | string,
+) {
+  return call.participants
+    .filter((p) => (typeof who === "string" ? p.userId === who : p.deviceId === who.id))
+    .sort((a, b) => (a.id < b.id ? -1 : 1))
+    .map((p) => p.state);
+}
+
+test("途中から入る: 始まっている通話に、呼ばれていない端末が入る。行が足され、合図は全員に届き、部屋に入れる", async () => {
+  const api = createApi();
+  const call = await activeCall(api);
+
+  const joined = await api.join(as(kitchen), call.id);
+  expect(joined.call.status).toBe("active");
+  expect(participantOf(joined.call, kitchen)).toEqual({
+    id: expect.any(String),
+    // かけた側のほかは、全部 callee
+    role: "callee",
+    deviceId: kitchen.id,
+    userId: null,
+    name: kitchen.name,
+    roomId: kitchen.roomId,
+    roomName: kitchen.roomName,
+    state: "joined",
+    autoJoin: false,
+  });
+  expect(states(joined.call)).toEqual({
+    [living.name]: "joined",
+    [bedroom.name]: "joined",
+    [kitchen.name]: "joined",
+  });
+  // 入ったことは、前からいる 2 台にも届く
+  expect(api.home.sent.at(-1)).toEqual({
+    deviceIds: [living.id, bedroom.id, kitchen.id].sort(),
+    userIds: [],
+    call: joined.call,
+  });
+  expect(joined.media.canPublish).toBe(true);
+  const seen = await enterRoom(call.id, joined.media.token);
+  expect(seen).toMatchObject({
+    identity: participantOf(joined.call, kitchen).id,
+    name: kitchen.name,
+    canPublish: true,
+  });
+  expect(await api.current(as(kitchen))).toEqual(joined.call);
+
+  // 3 台いるので、1 台が切っても続く。もう 1 台が切ると、終わる
+  expect((await api.leave(as(living), call.id)).status).toBe("active");
+  const ended = await api.leave(as(kitchen), call.id);
+  expect(ended).toMatchObject({ status: "ended", endReason: "hung_up" });
+  expect(await unfinishedCount(kitchen)).toBe(0);
+});
+
+test("途中から入る: 人（利用者）も入れる。合図は、その人の画面にも届く", async () => {
+  const api = createApi();
+  const call = await activeCall(api);
+
+  const joined = await api.join(memberUser, call.id);
+  expect(participantOf(joined.call, memberUser.userId)).toMatchObject({
+    role: "callee",
+    deviceId: null,
+    name: memberUser.name,
+    roomName: null,
+    state: "joined",
+  });
+  expect(api.home.sent.at(-1)).toEqual({
+    deviceIds: [living.id, bedroom.id].sort(),
+    userIds: [memberUser.userId],
+    call: joined.call,
+  });
+  // ほかの人には、入っている通話は無い
+  expect(await api.current(adminUser)).toBeNull();
+});
+
+test("途中から入る: 出なかった・切った端末が、入り直せる。前の行はそのままで、新しい行が足される", async () => {
+  const api = createApi();
+  const { call } = await api.start(as(living), toRooms([ROOM.bedroom, ROOM.kitchen]));
+  await api.answer(as(bedroom), call.id);
+  await api.decline(as(kitchen), call.id);
+
+  // 断った台所が、後から入る
+  const back = await api.join(as(kitchen), call.id);
+  expect(rowsOf(back.call, kitchen)).toEqual(["declined", "joined"]);
+  expect(await api.current(as(kitchen))).toEqual(back.call);
+  // もう入っているので、2 度は入れない
+  expect(await failure(api.request(as(kitchen), "POST", `/${call.id}/join`))).toEqual([
+    409,
+    "already_in_call",
+  ]);
+
+  // 切るのは、いまの行（前の行は、変わらない）
+  const left = await api.leave(as(kitchen), call.id);
+  expect(rowsOf(left, kitchen)).toEqual(["declined", "left"]);
+  expect(left.status).toBe("active");
+  expect(await api.current(as(kitchen))).toBeNull();
+
+  // 切った後で、もう 1 度入る
+  const again = await api.join(as(kitchen), call.id);
+  expect(rowsOf(again.call, kitchen)).toEqual(["declined", "left", "joined"]);
+  const token = await decodeToken(again.media.token);
+  // トークンの名乗りは、新しい行（いまの自分）
+  const live = again.call.participants.find(
+    (p) => p.deviceId === kitchen.id && p.state === "joined",
+  );
+  expect(token.sub).toBe(live?.id ?? "");
+  expect(again.call.participants.filter((p) => p.state === "joined")).toHaveLength(3);
+});
+
+test("途中から入る: まだ呼び出されている相手が呼ぶと、「出る」と同じ", async () => {
+  const api = createApi();
+  const { call } = await api.start(as(living), toRooms([ROOM.bedroom, ROOM.kitchen]));
+
+  const joined = await api.join(as(kitchen), call.id);
+  expect(joined.call.status).toBe("active");
+  expect(rowsOf(joined.call, kitchen)).toEqual(["joined"]);
+  expect(states(joined.call)).toMatchObject({ [bedroom.name]: "ringing" });
+});
+
+test("途中から入れない時: まだ誰も出ていない通話・放送（409 not_joinable）、終わった通話（409）、無い通話（404）", async () => {
+  const api = createApi();
+  expect(await failure(api.request(null, "POST", `/${UNKNOWN_ID}/join`))).toEqual([
+    401,
+    "unauthenticated",
+  ]);
+  expect(await failure(api.request(as(kitchen), "POST", `/${UNKNOWN_ID}/join`))).toEqual([
+    404,
+    "call_not_found",
+  ]);
+  expect(await failure(api.request(as(kitchen), "POST", "/x/join"))).toEqual([
+    400,
+    "invalid_request",
+  ]);
+
+  // まだ誰も出ていない
+  const ringing = await api.start(as(living), toDevice(bedroom));
+  expect(await failure(api.request(as(kitchen), "POST", `/${ringing.call.id}/join`))).toEqual([
+    409,
+    "not_joinable",
+  ]);
+  // かけた本人は、もう入っている
+  expect(await failure(api.request(as(living), "POST", `/${ringing.call.id}/join`))).toEqual([
+    409,
+    "already_in_call",
+  ]);
+  await api.leave(as(living), ringing.call.id);
+  expect(await failure(api.request(as(kitchen), "POST", `/${ringing.call.id}/join`))).toEqual([
+    409,
+    "call_ended",
+  ]);
+
+  // 放送は、流れていても、途中からは入れない
+  const broadcast = await api.start(as(living), toDevice(bedroom, "broadcast"));
+  await api.answer(as(bedroom), broadcast.call.id);
+  expect(await failure(api.request(as(kitchen), "POST", `/${broadcast.call.id}/join`))).toEqual([
+    409,
+    "not_joinable",
+  ]);
+  expect(await unfinishedCount(kitchen)).toBe(0);
+  expect((await stored(broadcast.call.id)).participants).toHaveLength(2);
+});
+
+test("ほかの通話の中にいる端末・人は、途中から入れない（409 already_in_call）", async () => {
+  const api = createApi({}, homeWithOnline(memberUser));
+  const first = await activeCall(api);
+  // 台所は、リビングの壁と、別の通話をしている
+  const second = await api.start(as(kitchen), toDevice(livingWall));
+  await api.answer(as(livingWall), second.call.id);
+  expect(await failure(api.request(as(kitchen), "POST", `/${first.id}/join`))).toEqual([
+    409,
+    "already_in_call",
+  ]);
+
+  // 呼び出されている最中の人も、ほかの通話には入れない
+  await api.leave(as(livingWall), second.call.id);
+  const third = await api.start(as(kitchen), toUser(memberUser.userId));
+  expect(third.call.status).toBe("ringing");
+  expect(await failure(api.request(memberUser, "POST", `/${first.id}/join`))).toEqual([
+    409,
+    "already_in_call",
+  ]);
+  expect((await stored(first.id)).participants).toHaveLength(2);
+});
+
+test("同時に 2 つの通話へ入ろうとしても、入るのは 1 つだけ。同じ通話へ同時に何度入っても、行は 1 つ", async () => {
+  const api = createApi();
+  const first = await activeCall(api);
+  const second = await api.start(as(kitchen), toDevice(livingWall));
+  await api.answer(as(livingWall), second.call.id);
+
+  const both = await Promise.all([
+    api.request(adminUser, "POST", `/${first.id}/join`),
+    api.request(adminUser, "POST", `/${second.call.id}/join`),
+  ]);
+  expect(both.map((res) => res.status).sort()).toEqual([200, 409]);
+  expect(
+    await db.callParticipant.count({ where: { userId: adminUser.userId, state: "joined" } }),
+  ).toBe(1);
+
+  const many = await Promise.all(
+    [1, 2, 3, 4].map(() => api.request(memberUser, "POST", `/${first.id}/join`)),
+  );
+  expect(many.map((res) => res.status).sort()).toEqual([200, 409, 409, 409]);
+  expect(await db.callParticipant.count({ where: { userId: memberUser.userId } })).toBe(1);
+});
+
+test("途中から入った端末が LiveKit の部屋に現れなければ、出たものとして扱う", async () => {
+  const api = createApi({ joinGraceMs: 0 });
+  const { call, media } = await api.start(as(living), toDevice(bedroom));
+  const answered = await api.answer(as(bedroom), call.id);
+  await enterRoom(call.id, media.token);
+  await enterRoom(call.id, answered.media.token);
+  await api.join(as(kitchen), call.id);
+
+  await api.calls.tick();
+  const row = await stored(call.id);
+  expect(row.status).toBe("active");
+  expect(row.participants.find((p) => p.deviceId === kitchen.id)?.state).toBe("left");
+  expect(await unfinishedCount(kitchen)).toBe(0);
+});
+
+test("家の中で続いている通話: 呼び出し中も、始まった通話も、放送も返る。終わると消える。誰でも読める", async () => {
+  const api = createApi();
+  expect(await failure(api.request(null, "GET", "/ongoing"))).toEqual([401, "unauthenticated"]);
+  expect(await api.ongoing(memberUser)).toEqual([]);
+
+  const first = await activeCall(api);
+  const second = await api.start(as(kitchen), toDevice(livingWall, "broadcast"));
+  // 通話に入っていない人にも、端末にも、同じ物が見える（古い順）
+  const seen = await api.ongoing(memberUser);
+  expect(seen.map((call) => [call.id, call.kind, call.status])).toEqual([
+    [first.id, "call", "active"],
+    [second.call.id, "broadcast", "ringing"],
+  ]);
+  expect(states(seen[0] as (typeof seen)[number])).toEqual({
+    [living.name]: "joined",
+    [bedroom.name]: "joined",
+  });
+  expect(await api.ongoing(as(bedroom))).toEqual(seen);
+
+  await api.leave(as(living), first.id);
+  expect((await api.ongoing(adminUser)).map((call) => call.id)).toEqual([second.call.id]);
+  await api.leave(as(kitchen), second.call.id);
+  expect(await api.ongoing(adminUser)).toEqual([]);
+});
+
+test("通話が変わるたびに、「続いている通話が変わった」と知らせる（変わらなければ、知らせない）", async () => {
+  const api = createApi();
+  let changes = 0;
+  api.bus.on("calls.changed", () => void changes++);
+
+  const { call } = await api.start(as(living), toDevice(bedroom));
+  expect(changes).toBe(1);
+  await api.answer(as(bedroom), call.id);
+  expect(changes).toBe(2);
+  await api.join(as(kitchen), call.id);
+  expect(changes).toBe(3);
+  // 断られた時は、何も変わっていない
+  await api.request(as(kitchen), "POST", `/${call.id}/join`);
+  await api.request(as(livingWall), "POST", `/${call.id}/answer`);
+  expect(changes).toBe(3);
+  await api.leave(as(kitchen), call.id);
+  expect(changes).toBe(4);
+  await api.leave(as(living), call.id);
+  expect(changes).toBe(5);
+  // 終わった通話を、もう 1 度切っても、知らせない
+  await api.leave(as(bedroom), call.id);
+  expect(changes).toBe(5);
 });
 
 // --- 同時に来た時 ---
