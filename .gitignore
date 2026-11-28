@@ -19,3 +19,5 @@ playwright-report/
 
 # Caddy の内部 CA（秘密鍵を含む）。開発のマシンごとに作られる
 .devcontainer/caddy/data/
+
+comu-release.keystore
