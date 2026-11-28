@@ -1,0 +1,144 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "comu.fullname" . }}
+  labels:
+    {{- include "comu.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "comu.selectorLabels" (dict "root" . "component" "api") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "comu.labels" . | nindent 8 }}
+        app.kubernetes.io/component: api
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        {{- if not .Values.secret.existingSecret }}
+        # チャートが作る Secret の値を変えたら、Pod を作り直す
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # Kubernetes の API は使わない
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      {{- if .Values.migration.enabled }}
+      initContainers:
+        # DB を、このイメージの版に合わせる。済んでいれば、何もしない。失敗すると、api は起きない（古い Pod が動き続ける）
+        - name: migrate
+          image: {{ include "comu.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["bun", "--bun", "prisma", "migrate", "deploy"]
+          env:
+            {{- include "comu.env" . | nindent 12 }}
+            - name: HOME
+              value: /tmp
+          securityContext:
+            {{- include "comu.containerSecurityContext" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      {{- end }}
+      containers:
+        - name: api
+          image: {{ include "comu.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            {{- include "comu.env" . | nindent 12 }}
+            - name: REDIS_URL
+              value: {{ include "comu.redisUrl" . | quote }}
+            - name: PUBLIC_ORIGIN
+              value: {{ include "comu.publicOrigin" . | quote }}
+            - name: OIDC_ISSUER
+              value: {{ required "oidc.issuer が要る" .Values.oidc.issuer | quote }}
+            - name: OIDC_CLIENT_ID
+              value: {{ required "oidc.clientId が要る" .Values.oidc.clientId | quote }}
+            - name: OIDC_ADMIN_GROUP
+              value: {{ .Values.oidc.adminGroup | quote }}
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "comu.secretName" . }}
+                  key: OIDC_CLIENT_SECRET
+            - name: LIVEKIT_URL
+              value: {{ required "livekit.url が要る" .Values.livekit.url | quote }}
+            - name: LIVEKIT_PUBLIC_URL
+              value: {{ required "livekit.publicUrl が要る" .Values.livekit.publicUrl | quote }}
+            - name: LIVEKIT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "comu.secretName" . }}
+                  key: LIVEKIT_API_KEY
+            - name: LIVEKIT_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "comu.secretName" . }}
+                  key: LIVEKIT_API_SECRET
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          # 起きるまで待つ（最長 1 分）
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          # DB か Redis に届かない間は、リクエストを回さない
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          # 作り直すのは、api そのものが答えなくなった時だけ（DB や Redis が止まっても、api は作り直さない）
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+          securityContext:
+            {{- include "comu.containerSecurityContext" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

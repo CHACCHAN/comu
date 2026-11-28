@@ -20,6 +20,8 @@ const schema = z.object({
   LIVEKIT_API_SECRET: z.string().min(32),
   /** 呼び出してから、誰も出ないまま通話を終えるまでの秒数（試験で短くする時だけ変える）。 */
   CALL_RING_SECONDS: z.coerce.number().int().positive().default(CALL_RING_SECONDS),
+  /** ビルド済みの画面（apps/web/dist）の場所。本番のイメージが入れる。あれば、api が画面も配る（開発では Vite が配る）。 */
+  WEB_DIST: z.string().min(1).optional(),
 });
 
 /** 起動の時に 1 度だけ確かめた環境変数。足りなければここで止まる。 */

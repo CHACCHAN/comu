@@ -1,0 +1,30 @@
+# イメージを作る時に、Docker へ渡さない物（本番のイメージに要るのは、api・web・shared のソースだけ）
+.git
+.github
+.devcontainer
+.env
+.env.*
+docs
+helm
+
+**/node_modules
+**/dist
+**/out
+**/coverage
+**/*.tsbuildinfo
+**/*.log
+**/test-results
+**/playwright-report
+
+# Prisma が生成する client（イメージの中で作り直す）
+**/generated/prisma
+
+# 試験
+**/*.test.ts
+**/*.test.tsx
+apps/api/test
+apps/web/e2e
+
+# タブレットのアプリ（APK はリリースの workflow が別に作る）。依存を入れるのに package.json だけ要る
+apps/tablet/*
+!apps/tablet/package.json

@@ -27,8 +27,16 @@ export const REALTIME_CLOSE = {
 
 /** サーバー → 端末（画面）のメッセージ。 */
 export const realtimeServerMessageSchema = z.discriminatedUnion("type", [
-  /** つながった直後に 1 度だけ届く。いまつながっている端末（タブレット）の一覧。 */
-  z.object({ type: z.literal("hello"), onlineDeviceIds: z.array(z.uuid()) }),
+  /**
+   * つながった直後に 1 度だけ届く。いまつながっている端末（タブレット）の一覧。
+   * `webBuild` は、サーバーがいま配っている画面の版（開発では null）。開いている画面の版と違えば、
+   * タブレットは自分で読み込み直す（`apps/web/src/web-build.ts`）。
+   */
+  z.object({
+    type: z.literal("hello"),
+    onlineDeviceIds: z.array(z.uuid()),
+    webBuild: z.string().nullable().optional(),
+  }),
   /** 端末（タブレット）がつながった・切れた。 */
   z.object({ type: z.literal("presence"), deviceId: z.uuid(), online: z.boolean() }),
   /** 部屋・端末の一覧か、家の音が変わった。画面は、それを取り直す。 */

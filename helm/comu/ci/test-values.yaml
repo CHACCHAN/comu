@@ -1,0 +1,18 @@
+# `helm lint`・`helm template` で、チャートを確かめる時の値（CI が使う。本物の値ではない）
+publicOrigin: https://comu.example.com
+oidc:
+  issuer: https://auth.example.com/application/o/comu/
+livekit:
+  url: http://livekit-server.livekit.svc.cluster.local
+  publicUrl: wss://livekit.example.com
+secret:
+  values:
+    databaseUrl: postgresql://comu:not-a-real-password@comu-rw.comu-db.svc.cluster.local:5432/comu
+    oidcClientSecret: not-a-real-secret
+    livekitApiKey: testkey
+    livekitApiSecret: not-a-real-secret-0000000000000000
+networkPolicy:
+  enabled: true
+  ingressNamespaces:
+    - kube-system
+    - livekit

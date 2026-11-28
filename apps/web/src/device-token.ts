@@ -10,6 +10,12 @@ import { isTabletApp } from "./tablet-app";
  */
 const KEY = "comu.deviceToken";
 
+/**
+ * アプリの保存先での名前。アプリの保存先は、つなぐ先（サーバー）が変わっても同じ所なので、つなぐ先ごとに分ける
+ * （ほかのサーバーへ、この家のトークンを送らない。つなぐ先を戻せば、登録も戻る）。
+ */
+const appKey = () => `${KEY}@${window.location.origin}`;
+
 /** アプリの中だけで使う、手元の写し。 */
 let inApp: string | null = null;
 
@@ -17,7 +23,14 @@ let inApp: string | null = null;
 export async function loadDeviceToken(): Promise<void> {
   if (!isTabletApp) return;
   try {
-    inApp = (await Preferences.get({ key: KEY })).value;
+    inApp = (await Preferences.get({ key: appKey() })).value;
+    if (inApp !== null) return;
+    // つなぐ先ごとに分ける前の APK で登録したタブレット: 前の名前の物を、いまの先の物として引き継ぐ
+    const before = (await Preferences.get({ key: KEY })).value;
+    if (before === null) return;
+    inApp = before;
+    await Preferences.set({ key: appKey(), value: before });
+    await Preferences.remove({ key: KEY });
   } catch (error) {
     // 読めない時は、登録していない扱いで始める
     console.error("端末トークンを読めない", error);
@@ -37,7 +50,7 @@ export function getDeviceToken(): string | null {
 export function setDeviceToken(token: string): void {
   if (isTabletApp) {
     inApp = token;
-    Preferences.set({ key: KEY, value: token }).catch((error) => {
+    Preferences.set({ key: appKey(), value: token }).catch((error) => {
       console.error("端末トークンを保存できない", error);
     });
     return;
@@ -48,7 +61,7 @@ export function setDeviceToken(token: string): void {
 export function clearDeviceToken(): void {
   if (isTabletApp) {
     inApp = null;
-    Preferences.remove({ key: KEY }).catch((error) => {
+    Preferences.remove({ key: appKey() }).catch((error) => {
       console.error("端末トークンを消せない", error);
     });
     return;

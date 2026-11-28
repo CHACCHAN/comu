@@ -1,0 +1,107 @@
+# comu のチャートの値。「必須」と書いた所は、入れないと `helm install` が止まる。
+# チャートに入っているのは: comu（api と画面。1 つのイメージ）と Redis。
+# 入っていないのは: PostgreSQL（CloudNativePG で別に作る）、LiveKit（公式のチャートで別に入れる）、Authentik。
+
+image:
+  repository: ghcr.io/chacchan/comu
+  # 空なら、チャートの appVersion
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+# api は何台でも動くが、家の中で使う分には 1 台で足りる
+replicaCount: 1
+
+# 必須。利用者のブラウザとタブレットから見た comu の URL（例: https://comu.example.com）。
+# ログインの戻り先（<publicOrigin>/api/auth/callback）と、Ingress のホスト名になる
+publicOrigin: ""
+
+oidc:
+  # 必須。Authentik のプロバイダーの URL（例: https://auth.example.com/application/o/comu/）
+  issuer: ""
+  clientId: comu
+  # このグループの利用者を、comu の管理者にする（ID トークンの groups）
+  adminGroup: comu-admins
+
+livekit:
+  # 必須。api から見た LiveKit（例: http://livekit-server.livekit.svc.cluster.local）
+  url: ""
+  # 必須。端末から見た LiveKit（例: wss://livekit.example.com）
+  publicUrl: ""
+
+# 秘密の値。キーは DATABASE_URL・OIDC_CLIENT_SECRET・LIVEKIT_API_KEY・LIVEKIT_API_SECRET の 4 つ。
+secret:
+  # 先に作ってある Secret を使う時は、その名前。入れると、下の values は使わない
+  existingSecret: ""
+  # existingSecret が空の時は、チャートが Secret を作る（4 つとも必須。値は Helm のリリース情報にも残る）
+  values:
+    # 例: postgresql://comu:<パスワード>@comu-rw.comu-db.svc.cluster.local:5432/comu
+    databaseUrl: ""
+    oidcClientSecret: ""
+    # LiveKit の側の keys と同じ組。secret は 32 文字以上
+    livekitApiKey: ""
+    livekitApiSecret: ""
+
+# api を起こす前に、DB の migration（prisma migrate deploy）を流す
+migration:
+  enabled: true
+
+# そのほかの環境変数（[{ name, value }]）
+extraEnv: []
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations: {}
+  # 空なら、publicOrigin のホスト名
+  host: ""
+  tls:
+    # true で、HTTPS の Ingress にする。secretName が空なら、Traefik の既定の証明書を使う
+    enabled: true
+    secretName: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 192Mi
+  limits:
+    memory: 512Mi
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Redis（ログインのセッション・ペアリングの番号・在席・合図。消えてよいものだけなので、ボリュームは持たない）。
+# 止まると、ログインしている人はログインし直しになる（タブレットの登録は DB にあるので、残る）
+redis:
+  enabled: true
+  image:
+    repository: redis
+    tag: 8-alpine
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 20m
+      memory: 32Mi
+    limits:
+      memory: 256Mi
+  # enabled が false の時に使う、外の Redis（例: redis://redis.example.svc.cluster.local:6379）
+  url: ""
+
+# Pod が受ける通信を絞る。
+# infrastructure の k3s では、NetworkPolicy を向こうの表（helm_network_policies）で宣言するので、ここは false のままにする。
+# そこでは、LiveKit の namespace を「追加で通す namespace」に入れる（LiveKit が、参加・退出を api に知らせるため）
+networkPolicy:
+  enabled: false
+  # 同じ namespace のほかに、通す namespace（Traefik のいる所と、LiveKit のいる所）
+  ingressNamespaces:
+    - kube-system

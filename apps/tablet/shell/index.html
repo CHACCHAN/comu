@@ -1,0 +1,393 @@
+<!doctype html>
+<!--
+  タブレットのアプリ（APK）の中に入れる、ただ 1 枚のページ。アプリの設定（つなぐ先のサーバー）を受け持つ。
+  アプリは、サーバーの画面を開く。このページが出るのは:
+    - つなぐ先を、まだ決めていない時（初めて起こした時）→ つなぐ先を決める
+    - サーバーに届かない時（Capacitor が、このページに切り替える）→ 戻るのを待つ。つなぐ先も変えられる
+    - サーバーの画面で「アプリの設定」を押した時 → つなぐ先を変える
+
+  - APK の中から読めるのは、このファイルだけ。CSS も JavaScript も、このファイルの中に書く（ほかのファイルは読めない）。
+  - つなぐ先を読む・変えるのは、Android の側（window.comuShell。android/…/ShellSettings.java）。
+  - 色と形は、画面（apps/web/src/index.css）に合わせてある。
+-->
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>comu</title>
+    <style>
+      :root {
+        --sky: #e3eefb;
+        --surface: #ffffff;
+        --ink: #12213d;
+        --ink-soft: #4d5d79;
+        --line: #c9d9ee;
+        --sun: #ffc61a;
+        --sun-deep: #c98300;
+        --on-sun: #3a2400;
+        --lamp: #ff9a1f;
+        --blue: #1763d4;
+        --line-strong: #7f91b0;
+        --danger: #c02626;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --sky: #0a1430;
+          --surface: #15234b;
+          --ink: #edf3ff;
+          --ink-soft: #a9b9d8;
+          --line: #2a3b6c;
+          --blue: #2470df;
+          --line-strong: #7084b4;
+          --danger: #ff8f8f;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: grid;
+        place-items: center;
+        padding: 1.5rem;
+        background: var(--sky);
+        color: var(--ink);
+        font-family: system-ui, sans-serif;
+        font-size: 1.25rem;
+        line-height: 1.7;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      main {
+        width: min(100%, 36rem);
+        padding: 2.5rem 2rem;
+        border: 2px solid var(--line);
+        border-radius: 1.75rem;
+        background: var(--surface);
+        text-align: center;
+      }
+      h1 {
+        margin: 0 0 0.75rem;
+        font-size: 2rem;
+        font-weight: 800;
+        line-height: 1.35;
+      }
+      p {
+        margin: 0;
+        color: var(--ink-soft);
+      }
+      .dots {
+        display: flex;
+        justify-content: center;
+        gap: 0.6rem;
+        margin: 0 0 1.5rem;
+      }
+      .dots span {
+        width: 0.9rem;
+        height: 0.9rem;
+        border-radius: 50%;
+        background: var(--lamp);
+        animation: wait 1.4s ease-in-out infinite;
+      }
+      .dots span:nth-child(2) {
+        animation-delay: 0.2s;
+      }
+      .dots span:nth-child(3) {
+        animation-delay: 0.4s;
+      }
+      @keyframes wait {
+        0%,
+        100% {
+          opacity: 0.25;
+        }
+        40% {
+          opacity: 1;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .dots span {
+          animation: none;
+        }
+      }
+      button {
+        min-height: 4rem;
+        margin-top: 2rem;
+        padding: 0 2.5rem;
+        border: 0;
+        border-radius: 999px;
+        background: var(--sun);
+        box-shadow: 0 0.35rem 0 var(--sun-deep);
+        color: var(--on-sun);
+        font: inherit;
+        font-size: 1.4rem;
+        font-weight: 800;
+      }
+      button:active {
+        transform: translateY(0.2rem);
+        box-shadow: 0 0.15rem 0 var(--sun-deep);
+      }
+      button:disabled {
+        opacity: 0.6;
+      }
+      form {
+        margin-top: 1.5rem;
+        text-align: left;
+      }
+      label {
+        display: block;
+        margin-bottom: 0.4rem;
+        color: var(--ink);
+        font-weight: 700;
+      }
+      input {
+        width: 100%;
+        min-height: 3.75rem;
+        padding: 0 1rem;
+        border: 2px solid var(--blue);
+        border-radius: 0.9rem;
+        background: var(--surface);
+        color: var(--ink);
+        font: inherit;
+        -webkit-user-select: text;
+        user-select: text;
+      }
+      input:focus {
+        outline: 3px solid var(--blue);
+        outline-offset: 2px;
+      }
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 1rem;
+        margin-top: 2rem;
+      }
+      .buttons button {
+        margin-top: 0;
+      }
+      button.quiet {
+        border: 2px solid var(--line-strong);
+        background: var(--surface);
+        box-shadow: 0 0.35rem 0 var(--line);
+        color: var(--ink);
+        font-size: 1.2rem;
+      }
+      button.quiet:active {
+        box-shadow: 0 0.15rem 0 var(--line);
+      }
+      #problem {
+        margin-top: 0.75rem;
+        color: var(--danger);
+        font-weight: 700;
+      }
+      [hidden] {
+        display: none;
+      }
+      small {
+        display: block;
+        margin-top: 1.75rem;
+        color: var(--ink-soft);
+        font-size: 0.95rem;
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <!-- サーバーに届かない間 -->
+      <section id="waiting" hidden>
+        <div class="dots" aria-hidden="true"><span></span><span></span><span></span></div>
+        <h1>サーバーにつながりません</h1>
+        <p id="status" role="status">つながるまで、このまま待ちます。</p>
+        <div class="buttons">
+          <button id="retry" type="button">やり直す</button>
+          <button id="change" type="button" class="quiet">つなぐ先を変える</button>
+        </div>
+      </section>
+
+      <!-- つなぐ先を決める・変える -->
+      <section id="settings" hidden>
+        <h1 id="settings-title">つなぐ先を決めてください</h1>
+        <p id="settings-lead">comu のサーバーの URL を入れます。</p>
+        <form id="form" novalidate>
+          <label for="url">サーバーの URL</label>
+          <input
+            id="url"
+            type="url"
+            inputmode="url"
+            autocapitalize="off"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="https://comu.example.com"
+            aria-describedby="problem"
+          />
+          <p id="problem" role="alert" hidden></p>
+          <div class="buttons">
+            <button id="save" type="submit">この先につなぐ</button>
+            <button id="back" type="button" class="quiet">もどる</button>
+          </div>
+        </form>
+      </section>
+
+      <small>
+        <span id="server-line">つなぐ先: <span id="server"></span></span>
+        <span id="app-line" hidden>　アプリ <span id="app"></span></span>
+      </small>
+    </main>
+    <script>
+      (async () => {
+        /** Android の側（アプリの設定）。無い時（このページをブラウザで開いた時）は、何も変えられない。 */
+        const shell = window.comuShell;
+        /** 自分で確かめ直す間隔。 */
+        const EVERY_MS = 5000;
+        const $ = (id) => document.getElementById(id);
+
+        // いまの、つなぐ先。まだ決めていなければ、空
+        const server = shell ? await shell.getServer() : "";
+        // サーバーの画面から「アプリの設定」で来たか
+        const asked = shell ? await shell.takeSettingsRequest() : false;
+
+        $("server").textContent = server || "まだ決めていません";
+        const app = navigator.userAgent.match(/\bComuTablet\/(\S+) \(([^)]*)\)/);
+        if (app) {
+          $("app").textContent = `${app[1]}・${app[2]}`;
+          $("app-line").hidden = false;
+        }
+
+        /** その先のサーバー（api・DB・Redis）が動いているか。 */
+        async function reachable(origin, timeoutMs) {
+          try {
+            const abort = new AbortController();
+            const timer = setTimeout(() => abort.abort(), timeoutMs);
+            const reply = await fetch(`${origin}/api/health`, { cache: "no-store", signal: abort.signal });
+            clearTimeout(timer);
+            return reply.ok;
+          } catch {
+            return false;
+          }
+        }
+
+        // --- サーバーに届かない間: 戻るのを待ち、戻ったら、サーバーの画面を開く ---
+
+        let checking = false;
+        let leaving = false;
+        let timer;
+
+        async function check(byHand) {
+          if (checking || leaving || $("waiting").hidden) return;
+          checking = true;
+          $("retry").disabled = true;
+          if (byHand) $("status").textContent = "確かめています…";
+          const ok = await reachable(server, 4000);
+          checking = false;
+          if ($("waiting").hidden) return;
+          if (ok) {
+            leaving = true;
+            $("status").textContent = "つながりました。画面を開きます。";
+            window.location.replace(`${server}/`);
+            return;
+          }
+          $("retry").disabled = false;
+          $("status").textContent = byHand
+            ? "まだ、つながりません。このまま待ちます。"
+            : "つながるまで、このまま待ちます。";
+        }
+
+        function showWaiting() {
+          $("settings").hidden = true;
+          $("waiting").hidden = false;
+          $("retry").disabled = false;
+          $("status").textContent = "つながるまで、このまま待ちます。";
+          clearInterval(timer);
+          timer = setInterval(() => check(false), EVERY_MS);
+          check(false);
+        }
+
+        $("retry").addEventListener("click", () => check(true));
+        $("change").addEventListener("click", () => showSettings());
+        // Wi-Fi が戻った時は、待たずに確かめる
+        window.addEventListener("online", () => check(false));
+
+        // --- つなぐ先を決める・変える ---
+
+        function showSettings() {
+          clearInterval(timer);
+          $("waiting").hidden = true;
+          $("settings").hidden = false;
+          $("settings-title").textContent = server ? "つなぐ先を変える" : "つなぐ先を決めてください";
+          $("settings-lead").textContent = server
+            ? "新しいサーバーの URL を入れます。変えると、タブレットの登録は、新しいサーバーでやり直しになります。"
+            : "comu のサーバーの URL を入れます。";
+          // 先が決まっていない時は、戻る所が無い
+          $("back").hidden = !server;
+          $("url").value = server;
+          problem("");
+        }
+
+        function problem(text) {
+          $("problem").textContent = text;
+          $("problem").hidden = text === "";
+        }
+
+        /** 入れた字から、つなぐ先（https://名前[:ポート]）を作る。作れなければ null。 */
+        function originOf(text) {
+          const typed = text.trim();
+          if (typed === "") return null;
+          try {
+            const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`);
+            return url.protocol === "https:" && url.hostname !== "" ? url.origin : null;
+          } catch {
+            return null;
+          }
+        }
+
+        $("back").addEventListener("click", () => {
+          // サーバーの画面から来た時は、そこへ戻る。届かない間に開いた時は、待つ画面へ戻る
+          if (asked) window.location.replace(`${server}/`);
+          else showWaiting();
+        });
+
+        $("form").addEventListener("submit", async (event) => {
+          event.preventDefault();
+          if ($("save").disabled) return;
+          const origin = originOf($("url").value);
+          if (origin === null) {
+            problem("https:// で始まる URL を入れてください（例: https://comu.example.com）。");
+            return;
+          }
+          if (!shell) {
+            problem("このアプリでは、つなぐ先を変えられません。");
+            return;
+          }
+          problem("");
+          $("save").disabled = true;
+          $("save").textContent = "確かめています…";
+          // 字の間違いで、つながらない先を覚えてしまわないように、つながるのを確かめてから変える
+          const ok = await reachable(origin, 6000);
+          $("save").disabled = false;
+          $("save").textContent = "この先につなぐ";
+          if (!ok) {
+            problem("この先には、つながりませんでした。URL と、サーバーが動いているかを確かめてください。");
+            return;
+          }
+          if (origin === server) {
+            window.location.replace(`${server}/`);
+            return;
+          }
+          $("save").disabled = true;
+          $("save").textContent = "つなぎ直しています…";
+          // Android の側が、先を覚えて、アプリを開き直す
+          await shell.setServer(origin);
+        });
+
+        if (server && !asked) showWaiting();
+        else showSettings();
+      })();
+    </script>
+  </body>
+</html>

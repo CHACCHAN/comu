@@ -1,0 +1,50 @@
+{{- if .Values.networkPolicy.enabled }}
+# api が受けるのは、同じ namespace と、名前を挙げた namespace（Traefik・LiveKit）だけ
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "comu.fullname" . }}
+  labels:
+    {{- include "comu.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "comu.selectorLabels" (dict "root" . "component" "api") | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector: {}
+        {{- range .Values.networkPolicy.ingressNamespaces }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ . | quote }}
+        {{- end }}
+      ports:
+        - port: http
+          protocol: TCP
+{{- if .Values.redis.enabled }}
+---
+# Redis が受けるのは、api だけ（Redis には合言葉を掛けていない）
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "comu.redis.fullname" . }}
+  labels:
+    {{- include "comu.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "comu.selectorLabels" (dict "root" . "component" "redis") | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "comu.selectorLabels" (dict "root" . "component" "api") | nindent 14 }}
+      ports:
+        - port: redis
+          protocol: TCP
+{{- end }}
+{{- end }}

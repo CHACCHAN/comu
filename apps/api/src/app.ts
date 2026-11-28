@@ -29,6 +29,7 @@ import { events } from "./platform/events";
 import { jsonError } from "./platform/http";
 import type { AppEnv } from "./platform/principal";
 import { isRedisReachable } from "./platform/redis";
+import { serveWebDist } from "./platform/web-dist";
 
 /**
  * 送り主を決める。端末トークンのヘッダ（Authorization）が付いていれば端末として確かめ、
@@ -73,31 +74,17 @@ export async function stopApp(): Promise<void> {
 }
 
 const api = new Hono<AppEnv>()
-  // タブレットのアプリ（APK）の画面は、api とは別の origin から呼ぶ。Cookie は通さない（端末トークンのヘッダだけ）
-  .use(
-    cors({
-      origin: TABLET_APP_ORIGIN,
-      allowHeaders: ["Authorization", "Content-Type"],
-      allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
-      maxAge: 600,
-    }),
-  )
-  // health は送り主を見ない（Redis が止まっていても、止まっていると答えられるように）
-  .get("/health", async (c) => {
+  // health は送り主を見ない（Redis が止まっていても、止まっていると答えられるように）。
+  // タブレットのアプリの中の「つながりません」のページ（別の origin）が、サーバーが戻ったかを確かめるのに使うので、
+  // ここだけ、その origin から読むのを許す（ほかの api は、同じ origin からしか呼べない）
+  .get("/health", cors({ origin: TABLET_APP_ORIGIN, allowMethods: ["GET"] }), async (c) => {
     const [db, redis] = await Promise.all([isDbReachable(), isRedisReachable()]);
     const ok = db && redis;
     const body: HealthResponse = { status: ok ? "ok" : "degraded", checks: { db, redis } };
     return c.json(body, ok ? 200 : 503);
   })
-  // 別のサイトに置いたフォームから、Cookie 付きで送られるのを断る。
-  // タブレットのアプリの origin は、Cookie が付いていない時だけ通す（ログインのセッションは、そこからは使わせない）
-  .use(
-    csrf({
-      origin: (origin, c) =>
-        origin === env.PUBLIC_ORIGIN ||
-        (origin === TABLET_APP_ORIGIN && c.req.header("cookie") === undefined),
-    }),
-  )
+  // 別のサイトに置いたフォームから、Cookie 付きで送られるのを断る
+  .use(csrf({ origin: env.PUBLIC_ORIGIN }))
   .use(principal)
   .get("/me", (c) => c.json({ principal: c.get("principal") } satisfies MeResponse))
   .route("/auth", authRoutes)
@@ -127,6 +114,11 @@ export const app = new Hono()
     console.error(error);
     return jsonError(c, 500, "internal_error", "サーバーの中で失敗した");
   });
+
+// 本番のイメージでは、api がビルド済みの画面も配る（イメージは 1 つ）。api の道でないものだけが、ここへ来る
+if (env.WEB_DIST !== undefined) {
+  app.use(serveWebDist(env.WEB_DIST));
+}
 
 /** web が Hono の RPC クライアントに渡す型。 */
 export type AppType = typeof app;

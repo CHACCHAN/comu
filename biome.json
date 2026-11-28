@@ -6,7 +6,13 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/prisma/migrations", "!**/*.md", "!!.devcontainer/caddy/data"]
+    "includes": [
+      "**",
+      "!**/prisma/migrations",
+      "!**/*.md",
+      "!helm/*/templates",
+      "!!.devcontainer/caddy/data"
+    ]
   },
   "formatter": {
     "indentStyle": "space",

@@ -1,5 +1,8 @@
 {
   "appId": "io.github.chacchan.comu",
   "appName": "comu",
-  "webDir": "dist"
+  "webDir": "shell",
+  "server": {
+    "errorPath": "index.html"
+  }
 }

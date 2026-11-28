@@ -3,30 +3,27 @@ import { errorResponseSchema } from "@comu/shared";
 import { hc } from "hono/client";
 import { getDeviceToken } from "./device-token";
 
-/**
- * api のある場所。ブラウザでは画面と同じ origin（空）。
- * タブレットのアプリ（APK）では、作る時の環境変数 `VITE_API_ORIGIN` で決める。
- */
-const API_ORIGIN: string = import.meta.env.VITE_API_ORIGIN ?? "";
-
 /** 登録済みのタブレットは、全部の呼び出しに端末トークンを付ける。 */
 function authHeaders(): Record<string, string> {
   const token = getDeviceToken();
   return token === null ? {} : { Authorization: `Bearer ${token}` };
 }
 
-/** api の呼び出し口。パスと返事の型は api の定義から来る。 */
-export const api = hc<AppType>(API_ORIGIN || "/", { headers: authHeaders }).api;
+/**
+ * api の呼び出し口。パスと返事の型は api の定義から来る。
+ * api は、いつも画面と同じ origin にある（タブレットのアプリも、サーバーの画面を開いている）。
+ */
+export const api = hc<AppType>("/", { headers: authHeaders }).api;
 
 /** 合図（WebSocket）の入口。ブラウザの WebSocket はヘッダを付けられないので、切符を URL に付ける。 */
 export function realtimeSocketUrl(ticket: string): string {
-  const origin = (API_ORIGIN || window.location.origin).replace(/^http/, "ws");
+  const origin = window.location.origin.replace(/^http/, "ws");
   return `${origin}/api/realtime/ws?ticket=${encodeURIComponent(ticket)}`;
 }
 
 /** ログインの入口。fetch ではなく、ブラウザがこの URL へ移動する。 */
 export function loginUrl(returnTo: string): string {
-  return `${API_ORIGIN}/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`;
+  return `/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`;
 }
 
 /**

@@ -1,0 +1,131 @@
+name: Release
+
+# GitHub でリリースを出す（タグは v1.2.3 の形）と、試験を通してから、3 つを作る。版は、どれもタグと同じ:
+#   image … 本番のイメージ  ghcr.io/<owner>/comu:<版>
+#   chart … Helm のチャート  oci://ghcr.io/<owner>/charts/comu（リリースにも付ける）
+#   apk   … タブレットの APK（リリースに付ける）
+#
+# apk に要る、リポジトリの設定（Settings → Secrets and variables → Actions）:
+#   Variables: COMU_TABLET_SERVER … タブレットの、初めのつなぐ先（例: https://comu.example.com）。無くてもよい
+#              （無い時は、アプリを初めて起こした時に、タブレットで入れる。後からも、タブレットで変えられる）
+#   Secrets:   ANDROID_KEYSTORE_BASE64 … 署名の鍵のファイルを base64 にした物
+#              ANDROID_KEYSTORE_PASSWORD・ANDROID_KEY_ALIAS・ANDROID_KEY_PASSWORD
+# 鍵の作り方は docs/release.md。鍵が変わると、タブレットの APK は上書きできず、入れ直しと登録のやり直しになる。
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      registry: ${{ steps.version.outputs.registry }}
+    steps:
+      - id: version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::リリースのタグは v1.2.3 の形にする: $TAG"
+            exit 1
+          fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          # ghcr の名前は小文字だけ
+          echo "registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+  # 出すのは、試験（CI と同じもの）が通った物だけ
+  check:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  image:
+    needs: [version, check]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ needs.version.outputs.registry }}/comu:${{ needs.version.outputs.version }}
+          labels: |
+            org.opencontainers.image.title=comu
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  chart:
+    needs: [version, check]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      REGISTRY: ${{ needs.version.outputs.registry }}
+      TAG: ${{ github.event.release.tag_name }}
+      ACTOR: ${{ github.actor }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      # チャートの版と、既定で使うイメージの版（appVersion）を、リリースの版にして包む
+      - run: helm package helm/comu --version "$VERSION" --app-version "$VERSION" --destination out
+      - run: echo "$GH_TOKEN" | helm registry login ghcr.io --username "$ACTOR" --password-stdin
+      - run: helm push "out/comu-$VERSION.tgz" "oci://$REGISTRY/charts"
+      - run: gh release upload "$TAG" "out/comu-$VERSION.tgz" --clobber
+
+  apk:
+    needs: [version, check]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      # 画面の下の帯に出る「作った時」を、日本の時刻にする
+      TZ: Asia/Tokyo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: bun install --frozen-lockfile
+      - name: 署名の鍵を置く
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::署名の鍵が無い。リポジトリの Secret に ANDROID_KEYSTORE_BASE64 などを入れる（docs/release.md）"
+            exit 1
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+      - run: bun run --filter '@comu/tablet' apk:release
+        env:
+          COMU_TABLET_SERVER: ${{ vars.COMU_TABLET_SERVER }}
+          COMU_TABLET_VERSION: ${{ needs.version.outputs.version }}
+          COMU_TABLET_KEYSTORE: ${{ runner.temp }}/release.keystore
+          COMU_TABLET_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          COMU_TABLET_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          COMU_TABLET_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - run: gh release upload "$TAG" "apps/tablet/out/comu-$VERSION.apk" --clobber
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}

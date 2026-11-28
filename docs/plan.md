@@ -50,7 +50,7 @@ apps/api/          Hono + Bun
   src/modules/     auth・devices・rooms・calls・realtime・integrations
   prisma/          schema と migration
 apps/web/          React + Vite
-apps/tablet/       Capacitor（Android のアプリ。中身は apps/web）
+apps/tablet/       Capacitor（Android のアプリ。殻で、中の WebView が、サーバーの apps/web を開く）
 packages/shared/   api と web で共有する型・Zod のスキーマ
 helm/comu/         Helm チャート
 .github/workflows/ CI とリリース
@@ -100,9 +100,9 @@ docs/
 
 ## 4. タブレットのアプリ（Capacitor）
 
-Kotlin でアプリを書かず、Capacitor で `apps/web` を APK に包む。画面は web と同じもので、タブレットにしかない動きだけをプラグインで足す。
+Kotlin でアプリを書かず、Capacitor の APK を殻にして、中の WebView でサーバーの画面（`apps/web`）を開く。画面は web と同じもので、タブレットにしかない動きだけをプラグインで足す。
 
-**できている所（2026-11-26）**: `bun run apk` で、デバッグ用の APK ができる（`apps/tablet/out/comu-debug.apk`。アプリの id は `io.github.chacchan.comu`）。入っている物は、下の表の「済」（暗くする・ホームアプリは、実機ではまだ確かめていない）。アプリの中の画面（別の origin からの登録・合図・通話、端末トークンの保存）は、e2e（`apps/web/e2e/tablet-app.spec.ts`）で確かめた。実機のタブレットに入れて、動くことを利用者が確かめた（2026-11-26）。
+**できている所（2026-11-26）**: `bun run apk` で、デバッグ用の APK ができる（`apps/tablet/out/comu-debug.apk`。アプリの id は `io.github.chacchan.comu`）。入っている物は、下の表の「済」（暗くする・ホームアプリは、実機ではまだ確かめていない）。アプリの中の画面（登録・合図・通話、端末トークンの保存、つながらない時のページ、新しい画面での読み込み直し）は、e2e（`apps/web/e2e/tablet-app.spec.ts`）で確かめた。殻の形と、つなぐ先の設定（2026-11-28）は、実機ではまだ確かめていない。実機のタブレットに入れて、動くことを利用者が確かめた（2026-11-26）。
 
 | やりたいこと | 手段 |
 | --- | --- |
@@ -118,17 +118,25 @@ Kotlin でアプリを書かず、Capacitor で `apps/web` を APK に包む。�
 | 電源を入れたら自動で起動 | ホームアプリにすれば足りる |
 
 - **画面消灯の扱い**: Android は画面が消えると WebView の通信とタイマーを絞るので、消えている間は着信を受けられない。いまは「消さずに、明るさを下げて、真っ黒な画面に時計だけを出す」（利用者が決めた）。本当に消すと、タッチパネルも止まるので、触っても点かない（点くのは、端末にその機能がある時だけ）。本当の消灯と着信での点灯は、自前のプラグインが要る（作っていない）。
-- **画面の読み込み方**: 画面（`apps/web` をビルドしたもの）は APK の中に入れ、APK の中から読む（Capacitor の正式のやり方）。サーバーが止まっていても画面は出る。
-  - 画面の origin は APK の中（`https://localhost`）になり、api は別の origin になる。そのため api は、この origin からの呼び出しを CORS で許す。タブレットは Cookie を使わず、端末トークンのヘッダだけで通す（この origin から Cookie 付きで来た送信は、断る）。
-  - つなぐ先のサーバーの URL は、APK を作る時に決める（`COMU_TABLET_SERVER`。無ければ開発の入口）。web の api の呼び出し口は、ブラウザでは同じ origin、タブレットではこの URL を使う（`VITE_API_ORIGIN`）。
+- **画面の読み込み方**: APK は殻で、中の WebView が、サーバーの画面を開く（Capacitor の `server.url`。2026-11-28 に、利用者が決めて変えた。それまでは、画面を APK の中に入れていた）。
+  - 画面や api を直しても、APK は作り直さない。サーバーに出せば、全部のタブレットに届く。APK を作り直して入れ直すのは、WebView の外の事（権限・全画面・プラグイン）と、つなぐ先を変えた時だけ。
+  - 画面の origin は、サーバーと同じ。api を別の origin から呼ぶことは無い。タブレットは Cookie を使わず、端末トークンのヘッダだけで通す。
+  - つなぐ先のサーバーの URL は、アプリの設定で、タブレットから変えられる（2026-11-28 に、利用者が決めた）。APK を作る時に決めるのは、初めの先だけ（`COMU_TABLET_SERVER`。デバッグ用は、無ければ開発の入口。本番用は、無ければ「まだ決めていない」で、初めて起こした時にタブレットで入れる）。開発の入口につなぐ APK は、開発の画面（Vite）をそのまま開くので、直すとすぐ映る。
+    - 設定の画面は、APK の中の 1 枚のページ（`apps/tablet/shell/index.html`）。開くのは、(1) つなぐ先を決めていない時、(2) サーバーに届かない時の「つなぐ先を変える」、(3) サーバーの画面（登録の番号・ホームの下の帯）の「つなぐ先を変える」。
+    - 入れた URL は、https だけ。`GET /api/health` が返るのを確かめてから覚える（字の間違いで、つながらない先を覚えない）。
+    - 覚えるのは Android の側（`ShellSettings.java`。アプリの設定の領域）。変えると、アプリを開き直して、新しい先を開く。変えられるのは、APK の中のページからだけ（サーバーの画面からは、設定を開くだけ）。
+    - 端末トークンは、つなぐ先ごとに分けて置く（ほかのサーバーへ送らない。つなぐ先を戻せば、登録も戻る）。新しいサーバーでは、タブレットの登録をやり直す。
+    - だれでも押せる所にあるが、つながる comu のサーバーの URL を入れないと変わらない。鍵（管理者だけ、など）は付けていない。
+  - サーバーに届かない時は、APK の中に入れてある 1 枚のページ（`apps/tablet/shell/index.html`。「サーバーにつながりません」）が出る。5 秒ごとに `GET /api/health` を確かめ、戻ると、ひとりでにサーバーの画面を開き直す。api は、このページ（origin は `https://localhost`）からは health だけを読ませる。
+  - サーバーに新しい画面が出ると、タブレットは自分で読み込み直す（壁に掛けたままなので、人は読み込み直さない）。画面の版（ビルドのたびに変わる）を入口の HTML に入れ、api が、合図がつながるたびに `hello` で「いま配っている版」を知らせる。違っていれば、通話の間は待ち、終わってから読み込み直す（同じ版のためには 1 度だけ）。人が使うブラウザは、読み込み直さない。
   - アプリの中の画面は、人のログインを出さない。登録していなければ、登録の番号の画面から始まる。
-  - 画面を直したら、APK を作り直して全部のタブレットへ入れ直す。古い APK が残るので、api は古い画面からの呼び出しを壊さないようにし、api が受け付ける APK の最低の版を返して、古すぎる APK には「更新してください」を出す。
-  - 開発の時だけ、APK が開発の入口（Caddy）から画面を読む（Capacitor の live reload）。まだ作っていない。
+  - 古い APK（プラグインが足りない物）が残ることがあるので、画面は、プラグインが無くても動くように書く。api が受け付ける APK の最低の版を決めて、古すぎる APK に「更新してください」を出す仕組みは、まだ作っていない（アプリは、版を名乗り（User-Agent）に入れて送っている）。
 - **開発の時の証明書**: WebView は自己署名の証明書を通さない。開発の入口につなぐデバッグ用の APK にだけ、開発の入口（Caddy）のルート証明書（`.devcontainer/caddy/data` にある）を信頼させる（network security config。`apps/tablet/scripts/apk.ts` が、作るたびに入れる）。
-- **ビルド**: JDK 21 と Android SDK（compileSdk 36）が要る。開発コンテナに入れてある（`.devcontainer/install-android.sh`）。リリースの時は GitHub Actions が APK を作り、GitHub のリリースに付ける。署名の鍵は GitHub の Secret に置く（フェーズ 6）。
+- **ビルド**: JDK 21 と Android SDK（compileSdk 36）が要る。開発コンテナに入れてある（`.devcontainer/install-android.sh`）。リリースの時は GitHub Actions が、本番の鍵で署名した APK を作り（`bun run apk:release`）、GitHub のリリースに付ける。署名の鍵は GitHub の Secret に置く。
+- **版**: 名前（例: 1.2.3）は、リリースのタグから入る（開発では `apps/tablet/package.json` の version）。Android が新旧を比べる番号は、名前から作る（1.2.3 → 10203）。
 - **デバッグ用の署名の鍵**: `apps/tablet/.keys/debug.keystore`（マシンごとに作る。git には入れない）。同じ鍵で署名した APK だけが、入っている APK を上書きできる。鍵が変わると、入れ直し（登録のやり直し）になる。本番の鍵で署名した APK に替える時も、同じ。
 - **端末ごとの設定**: タブレットの振る舞いを決める値は、コードに書き込まず、`devices` テーブルに持ち、管理者が「端末の変更」で変える（利用者が決めた。いまあるのは、自動応答・暗くするまでの時間・暗い時の明るさ）。タブレットは、端末の一覧の中の自分の行から読み、変わるとすぐに従う（`devices.changed`）。
-- **入っている APK の見分け方**: タブレットのホームの下の帯に、アプリの版と作った時（例: 「アプリ 0.1.0・11/26 23:59」）が出る。
+- **入っている APK の見分け方**: タブレットのホームの下の帯に、アプリの版と作った時（例: 「アプリ 0.1.0・11/26 23:59」）が出る。アプリが、ブラウザの名乗り（User-Agent）の後ろに `ComuTablet/0.1.0 (11/26 23:59)` と入れていて、画面がそれを読む。
 - **タブレットへの入れ方**: 開発コンテナから adb（Wi-Fi）で入れる（`bun run apk:install`）。APK のファイルをタブレットへ渡して、手で入れてもよい。
 - **Android の版**: 入れられるのは Android 7（API 24）から。狙う版（targetSdk）は 36。37 に上げる時は、LAN につなぐ許可（`ACCESS_LOCAL_NETWORK`）を聞く所が要る（Android は、狙う版が 37 以上のアプリに、この許可を求める）。
 
@@ -184,20 +192,25 @@ Kotlin でアプリを書かず、Capacitor で `apps/web` を APK に包む。�
 
 ### 本番（k3s）
 
-infrastructure リポジトリの決まり（`docs/design/k3s.md`）に合わせる。
+infrastructure リポジトリの決まり（`docs/design/k3s.md`）に合わせる。作る物はできている（2026-11-28）。出し方と、要る設定は [release.md](release.md)。k3s には、まだ入れていない。
 
-- **イメージ**: GitHub でリリースを出すと、GitHub Actions が `ghcr.io/<owner>/comu:<版>` を作って push する。同じリリースに、タブレットの APK も付ける。
-- **チャート**: `helm/comu`。Deployment（api + web）、Service、Ingress（Traefik・cert-manager の証明書）、migration（`prisma migrate deploy`）、NetworkPolicy、Redis。Secret は外から渡す（`existingSecret`）。
-- **PostgreSQL**: チャートには入れない。infrastructure の `k3s_postgresql`（CloudNativePG）でアプリ専用のものを作り、接続先を Secret で渡す。
-- **Redis**: クラスタにはまだ無いので、チャートに入れる（永続化なし）。
-- **LiveKit**: 公式のチャートを使う。合図（WebSocket）は Ingress、映像・音声（UDP 1 つ＋控えの TCP）は MetalLB の専用 IP で LAN に出す。
+- **イメージ**: GitHub でリリース（タグ `v1.2.3`）を出すと、GitHub Actions が、試験を通してから `ghcr.io/chacchan/comu:<版>` を作って push する。同じリリースに、タブレットの APK とチャートも付ける。イメージは 1 つで、api がビルド済みの画面も配る（`WEB_DIST`）。CPU は amd64 だけ（k3s のノードが、Proxmox の上の VM なので）。
+- **チャート**: `helm/comu`。リリースのたびに `oci://ghcr.io/chacchan/charts/comu` へも出す（infrastructure のロールが、版を書いて取れるように）。入っている物は、Deployment（api + web）、Service、Ingress（Traefik）、Redis、Secret、NetworkPolicy（既定では作らない）。
+  - **証明書**: Ingress は、証明書を個別に持たない（Traefik の既定の証明書を使う。infrastructure の決まり）。個別にする時だけ `ingress.tls.secretName`。
+  - **migration**: api の Pod の initContainer が、起きる前に `prisma migrate deploy` を流す（同じイメージ）。失敗すると新しい Pod は起きず、古い Pod が動き続ける。
+  - **秘密**: 4 つ（`DATABASE_URL`・`OIDC_CLIENT_SECRET`・`LIVEKIT_API_KEY`・`LIVEKIT_API_SECRET`）。先に作った Secret の名前を渡す（`secret.existingSecret`）か、値を渡してチャートに作らせる（`secret.values`。infrastructure は、vault の値を values で渡す）。
+  - **NetworkPolicy**: infrastructure が、自分の表（`helm_network_policies`）で宣言するので、チャートの `networkPolicy.enabled` は false のままにする（宣言を 1 か所にする）。LiveKit の namespace は、通す側に入れる（webhook のため）。
+  - **Pod の絞り方**: root でなく、ファイルを書けず、権限を全部落として動かす。`requests`・`limits` を付ける。
+- **PostgreSQL**: チャートには入れない。infrastructure の `k3s_postgresql`（CloudNativePG）でアプリ専用のものを、別の namespace（`comu-db`）に作り、接続先を秘密で渡す。部屋の画像と音もここに入る。
+- **Redis**: クラスタにはまだ無いので、チャートに入れる（公式のイメージ。永続化なし。止まると、ログインし直しになる）。
+- **LiveKit**: 公式のチャートを使う。合図（WebSocket）は Ingress、映像・音声（UDP 1 つ＋控えの TCP）は MetalLB の専用 IP で LAN に出す。参加・退出の webhook を、comu の Service へ向ける。
 - **Authentik**: OIDC クライアントは infrastructure の Blueprint（`authentik_oidc_clients`）で宣言する。
 - **家の外から**: Cloudflare Tunnel は WebRTC の映像・音声（UDP）を通せない。まずは LAN と VPN の中だけで使う。
-- infrastructure 側の作業（ロール `k3s_comu`、OIDC クライアント、LiveKit 用の IP、DNS）は、あちらのリポジトリで行う。
+- infrastructure 側の作業（ロール `k3s_comu`、OIDC クライアント、LiveKit、LiveKit 用の IP、DNS、NetworkPolicy の表）は、あちらのリポジトリで行う。
 
 ## 7. 作る順番
 
-各フェーズは「動くことを確かめられる」ところで区切る。フェーズ 0〜3 は済み、フェーズ 4 は途中（2026-11-26）。チャートは、フェーズ 3 のあとに並行で進められる。
+各フェーズは「動くことを確かめられる」ところで区切る。フェーズ 0〜3 は済み、フェーズ 4 は途中、フェーズ 6 は作る物ができた所（2026-11-28）。フェーズ 5 は、まだ。
 
 | # | フェーズ | できあがるもの | 確かめ方 |
 | --- | --- | --- | --- |
@@ -207,7 +220,7 @@ infrastructure リポジトリの決まり（`docs/design/k3s.md`）に合わせ
 | 3 | 通話 | 通話の開始・呼び出し・参加・終了、LiveKit のトークンと webhook、通話の画面 | Playwright の偽カメラで、端末 → 端末・部屋・全端末の通話が通る |
 | 4 | タブレット | Capacitor のアプリ（全画面・画面を消さない・暗くする・ホームアプリ）、api の CORS と APK の版の確認、タブレットのホーム画面、自動応答、タブレット専用の機能、レスポンシブの仕上げ。開発コンテナに JDK と Android SDK を足す。**途中**: APK ができ、登録と通話までは入った。残りは、暗くする・ホームアプリの実機での確かめ、APK の版の確認、タブレット専用の機能 | 実機のタブレットに APK を入れ、ペアリングして通話できる |
 | 5 | 自宅内サービス | `integrations` の枠組みと、最初のサービス | 端末の画面からそのサービスを使える |
-| 6 | 本番 | 本番の Dockerfile、リリースの workflow（イメージと APK）、Helm チャート | `helm lint`・`helm template` が通り、リリースでイメージが ghcr に上がり、APK がリリースに付く。k3s への導入は infrastructure から |
+| 6 | 本番 | 本番の Dockerfile、リリースの workflow（イメージ・チャート・APK）、Helm チャート。**作る物はできた**: イメージは、手元で作り、チャートと同じ絞り方で動かして、migration・api・画面・ログインまで確かめた。チャートは `helm lint`・`helm template` まで（クラスタには入れていない）。本番用の APK は、試しの鍵で作れる所まで。**まだ**: 本物のリリースを 1 度出すこと（署名の鍵が要る）、k3s への導入 | `helm lint`・`helm template` が通り、リリースでイメージが ghcr に上がり、APK がリリースに付く。k3s への導入は infrastructure から |
 
 ### 進め方（エージェント）
 
@@ -244,8 +257,9 @@ infrastructure リポジトリの決まり（`docs/design/k3s.md`）に合わせ
 ## 8. 要るもの
 
 - **Authentik の開発用クライアント**（実物のログインを試す時）。リダイレクト先は `https://<COMU_DEV_HOST_IP>:8443/api/auth/callback`、スコープは `openid profile email`、ID トークンに `groups` を入れる。できたら `.env` の `OIDC_*` に入れる。それまでは試験用の IdP で進められる。
-- **GitHub のリポジトリ**（名前と公開範囲）。CI とリリースに要る。
-- **APK の署名の鍵**（フェーズ 6）。作って GitHub の Secret に置く。
+- **GitHub のリポジトリ**: できた（`CHACCHAN/comu`。公開）。CI は `main` への push とプルリクエストで走る。
+- **APK の署名の鍵**（フェーズ 6）。利用者が作って、GitHub の Secret に置く（作り方は [release.md](release.md)）。タブレットの初めのつなぐ先（`COMU_TABLET_SERVER`）も、リポジトリの Variable に入れる（入れなければ、初めて起こした時にタブレットで入れる）。
+- **本番のホスト名**: comu（`comu.<lab_domain>`）と LiveKit の 2 つ。チャートの `publicOrigin`・`livekit.publicUrl` と、APK のつなぐ先になる。
 - **Android のタブレットの実機**（フェーズ 4 の確かめ）。開発のマシンと同じ LAN につなぎ、開発者向けオプションの「ワイヤレス デバッグ」を入れる。
 
 ## 9. 決まったこと・決めてほしいこと
@@ -257,7 +271,8 @@ infrastructure リポジトリの決まり（`docs/design/k3s.md`）に合わせ
 - 通話は、呼び出し音を鳴らして人が出る（端末ごとに自動応答へ切り替えられる）。放送は自動で流れる。
 - 家の外からは使わない（LAN と VPN の中だけ）。
 - 作業役は、指定が無ければ司令塔と同じ設定の分身。
-- タブレットの画面は、APK の中に入れる（サーバーからは読まない）。
+- タブレットのつなぐ先は、アプリの設定で変えられるようにする（2026-11-28。APK を作り直さずに、サーバーを移せる）。
+- タブレットの APK は殻にして、中の WebView がサーバーの画面を開く（2026-11-28。初めは「画面を APK の中に入れる」と決めたが、機能を直すたびに APK を入れ直すことになるので、変えた）。
 - タブレットの設定は、あとから管理の画面で変えられるようにする（コードに書き込んだままにしない）。
 - 使っていない時は、ディスプレイの明るさそのものを下げ、画面は真っ黒にして、右上に時計だけを出す（動く絵のスクリーンセーバーは作らない）。
 - 見た目（部屋のカードの画像・音など）は、管理の画面からファイルを入れて、自由に変えられるようにする。ファイルは DB に置く。

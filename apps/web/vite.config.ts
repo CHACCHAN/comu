@@ -1,6 +1,6 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 
 // 既定は開発（`bun dev`）の値。e2e（playwright.config.ts）は、開発と重ならないポートを環境変数で渡す。
 const port = Number(process.env.COMU_WEB_PORT ?? 5173);
@@ -8,8 +8,24 @@ const hmrClientPort = Number(process.env.COMU_WEB_HMR_CLIENT_PORT ?? 8443);
 const apiTarget = process.env.COMU_WEB_API_TARGET ?? "http://localhost:3000";
 const oidcTarget = process.env.COMU_WEB_OIDC_TARGET ?? "http://localhost:3001";
 
+/**
+ * ビルドのたびに変わる、画面の版。入口の HTML に入れる（開発の時は入れない）。
+ * api が、配っている画面からこれを読んで、合図の `hello` で知らせ、壁のタブレットが新しい画面に気づく
+ * （api は `platform/web-dist.ts`、画面は `src/web-build.ts`）。
+ */
+function buildStamp(): Plugin {
+  const build = Date.now().toString(36);
+  return {
+    name: "comu-build",
+    apply: "build",
+    transformIndexHtml: () => [
+      { tag: "meta", attrs: { name: "comu-build", content: build }, injectTo: "head" },
+    ],
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), buildStamp()],
   server: {
     host: true,
     port,

@@ -35,3 +35,7 @@ Docker と VS Code（Dev Containers 拡張）が要る。
 | `bun run test` | 試験（compose の PostgreSQL・Redis を使う） |
 | `bun run e2e` | 画面を通した試験（Playwright） |
 | `bun run build` | web のビルド |
+
+## 本番
+
+本番のイメージ（`Dockerfile`）・Helm のチャート（`helm/comu`）・タブレットの APK は、GitHub でリリースを出すと GitHub Actions が作る。出し方と、要る設定は [docs/release.md](docs/release.md)。

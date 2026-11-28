@@ -4,7 +4,7 @@
 
 ## 技術
 
-TypeScript（Bun）／Hono／React + Vite／Prisma + PostgreSQL／Redis／LiveKit／Authentik（OIDC）。タブレットは Capacitor 8 の APK（`apps/tablet`。中の画面は `apps/web`）。整形と lint は Biome。パッケージの操作は `bun`（`npm`・`yarn`・`pnpm` は使わない）。
+TypeScript（Bun）／Hono／React + Vite／Prisma + PostgreSQL／Redis／LiveKit／Authentik（OIDC）。タブレットは Capacitor 8 の APK（`apps/tablet`）。APK は殻で、中の WebView が、サーバーの画面（`apps/web`）を開く。整形と lint は Biome。パッケージの操作は `bun`（`npm`・`yarn`・`pnpm` は使わない）。
 
 - Prisma は 7 系に固定している（`prisma`・`@prisma/client`・`@prisma/adapter-pg` を同じ版に）。npm の `latest` が 8 の RC を指すので、版を書かずに `bun add prisma` しない。設定ファイルは `apps/api/prisma7.config.ts`。
 - Redis は Bun の内蔵クライアント（`import { RedisClient } from "bun"`）を使う。
@@ -20,9 +20,13 @@ apps/api/prisma/         schema と migration
 apps/api/test/           試験の準備（setup.ts）と、モジュールの決まりの検査
 apps/web/src/            画面。api は src/api.ts（Hono の RPC クライアント）から呼ぶ。ui/ は共通の部品、screens/ は画面、manage/ は管理の操作
 apps/web/e2e/            画面を通した試験（*.spec.ts）。design-preview/ は作り物のデータで見た目だけを確かめる道具
-apps/tablet/             タブレットのアプリ（Capacitor）。android/ は Android のプロジェクト、scripts/ は APK を作る・入れる道具
+apps/tablet/             タブレットのアプリ（Capacitor）。android/ は Android のプロジェクト、shell/ は APK の中に入れる 1 枚のページ、scripts/ は APK を作る・入れる道具
 packages/shared/src/     api と web で共有する Zod のスキーマと型（api の約束はここ）
 packages/fake-oidc/      開発と試験のための作り物の IdP
+Dockerfile               本番のイメージ（1 つ。api が、ビルド済みの画面も配る）
+helm/comu/               Helm のチャート（comu と Redis）。値の説明は values.yaml
+.github/workflows/       ci.yml（lint・型・試験・e2e・チャート・イメージ）と release.yml（リリース）
+docs/release.md          リリースの出し方と、要る設定
 ```
 
 | コマンド（リポジトリの直下で） | すること |
@@ -33,8 +37,10 @@ packages/fake-oidc/      開発と試験のための作り物の IdP
 | `bun run test` | 全部の試験（api と、web の `src/**/*.test.ts`） |
 | `bun run e2e` | 画面を通した試験（Playwright）。自分で api・web・IdP を別のポートに立て、DB `comu_e2e` と Redis の 15 番を使う |
 | `bun run build` | web のビルド |
-| `bun run apk` | タブレットのデバッグ用の APK を作る（`apps/tablet/out/comu-debug.apk`）。つなぐ先は開発の入口。ほかのサーバーにする時は `COMU_TABLET_SERVER=https://…` を付ける |
+| `bun run apk` | タブレットのデバッグ用の APK を作る（`apps/tablet/out/comu-debug.apk`）。初めのつなぐ先は開発の入口（ほかのサーバーにする時は `COMU_TABLET_SERVER=https://…`）。つなぐ先は、入れた後でも、タブレットの「つなぐ先を変える」で変えられる |
 | `bun run apk:install` | 作った APK を、adb でつないだタブレットへ入れる（つなぎ方は `apps/tablet/scripts/install.ts` の頭） |
+| `docker build -t comu .` | 本番のイメージを作る |
+| `helm lint --strict helm/comu -f helm/comu/ci/test-values.yaml` | チャートを確かめる（`helm template` も同じ値で） |
 | `bun run --filter '@comu/api' db:migrate` | schema を変えた後、migration を作って開発の DB に当てる |
 
 ## 開発環境
@@ -58,10 +64,11 @@ packages/fake-oidc/      開発と試験のための作り物の IdP
 - 通話が終わると、api は LiveKit の部屋を消す。画面には「部屋が閉じた」（LiveKit）と「通話が終わった」（合図）が別々の道で届き、順は決まらない。部屋が閉じたのを「接続が切れた」と扱わない（`apps/web/src/calls/media.ts` の `closed` と `lost`。`controller.ts` は、合図を少し待ち、来なければサーバーに確かめる）。
 - 通話は `calls` モジュール。LiveKit に触るのは `calls` だけ。通話が変わったら、その通話にいる全員へ `{ type: "call", call }` を送る。LiveKit は開発・e2e・試験で 1 つを共有するので、試験は作った部屋を残さない。
 - WebSocket は `realtime` モジュールだけが持つ（切符 → `/api/realtime/ws`）。メッセージの形は `packages/shared/src/realtime.ts`。Redis の pub/sub のチャネル名には DB の番号を入れる（pub/sub は DB の番号で分かれない）。
-- タブレットのアプリ（APK）の画面は、api とは別の origin（`packages/shared` の `TABLET_APP_ORIGIN`）から呼ぶ。許すのは `app.ts` の CORS の 1 か所で、Cookie は通さない（端末トークンのヘッダだけ）。画面が api を呼ぶ時は、必ず `src/api.ts` の `api` を通す（つなぐ先を足すのは、ここだけ）。
+- タブレットのアプリ（APK）は殻で、中の WebView が、サーバーの画面を開く（origin は、サーバーと同じ。利用者が決めた）。画面や api を直しても、APK は作り直さない。作り直すのは、WebView の外の事（`apps/tablet/android/`・プラグイン）を変えた時だけ。つなぐ先は、アプリの設定で、タブレットから変えられる（利用者が決めた。APK を作る時に決めるのは、初めの先だけ。`COMU_TABLET_SERVER`）。覚えるのと開き直すのは Android の側（`ShellSettings.java`。画面からは `window.comuShell`）、入口は画面の「つなぐ先を変える」（`apps/web/src/app-settings.ts` だけが `comuShell` を知る）。APK の中にあるのは 1 枚のページ（`apps/tablet/shell/index.html`。つなぐ先を決める・変える画面と、サーバーに届かない時の画面。CSS も JavaScript も、そのファイルの中に書く）だけで、api は、そのページ（別の origin。`packages/shared` の `TABLET_APP_ORIGIN`）からは `GET /api/health` しか読ませない（`app.ts`）。タブレットは Cookie を使わない（端末トークンのヘッダだけ）。画面が api を呼ぶ時は、必ず `src/api.ts` の `api` を通す。
+- サーバーに新しい画面を出すと、壁のタブレットは、自分で読み込み直す（通話の間は待つ）。画面の版は、ビルドの時に入口の HTML に入り（`apps/web/vite.config.ts`）、api が合図の `hello` で知らせる（`platform/web-dist.ts`・`apps/web/src/web-build.ts`）。人が使うブラウザは、読み込み直さない。古い画面が、新しい api を呼ぶ間（読み込み直すまで・人のブラウザ）があるので、api の約束（`packages/shared`）は、古い画面を壊さない形で変える。
 - タブレットの振る舞いを決める値（時間・明るさ・入り切り）は、コードに定数で書き込まない。端末ごとの設定として `devices` テーブルに持ち、管理の「端末の変更」（`apps/web/src/manage/DeviceDialog.tsx`）で変えられるようにする（利用者が決めた）。足す時は、`schema.prisma`（既定の値）→ `packages/shared/src/devices.ts` → `DeviceDialog` → タブレットの側（`TabletHome` が、端末の一覧の中の自分の行から読む）の順。
 - 壁のタブレットは、画面を消さない（消えると着信を受けられず、触っても点かない）。使っていない間は、アプリがディスプレイの明るさを下げ、真っ黒な画面の右上に時計だけを出す（`apps/web/src/screens/use-dim-when-idle.ts`・`DarkScreen.tsx`。利用者が決めた形。時計のほかは出さない）。時間を待つ試験は、ブラウザの時計を進める（`page.clock`）。
-- 画面で「アプリの中か」を見るのは `apps/web/src/tablet-app.ts` の `isTabletApp` だけ。端末トークンの置き場所は `src/device-token.ts` だけが知る（アプリでは Capacitor の Preferences、ブラウザでは localStorage）。アプリにしか無い働き（プラグイン）は、`src/screen-brightness.ts` のように 1 つのファイルに包み、ブラウザでは何もしないようにする。プラグインを足したら、`apps/tablet/package.json` と、e2e の作り物の橋（`e2e/tablet-app.ts`）にも足す。
+- 画面で「アプリの中か」を見るのは `apps/web/src/tablet-app.ts` の `isTabletApp` だけ。端末トークンの置き場所は `src/device-token.ts` だけが知る（アプリでは Capacitor の Preferences に、つなぐ先ごとに分けて置く。ブラウザでは localStorage）。アプリにしか無い働き（プラグイン）は、`src/screen-brightness.ts` のように 1 つのファイルに包み、ブラウザでは何もしないようにする。プラグインを足したら、`apps/tablet/package.json` と、e2e の作り物の橋（`e2e/tablet-app.ts`）にも足す（APK の作り直しと、タブレットへの入れ直しが要る。古い APK には、そのプラグインが無いので、画面は、無くても動くように書く）。アプリの版は、アプリがブラウザの名乗り（User-Agent）に入れる（`packages/shared` の `tabletAppBuildOf`）。
 - `apps/tablet/android/` は、手で直す Android のプロジェクト（`MainActivity.java`・`AndroidManifest.xml`・`res/`）。Kotlin や Java で画面は書かない。WebView の外でしかできない事だけを置く。`cap sync` が作り直すファイルと、`src/debug/`（開発の入口の証明書）は git に入れない。
 - 管理者が入れるファイル（部屋の画像・家の音）は、持ち主のモジュールのテーブルに置く（`rooms` の `room_images`、`sounds` の `sounds`）。受ける・返す時は `platform/upload.ts` を使う（`uploadLimit`＝大きさの上限、`imageTypeOf`・`audioTypeOf`＝中身の先頭で形式を見分ける、`fileResponse`）。送り主の言う形式は信じない。SVG は受けない。上限と形式は `packages/shared`（`ROOM_IMAGE_*`・`SOUND_*`）。
 - 通話の音は `apps/web/src/calls/sounds.ts` だけが鳴らす。初めから入っている音は、ファイルを持たず、その場で作る。管理者が音を入れた所（`packages/shared` の `SOUND_SLOTS`。家じゅうで同じ）は、その音を鳴らし、取れない・開けない時は初めの音に戻る。音の所を足す時は、`SOUND_SLOTS` → `sounds.ts` の `BUILT_IN` → 管理の「音を変える」（`apps/web/src/manage/SoundsDialog.tsx`）の順。
@@ -74,6 +81,10 @@ packages/fake-oidc/      開発と試験のための作り物の IdP
 - 画面の部品は `apps/web/src/ui/` の物を使う（ボタンは `Button`、面は `Card`・`Panel`、タブは `Tabs`、画面の枠は `AppShell`）。部屋の名前は表札（`Plate`）で出す。押す所は 48px 以上。大きさは rem で書く（下の帯の「文字サイズ」が、根の字の大きさを変える）。
 - 動きは `apps/web/src/ui/motion.tsx` の部品と `index.css` の `animate-*` でそろえる。動かすのは transform と opacity だけ。くり返す動きは 1 画面に 3 つまで。言葉・数字・面の中身は、動きを待たずに変える。動きを減らす設定の端末では、フェードだけにする。
 - スクロールの棒は、`index.css` の頭で、全部の所に同じ形を付けてある（丸いつまみだけ。溝と矢印のボタンは出さない）。部品ごとに付け直さない。`scrollbar-color`・`scrollbar-width` を Chrome に効く所へ書くと、形の指定が捨てられて OS の棒に戻るので書かない。ダイアログは、見出しの帯を動かさず、中身だけを送る（`ui/Dialog.tsx`）。Playwright は棒を隠して撮るので、見た目を確かめる時は `ignoreDefaultArgs: ["--hide-scrollbars"]` で起動する。
+- 本番のイメージは 1 つ（`Dockerfile`）。環境変数 `WEB_DIST` がある時だけ、api がビルド済みの画面を配る（`platform/web-dist.ts`。開発では Vite が配る）。イメージの中身は、動かすのに要る依存だけ（`bun install --production --filter '@comu/api'`）なので、api が実行の時に使うパッケージは `dependencies` に置く（Prisma の CLI も、migration を同じイメージで流すので `dependencies`）。イメージに入れるファイルを足す時は、`Dockerfile` と `.dockerignore` を見る。
+- イメージは、root でなく、ファイルを書けない設定で動く（チャートの `securityContext`）。api は、`/tmp` のほかにファイルを書かない。
+- 環境変数を足す時は、`platform/env.ts` → 開発の値（`.devcontainer/compose.yaml` か `.env.example`）→ チャート（`helm/comu/values.yaml` と `templates/deployment.yaml`）→ CI の image の仕事（`ci.yml`）の順。秘密の値は、チャートの Secret の側に足す。
+- 版は、リリースのタグ（`v1.2.3`）が元。イメージ・チャート・APK の版は、リリースの workflow がタグから入れる（リポジトリの中の版は、開発の時の仮の物）。APK の版の番号（versionCode）は `apps/tablet/scripts/apk.ts` が名前から作る。
 - 字と書体は外から読み込まない（丸ゴシックは `@fontsource/m-plus-rounded-1c` を一緒に配る。家の LAN だけで動く）。
 - 画面の振る舞いは `apps/web/e2e/*.spec.ts` で確かめる。人が見る物（役割・ラベル・文言）で書き、CSS のクラスには頼らない。
 - 「できた」と言う前に、試験を通し、入口の URL で実際に動かして確かめる。

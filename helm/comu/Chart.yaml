@@ -1,0 +1,10 @@
+apiVersion: v2
+name: comu
+description: 家の中の端末を、音声とカメラでつなぐ comu（api と画面）
+type: application
+# リリースの workflow（.github/workflows/release.yml）が、リリースの版で上書きして包む
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/CHACCHAN/comu
+sources:
+  - https://github.com/CHACCHAN/comu

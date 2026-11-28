@@ -20,6 +20,7 @@ import { z } from "zod";
 import { env } from "../../platform/env";
 import { events } from "../../platform/events";
 import { redis } from "../../platform/redis";
+import { readWebBuild } from "../../platform/web-dist";
 import { onlineDeviceIds, revokeDevice, sweepDeadInstances, syncInstance } from "./presence";
 import { channelName, createSubscriber, type Subscriber } from "./subscriber";
 
@@ -40,6 +41,8 @@ export type Bus = Pick<typeof events, "on" | "emit">;
 
 export type HubOptions = {
   bus?: Bus;
+  /** 配っている画面の版（`hello` に入れる）。既定は、配っている画面（`WEB_DIST`）から読む。開発では null。 */
+  webBuild?: () => Promise<string | null>;
   /** 「生きている」と Redis に書く間隔。同じ間隔で、落ちた api の分も掃く。 */
   heartbeatMs?: number;
   /** この長さ「生きている」と書かなかった api は、落ちたと見なす。 */
@@ -111,6 +114,12 @@ const IGNORED: HubConnection = { message() {}, closed() {} };
 
 export function createHub(options: HubOptions = {}): Hub {
   const bus = options.bus ?? events;
+  // 画面の版は、api が動いている間は変わらないので、1 度だけ読む
+  let webBuildOnce: Promise<string | null> | undefined;
+  const webBuild = () => {
+    webBuildOnce ??= (options.webBuild ?? (() => readWebBuild(env.WEB_DIST)))();
+    return webBuildOnce;
+  };
   const heartbeatMs = options.heartbeatMs ?? 15_000;
   const staleAfterMs = options.staleAfterMs ?? 45_000;
   const idleTimeoutMs = options.idleTimeoutMs ?? REALTIME_PING_INTERVAL_SECONDS * 3 * 1000;
@@ -191,10 +200,15 @@ export function createHub(options: HubOptions = {}): Hub {
       // 端末なら、先に在席へ入れる（消された端末なら、ここで閉じられる）。hello には自分も入る
       if (connection.deviceId !== null) await sync();
       if (connection.state !== "opening") return;
-      const onlineIds = await onlineDeviceIds();
+      const [onlineIds, build] = await Promise.all([onlineDeviceIds(), webBuild()]);
       if (connection.state !== "opening") return;
       connection.state = "open";
-      const hello: RealtimeServerMessage = { type: "hello", onlineDeviceIds: onlineIds };
+      const hello: RealtimeServerMessage = {
+        type: "hello",
+        onlineDeviceIds: onlineIds,
+        // 画面を配っている時だけ（開発では、付けない）
+        ...(build === null ? {} : { webBuild: build }),
+      };
       for (const text of [JSON.stringify(hello), ...connection.pending]) send(connection, text);
       connection.pending = [];
     } catch (error) {

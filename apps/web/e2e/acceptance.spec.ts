@@ -28,6 +28,8 @@ for (const adminSize of ["desktop", "phone"] as const) {
 
     const code = await test.step("タブレットで登録を始めると、番号が出る", () =>
       startRegistration(tablet));
+    // アプリの設定（つなぐ先）は、アプリの中にだけ出る。ブラウザには無い
+    await expect(tablet.getByRole("button", { name: "つなぐ先を変える" })).toHaveCount(0);
 
     await test.step("管理者が、番号・名前・部屋を入れて登録する", async () => {
       await admin.getByRole("button", { name: "端末を追加" }).click();

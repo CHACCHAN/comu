@@ -1,9 +1,11 @@
 {
   "name": "@comu/tablet",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "apk": "bun scripts/apk.ts",
+    "apk:release": "bun scripts/apk.ts --release",
     "apk:install": "bun scripts/install.ts",
     "typecheck": "tsc --noEmit"
   },
@@ -14,6 +16,7 @@
     "@capacitor/preferences": "8.0.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.6.3"
+    "@capacitor/cli": "8.6.3",
+    "@comu/shared": "workspace:*"
   }
 }

@@ -37,58 +37,50 @@ const HEALTH_ONCE = `
   process.exit(0);
 `;
 
-// --- タブレットのアプリ（APK）の画面からの呼び出し（別の origin） ---
+// --- タブレットのアプリ（APK）の中の「つながりません」のページからの呼び出し（別の origin） ---
+// アプリは、サーバーの画面を開く（同じ origin）。別の origin から来るのは、サーバーが戻ったかを確かめる health だけ
 
-test("タブレットのアプリの origin からの下調べ（preflight）に、端末トークンのヘッダを許すと答える", async () => {
-  const res = await app.request("/api/realtime/ticket", {
-    method: "OPTIONS",
-    headers: {
-      origin: TABLET_APP_ORIGIN,
-      "access-control-request-method": "POST",
-      "access-control-request-headers": "authorization,content-type",
-    },
-  });
+test("タブレットのアプリの中のページは、health だけ読める", async () => {
+  const res = await app.request("/api/health", { headers: { origin: TABLET_APP_ORIGIN } });
 
-  expect(res.status).toBe(204);
+  expect(res.status).toBe(200);
   expect(res.headers.get("access-control-allow-origin")).toBe(TABLET_APP_ORIGIN);
-  expect(res.headers.get("access-control-allow-headers")).toBe("Authorization,Content-Type");
-  expect(res.headers.get("access-control-allow-methods")).toContain("POST");
   // Cookie は通さない
   expect(res.headers.get("access-control-allow-credentials")).toBeNull();
 });
 
-test("タブレットのアプリの origin には、断る返事でも、読んでよいと答える", async () => {
-  const res = await app.request("/api/rooms", {
-    headers: { origin: TABLET_APP_ORIGIN, authorization: "Bearer no-such-token" },
-  });
+test("health のほかは、タブレットのアプリの中のページからも読めない", async () => {
+  const me = await app.request("/api/me", { headers: { origin: TABLET_APP_ORIGIN } });
+  expect(me.headers.get("access-control-allow-origin")).toBeNull();
 
-  expect(res.status).toBe(401);
-  expect(res.headers.get("access-control-allow-origin")).toBe(TABLET_APP_ORIGIN);
+  // 端末トークンのヘッダを付ける呼び出しは、下調べ（preflight）で断られる
+  const preflight = await app.request("/api/rooms", {
+    method: "OPTIONS",
+    headers: {
+      origin: TABLET_APP_ORIGIN,
+      "access-control-request-method": "GET",
+      "access-control-request-headers": "authorization",
+    },
+  });
+  expect(preflight.headers.get("access-control-allow-origin")).toBeNull();
 });
 
-test("ほかの origin には、読んでよいと答えない", async () => {
-  const res = await app.request("/api/me", { headers: { origin: "https://evil.example" } });
+test("ほかの origin には、health も、読んでよいと答えない", async () => {
+  const res = await app.request("/api/health", { headers: { origin: "https://evil.example" } });
 
   expect(res.status).toBe(200);
   expect(res.headers.get("access-control-allow-origin")).toBeNull();
 });
 
-test("タブレットのアプリの origin からの、本文の無い POST は通る（Cookie が無い時だけ）", async () => {
-  const fromApp = await app.request("/api/pairing", {
+test("本文の無い POST は、同じ origin からだけ通る", async () => {
+  const fromScreen = await app.request("/api/pairing", {
     method: "POST",
-    headers: { origin: TABLET_APP_ORIGIN },
+    headers: { origin: "https://comu.test" },
   });
-  expect(fromApp.status).toBe(201);
+  expect(fromScreen.status).toBe(201);
 
-  const withCookie = await app.request("/api/pairing", {
-    method: "POST",
-    headers: { origin: TABLET_APP_ORIGIN, cookie: "comu_session=anything" },
-  });
-  expect(withCookie.status).toBe(403);
-
-  const fromElsewhere = await app.request("/api/pairing", {
-    method: "POST",
-    headers: { origin: "https://evil.example" },
-  });
-  expect(fromElsewhere.status).toBe(403);
+  for (const origin of [TABLET_APP_ORIGIN, "https://evil.example"]) {
+    const res = await app.request("/api/pairing", { method: "POST", headers: { origin } });
+    expect(res.status).toBe(403);
+  }
 });

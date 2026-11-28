@@ -1,0 +1,16 @@
+comu を入れました: {{ include "comu.publicOrigin" . }}
+
+ほかの所で要る設定:
+
+1. Authentik の OIDC クライアント（client_id: {{ .Values.oidc.clientId }}）
+   リダイレクト先: {{ include "comu.publicOrigin" . }}/api/auth/callback
+   スコープ: openid profile email。ID トークンに groups を入れる
+   管理者にするグループ: {{ .Values.oidc.adminGroup }}
+
+2. LiveKit の設定（参加・退出を api に知らせる）
+   webhook:
+     api_key: <Secret の LIVEKIT_API_KEY と同じ鍵の名前>
+     urls:
+       - http://{{ include "comu.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local{{ if ne (int .Values.service.port) 80 }}:{{ .Values.service.port }}{{ end }}/api/calls/livekit/webhook
+
+3. タブレットの APK は、つなぐ先を {{ include "comu.publicOrigin" . }} にして作った物を入れる

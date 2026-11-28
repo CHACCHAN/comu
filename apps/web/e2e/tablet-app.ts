@@ -1,26 +1,26 @@
-// タブレットのアプリ（APK）の中の画面を、Chromium の中に再現する道具。
-// 実機の WebView と同じ所:
-//   - 画面は、つなぐ先を入れてビルドした物（`VITE_API_ORIGIN`）。開発のサーバー（Vite）を通さない
-//   - 画面の origin は `https://localhost`（Capacitor が APK の中の画面を出す origin）。api は別の origin になる
+// タブレットのアプリ（APK）の中の WebView を、Chromium の中に再現する道具。
+// アプリは殻で、中の WebView が、サーバーの画面を開く。実機の WebView と同じ所:
+//   - 画面は、サーバーが配る物（ほかの試験と同じ入口。origin も同じ）
 //   - Capacitor の橋（native-bridge.js）は本物。`Capacitor.isNativePlatform()` が true になる
-// 作り物の所: 橋の向こう（Android の側）。要るのは保存先（Preferences）と画面の明るさ（ScreenBrightness）だけなので、
-// 試験の側の入れ物（`FakeTablet`）で代える。
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+//   - ブラウザの名乗り（User-Agent）の後ろに、アプリの版が付く
+// 作り物の所: 橋の向こう（Android の側）。要るのは保存先（Preferences）・画面の明るさ（ScreenBrightness）・
+// アプリの設定（`window.comuShell`。つなぐ先）だけなので、試験の側の入れ物（`FakeTablet`）で代える。
+// APK の中の 1 枚のページ（apps/tablet/shell/index.html。アプリの設定と、サーバーに届かない時の画面）は、
+// 実機と同じ URL（`SHELL_URL`）で開く。
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { extname, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { TABLET_APP_ORIGIN } from "@comu/shared";
-import type { Browser, Page } from "@playwright/test";
-import { API_PORT, E2E_LIVEKIT_URL } from "./stack/env";
+import { TABLET_APP_ORIGIN, TABLET_APP_USER_AGENT } from "@comu/shared";
+import { type Browser, type BrowserContext, devices, type Page } from "@playwright/test";
+import { ORIGIN } from "./stack/env";
 import { closeAfterTest, VIEWPORT } from "./support";
 
-const webDir = fileURLToPath(new URL("..", import.meta.url));
 const tabletDir = fileURLToPath(new URL("../../tablet/", import.meta.url));
 
-/** アプリがつなぐ先。Vite のプロキシを通さず、e2e の api に直接つなぐ（CORS の返事を、api のものにするため）。 */
-const SERVER = `http://localhost:${API_PORT}`;
+/** 試験のアプリの版と、作った時。画面の下の帯に「アプリ 0.0.0・e2e」と出る。 */
+export const APP_BUILD = "0.0.0・e2e";
+const USER_AGENT = `${devices["Desktop Chrome"].userAgent} ${TABLET_APP_USER_AGENT}/0.0.0 (e2e)`;
 
 /** 作り物のタブレット（橋の向こう）。ページを開き直しても残る。 */
 export type FakeTablet = {
@@ -28,31 +28,24 @@ export type FakeTablet = {
   storage: Map<string, string>;
   /** 画面の明るさ（0〜1）。-1 は、端末の設定のまま。 */
   brightness: number;
+  /** アプリの設定の、つなぐ先。まだ決めていなければ、空。 */
+  server: string;
+  /** サーバーの画面から「つなぐ先を変える」を押した印（APK の中のページが、1 度だけ読む）。 */
+  settingsRequested: boolean;
 };
 
-export function newTablet(): FakeTablet {
-  return { storage: new Map(), brightness: -1 };
+/** 作り物のタブレット。つなぐ先は、言わなければ e2e の入口（`server: ""` で、まだ決めていないアプリになる）。 */
+export function newTablet(options: { server?: string } = {}): FakeTablet {
+  return {
+    storage: new Map(),
+    brightness: -1,
+    server: options.server ?? ORIGIN,
+    settingsRequested: false,
+  };
 }
 
-let builtDir: string | undefined;
-
-/** 画面を、アプリ用にビルドする（1 回だけ）。`bun run apk`（apps/tablet/scripts/apk.ts）がするのと同じビルド。 */
-function buildAppScreen(): string {
-  if (builtDir === undefined) {
-    const dir = mkdtempSync(join(tmpdir(), "comu-tablet-app-"));
-    execFileSync(
-      "bunx",
-      ["vite", "build", "--outDir", dir, "--emptyOutDir", "--logLevel", "warn"],
-      {
-        cwd: webDir,
-        env: { ...process.env, VITE_API_ORIGIN: SERVER, VITE_APP_BUILD: "0.0.0・e2e" },
-        stdio: "inherit",
-      },
-    );
-    builtDir = dir;
-  }
-  return builtDir;
-}
+/** APK の中の 1 枚のページの URL。Capacitor が、この origin で出す。 */
+export const SHELL_URL = `${TABLET_APP_ORIGIN}/index.html`;
 
 /** Capacitor が WebView に入れる橋（Android の側と話す所）。本物をそのまま使う。 */
 function nativeBridgeScript(): string {
@@ -104,26 +97,35 @@ function answerNative(tablet: FakeTablet, call: NativeCall) {
   }
 }
 
-/**
- * アプリの中の画面を、新しいブラウザで開く（まだ読み込まない。`page.goto("/")` で始まる）。
- * 同じ `tablet` を渡して開き直すと、アプリを起動し直したのと同じになる。
- */
-export async function openTabletApp(browser: Browser, tablet: FakeTablet): Promise<Page> {
-  const dist = buildAppScreen();
+/** アプリの設定（Android の側の ShellSettings）の代わり。 */
+function answerShell(tablet: FakeTablet, method: string, value?: string): string | boolean {
+  switch (method) {
+    case "getServer":
+      return tablet.server;
+    case "takeSettingsRequest": {
+      const requested = tablet.settingsRequested;
+      tablet.settingsRequested = false;
+      return requested;
+    }
+    case "openSettings":
+      tablet.settingsRequested = true;
+      return true;
+    case "setServer":
+      tablet.server = value ?? "";
+      return tablet.server;
+    default:
+      throw new Error(`e2e の作り物には無い: comuShell.${method}`);
+  }
+}
+
+/** アプリの WebView と同じ入れ物（橋・名乗り・タブレットの大きさ）を作る。 */
+async function newAppContext(browser: Browser, tablet: FakeTablet): Promise<BrowserContext> {
   const context = await browser.newContext({
-    baseURL: TABLET_APP_ORIGIN,
     viewport: VIEWPORT.tablet,
     hasTouch: true,
+    userAgent: USER_AGENT,
   });
   closeAfterTest(context);
-
-  // APK の中の画面を出す所（Capacitor の WebView の中のサーバー）。拡張子の無い道は、画面の入口を返す
-  await context.route(`${TABLET_APP_ORIGIN}/**`, (route) => {
-    const path = new URL(route.request().url()).pathname;
-    const file = join(dist, path);
-    const found = extname(path) !== "" && existsSync(file);
-    return route.fulfill({ path: found ? file : join(dist, "index.html") });
-  });
 
   // 橋: 実機と同じ順に入れる（入れ物 → 橋 → プラグインの一覧）
   await context.exposeBinding("comuE2eNative", (_source, json: string) =>
@@ -148,25 +150,39 @@ export async function openTabletApp(browser: Browser, tablet: FakeTablet): Promi
     }));
   `);
 
-  // アプリの画面は https、e2e の LiveKit は ws（暗号なし）で、ブラウザはこの組み合わせを断る（実機では LiveKit も wss）。
-  // 合図の WebSocket だけ、試験の側（Node）が代わりにつないで、中身をそのまま渡す。
-  // 映像・音声（WebRTC）は、ブラウザがそのまま直接つなぐ
-  await context.routeWebSocket(`${E2E_LIVEKIT_URL}/**`, (inPage) => {
-    const toServer = new WebSocket(inPage.url());
-    toServer.binaryType = "arraybuffer";
-    const waiting: Array<string | Buffer> = [];
-    // Buffer は、中身を写してから渡す（WebSocket の型は、共有のメモリーに載った Buffer を受けない）
-    const forward = (message: string | Buffer) =>
-      toServer.send(typeof message === "string" ? message : new Uint8Array(message));
-    toServer.onopen = () => waiting.splice(0).forEach(forward);
-    toServer.onmessage = ({ data }) =>
-      inPage.send(typeof data === "string" ? data : Buffer.from(data));
-    toServer.onclose = ({ code, reason }) => void inPage.close({ code, reason });
-    inPage.onMessage((message) => {
-      if (toServer.readyState === WebSocket.OPEN) forward(message);
-      else waiting.push(message);
-    });
-    inPage.onClose(() => toServer.close());
-  });
-  return context.newPage();
+  // アプリの設定（window.comuShell）。実機では、Android の側が答え、ページを切り替える・アプリを開き直す。
+  // ここでは、答えは試験の側、ページの切り替えはブラウザ（開き直しは、新しい先を開くことで代える）
+  await context.exposeBinding("comuE2eShell", (_source, method: string, value?: string) =>
+    answerShell(tablet, method, value),
+  );
+  await context.addInitScript(`
+    window.comuShell = {
+      getServer: () => window.comuE2eShell("getServer"),
+      takeSettingsRequest: () => window.comuE2eShell("takeSettingsRequest"),
+      openSettings() {
+        window.comuE2eShell("openSettings").then(() => window.location.assign(${JSON.stringify(SHELL_URL)}));
+      },
+      setServer(url) {
+        // 実機と同じに、APK の中のページからの時だけ聞く
+        if (window.location.origin !== ${JSON.stringify(TABLET_APP_ORIGIN)}) return;
+        window.comuE2eShell("setServer", url).then((server) => window.location.replace(server + "/"));
+      },
+    };
+  `);
+
+  // APK の中の 1 枚のページ
+  const shell = readFileSync(join(tabletDir, "shell/index.html"), "utf8");
+  await context.route(SHELL_URL, (route) =>
+    route.fulfill({ contentType: "text/html", body: shell }),
+  );
+  return context;
+}
+
+/**
+ * アプリを、新しいブラウザで開く（まだ読み込まない）。`page.goto("/")` で、サーバーの画面が開き、
+ * `page.goto(SHELL_URL)` で、APK の中の 1 枚のページ（サーバーに届かない時・つなぐ先を決めていない時に出る物）が開く。
+ * 同じ `tablet` を渡して開き直すと、アプリを起動し直したのと同じになる。
+ */
+export async function openTabletApp(browser: Browser, tablet: FakeTablet): Promise<Page> {
+  return (await newAppContext(browser, tablet)).newPage();
 }

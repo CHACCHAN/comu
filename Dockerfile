@@ -1,0 +1,60 @@
+# syntax=docker/dockerfile:1
+# comu の本番のイメージ。1 つのイメージで、api（Hono + Bun）が、ビルド済みの画面（apps/web）も配る。
+#   docker build -t comu .
+# 動かすのに要る環境変数は apps/api/src/platform/env.ts。DB の migration は、同じイメージで
+#   bun --bun prisma migrate deploy
+# を流す（Helm のチャートが、api を起こす前に流す）。
+ARG BUN_VERSION=1.4.5
+
+FROM oven/bun:${BUN_VERSION}-slim AS base
+WORKDIR /comu
+
+# ---- 依存を入れるのに要るファイルだけ（ソースを直しても、依存の層を作り直さないように）
+FROM base AS manifests
+COPY package.json bun.lock ./
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+COPY apps/tablet/package.json apps/tablet/
+COPY packages/shared/package.json packages/shared/
+COPY packages/fake-oidc/package.json packages/fake-oidc/
+# 依存を入れた後に Prisma の client を作る（直下の package.json の postinstall）ので、schema も要る
+COPY apps/api/prisma7.config.ts apps/api/
+COPY apps/api/prisma apps/api/prisma
+
+# ---- 画面をビルドする（開発用の依存も要る）
+FROM manifests AS build
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile
+COPY tsconfig.base.json ./
+COPY packages/shared packages/shared
+COPY apps/api apps/api
+COPY apps/web apps/web
+RUN bun run build
+
+# ---- 動かすのに要る依存だけ（api と、api が使う shared）
+FROM manifests AS runtime-deps
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile --production --filter '@comu/api'
+# Prisma の client（apps/api/src/generated/prisma）を作る。絞って入れた時は、postinstall が走らないので、ここで作る
+RUN cd apps/api && bun --bun prisma generate
+
+# ---- 本番のイメージ
+FROM base AS runtime
+ENV NODE_ENV=production \
+    PORT=3000 \
+    WEB_DIST=/comu/apps/web/dist \
+    # Prisma の CLI（migration）が、外へ版を問い合わせないようにする
+    CHECKPOINT_DISABLE=1
+COPY --from=runtime-deps /comu/node_modules node_modules
+COPY --from=runtime-deps /comu/apps/api apps/api
+COPY --from=runtime-deps /comu/packages/shared packages/shared
+COPY package.json tsconfig.base.json ./
+COPY packages/shared packages/shared
+COPY apps/api apps/api
+COPY --from=build /comu/apps/web/dist apps/web/dist
+
+# root では動かさない（oven/bun のイメージにいる利用者。uid 1000）
+USER bun
+WORKDIR /comu/apps/api
+EXPOSE 3000
+CMD ["bun", "src/index.ts"]

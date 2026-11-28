@@ -32,6 +32,9 @@ export function useDimWhenIdle(settings: DimSettings | undefined): {
   const [dark, setDark] = useState(false);
   const off = inCall || afterSeconds === null;
 
+  // 読み込み直した直後は、前の画面が下げた明るさのままかもしれないので、戻してから始める
+  useEffect(() => setDisplayBrightness(null), []);
+
   useEffect(() => {
     if (off) setDark(false);
   }, [off]);

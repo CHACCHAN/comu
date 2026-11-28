@@ -4,26 +4,43 @@ import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.view.WindowManager;
+import android.webkit.WebView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.CapConfig;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 壁に掛けたタブレットのための入れ物。画面そのもの（apps/web）は Capacitor の WebView が出す。
- * ここでするのは、WebView の外の事だけ: 画面を消さない・全画面・触らなくても音を鳴らす・スクロールの棒を出さない・
- * カメラとマイクの許可。
+ * 壁に掛けたタブレットのための入れ物（殻）。画面そのもの（apps/web）は、Capacitor の WebView が、サーバーから開く。
+ * ここでするのは、WebView の外の事だけ: つなぐ先を決める・画面を消さない・全画面・触らなくても音を鳴らす・
+ * スクロールの棒を出さない・カメラとマイクの許可。
  */
 public class MainActivity extends BridgeActivity {
 
     private static final int REQUEST_MEDIA = 1;
 
+    /** いま開く先（アプリの設定で決めた先か、APK を作った時の先）。まだ決めていなければ null。 */
+    private String server;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // つなぐ先は、アプリの設定で変えられる（ShellSettings）。APK に入っている設定（capacitor.config.json）は、
+        // 初めの先と、名乗りに足す版（appendUserAgent）にだけ使い、開く先は、ここで決め直す。
+        // 先が無ければ（null）、APK の中のページ（つなぐ先を決める画面）から始まる
+        CapConfig builtIn = CapConfig.loadDefault(this);
+        server = ShellSettings.serverFor(this, builtIn.getServerUrl());
+        config = new CapConfig.Builder(this)
+            .setServerUrl(server)
+            // サーバーに届かない時に出すページ（APK の中）
+            .setErrorPath("index.html")
+            .setAppendedUserAgentString(builtIn.getAppendedUserAgentString())
+            .create();
+
         super.onCreate(savedInstanceState);
 
         // 開いている間は、画面を消さない（消えると WebView の通信が絞られ、着信を受けられない）
@@ -37,6 +54,14 @@ public class MainActivity extends BridgeActivity {
         getBridge().getWebView().setHorizontalScrollBarEnabled(false);
 
         requestMediaPermissions();
+    }
+
+    @Override
+    protected void load() {
+        // 画面の側から、アプリの設定を呼べるようにする（window.comuShell）。最初のページを開く前に入れる
+        WebView webView = findViewById(com.getcapacitor.android.R.id.webview);
+        webView.addJavascriptInterface(new ShellSettings(this, webView, server), "comuShell");
+        super.load();
     }
 
     @Override

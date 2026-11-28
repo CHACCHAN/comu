@@ -43,6 +43,13 @@ function changed(topic: "rooms" | "devices" | "sounds"): RealtimeServerMessage {
 beforeEach(resetRedis);
 afterEach(cleanup);
 
+test("画面を配っている時は、hello に画面の版が入る（タブレットが、新しい版に気づくため）", async () => {
+  const api = await startInstance({ webBuild: async () => "build-1" });
+
+  const client = await api.connect(adminUser);
+  expect(await client.next()).toEqual({ type: "hello", onlineDeviceIds: [], webBuild: "build-1" });
+});
+
 test("つなぐと hello でいまの在席が届き、端末がつながる・切れるが全員に届く。切れたら device.offline を知らせる", async () => {
   await startRealtime();
   onCleanup(stopRealtime);

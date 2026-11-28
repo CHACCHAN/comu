@@ -1,5 +1,10 @@
 apply plugin: 'com.android.application'
 
+// アプリの版は、scripts/apk.ts が渡す（-PcomuVersionName=1.2.3 -PcomuVersionCode=10203）。
+// 元は apps/tablet/package.json の version（リリースでは、リリースの版）。じかに gradle を呼んだ時だけ、下の仮の版になる
+def comuVersionName = project.findProperty('comuVersionName') ?: '0.0.0'
+def comuVersionCode = (project.findProperty('comuVersionCode') ?: '1') as Integer
+
 android {
     namespace = "io.github.chacchan.comu"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +12,8 @@ android {
         applicationId "io.github.chacchan.comu"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "0.1.0"
+        versionCode comuVersionCode
+        versionName comuVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -26,9 +31,21 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // 本番の署名の鍵は、リポジトリに置かない。リリースの workflow が、GitHub の Secret から環境変数で渡す
+        // （scripts/apk.ts の --release）。鍵が無い時は、リリース用の APK は作れない
+        release {
+            def keystore = System.getenv('COMU_TABLET_KEYSTORE')
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword System.getenv('COMU_TABLET_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('COMU_TABLET_KEY_ALIAS')
+                keyPassword System.getenv('COMU_TABLET_KEY_PASSWORD')
+            }
+        }
     }
     buildTypes {
         release {
+            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

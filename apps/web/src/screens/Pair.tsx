@@ -6,6 +6,7 @@ import { errorMessage } from "../messages";
 import { type Pairing, useClaimPairing, useMe, usePairing } from "../queries";
 import { isTabletApp } from "../tablet-app";
 import { remainingText } from "../time";
+import { AppBuild } from "../ui/AppBuild";
 import { Button, buttonClass } from "../ui/Button";
 import { CARD, Panel } from "../ui/Card";
 import { cx } from "../ui/cx";
@@ -166,10 +167,22 @@ export function Pair() {
   );
 }
 
-/** 画面の枠。上に「comu」と「やめる」、下に文字サイズ。中身は、縦の真ん中に置く。 */
+/**
+ * 画面の枠。上に「comu」と「やめる」、下に文字サイズ。中身は、縦の真ん中に置く。
+ * アプリの中では、下の帯に、アプリの版と「つなぐ先を変える」も出す（つなぐ先を間違えた時に、ここから直せる）。
+ */
 function Frame({ aside, children }: { aside?: ReactNode; children: ReactNode }) {
   return (
-    <Shell aside={aside} bottom={<TextSizeSwitch />} className="flex flex-col justify-center">
+    <Shell
+      aside={aside}
+      bottom={
+        <>
+          <TextSizeSwitch />
+          <AppBuild />
+        </>
+      }
+      className="flex flex-col justify-center"
+    >
       {children}
     </Shell>
   );

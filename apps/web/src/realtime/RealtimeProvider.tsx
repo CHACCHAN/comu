@@ -18,6 +18,7 @@ import {
   refreshSounds,
   useMe,
 } from "../queries";
+import { noteServedBuild } from "../web-build";
 import { connectRealtime, type RealtimeEvent } from "./client";
 
 /** 端末（タブレット）が、いまつながっているか。サーバーとつながっていない間は、分からない。 */
@@ -90,6 +91,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           setOnline(new Set(event.onlineDeviceIds));
           refreshLists(client, kind);
           refreshSounds(client);
+          // サーバーが入れ替わって、新しい画面が出ているかもしれない
+          noteServedBuild(event.webBuild);
         } else if (event.type === "presence") {
           setOnline((current) => {
             if (current === null) return current;

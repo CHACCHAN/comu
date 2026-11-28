@@ -1,6 +1,6 @@
 import type { DevicePrincipal } from "@comu/shared";
 import { useId, useState } from "react";
-import { useStartCall } from "../calls/CallProvider";
+import { useCallView, useStartCall } from "../calls/CallProvider";
 import { StartCallDialog } from "../calls/StartCallDialog";
 import { useDevices, useRooms } from "../queries";
 import { useConnectionLost } from "../realtime/RealtimeProvider";
@@ -14,6 +14,7 @@ import { AppShell } from "../ui/Shell";
 import { type TabDef, TabPanels, Tabs } from "../ui/Tabs";
 import { TextSizeSwitch } from "../ui/TextSize";
 import { useWide } from "../ui/use-wide";
+import { useReloadOnNewBuild } from "../web-build";
 import { DarkScreen } from "./DarkScreen";
 import { Lists } from "./Lists";
 import { NowPanel, NowStrip } from "./NowPanel";
@@ -43,6 +44,8 @@ export function TabletHome({ device }: { device: DevicePrincipal }) {
   const dim = useDimWhenIdle(
     self && { afterSeconds: self.dimAfterSeconds, brightness: self.dimBrightness },
   );
+  // サーバーに新しい画面が出たら、自分で読み込み直す（壁に掛けたままなので、人は読み込み直さない）。通話の間は待つ
+  useReloadOnNewBuild(useCallView().screen !== "none");
   // 部屋の名前は、一覧が取れるまで分からない
   const roomName = rooms.find((room) => room.id === device.roomId)?.name ?? "部屋";
 
