@@ -17,6 +17,7 @@
         "@hono/zod-validator": "^0.9.1",
         "@prisma/adapter-pg": "7.10.1",
         "@prisma/client": "7.10.1",
+        "home-assistant-js-websocket": "^9.9.0",
         "hono": "^4.13.22",
         "livekit-server-sdk": "2.20.1",
         "openid-client": "^6.9.1",
@@ -24,6 +25,7 @@
         "zod": "^4.6.7",
       },
       "devDependencies": {
+        "@comu/fake-home-assistant": "workspace:*",
         "@comu/fake-oidc": "workspace:*",
       },
     },
@@ -59,6 +61,7 @@
       },
       "devDependencies": {
         "@comu/api": "workspace:*",
+        "@comu/fake-home-assistant": "workspace:*",
         "@comu/fake-oidc": "workspace:*",
         "@playwright/test": "^1.65.1",
         "@tailwindcss/vite": "^4.3.5",
@@ -69,12 +72,21 @@
         "vite": "^8.3.8",
       },
     },
+    "packages/fake-home-assistant": {
+      "name": "@comu/fake-home-assistant",
+      "devDependencies": {
+        "home-assistant-js-websocket": "^9.9.0",
+      },
+    },
     "packages/fake-oidc": {
       "name": "@comu/fake-oidc",
       "dependencies": {
         "hono": "^4.13.22",
         "jose": "^6.2.18",
       },
+    },
+    "packages/fake-onvif-camera": {
+      "name": "@comu/fake-onvif-camera",
     },
     "packages/shared": {
       "name": "@comu/shared",
@@ -120,7 +132,11 @@
 
     "@comu/api": ["@comu/api@workspace:apps/api"],
 
+    "@comu/fake-home-assistant": ["@comu/fake-home-assistant@workspace:packages/fake-home-assistant"],
+
     "@comu/fake-oidc": ["@comu/fake-oidc@workspace:packages/fake-oidc"],
+
+    "@comu/fake-onvif-camera": ["@comu/fake-onvif-camera@workspace:packages/fake-onvif-camera"],
 
     "@comu/shared": ["@comu/shared@workspace:packages/shared"],
 
@@ -553,6 +569,8 @@
     "grammex": ["grammex@3.1.13", "", {}, "sha512-LnPnhOBLEJEVKS8WFDVaA397L9Kq55Q9oSITJiVLHVdhAclfUkWzQv74KhvZHKL2Q09Pb1XdsrOsZ4LfTFFTEg=="],
 
     "graphmatch": ["graphmatch@1.1.1", "", {}, "sha512-5ykVn/EXM1hF0XCaWh05VbYvEiOL2lY1kBxZtaYsyvjp7cmWOU1XsAdfQBwClraEofXDT197lFbXOEVMHpvQOg=="],
+
+    "home-assistant-js-websocket": ["home-assistant-js-websocket@9.9.0", "", {}, "sha512-HCWHJcaLoB+nnXFb67PHOCJ5Uc0+7NwjpJbM4fqoVYfiI3Ea9HRPl5QRChGUuuN7wzfPfCBed6xtIVC+HxPANA=="],
 
     "hono": ["hono@4.13.22", "", {}, "sha512-wncKd5/40Pj8grx0RZ2fgNIicFEmVFwIHT5UFLTnphR8I6AQWFf9c2JoM6ZJ9g8y4pMzg3sNlCVNe0m2Yclg0Q=="],
 

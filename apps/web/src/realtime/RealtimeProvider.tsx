@@ -13,6 +13,7 @@ import { realtimeSocketUrl } from "../api";
 import {
   fetchRealtimeTicket,
   recheckMe,
+  refreshCameras,
   refreshDevices,
   refreshHome,
   refreshLists,
@@ -104,6 +105,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           refreshOngoingCalls(client);
           refreshSounds(client);
           refreshHome(client);
+          refreshCameras(client);
           // サーバーが入れ替わって、新しい画面が出ているかもしれない
           noteServedBuild(event.webBuild);
         } else if (event.type === "presence") {
@@ -128,6 +130,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           else if (event.topic === "users") refreshPeople(client);
           else if (event.topic === "calls") refreshOngoingCalls(client);
           else if (event.topic === "home") refreshHome(client);
+          else if (event.topic === "cameras") refreshCameras(client);
           else refreshLists(client, kind);
         }
         for (const listener of listeners.current) listener(event);

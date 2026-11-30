@@ -35,6 +35,7 @@ function fakePorts(online: string[] = [WALL, SHELF, FRIDGE]) {
   const rooms: Record<string, string[]> = { [LIVING]: [WALL, SHELF], [KITCHEN]: [FRIDGE] };
   const ports: SoundPorts = {
     roomDeviceIds: async (roomId) => rooms[roomId] ?? null,
+    deviceExists: async (deviceId) => Object.values(rooms).flat().includes(deviceId),
     onlineDeviceIds: async () => online,
     notify: async (audience, message) => void sent.push({ ...audience, message }),
   };
@@ -72,11 +73,17 @@ function add(principal: Principal | null, name: string, body: Uint8Array<ArrayBu
   });
 }
 
-function play(principal: Principal | null, id: string, roomId: string, ports: SoundPorts) {
+/** 鳴らす。宛先は、部屋の id（文字）か、タブレット 1 台（`{ deviceId }`）。 */
+function play(
+  principal: Principal | null,
+  id: string,
+  target: string | { deviceId: string },
+  ports: SoundPorts,
+) {
   return routesAs(principal, ports).request(`/${id}/play`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ roomId }),
+    body: JSON.stringify(typeof target === "string" ? { roomId: target } : target),
   });
 }
 
@@ -205,6 +212,29 @@ test("鳴らす: 入れた効果音も鳴らせる。タブレットから鳴ら
     effect,
     from: { kind: "device", name: "リビングのタブレット" },
   });
+});
+
+test("鳴らす: タブレット 1 台を選ぶと、同じ部屋のほかのタブレットでは鳴らさない", async () => {
+  const { ports, sent } = fakePorts();
+  const res = await play(memberUser, "chime", { deviceId: SHELF }, ports);
+  expect(playSoundEffectResponseSchema.parse(await res.json())).toEqual({ played: 1 });
+  expect(sent.map((s) => s.deviceIds)).toEqual([[SHELF]]);
+
+  // 選んだ 1 台が、つながっていない・鳴らした端末自身・無い時は、断る
+  const offline = await play(memberUser, "chime", { deviceId: SHELF }, fakePorts([WALL]).ports);
+  expect(await errorCode(offline)).toBe("nobody_reachable");
+  const wall = devicePrincipal({ deviceId: WALL, roomId: LIVING });
+  const self = await play(wall, "chime", { deviceId: WALL }, ports);
+  expect(self.status).toBe(409);
+  const away = await play(
+    memberUser,
+    "chime",
+    { deviceId: "01900000-0000-7000-8000-0000000000dd" },
+    ports,
+  );
+  expect(away.status).toBe(404);
+  expect(await errorCode(away)).toBe("device_not_found");
+  expect(sent).toHaveLength(1);
 });
 
 test("鳴らす: 鳴らせるタブレットが無い・部屋が無い・効果音が無い時は、断って、何も送らない", async () => {

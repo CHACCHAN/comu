@@ -100,10 +100,14 @@ export const soundEffectResponseSchema = z.object({
 export const addSoundEffectQuerySchema = z.object({ name: soundEffectNameSchema });
 
 /**
- * `POST /api/sounds/effects/:id/play` の本文。その部屋の、いまつながっているタブレット（鳴らした端末のほか）で鳴らす。
- * 断る時: 404 `room_not_found`・`sound_effect_not_found`、409 `nobody_reachable`（鳴らせるタブレットが無い）。
+ * `POST /api/sounds/effects/:id/play` の本文。宛先は、部屋（その部屋の、いまつながっているタブレットの全部）か、
+ * タブレット 1 台（`deviceId`）。どちらも、鳴らした端末自身では鳴らさない。
+ * 断る時: 404 `room_not_found`・`device_not_found`・`sound_effect_not_found`、409 `nobody_reachable`（鳴らせるタブレットが無い）。
  */
-export const playSoundEffectRequestSchema = z.object({ roomId: z.uuid() });
+export const playSoundEffectRequestSchema = z.union([
+  z.object({ roomId: z.uuid() }),
+  z.object({ deviceId: z.uuid() }),
+]);
 
 /** `POST /api/sounds/effects/:id/play` の返事。鳴らしたタブレットの数。 */
 export const playSoundEffectResponseSchema = z.object({ played: z.number().int().min(1) });

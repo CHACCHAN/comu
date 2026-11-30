@@ -11,7 +11,8 @@
       "!**/prisma/migrations",
       "!**/*.md",
       "!helm/*/templates",
-      "!!.devcontainer/caddy/data"
+      "!!.devcontainer/caddy/data",
+      "!!.devcontainer/data"
     ]
   },
   "formatter": {

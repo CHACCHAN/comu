@@ -1,6 +1,6 @@
-// サウンドパネル: 開いた部屋のタブレットで、効果音を鳴らす（初めから入っている物と、管理者が入れた物）。
+// サウンドパネル: 開いたタブレットで、効果音を鳴らす（初めから入っている物と、管理者が入れた物）。
 
-import type { Room } from "@comu/shared";
+import type { Device } from "@comu/shared";
 import { isApiError } from "../api";
 import { errorMessage } from "../messages";
 import { usePlaySoundEffect, useSoundEffects } from "../queries";
@@ -11,7 +11,7 @@ import { Notice } from "../ui/Notice";
 import { Spinner } from "../ui/Spinner";
 import { useToast } from "../ui/Toast";
 
-export function SoundPanel({ room, onBack }: { room: Room; onBack: () => void }) {
+export function SoundPanel({ device, onBack }: { device: Device; onBack: () => void }) {
   const effects = useSoundEffects();
   const playing = usePlaySoundEffect();
   const toast = useToast();
@@ -26,7 +26,7 @@ export function SoundPanel({ room, onBack }: { room: Room; onBack: () => void })
         </Button>
         <div className="flex min-w-0 flex-col">
           <h3 className="font-display text-lg font-extrabold">音を鳴らす</h3>
-          <p className="text-sm text-ink-soft">押すと、この部屋のタブレットで鳴ります。</p>
+          <p className="text-sm text-ink-soft">押すと、このタブレットで鳴ります。</p>
         </div>
       </div>
 
@@ -51,9 +51,10 @@ export function SoundPanel({ room, onBack }: { room: Room; onBack: () => void })
                 disabled={playing.isPending}
                 onClick={() =>
                   playing.mutate(
-                    { effectId: effect.id, roomId: room.id },
+                    { effectId: effect.id, target: { deviceId: device.id } },
                     {
-                      onSuccess: () => toast(`「${room.name}」で「${effect.name}」を鳴らしました`),
+                      onSuccess: () =>
+                        toast(`「${device.name}」で「${effect.name}」を鳴らしました`),
                     },
                   )
                 }
@@ -69,7 +70,7 @@ export function SoundPanel({ room, onBack }: { room: Room; onBack: () => void })
       {playing.isError && (
         <Notice tone="danger">
           {isApiError(playing.error, "nobody_reachable")
-            ? "いま、この部屋に、鳴らせるタブレットがつながっていません。"
+            ? "いま、このタブレットはつながっていません。"
             : errorMessage(playing.error)}
         </Notice>
       )}

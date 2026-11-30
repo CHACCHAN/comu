@@ -8,6 +8,65 @@ export const IDP_PORT = 3101;
 /** 試験の前の片付けを受ける口（e2e/stack/support.ts）。 */
 export const SUPPORT_PORT = 3102;
 
+/**
+ * 作り物の Home Assistant（e2e/stack/support.ts が起こす。@comu/fake-home-assistant）。e2e の api は、ここへつなぐ。
+ * 映像は、試験のブラウザで開く「作り物のカメラ」のページ（`/peer`）が、WebRTC で送る。
+ * `hlsOnly` は、WebRTC で映せないカメラ（HA が断る）。`living` は、首振りできる（e2e/stack/support.ts で、ONVIF の PTZ を付ける）。
+ * `devices` は、HA の機器（デバイスの登録簿）。カメラの無い機器（`otherDevices`）は、管理の一覧に、置けない物として出る。
+ * サービス（天気予報）と、止めてある機器は、出ない。
+ */
+export const FAKE_HOME_ASSISTANT = {
+  port: 3103,
+  token: "comu-e2e-home-assistant-token",
+  cameras: {
+    living: { entityId: "camera.living_room", name: "リビングのカメラ" },
+    entrance: { entityId: "camera.entrance", name: "玄関のカメラ" },
+    hlsOnly: { entityId: "camera.old_camera", name: "古いカメラ" },
+  },
+  /** カメラの無い機器（一覧には出るが、置けない） */
+  otherDevices: {
+    lamp: { name: "リビングの照明", detail: "Fake 電球 A1" },
+    thermometer: { name: "温度計", detail: "Fake TH-1" },
+  },
+  /** 一覧に出ない機器 */
+  hiddenDevices: { service: "天気予報", disabled: "止めてある機器" },
+  devices: [
+    {
+      id: "device-living-camera",
+      name: "リビングのカメラ",
+      manufacturer: "ONVIF",
+      model: "IPC-100",
+      entityIds: ["camera.living_room", "binary_sensor.living_room_motion"],
+    },
+    {
+      id: "device-entrance-camera",
+      name: "玄関のカメラ",
+      manufacturer: "ONVIF",
+      model: "IPC-200",
+      entityIds: ["camera.entrance"],
+    },
+    {
+      id: "device-lamp",
+      name: "リビングの照明",
+      manufacturer: "Fake",
+      model: "電球 A1",
+      entityIds: ["light.fake_lamp"],
+    },
+    {
+      id: "device-thermometer",
+      name: "温度計",
+      manufacturer: "Fake",
+      model: "TH-1",
+      entityIds: ["sensor.fake_temperature"],
+    },
+    { id: "device-forecast", name: "天気予報", entryType: "service" as const, entityIds: [] },
+    { id: "device-off", name: "止めてある機器", disabled: true, entityIds: [] },
+  ],
+  /** 作り物のカメラのページが描く大きさ */
+  width: 320,
+  height: 180,
+};
+export const FAKE_HOME_ASSISTANT_URL = `http://127.0.0.1:${FAKE_HOME_ASSISTANT.port}`;
 /** ブラウザが開く入口。api と IdP も、Vite のプロキシ越しにここから届く。 */
 export const ORIGIN = `http://localhost:${WEB_PORT}`;
 export const SUPPORT_URL = `http://127.0.0.1:${SUPPORT_PORT}`;
@@ -74,6 +133,8 @@ export function apiEnv(env: Record<string, string | undefined>): Record<string, 
     OIDC_CLIENT_ID: idp.clientId,
     OIDC_CLIENT_SECRET: idp.clientSecret,
     OIDC_ADMIN_GROUP: idp.adminGroup,
+    HOME_ASSISTANT_URL: FAKE_HOME_ASSISTANT_URL,
+    HOME_ASSISTANT_TOKEN: FAKE_HOME_ASSISTANT.token,
     // 映像・音声: 試験のブラウザも開発コンテナの中で動くので、LiveKit にはサービス名で直接つなぐ
     // （開発の入口の URL は、コンテナの中からは届かない）。api からの接続先と鍵は、コンテナの環境変数のまま
     LIVEKIT_PUBLIC_URL: E2E_LIVEKIT_URL,

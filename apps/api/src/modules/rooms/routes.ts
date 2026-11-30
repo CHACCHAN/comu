@@ -70,9 +70,9 @@ export const roomRoutes = new Hono<AppEnv>()
     } catch (error) {
       const code = prismaErrorCode(error);
       if (code === RECORD_NOT_FOUND) return notFound(c);
-      // devices.roomId の外部キー（onDelete: Restrict）が断った = 端末がまだ属している
+      // devices.roomId・cameras.roomId の外部キー（onDelete: Restrict）が断った = 端末かカメラがまだ属している
       if (code === FOREIGN_KEY_VIOLATION) {
-        return jsonError(c, 409, "room_in_use", "端末が残っている部屋は消せない");
+        return jsonError(c, 409, "room_in_use", "端末かカメラが残っている部屋は消せない");
       }
       throw error;
     }

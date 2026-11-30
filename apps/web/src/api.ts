@@ -72,6 +72,26 @@ export async function call(request: Promise<Reply>, schema?: Schema<unknown>): P
   return schema.parse(await reply.json());
 }
 
+/**
+ * api から、終わりの無い流れ（カメラの映像など）を取る。失敗は `ApiError` にそろえる。
+ * 止める時は、呼ぶ時に渡した `signal` を abort する。
+ */
+export async function openStream(
+  request: Promise<Reply & { body: ReadableStream<Uint8Array> | null }>,
+): Promise<ReadableStream<Uint8Array>> {
+  let reply: Awaited<typeof request>;
+  try {
+    reply = await request;
+  } catch {
+    throw new ApiError("network", 0);
+  }
+  if (!reply.ok || reply.body === null) {
+    const body = errorResponseSchema.safeParse(await reply.json().catch(() => null));
+    throw new ApiError(body.success ? body.data.error.code : "unknown", reply.status);
+  }
+  return reply.body;
+}
+
 /** api から、ファイルの中身（画像など）を取る。失敗は `ApiError` にそろえる。 */
 export async function download(request: Promise<Reply & { blob(): Promise<Blob> }>): Promise<Blob> {
   let reply: Awaited<typeof request>;

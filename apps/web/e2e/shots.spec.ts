@@ -11,31 +11,41 @@ import {
   seedHomeSettings,
   sendQuake,
 } from "./home-support";
-import { ORIGIN } from "./stack/env";
+import { FAKE_HOME_ASSISTANT, ORIGIN } from "./stack/env";
 import {
   addRoom,
-  callRoom,
+  callButton,
+  callTablet,
+  cameraTile,
   closeDialog,
   drawPng,
   expect,
   expectPlaying,
   expectTablet,
   login,
+  openAddDevice,
+  openCameraPeer,
+  openCameraTile,
   openHome,
   openManage,
   openPage,
   openPeople,
-  openRoom,
   openRooms,
   openTablet,
+  openTabletTile,
   roomPanel,
-  roomTile,
   seedRoom,
+  setHomeAssistantCameraState,
+  soundButton,
   startRegistration,
   submitAddDevice,
+  tabletTile,
   test,
   videoOf,
 } from "./support";
+
+const LIVING_TABLET = "リビングのタブレット";
+const LIVING_CAMERA = FAKE_HOME_ASSISTANT.cameras.living.name;
 
 const SHOTS = join(import.meta.dirname, "real-shots");
 
@@ -63,7 +73,8 @@ test("各画面の写真を撮る", async ({ browser }) => {
   await shoot(tablet, "pair.tablet.light");
 
   await admin.getByRole("button", { name: "端末を追加" }).click();
-  const dialog = admin.getByRole("dialog", { name: "端末を追加" });
+  await shoot(admin, "add-device-choose.tablet.light");
+  const dialog = await openAddDevice(admin, "タブレット");
   await dialog.getByLabel("タブレットに出ている番号").fill(code);
   await dialog.getByLabel("端末の名前").fill("リビングのタブレット");
   await dialog.getByLabel("置く部屋").selectOption({ label: "リビング" });
@@ -74,12 +85,16 @@ test("各画面の写真を撮る", async ({ browser }) => {
   await expect(tablet.getByRole("region", { name: "時計" })).toBeVisible();
   await shoot(tablet, "tablet-home.tablet.light");
   await openRooms(tablet);
-  await expect(roomTile(tablet, "リビング")).toContainText("いま");
+  await expect(tabletTile(tablet, "リビング", LIVING_TABLET)).toHaveAccessibleDescription(
+    "つながっています",
+  );
   await shoot(tablet, "tablet-rooms.tablet.light");
   await expect(
-    (await openRoom(tablet, "リビング")).getByText("この端末", { exact: true }),
+    (await openTabletTile(tablet, "リビング", LIVING_TABLET)).getByText("この端末", {
+      exact: true,
+    }),
   ).toBeVisible();
-  await shoot(tablet, "tablet-room-dialog.tablet.light");
+  await shoot(tablet, "tablet-dialog-self.tablet.light");
   await closeDialog(tablet);
 
   await addRoom(admin, "書斎");
@@ -87,7 +102,9 @@ test("各画面の写真を撮る", async ({ browser }) => {
   await expect(admin.getByRole("status")).toHaveCount(0);
   await shoot(admin, "admin-manage.tablet.light");
   await openRooms(admin);
-  await expect(roomTile(admin, "リビング")).toContainText("いま、つながります");
+  await expect(tabletTile(admin, "リビング", LIVING_TABLET)).toHaveAccessibleDescription(
+    "つながっています",
+  );
   await shoot(admin, "admin-rooms.tablet.light");
   await openPeople(admin);
   await shoot(admin, "admin-people.tablet.light");
@@ -107,12 +124,16 @@ test("各画面の写真を撮る", async ({ browser }) => {
   await expect(phone.getByRole("region", { name: "時計" })).toBeVisible();
   await shoot(phone, "admin-home.phone.dark");
   await openRooms(phone);
-  await expect(roomTile(phone, "リビング")).toContainText("いま、つながります");
+  await expect(tabletTile(phone, "リビング", LIVING_TABLET)).toHaveAccessibleDescription(
+    "つながっています",
+  );
   await shoot(phone, "admin-rooms.phone.dark");
 
   // タブレットを閉じたあと（灯りが消える）
   await tablet.close();
-  await expect(roomTile(phone, "リビング")).toContainText("いまは、つながりません");
+  await expect(tabletTile(phone, "リビング", LIVING_TABLET)).toHaveAccessibleDescription(
+    /つながっていません$/,
+  );
   await shoot(phone, "admin-rooms-tablet-gone.phone.dark");
 });
 
@@ -134,20 +155,22 @@ test("通話の画面の写真を撮る", async ({ browser }) => {
   );
   const phone = await openPage(browser, "phone", "dark");
   await login(phone, "member");
-  await expect(roomTile(phone, "リビング")).toContainText("いま、つながります");
+  await expect(tabletTile(phone, "リビング", LIVING_TABLET)).toHaveAccessibleDescription(
+    "つながっています",
+  );
   await shoot(phone, "home-call.phone.dark");
   await shoot(living, "tablet-home-call.tablet.light");
 
-  // 部屋を開く・サウンドパネル
-  const room = await openRoom(phone, "リビング");
-  await shoot(phone, "room-dialog.phone.dark");
-  await room.getByRole("button", { name: "「リビング」で音を鳴らす" }).click();
-  await expect(room.getByRole("list", { name: "効果音" }).getByRole("button")).toHaveCount(4);
+  // タブレットを開く・サウンドパネル
+  const opened = await openTabletTile(phone, "リビング", LIVING_TABLET);
+  await shoot(phone, "tablet-dialog.phone.dark");
+  await soundButton(opened, LIVING_TABLET).click();
+  await expect(opened.getByRole("list", { name: "効果音" }).getByRole("button")).toHaveCount(4);
   await shoot(phone, "sound-panel.phone.dark");
-  await room.getByRole("button", { name: "もどる" }).click();
+  await opened.getByRole("button", { name: "もどる" }).click();
 
-  // スマホからリビングを呼び出す
-  await room.getByRole("button", { name: "「リビング」を呼び出す" }).click();
+  // スマホからリビングのタブレットを呼び出す
+  await callButton(opened, LIVING_TABLET).click();
   await expect(living.getByRole("button", { name: "出る" })).toBeVisible();
   await expectPlaying(videoOf(phone, "こちら"));
   await shoot(phone, "call-outgoing.phone.dark");
@@ -165,8 +188,8 @@ test("通話の画面の写真を撮る", async ({ browser }) => {
   await shoot(living, "call-ended.tablet.light");
   await expect(living.getByRole("dialog")).toHaveCount(0);
 
-  // キッチンのタブレットから、リビングを呼び出す（部屋から部屋へ）
-  await callRoom(kitchen, "リビング");
+  // キッチンのタブレットから、リビングのタブレットを呼び出す（部屋から部屋へ）
+  await callTablet(kitchen, "リビング", LIVING_TABLET);
   await expect(living.getByRole("button", { name: "出る" })).toBeVisible();
   await shoot(kitchen, "call-outgoing.tablet.dark");
   await shoot(living, "call-incoming-from-room.tablet.light");
@@ -179,7 +202,9 @@ test("通話の画面の写真を撮る", async ({ browser }) => {
 
   // パソコンから、家じゅうへ放送する
   await admin.reload();
-  await expect(roomTile(admin, "リビング")).toContainText("いま、つながります");
+  await expect(tabletTile(admin, "リビング", LIVING_TABLET)).toHaveAccessibleDescription(
+    "つながっています",
+  );
   await admin.getByRole("button", { name: "放送・まとめて呼ぶ" }).click();
   const choose = admin.getByRole("dialog", { name: "放送・まとめて呼ぶ" });
   await choose.getByRole("checkbox", { name: /^家じゅう/ }).check();
@@ -193,6 +218,49 @@ test("通話の画面の写真を撮る", async ({ browser }) => {
   await shoot(admin, "call-broadcasting.desktop.light");
   await shoot(living, "call-listening.tablet.light");
   await shoot(kitchen, "call-listening.tablet.dark");
+});
+
+test("カメラの画面の写真を撮る", async ({ browser }) => {
+  await openCameraPeer(browser);
+  const admin = await openPage(browser, "tablet");
+  await login(admin, "admin");
+  const livingRoom = await seedRoom(admin, "リビング");
+
+  const dialog = await openAddDevice(admin, "Home Assistant の機器");
+  const devices = dialog.getByRole("group", { name: "Home Assistant の機器" });
+  await expect(devices.getByRole("radio").first()).toBeVisible();
+  await shoot(admin, "add-camera-empty.tablet.light");
+  await devices
+    .getByRole("radio", { name: FAKE_HOME_ASSISTANT.cameras.living.name, exact: true })
+    .check();
+  await dialog.getByRole("button", { name: "「リビングのカメラ」にする" }).click();
+  await shoot(admin, "add-camera-filled.tablet.light");
+  await dialog.getByRole("button", { name: "登録する" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(admin.getByRole("status")).toHaveCount(0);
+  await shoot(admin, "manage-camera.tablet.light");
+
+  const living = await openTablet(browser, admin, {
+    name: "リビングのタブレット",
+    room: livingRoom,
+  });
+  await openRooms(living);
+  await expect(cameraTile(living, "リビング", LIVING_CAMERA)).toHaveAccessibleDescription(
+    /^映せます/,
+  );
+  await shoot(living, "camera-rooms.tablet.light");
+  const opened = await openCameraTile(living, "リビング", LIVING_CAMERA);
+  await expect(opened.getByText("いま", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await shoot(living, "camera-dialog.tablet.light");
+
+  const phone = await openPage(browser, "phone", "dark");
+  await login(phone, "member");
+  const onPhone = await openCameraTile(phone, "リビング", LIVING_CAMERA);
+  await expect(onPhone.getByText("いま", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await shoot(phone, "camera-dialog.phone.dark");
+  await setHomeAssistantCameraState(FAKE_HOME_ASSISTANT.cameras.living.entityId, "unavailable");
+  await expect(onPhone.getByRole("status")).toContainText("いまは映せません");
+  await shoot(phone, "camera-unavailable.phone.dark");
 });
 
 test("ホームの画面の写真を撮る", async ({ browser }) => {

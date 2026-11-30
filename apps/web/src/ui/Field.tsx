@@ -49,7 +49,7 @@ function Field({
  * 入力の誤り。欄のすぐ下に、欄を指す吹き出しで出す。出た時に 1 度だけ左右に揺れて、見落とさせない。
  * 大きな声にはしない（赤の地ではなく、うすい赤の地に、赤い字と丸い印）。
  */
-function FieldError({ id, children }: { id: string; children: ReactNode }) {
+export function FieldError({ id, children }: { id: string; children: ReactNode }) {
   return (
     <p
       id={id}

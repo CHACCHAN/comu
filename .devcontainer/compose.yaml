@@ -7,6 +7,16 @@
 # 入口は 1 つ: https://<COMU_DEV_HOST_IP>:8443（caddy）。/api → app:3000、/dev-oidc → app:3001（試験用の IdP）、
 # /rtc・/twirp → livekit、ほか → app:5173（Vite）。
 # カメラとマイクは HTTPS でしか使えないので、タブレットなど別の端末からは必ずこの入口で開く。
+#
+# Home Assistant（部屋のカメラ）: コンテナを作った時に .devcontainer/homeassistant/setup.ts が整える
+# （持ち主 comu-dev。パスワードは .devcontainer/data/comu-dev/homeassistant-owner.json。api のトークンは .env に入る。
+# 仮想のカメラ camera.comu_dev_camera＝下の camera（作り物の ONVIF カメラ。首振りできる）を、HA の ONVIF の連携で足す）。画面は、VS Code の「ポート」の Home Assistant（homeassistant:8123 の転送）か、
+# このマシンなら http://127.0.0.1:8123。LAN には出さない。本物のカメラは、HA の画面で足す。
+# 映像は go2rtc（8555）から端末へ直に流れる（HA の中の go2rtc は、コンテナの IP を知らせて、LAN の端末から届かないので使わない）。
+#
+# サービスが書くデータは、名前付きボリュームにせず、.devcontainer/data/ の下にバインドする（利用者が決めた）。
+# git には入らない（.gitignore）。HA の .storage（トークン・カメラのアカウント）や go2rtc の設定（カメラの URL）など、
+# 秘密を含むので、外へ出さない。消すと、そのサービスは初めからになる（DB は空、HA は持ち主を作り直す）。
 name: comu-dev
 
 services:
@@ -26,7 +36,9 @@ services:
       # livekit.yaml の keys と同じ値（開発専用）
       LIVEKIT_API_KEY: devkey
       LIVEKIT_API_SECRET: comu-dev-secret-not-for-production-000
-    # COMU_DEV_HOST_IP・PUBLIC_ORIGIN・LIVEKIT_PUBLIC_URL・OIDC_*
+      # api から見た Home Assistant（トークン HOME_ASSISTANT_TOKEN は .env。無い間は、HA にはつながない）
+      HOME_ASSISTANT_URL: http://homeassistant:8123
+    # COMU_DEV_HOST_IP・PUBLIC_ORIGIN・LIVEKIT_PUBLIC_URL・OIDC_*・HOME_ASSISTANT_TOKEN
     env_file: ../.env
     # 直接つなぐ口（デバッグ用・このマシンからだけ）。ふだんは caddy の 8443 を使う
     ports:
@@ -47,7 +59,7 @@ services:
       POSTGRES_PASSWORD: comu
       POSTGRES_DB: comu
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - ./data/postgres:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U comu -d comu"]
       interval: 5s
@@ -78,6 +90,53 @@ services:
       - "7881:7881" # 映像・音声（TCP。UDP が通らない時の控え）
       - "7882:7882/udp" # 映像・音声（UDP）
 
+  # 部屋のカメラの元。版は、go2rtc（下）と組にして上げる（HA が勧める go2rtc の版がある）
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:2026.11
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Tokyo
+    volumes:
+      - ./data/homeassistant:/config
+      - ./homeassistant/configuration.yaml:/config/configuration.yaml:ro
+    # HA の画面は、このマシンからだけ（初めて開いた人が持ち主になるので、LAN には出さない）
+    ports:
+      - "127.0.0.1:8123:8123"
+    depends_on:
+      - go2rtc
+
+  # カメラの映像を WebRTC で端末へ送る（HA 2026.11 が勧める版）。宛先は、ホストの IP（.env の COMU_DEV_HOST_IP）
+  go2rtc:
+    image: alexxit/go2rtc:1.9.15
+    restart: unless-stopped
+    env_file: ../.env
+    # 初めの -config は、go2rtc が書く所（HA が足したカメラの映像の元。カメラのアカウント入りなので、data/ に置く）。
+    # 次の -config が、ここの設定（読むだけ。後に読む物が勝つ）
+    command: ["go2rtc", "-config", "/config/go2rtc.yaml", "-config", "/etc/go2rtc/comu.yaml"]
+    volumes:
+      - ./data/go2rtc:/config
+      - ./go2rtc.yaml:/etc/go2rtc/comu.yaml:ro
+    ports:
+      - "8555:8555" # 映像（TCP）
+      - "8555:8555/udp" # 映像（UDP）
+
+  # 開発専用の、作り物の ONVIF のカメラ（Tapo のような、首を振れるカメラの代わり。packages/fake-onvif-camera）。
+  # HA の ONVIF の連携が camera:8080 につないで、カメラとパン・チルトを使い（setup.ts が足す）、
+  # go2rtc が映像（/video.y4m）を読んで H.264 にする。compose の中だけ（ホストには出さない）
+  camera:
+    image: oven/bun:1.4.5-alpine
+    restart: unless-stopped
+    command: ["bun", "/camera/src/main.ts"]
+    environment:
+      PORT: "8080"
+      # setup.ts の組と同じ（開発専用）
+      ONVIF_USERNAME: comu-dev
+      ONVIF_PASSWORD: comu-dev-camera-not-for-production
+      # HA に渡す映像の URL（go2rtc の RTSP。go2rtc.yaml の comu_dev_camera）
+      STREAM_URI: rtsp://go2rtc:8554/comu_dev_camera
+    volumes:
+      - ../packages/fake-onvif-camera:/camera:ro
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -88,6 +147,3 @@ services:
       - ./caddy/data:/data
     ports:
       - "8443:8443"
-
-volumes:
-  postgres-data:

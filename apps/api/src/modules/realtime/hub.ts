@@ -383,6 +383,9 @@ export function createHub(options: HubOptions = {}): Hub {
       bus.on("home.changed", () =>
         publish({ kind: "send", message: { type: "changed", topic: "home" } }),
       ),
+      bus.on("cameras.changed", () =>
+        publish({ kind: "send", message: { type: "changed", topic: "cameras" } }),
+      ),
       // 地震の知らせ（緊急地震速報・その取り消し・地震情報）は、タブレットだけの働き（利用者が決めた）
       bus.on("home.alert", ({ alert }) =>
         publish({ kind: "send", message: { type: "alert", alert }, only: "devices" }),

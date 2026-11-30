@@ -8,9 +8,11 @@ import {
   login,
   openManage,
   openPage,
+  openRooms,
+  openStartCall,
   roomPanel,
   roomPhoto,
-  roomTile,
+  roomSection,
   seedDevice,
   seedRoom,
   test,
@@ -90,7 +92,9 @@ test("端末がある部屋は、削除できない理由が出る", async ({ pa
   await openManage(page);
   await page.getByRole("button", { name: "部屋「リビング」を変更" }).click();
   const dialog = page.getByRole("dialog", { name: "部屋の変更" });
-  await expect(dialog).toContainText("この部屋には端末が 1 台あるので、削除できません。");
+  await expect(dialog).toContainText(
+    "この部屋には端末（タブレット・カメラ）が 1 台あるので、削除できません。",
+  );
   await expect(dialog.getByRole("button", { name: "この部屋を削除する" })).toHaveCount(0);
 });
 
@@ -120,15 +124,19 @@ test("端末が無い部屋は、確かめてから削除できる", async ({ pa
   await expect(roomPanel(page, "書斎")).toHaveCount(0);
 });
 
-test("部屋に画像を入れると、絵の代わりに部屋のタイルと面に出る。ほかの画面にも、すぐ出る", async ({
+test("部屋に画像を入れると、絵の代わりに、管理の面と、まとめて呼ぶ時の部屋の札に出る。ほかの画面にも、すぐ出る", async ({
   page,
   browser,
 }) => {
   await login(page, "admin");
-  await seedRoom(page, "リビング");
+  const living = await seedRoom(page, "リビング");
+  // 「放送・まとめて呼ぶ」は、端末がある時だけ出る
+  await seedDevice(page, { name: "リビングのタブレット", room: living });
   const member = await openPage(browser, "phone");
   await login(member, "member");
-  await expect(roomTile(member, "リビング")).toBeVisible();
+  // 家族の画面で、部屋を選ぶ所を開いておく（まだ、名前から選んだ絵）
+  await expect(roomSection(member, "リビング")).toBeVisible();
+  const picker = await openStartCall(member);
   await expect(roomPhoto(member, "リビング")).toHaveCount(0);
 
   await openManage(page);
@@ -148,13 +156,17 @@ test("部屋に画像を入れると、絵の代わりに部屋のタイルと�
   await expect(page.getByText("部屋の画像を変えました")).toBeVisible();
   // 送る前に縮めている（長い辺は 1280px まで。縦横の比はそのまま）
   expect(await expectPhotoShown(roomPhoto(page, "リビング"))).toEqual({ width: 1280, height: 853 });
-  // 家族の画面にも、読み込み直さなくても出る
+  // 家族の画面（開いていた、部屋を選ぶ所）にも、読み込み直さなくても出る
   await expectPhotoShown(roomPhoto(member, "リビング"));
+  // 「部屋」のタブの部屋の段は、端末のタイルが並ぶ所なので、画像は出さない
+  await picker.getByRole("button", { name: "やめる" }).click();
+  await expect(roomSection(member, "リビング").locator("img")).toHaveCount(0);
 
-  // 読み込み直しても残っていて、管理の面にも出る
+  // 読み込み直しても残っていて、管理者の、部屋を選ぶ所にも出る
   await page.reload();
   await expectPhotoShown(roomPhoto(page, "リビング"));
-  await openManage(page);
+  await openRooms(page);
+  await openStartCall(page);
   await expectPhotoShown(roomPhoto(page, "リビング"));
 });
 
@@ -213,6 +225,7 @@ test("新しい部屋を追加する時にも、画像を一緒に入れられ�
   await dialog.getByRole("button", { name: "追加する" }).click();
 
   await expect(page.getByText("部屋「書斎」を追加しました")).toBeVisible();
+  await openManage(page);
   await expectPhotoShown(roomPhoto(page, "書斎"));
 });
 

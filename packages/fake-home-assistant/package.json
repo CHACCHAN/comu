@@ -1,0 +1,15 @@
+{
+  "name": "@comu/fake-home-assistant",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "home-assistant-js-websocket": "^9.9.0"
+  }
+}

@@ -19,6 +19,10 @@
   },
   "initializeCommand": "bash .devcontainer/init-host.sh",
   "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "forwardPorts": ["homeassistant:8123"],
+  "portsAttributes": {
+    "homeassistant:8123": { "label": "Home Assistant", "onAutoForward": "silent" }
+  },
   "customizations": {
     "vscode": {
       "extensions": [
@@ -56,7 +60,10 @@
         "js/ts.tsdk.promptToUseWorkspaceVersion": true,
         "files.eol": "\n",
         "files.insertFinalNewline": true,
-        "files.trimTrailingWhitespace": true
+        "files.trimTrailingWhitespace": true,
+        "files.watcherExclude": {
+          "**/.devcontainer/data/**": true
+        }
       }
     }
   }

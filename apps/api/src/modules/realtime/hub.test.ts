@@ -46,7 +46,7 @@ function usersOnline(...users: { userId: string }[]): Record<string, string> {
 }
 
 function changed(
-  topic: "rooms" | "devices" | "sounds" | "users" | "calls" | "home",
+  topic: "rooms" | "devices" | "sounds" | "users" | "calls" | "home" | "cameras",
 ): RealtimeServerMessage {
   return { type: "changed", topic };
 }
@@ -244,6 +244,7 @@ test("rooms.changed・devices.changed・sounds.changed・users.changed は、つ
   await events.emit("users.changed", {});
   await events.emit("calls.changed", {});
   await events.emit("home.changed", {});
+  await events.emit("cameras.changed", {});
   for (const client of [admin, wall]) {
     expect(await client.next()).toEqual(changed("rooms"));
     expect(await client.next()).toEqual(changed("devices"));
@@ -251,6 +252,7 @@ test("rooms.changed・devices.changed・sounds.changed・users.changed は、つ
     expect(await client.next()).toEqual(changed("users"));
     expect(await client.next()).toEqual(changed("calls"));
     expect(await client.next()).toEqual(changed("home"));
+    expect(await client.next()).toEqual(changed("cameras"));
   }
 });
 

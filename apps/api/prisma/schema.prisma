@@ -35,6 +35,7 @@ model Room {
 
   /// 外部キーのためだけの関連。rooms のコードからは辿らない
   devices Device[]
+  cameras Camera[]
   image   RoomImage?
 
   @@map("rooms")
@@ -140,6 +141,22 @@ model Device {
 
   @@index([roomId])
   @@map("devices")
+}
+
+/// 持ち主: cameras。部屋に置いたカメラ。カメラそのものは Home Assistant にあり、ここには、そのエンティティを置く。
+model Camera {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String
+  roomId    String   @db.Uuid
+  /// 外部キーのためだけの関連。cameras のコードからは辿らない。カメラが残っている部屋は消せない
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  /// Home Assistant のカメラのエンティティ（camera.living_room など）。1 台のカメラは、1 つの部屋にだけ置く
+  entityId  String   @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([roomId])
+  @@map("cameras")
 }
 
 enum CallKind {

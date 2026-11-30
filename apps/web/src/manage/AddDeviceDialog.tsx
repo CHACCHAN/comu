@@ -1,14 +1,16 @@
 import { approvePairingRequestSchema, type Room } from "@comu/shared";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { isApiError } from "../api";
 import { errorMessage } from "../messages";
-import { useApprovePairing } from "../queries";
+import { useAddCamera, useApprovePairing } from "../queries";
 import { Button } from "../ui/Button";
 import { Dialog, DialogActions, DialogLead } from "../ui/Dialog";
 import { CodeField, SelectField, TextField } from "../ui/Field";
+import { ChevronRightIcon } from "../ui/icons";
 import { Notice } from "../ui/Notice";
-import { Picture } from "../ui/Picture";
+import { Picture, type PictureKind } from "../ui/Picture";
 import { useToast } from "../ui/Toast";
+import { CameraForm, SuggestButton } from "./CameraForm";
 
 type Errors = { code?: string; name?: string; roomId?: string };
 
@@ -17,8 +19,149 @@ function digitsOf(input: string): string {
   return input.normalize("NFKC").replace(/\D/g, "").slice(0, 6);
 }
 
-/** タブレットに出ている番号を入れて、端末を登録する（管理者）。 */
+type Kind = "tablet" | "home-assistant";
+
+/**
+ * 端末を登録する（管理者）。初めに、何を足すかを選ぶ:
+ *   タブレット             … タブレットに出ている番号を入れる
+ *   Home Assistant の機器 … Home Assistant にある物を選んで、部屋に置く。いま置けるのはカメラ
+ *                            （HA の画面で、IP アドレスとカメラのアカウントで足した物）。カメラに限った言い方にはしない
+ */
 export function AddDeviceDialog({ rooms, onClose }: { rooms: Room[]; onClose: () => void }) {
+  const [kind, setKind] = useState<Kind | null>(null);
+  const back = () => setKind(null);
+  const title =
+    kind === "tablet"
+      ? "タブレットを追加"
+      : kind === "home-assistant"
+        ? "Home Assistant の機器を追加"
+        : "端末を追加";
+  return (
+    <Dialog title={title} onClose={onClose}>
+      {kind === "tablet" ? (
+        <AddTablet rooms={rooms} onBack={back} onClose={onClose} />
+      ) : kind === "home-assistant" ? (
+        <AddFromHomeAssistant rooms={rooms} onBack={back} onClose={onClose} />
+      ) : (
+        <Choose onChoose={setKind} onClose={onClose} />
+      )}
+    </Dialog>
+  );
+}
+
+/** 何を足すかを選ぶ。 */
+function Choose({ onChoose, onClose }: { onChoose: (kind: Kind) => void; onClose: () => void }) {
+  return (
+    <>
+      <p className="text-ink-soft">何を足しますか？</p>
+      <div className="flex flex-col gap-3">
+        <KindButton
+          picture="tablet-code"
+          label="タブレット"
+          detail="タブレットに出ている、6 桁の番号を入れます"
+          onClick={() => onChoose("tablet")}
+        />
+        <KindButton
+          picture="home-devices"
+          label="Home Assistant の機器"
+          detail="Home Assistant にある機器を、部屋に置きます。いまは、カメラを置けます"
+          onClick={() => onChoose("home-assistant")}
+        />
+      </div>
+      <DialogActions>
+        <Button onClick={onClose}>やめる</Button>
+      </DialogActions>
+    </>
+  );
+}
+
+/** 足す物を選ぶ札。左に絵、右に名前と一言。 */
+function KindButton({
+  picture,
+  label,
+  detail,
+  onClick,
+}: {
+  picture: PictureKind;
+  label: string;
+  detail: string;
+  onClick: () => void;
+}) {
+  const detailId = useId();
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-describedby={detailId}
+      onClick={onClick}
+      className="chunky tone-surface flex min-h-touch-lg w-full items-center gap-3.5 rounded-lg p-2.5 pr-4 text-left [--depth:0.3rem]"
+    >
+      <span
+        aria-hidden="true"
+        className="flex shrink-0 items-center justify-center rounded-md bg-well px-3 py-2"
+      >
+        <Picture kind={picture} className="h-11 w-auto sm:h-12" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="font-display text-lg font-extrabold leading-snug">{label}</span>
+        <span id={detailId} className="text-sm leading-snug opacity-75">
+          {detail}
+        </span>
+      </span>
+      <ChevronRightIcon className="size-6 shrink-0 text-ink-soft" />
+    </button>
+  );
+}
+
+/** Home Assistant にある機器を、部屋に置く。いま置けるのはカメラ。 */
+function AddFromHomeAssistant({
+  rooms,
+  onBack,
+  onClose,
+}: {
+  rooms: Room[];
+  onBack: () => void;
+  onClose: () => void;
+}) {
+  const toast = useToast();
+  const add = useAddCamera();
+  return (
+    <>
+      <DialogLead picture={<Picture kind="home-devices" className="h-14 w-auto" />}>
+        Home Assistant
+        にある機器を、部屋に置きます。いまは、カメラを置けます。機器そのもの（カメラなら、IP
+        アドレスとカメラのアカウント）は、先に Home Assistant の画面で足しておきます。
+      </DialogLead>
+      <CameraForm
+        rooms={rooms}
+        busy={add.isPending}
+        failure={add.error}
+        submitLabel="登録する"
+        cancelLabel="もどる"
+        onCancel={onBack}
+        onSubmit={(fields) =>
+          add.mutate(fields, {
+            onSuccess: (camera) => {
+              toast(`カメラ「${camera.name}」を登録しました`);
+              onClose();
+            },
+          })
+        }
+      />
+    </>
+  );
+}
+
+/** タブレットに出ている番号を入れて、タブレットを登録する。 */
+function AddTablet({
+  rooms,
+  onBack,
+  onClose,
+}: {
+  rooms: Room[];
+  onBack: () => void;
+  onClose: () => void;
+}) {
   const toast = useToast();
   const approve = useApprovePairing();
   const [code, setCode] = useState("");
@@ -66,7 +209,7 @@ export function AddDeviceDialog({ rooms, onClose }: { rooms: Room[]; onClose: ()
     !isApiError(approve.error, "pairing_already_approved");
 
   return (
-    <Dialog title="端末を追加" onClose={onClose}>
+    <>
       <DialogLead picture={<Picture kind="tablet-code" className="h-14 w-auto" />}>
         登録するタブレットで comu を開き、登録を始めると、画面に 6 桁の番号が出ます。
       </DialogLead>
@@ -108,16 +251,14 @@ export function AddDeviceDialog({ rooms, onClose }: { rooms: Room[]; onClose: ()
           />
           {/* 立ったまま字を打たなくて済むように、部屋の名前から作った名前を、押すだけで入れられる */}
           {suggestedName && name.trim() === "" && (
-            <button
-              type="button"
+            <SuggestButton
               onClick={() => {
                 setName(suggestedName);
                 setErrors((current) => ({ ...current, name: undefined }));
               }}
-              className="pressable inline-flex min-h-touch items-center self-start rounded-full border-[0.09rem] border-line-strong bg-surface px-4 text-left font-display font-extrabold text-blue-ink hover:bg-blue-wash active:bg-blue-wash"
             >
               「{suggestedName}」にする
-            </button>
+            </SuggestButton>
           )}
         </div>
         {otherError && <Notice tone="danger">{errorMessage(approve.error)}</Notice>}
@@ -125,9 +266,9 @@ export function AddDeviceDialog({ rooms, onClose }: { rooms: Room[]; onClose: ()
           <Button type="submit" variant="primary" busy={approve.isPending}>
             登録する
           </Button>
-          <Button onClick={onClose}>やめる</Button>
+          <Button onClick={onBack}>もどる</Button>
         </DialogActions>
       </form>
-    </Dialog>
+    </>
   );
 }

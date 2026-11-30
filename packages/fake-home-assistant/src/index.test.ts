@@ -1,0 +1,736 @@
+// 作り物の HA が、本物の HA の WebSocket の API のように振る舞うか、公式のライブラリをつないで確かめる。
+import { afterEach, expect, test } from "bun:test";
+import {
+  type Connection,
+  callService,
+  createConnection,
+  createLongLivedTokenAuth,
+  ERR_INVALID_AUTH,
+  type HassEntities,
+  subscribeEntities,
+} from "home-assistant-js-websocket";
+import {
+  CANNED_ANSWER,
+  CANNED_CANDIDATE,
+  FAKE_HA_VERSION,
+  FAKE_PROFILE_TOKEN,
+  type FakeDevice,
+  type FakeHomeAssistant,
+  type FakeHomeAssistantOptions,
+  startFakeHomeAssistant,
+} from "./index";
+
+const TOKEN = "fake-ha-test-token";
+const LIVING = { entityId: "camera.living_room", name: "居間のカメラ" };
+const GATE = { entityId: "camera.gate", name: "門のカメラ" };
+
+const opened: { ha: FakeHomeAssistant; connections: Connection[] }[] = [];
+
+afterEach(async () => {
+  for (const { ha, connections } of opened.splice(0)) {
+    for (const conn of connections) conn.close();
+    await ha.stop();
+  }
+});
+
+async function start(options: Partial<FakeHomeAssistantOptions> = {}) {
+  const ha = await startFakeHomeAssistant({ token: TOKEN, cameras: [LIVING, GATE], ...options });
+  const entry = { ha, connections: [] as Connection[] };
+  opened.push(entry);
+  const connect = async (token = TOKEN) => {
+    const conn = await createConnection({
+      auth: createLongLivedTokenAuth(ha.url, token),
+      setupRetry: 0,
+    });
+    entry.connections.push(conn);
+    return conn;
+  };
+  return { ha, connect };
+}
+
+async function until(check: () => boolean, what: string, timeoutMs = 2_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!check()) {
+    if (Date.now() > deadline) throw new Error(`待っても ${what} にならない`);
+    await Bun.sleep(5);
+  }
+}
+
+/** エンティティを購読し、届いた最新の状態を見られるようにする。 */
+function watchEntities(conn: Connection) {
+  let latest: HassEntities | undefined;
+  subscribeEntities(conn, (entities) => {
+    latest = entities;
+  });
+  return () => latest;
+}
+
+/** HA の知らせ（subscribe_events）を購読し、届いた物を集める。 */
+async function watchEvents(conn: Connection, eventType?: string) {
+  const events: Record<string, unknown>[] = [];
+  const unsubscribe = await conn.subscribeEvents<Record<string, unknown>>(
+    (event) => events.push(event),
+    eventType,
+  );
+  return { events, unsubscribe };
+}
+
+/** WebRTC のつなぎを始め、届いた物を集める。 */
+async function startOffer(conn: Connection, entityId: string, offer = "v=0\r\n") {
+  const events: Record<string, unknown>[] = [];
+  const unsubscribe = await conn.subscribeMessage<Record<string, unknown>>(
+    (event) => events.push(event),
+    { type: "camera/webrtc/offer", entity_id: entityId, offer },
+    { resubscribe: false },
+  );
+  return { events, unsubscribe };
+}
+
+// --- 認証 ---
+
+test("正しいトークンなら通り、HA の版を名乗る。間違ったトークンは断る", async () => {
+  const { ha, connect } = await start();
+  const conn = await connect();
+  expect(conn.haVersion).toBe(FAKE_HA_VERSION);
+  await until(() => ha.connections === 1, "つながりが 1 つ");
+  expect(await conn.ping()).toBeUndefined();
+
+  await expect(connect("wrong-token")).rejects.toBe(ERR_INVALID_AUTH);
+  await Bun.sleep(20);
+  expect(ha.connections).toBe(1);
+});
+
+test("知らない命令には unknown_command で断る", async () => {
+  const { connect } = await start();
+  const conn = await connect();
+  await expect(conn.sendMessagePromise({ type: "get_states_of_mind" })).rejects.toMatchObject({
+    code: "unknown_command",
+  });
+});
+
+// --- エンティティ ---
+
+test("エンティティを購読すると、全部が届き、後は違いだけが届く", async () => {
+  const { ha, connect } = await start();
+  const entities = watchEntities(await connect());
+  await until(() => entities() !== undefined, "初めの一覧が届く");
+
+  const first = entities() ?? {};
+  expect(Object.keys(first).sort()).toEqual([
+    "camera.gate",
+    "camera.living_room",
+    "light.fake_lamp",
+    "sensor.fake_temperature",
+  ]);
+  const living = first["camera.living_room"];
+  expect(living?.state).toBe("idle");
+  // 本物の HA と同じく、属性にトークンが入っている（comu の api が、外へ出さないことを確かめるため）
+  expect(living?.attributes).toMatchObject({
+    friendly_name: "居間のカメラ",
+    supported_features: 2,
+    frontend_stream_type: "web_rtc",
+    access_token: expect.any(String),
+    entity_picture: expect.stringContaining("/api/camera_proxy/camera.living_room?token="),
+  });
+
+  ha.setState("camera.living_room", "streaming");
+  await until(() => entities()?.["camera.living_room"]?.state === "streaming", "streaming");
+
+  const token = entities()?.["camera.gate"]?.attributes.access_token;
+  ha.rotateAccessTokens();
+  await until(
+    () => entities()?.["camera.gate"]?.attributes.access_token !== token,
+    "トークンが新しくなる",
+  );
+  expect(entities()?.["camera.gate"]?.attributes.friendly_name).toBe("門のカメラ");
+
+  ha.setCameras([
+    { ...LIVING, name: "リビング" },
+    { entityId: "camera.garden", name: "庭のカメラ", webrtc: false },
+  ]);
+  await until(() => entities()?.["camera.garden"] !== undefined, "庭のカメラが増える");
+  const after = entities() ?? {};
+  expect(after["camera.gate"]).toBeUndefined();
+  expect(after["camera.living_room"]?.attributes.friendly_name).toBe("リビング");
+  // 名前を変えただけなら、状態は前のまま
+  expect(after["camera.living_room"]?.state).toBe("idle");
+  expect(after["camera.garden"]?.attributes.frontend_stream_type).toBe("hls");
+});
+
+test("カメラの、できること・WebRTC の設定を答える", async () => {
+  const { connect } = await start({ cameras: [LIVING, { ...GATE, webrtc: false }] });
+  const conn = await connect();
+  expect(
+    await conn.sendMessagePromise({ type: "camera/capabilities", entity_id: "camera.living_room" }),
+  ).toEqual({ frontend_stream_types: ["web_rtc"], two_way_audio: false });
+  expect(
+    await conn.sendMessagePromise({ type: "camera/capabilities", entity_id: "camera.gate" }),
+  ).toEqual({ frontend_stream_types: ["hls"], two_way_audio: false });
+  expect(
+    await conn.sendMessagePromise({
+      type: "camera/webrtc/get_client_config",
+      entity_id: "camera.living_room",
+    }),
+  ).toMatchObject({ configuration: { iceServers: [] } });
+});
+
+// --- 登録簿 ---
+
+const CAMERA_DEVICE: FakeDevice = {
+  id: "dev-living",
+  name: "Living Cam",
+  nameByUser: "居間",
+  manufacturer: "Acme",
+  model: "C-1",
+  entityIds: ["camera.living_room", "sensor.living_motion"],
+  disabledEntityIds: ["camera.living_sub"],
+};
+
+test("登録簿: 機器が無ければ、機器は空。エンティティは、カメラといつもあるエンティティだけ（機器無し）", async () => {
+  const { connect } = await start();
+  const conn = await connect();
+  expect(await conn.sendMessagePromise({ type: "config/device_registry/list" })).toEqual([]);
+  const entities = await conn.sendMessagePromise<Record<string, unknown>[]>({
+    type: "config/entity_registry/list",
+  });
+  expect(entities.map((entity) => [entity.entity_id, entity.device_id]).sort()).toEqual([
+    ["camera.gate", null],
+    ["camera.living_room", null],
+    ["light.fake_lamp", null],
+    ["sensor.fake_temperature", null],
+  ]);
+  for (const entity of entities) {
+    expect(entity).toMatchObject({
+      id: expect.any(String),
+      disabled_by: null,
+      hidden_by: null,
+      platform: "fake",
+      name: null,
+      original_name: null,
+    });
+  }
+});
+
+test("登録簿: 機器とエンティティを、本物の HA の形で答える", async () => {
+  const { connect } = await start({
+    devices: [
+      CAMERA_DEVICE,
+      { id: "dev-sun", name: "Sun", entryType: "service", entityIds: ["sensor.sun"] },
+      { id: "dev-old", name: "Old", disabled: true, entityIds: ["camera.old"] },
+    ],
+  });
+  const conn = await connect();
+  const devices = await conn.sendMessagePromise<Record<string, unknown>[]>({
+    type: "config/device_registry/list",
+  });
+  expect(devices).toHaveLength(3);
+  expect(devices[0]).toMatchObject({
+    id: "dev-living",
+    name: "Living Cam",
+    name_by_user: "居間",
+    manufacturer: "Acme",
+    model: "C-1",
+    entry_type: null,
+    disabled_by: null,
+    area_id: null,
+    config_entries: [],
+    identifiers: [],
+    connections: [],
+    via_device_id: null,
+  });
+  expect(devices[1]).toMatchObject({
+    id: "dev-sun",
+    name_by_user: null,
+    manufacturer: null,
+    model: null,
+    entry_type: "service",
+    disabled_by: null,
+  });
+  expect(devices[2]).toMatchObject({ id: "dev-old", entry_type: null, disabled_by: "user" });
+
+  const entities = await conn.sendMessagePromise<Record<string, unknown>[]>({
+    type: "config/entity_registry/list",
+  });
+  const byId = Object.fromEntries(
+    entities.map((entity) => [entity.entity_id, [entity.device_id, entity.disabled_by]]),
+  );
+  expect(byId).toEqual({
+    "camera.living_room": ["dev-living", null],
+    "sensor.living_motion": ["dev-living", null],
+    "camera.living_sub": ["dev-living", "user"],
+    "sensor.sun": ["dev-sun", null],
+    // 止めてある機器のエンティティも、止めてある
+    "camera.old": ["dev-old", "device"],
+    // 機器に入っていない物は、機器無し
+    "camera.gate": [null, null],
+    "light.fake_lamp": [null, null],
+    "sensor.fake_temperature": [null, null],
+  });
+});
+
+test("登録簿: denyRegistry なら、どちらの登録簿も unauthorized で断る（ほかの命令は答える）", async () => {
+  const { connect } = await start({ devices: [CAMERA_DEVICE], denyRegistry: true });
+  const conn = await connect();
+  for (const type of ["config/device_registry/list", "config/entity_registry/list"]) {
+    await expect(conn.sendMessagePromise({ type })).rejects.toEqual({
+      code: "unauthorized",
+      message: "Unauthorized",
+    });
+  }
+  const entities = watchEntities(conn);
+  await until(() => entities() !== undefined, "エンティティは届く");
+});
+
+test("登録簿: setDevices で、購読している相手へ、変わった 1 つごとに知らせる", async () => {
+  const { ha, connect } = await start({ devices: [CAMERA_DEVICE] });
+  const conn = await connect();
+  const deviceEvents = await watchEvents(conn, "device_registry_updated");
+  const entityEvents = await watchEvents(conn, "entity_registry_updated");
+  const allEvents = await watchEvents(conn);
+  const other = await watchEvents(conn, "state_changed");
+
+  ha.setDevices([
+    { ...CAMERA_DEVICE, nameByUser: "リビング", entityIds: ["camera.living_room"] },
+    { id: "dev-gate", name: "Gate", entityIds: ["camera.gate"] },
+  ]);
+  await until(() => entityEvents.events.length === 2, "エンティティの知らせが届く");
+  await until(() => deviceEvents.events.length === 2, "機器の知らせが届く");
+
+  expect(deviceEvents.events[0]).toEqual({
+    event_type: "device_registry_updated",
+    data: { action: "update", device_id: "dev-living", changes: { name_by_user: "居間" } },
+    origin: "LOCAL",
+    time_fired: expect.any(String),
+    context: { id: expect.any(String), parent_id: null, user_id: null },
+  });
+  expect(deviceEvents.events[1]).toMatchObject({
+    data: { action: "create", device_id: "dev-gate" },
+  });
+  expect(entityEvents.events.map((event) => event.data)).toEqual([
+    // 機器無しだったカメラが、機器に入った
+    { action: "update", entity_id: "camera.gate", changes: { device_id: null } },
+    { action: "remove", entity_id: "sensor.living_motion" },
+  ]);
+  await until(() => allEvents.events.length === 4, "event_type 無しの購読には、全部が届く");
+  expect(other.events).toEqual([]);
+
+  // 購読をやめた後は、届かない
+  await deviceEvents.unsubscribe();
+  ha.setDevices([]);
+  await until(() => entityEvents.events.length === 5, "消えた知らせが届く");
+  expect(entityEvents.events.slice(2).map((event) => event.data)).toEqual([
+    { action: "update", entity_id: "camera.living_room", changes: { device_id: "dev-living" } },
+    { action: "update", entity_id: "camera.gate", changes: { device_id: "dev-gate" } },
+    { action: "remove", entity_id: "camera.living_sub" },
+  ]);
+  expect(deviceEvents.events).toHaveLength(2);
+
+  // カメラが増えても、エンティティの登録簿が変わる
+  ha.setCameras([GATE, { entityId: "camera.yard", name: "庭" }]);
+  await until(() => entityEvents.events.length === 7, "カメラの増減が届く");
+  expect(entityEvents.events.slice(5).map((event) => event.data)).toEqual([
+    { action: "create", entity_id: "camera.yard" },
+    { action: "remove", entity_id: "camera.living_room" },
+  ]);
+});
+
+// --- 首振り（ONVIF の PTZ） ---
+
+const PTZ_LIVING = { ...LIVING, ptz: "relative" as const };
+const PTZ_GATE = { ...GATE, ptz: "continuous" as const };
+
+/** エンティティの登録簿の、エンティティごとの、ONVIF の所。 */
+async function onvifFields(conn: Connection) {
+  const entities = await conn.sendMessagePromise<Record<string, unknown>[]>({
+    type: "config/entity_registry/list",
+  });
+  return Object.fromEntries(
+    entities.map((entity) => [
+      entity.entity_id,
+      {
+        platform: entity.platform,
+        config_entry_id: entity.config_entry_id,
+        unique_id: entity.unique_id,
+      },
+    ]),
+  );
+}
+
+/** 設定の診断を読む（REST）。 */
+function diagnostics(ha: FakeHomeAssistant, configEntryId: string, token: string | null = TOKEN) {
+  return fetch(`${ha.url}/api/diagnostics/config_entry/${encodeURIComponent(configEntryId)}`, {
+    headers: token === null ? {} : { Authorization: `Bearer ${token}` },
+  });
+}
+
+test("首振り: ptz のあるカメラは、登録簿で ONVIF の連携のカメラになる。無いカメラは、前のまま", async () => {
+  const { connect } = await start({
+    cameras: [PTZ_LIVING, PTZ_GATE, { entityId: "camera.yard", name: "庭" }],
+    devices: [{ id: "dev-living", name: "Living", entityIds: ["camera.living_room"] }],
+  });
+  const fields = await onvifFields(await connect());
+  const living = fields["camera.living_room"];
+  const gate = fields["camera.gate"];
+  // unique_id は、本物と同じく `<MAC>#<プロファイルの token>`
+  expect(living).toEqual({
+    platform: "onvif",
+    config_entry_id: expect.stringMatching(/^onvif-/),
+    unique_id: expect.stringMatching(
+      new RegExp(`^([0-9a-f]{2}:){5}[0-9a-f]{2}#${FAKE_PROFILE_TOKEN}$`),
+    ),
+  });
+  expect(gate).toMatchObject({
+    platform: "onvif",
+    config_entry_id: expect.stringMatching(/^onvif-/),
+  });
+  // カメラごとに、別の設定・別の MAC
+  expect(gate?.config_entry_id).not.toBe(living?.config_entry_id);
+  expect(gate?.unique_id).not.toBe(living?.unique_id);
+  expect(fields["camera.yard"]).toEqual({
+    platform: "fake",
+    config_entry_id: null,
+    unique_id: "camera.yard",
+  });
+
+  // 何度読んでも同じ（変わらない）
+  const conn = await connect();
+  expect(await onvifFields(conn)).toEqual(fields);
+});
+
+test("首振り: 設定の診断を、本物の HA の形で答える（RelativeMove のあるカメラと、ContinuousMove だけのカメラ）", async () => {
+  const { ha, connect } = await start({ cameras: [PTZ_LIVING, PTZ_GATE] });
+  const fields = await onvifFields(await connect());
+
+  for (const [entityId, relative] of [
+    ["camera.living_room", true],
+    ["camera.gate", false],
+  ] as const) {
+    const entry = fields[entityId];
+    const response = await diagnostics(ha, String(entry?.config_entry_id));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      home_assistant: { version: FAKE_HA_VERSION },
+      integration_manifest: { domain: "onvif" },
+      data: {
+        config: { entry_id: entry?.config_entry_id, domain: "onvif" },
+        device: {
+          info: { mac: String(entry?.unique_id).split("#")[0] },
+          capabilities: { snapshot: true, events: false, ptz: true, imaging: false },
+          profiles: [
+            {
+              index: 0,
+              token: FAKE_PROFILE_TOKEN,
+              name: expect.any(String),
+              video: { encoding: "H264", resolution: { width: 1920, height: 1080 } },
+              ptz: { continuous: true, relative, absolute: false, presets: [] },
+              video_source_token: "vs_1",
+            },
+          ],
+        },
+      },
+    });
+    // 本物と同じく、カメラのアカウントは隠してある
+    expect(JSON.stringify(body)).not.toContain(TOKEN);
+    expect(body).toMatchObject({ data: { config: { data: { password: "**REDACTED**" } } } });
+  }
+});
+
+test("首振り: 診断は、トークンが違えば 401、無い設定は 404、denyDiagnostics なら 403", async () => {
+  const { ha, connect } = await start({ cameras: [PTZ_LIVING, GATE] });
+  const living = (await onvifFields(await connect()))["camera.living_room"];
+  const entryId = String(living?.config_entry_id);
+
+  expect((await diagnostics(ha, entryId, "wrong-token")).status).toBe(401);
+  expect((await diagnostics(ha, entryId, null)).status).toBe(401);
+  expect((await diagnostics(ha, "onvif-camera_gate")).status).toBe(404);
+  expect((await diagnostics(ha, "nowhere")).status).toBe(404);
+  expect((await diagnostics(ha, entryId)).status).toBe(200);
+
+  // 首振りをやめたカメラの設定は、無くなる
+  ha.setCameras([LIVING, GATE]);
+  expect((await diagnostics(ha, entryId)).status).toBe(404);
+
+  const denied = await start({ cameras: [PTZ_LIVING], denyDiagnostics: true });
+  expect((await diagnostics(denied.ha, entryId)).status).toBe(403);
+  expect((await diagnostics(denied.ha, entryId, "wrong-token")).status).toBe(401);
+});
+
+test("首振り: setCameras で ptz を変えると、登録簿の知らせ（entity_registry_updated）が届く", async () => {
+  const { ha, connect } = await start();
+  const conn = await connect();
+  const entityEvents = await watchEvents(conn, "entity_registry_updated");
+
+  ha.setCameras([PTZ_LIVING, GATE]);
+  await until(() => entityEvents.events.length === 1, "知らせが届く");
+  expect(entityEvents.events[0]?.data).toEqual({
+    action: "update",
+    entity_id: "camera.living_room",
+    changes: { unique_id: "camera.living_room", platform: "fake", config_entry_id: null },
+  });
+  expect((await onvifFields(conn))["camera.living_room"]?.platform).toBe("onvif");
+
+  // RelativeMove → ContinuousMove だけ、は登録簿が変わらない（診断だけが変わる）
+  ha.setCameras([{ ...PTZ_LIVING, ptz: "continuous" }, GATE]);
+  ha.setCameras([LIVING, GATE]);
+  await until(() => entityEvents.events.length === 2, "戻した知らせが届く");
+  expect(entityEvents.events[1]?.data).toMatchObject({
+    action: "update",
+    entity_id: "camera.living_room",
+    changes: { platform: "onvif" },
+  });
+  expect((await onvifFields(conn))["camera.living_room"]?.platform).toBe("fake");
+});
+
+test("首振り: call_service に、本物の HA の形で答え、呼ばれた物を残す", async () => {
+  const { ha, connect } = await start({ cameras: [PTZ_LIVING, GATE] });
+  const conn = await connect();
+  const data = { pan: "LEFT", move_mode: "RelativeMove", distance: 0.1, speed: 0.5 };
+
+  expect(
+    await callService(conn, "onvif", "ptz", data, { entity_id: "camera.living_room" }),
+  ).toEqual({
+    context: { id: expect.any(String), parent_id: null, user_id: null },
+  });
+  // 本物の HA と同じく、首振りできないカメラでも成功する（本物は、ログに書くだけ）
+  await callService(
+    conn,
+    "onvif",
+    "ptz",
+    { tilt: "UP", move_mode: "ContinuousMove" },
+    { entity_id: "camera.gate" },
+  );
+  expect(ha.serviceCalls()).toEqual([
+    {
+      domain: "onvif",
+      service: "ptz",
+      serviceData: data,
+      target: { entity_id: "camera.living_room" },
+    },
+    {
+      domain: "onvif",
+      service: "ptz",
+      serviceData: { tilt: "UP", move_mode: "ContinuousMove" },
+      target: { entity_id: "camera.gate" },
+    },
+  ]);
+
+  // 渡した記録を書き換えても、中は変わらない
+  const calls = ha.serviceCalls();
+  if (calls[0] !== undefined) calls[0].serviceData.pan = "RIGHT";
+  calls.pop();
+  expect(ha.serviceCalls()).toHaveLength(2);
+  expect(ha.serviceCalls()[0]?.serviceData.pan).toBe("LEFT");
+
+  ha.clearServiceCalls();
+  expect(ha.serviceCalls()).toEqual([]);
+});
+
+test("首振り: 無いサービス・形の違う service_data・failServices の間は、断る（記録には残す）", async () => {
+  const { ha, connect } = await start({ cameras: [PTZ_LIVING] });
+  const conn = await connect();
+  const target = { entity_id: "camera.living_room" };
+
+  await expect(callService(conn, "light", "turn_on", {}, target)).rejects.toMatchObject({
+    code: "not_found",
+    message: "Service light.turn_on not found.",
+    translation_key: "service_not_found",
+  });
+  await expect(callService(conn, "onvif", "goto", {}, target)).rejects.toMatchObject({
+    code: "not_found",
+  });
+  for (const bad of [
+    { pan: "UP" },
+    { tilt: "LEFT" },
+    { move_mode: "Teleport" },
+    { distance: 2 },
+    { continuous_duration: "0.3" },
+    { direction: "left" },
+  ]) {
+    await expect(callService(conn, "onvif", "ptz", bad, target)).rejects.toMatchObject({
+      code: "invalid_format",
+    });
+  }
+
+  // 本物の HA と同じく、RelativeMove・AbsoluteMove は、speed が無いと、HA の中でしくじる
+  for (const mode of [undefined, "RelativeMove", "AbsoluteMove"]) {
+    const data = mode === undefined ? { pan: "LEFT" } : { pan: "LEFT", move_mode: mode };
+    await expect(callService(conn, "onvif", "ptz", data, target)).rejects.toMatchObject({
+      code: "unknown_error",
+    });
+  }
+
+  ha.failServices(true);
+  await expect(
+    callService(conn, "onvif", "ptz", { pan: "RIGHT", move_mode: "ContinuousMove" }, target),
+  ).rejects.toEqual({ code: "home_assistant_error", message: expect.any(String) });
+  ha.failServices(false);
+  await callService(conn, "onvif", "ptz", { pan: "RIGHT", move_mode: "ContinuousMove" }, target);
+
+  expect(ha.serviceCalls().map((call) => `${call.domain}.${call.service}`)).toEqual([
+    "light.turn_on",
+    "onvif.goto",
+    ...Array(9).fill("onvif.ptz"),
+    "onvif.ptz",
+    "onvif.ptz",
+  ]);
+});
+
+// --- WebRTC ---
+
+test("映す側のページが無ければ、決まった answer と候補を返す。購読をやめると、つなぎを閉じる", async () => {
+  const { ha, connect } = await start();
+  const conn = await connect();
+  const { events, unsubscribe } = await startOffer(conn, "camera.living_room", "v=0\r\noffer\r\n");
+  await until(() => events.length === 3, "session・answer・候補が届く");
+
+  const [session, answer, candidate] = events;
+  expect(session).toEqual({ type: "session", session_id: expect.any(String) });
+  expect(answer).toEqual({ type: "answer", answer: CANNED_ANSWER });
+  expect(candidate).toEqual({ type: "candidate", candidate: CANNED_CANDIDATE });
+  const sessionId = String(session?.session_id);
+  expect(ha.sessions()).toEqual([
+    {
+      sessionId,
+      entityId: "camera.living_room",
+      offer: "v=0\r\noffer\r\n",
+      closed: false,
+      candidates: [],
+    },
+  ]);
+  expect(ha.openSessions).toBe(1);
+
+  await conn.sendMessagePromise({
+    type: "camera/webrtc/candidate",
+    entity_id: "camera.living_room",
+    session_id: sessionId,
+    candidate: { candidate: "candidate:9 1 udp 1 10.0.0.9 9 typ host", sdpMLineIndex: 0 },
+  });
+  expect(ha.sessions()[0]?.candidates).toEqual([
+    { candidate: "candidate:9 1 udp 1 10.0.0.9 9 typ host", sdpMid: null, sdpMLineIndex: 0 },
+  ]);
+
+  await unsubscribe();
+  expect(ha.sessions()[0]?.closed).toBe(true);
+  expect(ha.openSessions).toBe(0);
+  // 閉じたつなぎには、候補を足せない
+  await expect(
+    conn.sendMessagePromise({
+      type: "camera/webrtc/candidate",
+      entity_id: "camera.living_room",
+      session_id: sessionId,
+      candidate: { candidate: "candidate:9 1 udp 1 10.0.0.9 9 typ host", sdpMLineIndex: 0 },
+    }),
+  ).rejects.toMatchObject({ code: "not_found" });
+});
+
+test("無いカメラ・WebRTC に対応していないカメラの offer は、結果で断る", async () => {
+  const { ha, connect } = await start({ cameras: [{ ...GATE, webrtc: false }] });
+  const conn = await connect();
+  await expect(startOffer(conn, "camera.nowhere")).rejects.toMatchObject({ code: "not_found" });
+  await expect(startOffer(conn, "camera.gate")).rejects.toMatchObject({
+    code: "webrtc_offer_failed",
+    message: expect.stringContaining("does not support WebRTC"),
+  });
+  await Bun.sleep(20);
+  expect(ha.sessions()).toEqual([]);
+});
+
+test("failSession で、つなぎの途中に error が届く", async () => {
+  const { ha, connect } = await start();
+  const { events } = await startOffer(await connect(), "camera.living_room");
+  await until(() => events.length === 3, "answer まで届く");
+  const sessionId = String(events[0]?.session_id);
+
+  ha.failSession(sessionId, "camera went away");
+  await until(() => events.length === 4, "error が届く");
+  expect(events[3]).toEqual({
+    type: "error",
+    code: "webrtc_offer_failed",
+    message: "camera went away",
+  });
+});
+
+test("映す側のページがあれば、offer をそこへ渡し、answer と候補を取り次ぐ", async () => {
+  const { ha, connect } = await start();
+  const page = await fetch(ha.peerUrl);
+  expect(page.headers.get("content-type")).toContain("text/html");
+  expect(await page.text()).toContain("captureStream");
+
+  // ブラウザの代わりに、WebSocket で、映す側のページのふりをする
+  const peer = new WebSocket(`${ha.url.replace("http", "ws")}/peer/ws`);
+  const toPeer: Record<string, unknown>[] = [];
+  peer.onmessage = (event) => toPeer.push(JSON.parse(String(event.data)));
+  await new Promise((resolve) => {
+    peer.onopen = resolve;
+  });
+  await until(() => ha.peers === 1, "ページがつながる");
+
+  const conn = await connect();
+  const { events, unsubscribe } = await startOffer(conn, "camera.living_room", "v=0\r\npeer\r\n");
+  await until(() => toPeer.length === 1, "offer がページへ届く");
+  const sessionId = String(toPeer[0]?.sessionId);
+  expect(toPeer[0]).toEqual({ type: "offer", sessionId, sdp: "v=0\r\npeer\r\n" });
+
+  const fromPage = { candidate: "candidate:2 1 udp 5 192.0.2.1 6000 typ host", sdpMid: "0" };
+  peer.send(JSON.stringify({ type: "answer", sessionId, sdp: "v=0\r\nanswer\r\n" }));
+  peer.send(JSON.stringify({ type: "candidate", sessionId, candidate: fromPage }));
+  await until(() => events.length === 3, "answer と候補が届く");
+  expect(events).toEqual([
+    { type: "session", session_id: sessionId },
+    { type: "answer", answer: "v=0\r\nanswer\r\n" },
+    { type: "candidate", candidate: { ...fromPage, sdpMLineIndex: null } },
+  ]);
+
+  await conn.sendMessagePromise({
+    type: "camera/webrtc/candidate",
+    entity_id: "camera.living_room",
+    session_id: sessionId,
+    candidate: { candidate: "candidate:3 1 udp 7 192.0.2.2 7000 typ host", sdpMid: "0" },
+  });
+  await until(() => toPeer.length === 2, "api の候補がページへ届く");
+  expect(toPeer[1]).toMatchObject({ type: "candidate", sessionId });
+
+  await unsubscribe();
+  await until(() => toPeer.length === 3, "閉じたことがページへ届く");
+  expect(toPeer[2]).toEqual({ type: "close", sessionId });
+  peer.close();
+  await until(() => ha.peers === 0, "ページが離れる");
+});
+
+// --- つながり ---
+
+test("dropConnections で切ると、開いていたつなぎは閉じ、ライブラリはつなぎ直す", async () => {
+  const { ha, connect } = await start();
+  const conn = await connect();
+  const entities = watchEntities(conn);
+  await until(() => entities() !== undefined, "初めの一覧が届く");
+  await startOffer(conn, "camera.living_room");
+  await until(() => ha.openSessions === 1, "つなぎが開く");
+
+  let disconnected = 0;
+  let ready = 0;
+  conn.addEventListener("disconnected", () => disconnected++);
+  conn.addEventListener("ready", () => ready++);
+  ha.dropConnections();
+  // HA の側は、すぐ相手を忘れる
+  expect(ha.connections).toBe(0);
+  expect(ha.openSessions).toBe(0);
+  await until(() => ready === 1 && ha.connections === 1, "つなぎ直す");
+  expect(disconnected).toBe(1);
+
+  // つなぎ直した後も、エンティティの違いが届く（ライブラリが購読し直す）
+  ha.setState("camera.gate", "unavailable");
+  await until(() => entities()?.["camera.gate"]?.state === "unavailable", "unavailable");
+});
+
+test("stop で、つながりを全部切る", async () => {
+  const { ha, connect } = await start();
+  const conn = await connect();
+  let disconnected = 0;
+  conn.addEventListener("disconnected", () => disconnected++);
+  await ha.stop();
+  await until(() => disconnected === 1, "切れる");
+  conn.close();
+});

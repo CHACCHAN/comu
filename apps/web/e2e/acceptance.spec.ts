@@ -6,11 +6,12 @@ import {
   expectTablet,
   login,
   openPage,
-  openRoom,
   openRooms,
+  openTabletTile,
   roomPanel,
   startRegistration,
   submitAddDevice,
+  tabletTile,
   test,
   VIEWPORT,
 } from "./support";
@@ -59,9 +60,13 @@ for (const adminSize of ["desktop", "phone"] as const) {
       // 上の帯に、この端末の部屋（名札）と名前
       await expectTablet(tablet, /リビング.*リビングのタブレット/);
       await openRooms(tablet);
-      // この端末の部屋のタイルは、縁が青い。開くと、この端末に印が付いている
-      const room = await openRoom(tablet, "リビング");
-      await expect(room.getByText("この端末", { exact: true })).toBeVisible();
+      // 部屋の段に、この端末のタイルがあり、印が付いている。開いても、この端末と分かる
+      await expect(tabletTile(tablet, "リビング", "リビングのタブレット")).toContainText(
+        "この端末",
+      );
+      const opened = await openTabletTile(tablet, "リビング", "リビングのタブレット");
+      await expect(opened.getByText("この端末", { exact: true })).toBeVisible();
+      await expect(opened).toContainText("この端末です。");
       await closeDialog(tablet);
     };
 

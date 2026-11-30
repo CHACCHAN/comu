@@ -42,6 +42,9 @@ process.env.PUBLIC_ORIGIN = "https://comu.test";
 process.env.OIDC_CLIENT_ID = "comu-test";
 process.env.OIDC_CLIENT_SECRET = "comu-test-secret";
 process.env.OIDC_ADMIN_GROUP = fakeUsers.admin.groups[0];
+// Home Assistant には、つながない（カメラの試験は、作り物の HA を、自分で立てる）
+delete process.env.HOME_ASSISTANT_URL;
+delete process.env.HOME_ASSISTANT_TOKEN;
 const idp = await startFakeOidc({
   clientId: process.env.OIDC_CLIENT_ID,
   clientSecret: process.env.OIDC_CLIENT_SECRET,

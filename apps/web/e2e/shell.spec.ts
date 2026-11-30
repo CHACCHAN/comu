@@ -6,7 +6,7 @@ import {
   openPage,
   openTablet,
   roomPanel,
-  roomTile,
+  roomSection,
   seedDevice,
   seedRoom,
   test,
@@ -24,7 +24,10 @@ test("管理者は、タブで「部屋」と「管理」を行き来する。�
 
   // 読み込み直しても、選んでいたタブのまま
   await expect(rooms).toHaveAttribute("aria-selected", "true");
-  await expect(roomTile(page, "リビング")).toBeVisible();
+  // 端末の無い部屋には、管理者にだけ、追加する所（「管理」のタブ）を案内する
+  await expect(roomSection(page, "リビング")).toContainText(
+    "この部屋には、まだ端末がありません。「管理」のタブで、端末を追加できます。",
+  );
   await expect(page.getByRole("button", { name: /追加|変更|削除/ })).toHaveCount(0);
 
   await openManage(page);

@@ -107,7 +107,7 @@ export function createSoundEffects(ports: SoundPorts) {
         if (count > 0) await events.emit("sounds.changed", {});
         return c.body(null, 204);
       })
-      // 鳴らす。その部屋の、いまつながっているタブレット（鳴らした端末のほか）に、合図を送る
+      // 鳴らす。その部屋の（か、選んだ 1 台の）、いまつながっているタブレット（鳴らした端末のほか）に、合図を送る
       .post(
         "/:id/play",
         requirePrincipal,
@@ -119,21 +119,24 @@ export function createSoundEffects(ports: SoundPorts) {
           const effect = await findEffect(c.req.valid("param").id);
           if (effect === null)
             return jsonError(c, 404, "sound_effect_not_found", "その効果音は無い");
-          const { roomId } = c.req.valid("json");
-          const [inRoom, online] = await Promise.all([
-            ports.roomDeviceIds(roomId),
+          const target = c.req.valid("json");
+          const [targets, online] = await Promise.all([
+            "roomId" in target
+              ? ports.roomDeviceIds(target.roomId)
+              : ports
+                  .deviceExists(target.deviceId)
+                  .then((exists) => (exists ? [target.deviceId] : null)),
             ports.onlineDeviceIds(),
           ]);
-          if (inRoom === null) return jsonError(c, 404, "room_not_found", "その部屋は無い");
+          if (targets === null) {
+            return "roomId" in target
+              ? jsonError(c, 404, "room_not_found", "その部屋は無い")
+              : jsonError(c, 404, "device_not_found", "その端末は無い");
+          }
           const self = principal.kind === "device" ? principal.deviceId : null;
-          const deviceIds = inRoom.filter((id) => id !== self && online.includes(id));
+          const deviceIds = targets.filter((id) => id !== self && online.includes(id));
           if (deviceIds.length === 0) {
-            return jsonError(
-              c,
-              409,
-              "nobody_reachable",
-              "その部屋に、鳴らせるタブレットがつながっていない",
-            );
+            return jsonError(c, 409, "nobody_reachable", "鳴らせるタブレットがつながっていない");
           }
           const from: SoundEffectSender = { kind: principal.kind, name: principal.name };
           await ports.notify({ deviceIds, userIds: [] }, { type: "soundEffect", effect, from });

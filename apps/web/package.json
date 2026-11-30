@@ -26,6 +26,7 @@
   },
   "devDependencies": {
     "@comu/api": "workspace:*",
+    "@comu/fake-home-assistant": "workspace:*",
     "@comu/fake-oidc": "workspace:*",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.3.5",

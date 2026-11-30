@@ -1,20 +1,22 @@
 // 管理者が端末を管理する・登録の番号を入れる。
 import {
   addRoom,
-  closeDialog,
   expect,
   expectTablet,
   expirePairings,
   login,
+  openAddDevice,
   openManage,
   openPage,
-  openRoom,
+  openRooms,
   readCode,
   roomPanel,
+  roomSection,
   seedDevice,
   seedRoom,
   startRegistration,
   submitAddDevice,
+  tabletTile,
   test,
 } from "./support";
 
@@ -26,10 +28,10 @@ test("端末の名前を変え、別の部屋へ移す", async ({ page }) => {
   await seedRoom(page, "キッチン");
   await seedDevice(page, { name: "タブレット 1", room: living });
   await page.reload();
-  const room = await openRoom(page, "リビング");
-  await expect(room.getByText("タブレット 1")).toBeVisible();
-  await expect(room).toContainText("まだ使われていません");
-  await closeDialog(page);
+  // 「部屋」のタブの、部屋の段に、まだ使われていないタブレットとして出る
+  await expect(tabletTile(page, "リビング", "タブレット 1")).toHaveAccessibleDescription(
+    "まだ使われていません",
+  );
 
   await openManage(page);
   await page.getByRole("button", { name: "端末「タブレット 1」を変更" }).click();
@@ -44,6 +46,10 @@ test("端末の名前を変え、別の部屋へ移す", async ({ page }) => {
 
   await page.reload();
   await expect(roomPanel(page, "キッチン").getByText("キッチンのタブレット")).toBeVisible();
+  // 「部屋」のタブでも、移した先の部屋に出る
+  await openRooms(page);
+  await expect(tabletTile(page, "キッチン", "キッチンのタブレット")).toBeVisible();
+  await expect(roomSection(page, "リビング")).toContainText("この部屋には、まだ端末がありません。");
 });
 
 test("違う番号を入れると理由が出て、正しい番号に直せば登録できる", async ({ page, browser }) => {
@@ -54,7 +60,7 @@ test("違う番号を入れると理由が出て、正しい番号に直せば�
   const wrong = code === "000000" ? "111111" : "000000";
 
   await submitAddDevice(page, { code: wrong, name: "リビングのタブレット", room: "リビング" });
-  const dialog = page.getByRole("dialog", { name: "端末を追加" });
+  const dialog = page.getByRole("dialog", { name: "タブレットを追加" });
   await expect(dialog).toContainText(NOT_FOUND);
   // 入れた名前と部屋は残っている
   await expect(dialog.getByLabel("端末の名前")).toHaveValue("リビングのタブレット");
@@ -71,9 +77,7 @@ test("番号・名前・部屋が足りないと、欄ごとに理由が出る",
   await seedRoom(page, "キッチン");
   await page.reload();
 
-  await openManage(page);
-  await page.getByRole("button", { name: "端末を追加" }).click();
-  const dialog = page.getByRole("dialog", { name: "端末を追加" });
+  const dialog = await openAddDevice(page, "タブレット");
   await dialog.getByLabel("タブレットに出ている番号").fill("12");
   await dialog.getByRole("button", { name: "登録する" }).click();
 
@@ -99,7 +103,7 @@ test("期限が切れた番号は使えず、タブレットで取り直した�
 
   await test.step("管理者が古い番号を入れると、理由が出る", async () => {
     await submitAddDevice(page, { code: expired, name: "リビングのタブレット", room: "リビング" });
-    await expect(page.getByRole("dialog", { name: "端末を追加" })).toContainText(NOT_FOUND);
+    await expect(page.getByRole("dialog", { name: "タブレットを追加" })).toContainText(NOT_FOUND);
   });
 
   await test.step("タブレットで番号を取り直し、その番号で登録する", async () => {

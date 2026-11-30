@@ -5,6 +5,8 @@ import type { RealtimeServerMessage } from "@comu/shared";
 export type SoundPorts = {
   /** その部屋の端末（タブレット）の id。部屋が無ければ null。 */
   roomDeviceIds(roomId: string): Promise<string[] | null>;
+  /** その端末（タブレット）があるか。 */
+  deviceExists(deviceId: string): Promise<boolean>;
   /** いまつながっている端末（タブレット）の id。 */
   onlineDeviceIds(): Promise<string[]>;
   /** 選んだ端末の画面へ、合図を送る。つながっていない端末には、届かないだけ。 */

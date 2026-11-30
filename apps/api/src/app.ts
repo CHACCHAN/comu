@@ -7,6 +7,7 @@ import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
 import { authRoutes, listUsers, resolveSessionPrincipal, userRoutes } from "./modules/auth";
 import { createCalls } from "./modules/calls";
+import { createCameras } from "./modules/cameras";
 import {
   deviceRoutes,
   listDevices,
@@ -15,6 +16,7 @@ import {
   resolveDevicePrincipal,
 } from "./modules/devices";
 import { createHome } from "./modules/home";
+import { createHomeAssistant } from "./modules/homeassistant";
 import {
   listOnlineDeviceIds,
   listOnlineUserIds,
@@ -72,9 +74,21 @@ const soundEffects = createSoundEffects({
     if (!rooms.some((room) => room.id === roomId)) return null;
     return devices.filter((device) => device.roomId === roomId).map((device) => device.id);
   },
+  async deviceExists(deviceId) {
+    return (await listDevices()).some((device) => device.id === deviceId);
+  },
   onlineDeviceIds: listOnlineDeviceIds,
   notify: sendRealtime,
 });
+
+// Home Assistant とのつながり（URL とトークンが無ければ、つながない）
+const homeAssistant = createHomeAssistant({
+  url: env.HOME_ASSISTANT_URL,
+  token: env.HOME_ASSISTANT_TOKEN,
+});
+
+// 部屋に置いたカメラ（HA のカメラ）と、映像のつなぎの取り次ぎ。HA とは、homeassistant を通して話す
+const cameras = createCameras({ homeAssistant });
 
 // ホームの画面（配置・天気・ニュース・写真）と、地震の知らせ。知らせは、platform/events を通って realtime が画面へ送る
 const home = createHome({ quakeUrl: env.QUAKE_WS_URL });
@@ -88,6 +102,8 @@ export async function startApp(): Promise<void> {
 
 /** 裏で動く仕事を止める。つながっている端末は、在席から外れる。 */
 export async function stopApp(): Promise<void> {
+  cameras.stop();
+  homeAssistant.stop();
   await home.stop();
   await calls.stop();
   await stopRealtime();
@@ -115,6 +131,7 @@ const api = new Hono<AppEnv>()
   .route("/sounds", soundRoutes)
   .route("/home", home.routes)
   .route("/devices", deviceRoutes)
+  .route("/cameras", cameras.routes)
   .route("/pairing", pairingRoutes)
   .route("/realtime", realtimeRoutes)
   .route("/calls", calls.routes);

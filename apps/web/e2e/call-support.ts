@@ -2,7 +2,15 @@
 import type { Browser, Locator, Page } from "@playwright/test";
 import { expect, login, openPage, openTablet, seedRoom } from "./support";
 
-export { callRoom, closeDialog, openRoom, roomDialog, roomTile } from "./support";
+export {
+  callButton,
+  callTablet,
+  closeDialog,
+  openTabletTile,
+  startTogether,
+  tabletDialog,
+  tabletTile,
+} from "./support";
 
 export const ADMIN = "管理者（試験用）";
 export const MEMBER = "家族（試験用）";

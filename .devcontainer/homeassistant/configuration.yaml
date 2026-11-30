@@ -1,0 +1,12 @@
+# 開発の Home Assistant の設定（compose が、読むだけで渡す。HA の残りの設定は、名前付きボリュームに入る）。
+# カメラは、HA の画面（http://127.0.0.1:8123。このマシンからだけ）で足す。
+default_config:
+
+# 映像（WebRTC）は、HA に入っている go2rtc でなく、別のコンテナの go2rtc（.devcontainer/go2rtc.yaml）が送る。
+# HA の中の go2rtc は、コンテナの IP を宛先として端末に知らせるので、LAN の端末から届かない。
+# 別の go2rtc なら、宛先をホストの IP（COMU_DEV_HOST_IP）にできる（LiveKit の --node-ip と同じ）。
+go2rtc:
+  url: http://go2rtc:1984
+  # go2rtc.yaml の api の組と同じ（開発専用）
+  username: comu-dev
+  password: comu-dev-go2rtc-not-for-production

@@ -49,12 +49,12 @@ export const realtimeServerMessageSchema = z.discriminatedUnion("type", [
    */
   z.object({ type: z.literal("userPresence"), userId: z.uuid(), online: z.boolean() }),
   /**
-   * 部屋・端末・人の一覧、家の音、家の中で続いている通話（`calls`）、ホームの画面（`home`。配置・設定・写真）が変わった。
-   * 画面は、それを取り直す。
+   * 部屋・端末・人の一覧、家の音、家の中で続いている通話（`calls`）、ホームの画面（`home`。配置・設定・写真）、
+   * カメラの一覧（`cameras`）が変わった。画面は、それを取り直す（知らない topic の合図は、古い画面が捨てる）。
    */
   z.object({
     type: z.literal("changed"),
-    topic: z.enum(["rooms", "devices", "sounds", "users", "calls", "home"]),
+    topic: z.enum(["rooms", "devices", "sounds", "users", "calls", "home", "cameras"]),
   }),
   /**
    * 自分が入っている（呼び出されている）通話が、変わった。その通話にいる端末と利用者にだけ届く。

@@ -9,6 +9,8 @@ export type PictureKind =
   | "tablet-done"
   | "tablet-expired"
   | "tablet-add"
+  | "camera"
+  | "home-devices"
   | "phone-code"
   | "person"
   | "room-add"
@@ -95,6 +97,29 @@ const PICTURES: Record<PictureKind, (G: string) => ReactNode> = {
       <rect x="10.5" y="15.5" width="45" height="27" rx="3" className={W} />
       <circle cx="61" cy="45" r="13" className={G} />
       <path d="M61 38.5v13M54.5 45h13" />
+    </>
+  ),
+  // 壁に付けたカメラ。レンズの奥に灯り
+  camera: (G) => (
+    <>
+      <rect x="9" y="49" width="26" height="8" rx="4" className={W} />
+      <path d="M22 49v-6.5l7-5" />
+      <rect x="21" y="10" width="50" height="31" rx="8" className={B} />
+      <circle cx="54" cy="25.5" r="10" className={W} />
+      <circle cx="54" cy="25.5" r="4.5" className={G} />
+      <path d="M30 19h7" className={ON_B} />
+    </>
+  ),
+  // 家と、家につながった機器（Home Assistant にある物。カメラに限らない）
+  "home-devices": (G) => (
+    <>
+      <path d="M43 36.5 56 27M43 45.5h11" />
+      <rect x="9" y="31" width="34" height="25" rx="4" className={W} />
+      <path d="M4 34 26 14.5 48 34Z" className={B} />
+      <rect x="20" y="41" width="12" height="15" rx="2.5" className={B} />
+      <circle cx="63" cy="21" r="8" className={G} />
+      <rect x="54" y="38" width="20" height="16" rx="4.5" className={B} />
+      <path d="M59.5 46h9" className={ON_B} />
     </>
   ),
   // 番号を入れるスマホ

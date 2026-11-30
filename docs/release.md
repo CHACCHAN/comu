@@ -63,18 +63,22 @@ oidc:
 livekit:
   url: http://livekit-server.livekit.svc.cluster.local   # api から
   publicUrl: wss://livekit.example.com                    # 端末から
+homeAssistant:                                            # カメラを使う時だけ
+  url: http://home-assistant.home-assistant.svc.cluster.local:8123
 secret:
   values:
     databaseUrl: postgresql://comu:<パスワード>@comu-rw.comu-db.svc.cluster.local:5432/comu
     oidcClientSecret: <Authentik と同じ値>
     livekitApiKey: <LiveKit と同じ鍵の名前>
     livekitApiSecret: <LiveKit と同じ値。32 文字以上>
+    homeAssistantToken: <HA の「長期間有効なアクセストークン」。homeAssistant.url を入れる時だけ>
 ```
 
 ほかの所で要る設定:
 
 - **Authentik**: OIDC クライアント。リダイレクト先は `<publicOrigin>/api/auth/callback`、スコープは `openid profile email`、ID トークンに `groups` を入れる。
 - **LiveKit**: 参加・退出を api に知らせる webhook（`http://comu.<namespace>.svc.cluster.local/api/calls/livekit/webhook`）。鍵は、チャートに渡した組と同じ。
+- **Home Assistant**（カメラを使う時）: comu とは別に入れる（LiveKit と同じ）。カメラは、HA の画面で足す（ONVIF の連携など）。comu のための利用者を HA に作り、その「長期間有効なアクセストークン」を `homeAssistantToken` に渡す。映像は HA の go2rtc から端末へ直に WebRTC で流れるので、go2rtc の WebRTC の口（8555。TCP と UDP）を、LAN の端末から届くように開ける（LiveKit と同じく hostNetwork など）。
 - **NetworkPolicy**: infrastructure の表（`helm_network_policies`）に comu の namespace を足し、LiveKit の namespace を「追加で通す namespace」に入れる（webhook のため）。チャートの `networkPolicy.enabled` は false のまま。
 
 ## 手元で確かめる

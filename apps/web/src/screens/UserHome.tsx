@@ -1,8 +1,9 @@
-import type { Device, Room, UserPrincipal } from "@comu/shared";
+import type { Camera, Device, Room, UserPrincipal } from "@comu/shared";
 import { useId, useState } from "react";
 import { useCallView, useStartCall } from "../calls/CallProvider";
 import { StartCallDialog } from "../calls/StartCallDialog";
 import { AddDeviceDialog } from "../manage/AddDeviceDialog";
+import { CameraDialog } from "../manage/CameraDialog";
 import { DeviceDialog } from "../manage/DeviceDialog";
 import { HomeLayoutDialog } from "../manage/HomeLayoutDialog";
 import { HomePhotosDialog } from "../manage/HomePhotosDialog";
@@ -12,7 +13,7 @@ import { RoomDialog } from "../manage/RoomDialog";
 import { SoundEffectsDialog } from "../manage/SoundEffectsDialog";
 import { SoundsDialog } from "../manage/SoundsDialog";
 import { errorMessage } from "../messages";
-import { useDevices, useHome, useLogout, useRooms } from "../queries";
+import { useCameras, useDevices, useHome, useLogout, useRooms } from "../queries";
 import { Button } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { EmptyState } from "../ui/EmptyState";
@@ -40,6 +41,7 @@ type Open =
   | { kind: "edit-room"; room: Room }
   | { kind: "add-device" }
   | { kind: "edit-device"; device: Device }
+  | { kind: "edit-camera"; camera: Camera }
   | { kind: "sounds" }
   | { kind: "sound-effects" }
   | { kind: "home-layout" }
@@ -53,7 +55,7 @@ type Open =
  *   ホーム … 家の入口の画面（時計・天気予報・ニュース・写真・いまの様子）。広い画面では、送らずに全部が見える
  *   部屋   … 部屋のタイル（押して開くと、呼び出す・タブレットで音を鳴らす）と、「放送・まとめて呼ぶ」
  *   人     … いま comu を開いている、ほかの人のタイル（押して開くと、呼び出す）。タブの肩に、人数
- *   管理   … 部屋と端末・ホームの画面・家の音・効果音を、変える（管理者だけ）
+ *   管理   … 部屋と端末（タブレット・カメラ）・ホームの画面・家の音・効果音を、変える（管理者だけ）
  * ホームのほかでは、右（狭い画面では上）に「いまの様子」。下の帯に文字サイズとログアウト。
  */
 export function UserHome({ user }: { user: UserPrincipal }) {
@@ -72,6 +74,7 @@ export function UserHome({ user }: { user: UserPrincipal }) {
   // ダイアログに渡す一覧（タブの中身と同じ問い合わせ。まだ取れていない間は、ダイアログも開かない）
   const rooms = useRooms().data ?? [];
   const devices = useDevices().data ?? [];
+  const cameras = useCameras().data ?? [];
   const home = useHome().data;
   const online = useOnlinePeopleCount(user.userId);
   // 押した時の音（通話の間は、マイクが拾うので鳴らさない）
@@ -174,10 +177,12 @@ export function UserHome({ user }: { user: UserPrincipal }) {
                     <Manage
                       rooms={rooms}
                       devices={devices}
+                      cameras={cameras}
                       onAddRoom={() => setOpen({ kind: "add-room" })}
                       onAddDevice={() => setOpen({ kind: "add-device" })}
                       onEditRoom={(room) => setOpen({ kind: "edit-room", room })}
                       onEditDevice={(device) => setOpen({ kind: "edit-device", device })}
+                      onEditCamera={(camera) => setOpen({ kind: "edit-camera", camera })}
                       onEditSounds={() => setOpen({ kind: "sounds" })}
                       onEditSoundEffects={() => setOpen({ kind: "sound-effects" })}
                       onEditHomeLayout={() => setOpen({ kind: "home-layout" })}
@@ -199,7 +204,10 @@ export function UserHome({ user }: { user: UserPrincipal }) {
           <RoomDialog
             key="edit-room"
             room={open.room}
-            deviceCount={devices.filter((d) => d.roomId === open.room.id).length}
+            deviceCount={
+              devices.filter((d) => d.roomId === open.room.id).length +
+              cameras.filter((camera) => camera.roomId === open.room.id).length
+            }
             onClose={close}
           />
         )}
@@ -208,6 +216,9 @@ export function UserHome({ user }: { user: UserPrincipal }) {
         )}
         {open?.kind === "edit-device" && (
           <DeviceDialog key="edit-device" device={open.device} rooms={rooms} onClose={close} />
+        )}
+        {open?.kind === "edit-camera" && (
+          <CameraDialog key="edit-camera" camera={open.camera} rooms={rooms} onClose={close} />
         )}
         {open?.kind === "sounds" && <SoundsDialog key="sounds" onClose={close} />}
         {open?.kind === "sound-effects" && (

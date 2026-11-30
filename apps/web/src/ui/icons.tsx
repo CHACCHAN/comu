@@ -120,6 +120,14 @@ export function ChevronRightIcon(props: Props) {
   );
 }
 
+export function ChevronUpIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="m5.5 14.5 6.5-6 6.5 6" />
+    </Icon>
+  );
+}
+
 export function ChevronDownIcon(props: Props) {
   return (
     <Icon {...props}>

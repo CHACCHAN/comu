@@ -1,0 +1,958 @@
+// 試験と e2e のための、作り物の Home Assistant（HA）。本番では使わない。
+// HA の WebSocket の API（/api/websocket）のうち、comu の api が使う所にだけ応える:
+// 認証・エンティティの購読（subscribe_entities）・カメラの WebRTC（camera/webrtc/offer など）・
+// 機器とエンティティの登録簿（config/device_registry/list・config/entity_registry/list）と、その変わりの知らせ
+// （subscribe_events の device_registry_updated・entity_registry_updated）・サービスを呼ぶ（call_service。onvif.ptz だけ）。
+// REST は、設定（config entry）の診断（/api/diagnostics/config_entry/<id>）だけ。首振りできるカメラ（ptz がある物）は、
+// 本物の HA の ONVIF の連携のカメラのように、エンティティの登録簿と診断に出る。
+// WebRTC の答え（answer と候補）は、映す側のページ（/peer）が開いていれば、そのページが作る（本物の映像が流れる）。
+// 開いていなければ、決まった答え（CANNED_ANSWER・CANNED_CANDIDATE）を返す（api の試験で、取り次ぎだけを確かめる時）。
+import type { Server, ServerWebSocket } from "bun";
+import { PEER_PAGE } from "./peer-page";
+
+export type FakeCameraEntity = {
+  /** `camera.living_room` など */
+  entityId: string;
+  /** HA での名前（friendly_name） */
+  name: string;
+  /** HA での状態。省けば idle */
+  state?: string;
+  /** WebRTC で映せるか。省けば true（false は、HLS だけのカメラ） */
+  webrtc?: boolean;
+  /**
+   * 首振り（ONVIF の PTZ）。ある物は ONVIF の連携のカメラになる（エンティティの登録簿の platform が onvif。
+   * 設定の診断に、プロファイルの PTZ が出る）。"relative" は RelativeMove も ContinuousMove もできる（多くのカメラ）、
+   * "continuous" は ContinuousMove だけ。省けば、首振りできない（ONVIF でもない）
+   */
+  ptz?: "relative" | "continuous";
+};
+
+/** HA の機器（デバイスの登録簿の 1 つ）。 */
+export type FakeDevice = {
+  id: string;
+  /** HA での機器の名前（name） */
+  name: string;
+  /** 利用者が HA で付けた名前（name_by_user）。省けば null */
+  nameByUser?: string;
+  manufacturer?: string;
+  model?: string;
+  /** "service" は、サービス（天気・日の出など）。省けば null */
+  entryType?: "service";
+  /** 止めてある機器（disabled_by: "user"）。省けば false。この機器のエンティティも、止めてある物になる（disabled_by: "device"） */
+  disabled?: boolean;
+  /** この機器のエンティティ。カメラ・いつもあるエンティティ（light.fake_lamp など）・状態の無い物（登録簿にだけある）のどれでもよい */
+  entityIds: string[];
+  /** この機器の、止めてあるエンティティ（disabled_by: "user"。entityIds とは別に書く）。省けば無し */
+  disabledEntityIds?: string[];
+};
+
+/** WebRTC の ICE の候補（ブラウザの `RTCIceCandidateInit` と同じ形）。 */
+export type FakeIceCandidate = {
+  candidate: string;
+  sdpMid?: string | null;
+  sdpMLineIndex?: number | null;
+  usernameFragment?: string | null;
+};
+
+/** 呼ばれたサービス（call_service の 1 つ）。 */
+export type FakeServiceCall = {
+  domain: string;
+  service: string;
+  /** service_data（無ければ空） */
+  serviceData: Record<string, unknown>;
+  /** target（`{ entity_id }` など。無ければ null） */
+  target: Record<string, unknown> | null;
+};
+
+export type FakeWebRtcSession = {
+  sessionId: string;
+  entityId: string;
+  /** 相手（api）が送ってきた offer の SDP */
+  offer: string;
+  /** HA の側で閉じた（相手が購読をやめた・相手とのつながりが切れた） */
+  closed: boolean;
+  /** 相手（api）から届いた候補 */
+  candidates: FakeIceCandidate[];
+};
+
+export type FakeHomeAssistantOptions = {
+  /** 0（省いた時）は、空いている所 */
+  port?: number;
+  /** 省けば 127.0.0.1 */
+  hostname?: string;
+  /** 受け付ける、長く使えるアクセストークン */
+  token: string;
+  /** auth_ok で名乗る HA の版。省けば FAKE_HA_VERSION */
+  haVersion?: string;
+  cameras?: FakeCameraEntity[];
+  /** 省けば、機器は無い（エンティティの登録簿には、カメラといつもあるエンティティだけが、機器無しで入る） */
+  devices?: FakeDevice[];
+  /** true なら、登録簿を読む命令（config/device_registry/list・config/entity_registry/list）を unauthorized で断る */
+  denyRegistry?: boolean;
+  /**
+   * true なら、設定の診断（REST）を 403 で断る（管理者でないトークンの代わり。本物の HA は、管理者でなければ 401 を返す。
+   * どちらでも comu は同じに扱う）
+   */
+  denyDiagnostics?: boolean;
+};
+
+export type FakeHomeAssistant = {
+  /** HA の URL（`http://127.0.0.1:<port>`）。comu の api には、これを渡す */
+  url: string;
+  port: number;
+  /** 映す側のページの URL（`<url>/peer`） */
+  peerUrl: string;
+  /** カメラを入れ替える。購読している相手には、違いだけを送る（足した・変わった・消えた） */
+  setCameras: (cameras: FakeCameraEntity[]) => void;
+  /**
+   * 機器を入れ替える。登録簿の知らせ（device_registry_updated・entity_registry_updated）を購読している相手には、
+   * 本物の HA のように、変わった 1 つごとに知らせる（足した・変わった・消えた）
+   */
+  setDevices: (devices: FakeDevice[]) => void;
+  /** カメラの状態を変える（unavailable・streaming など） */
+  setState: (entityId: string, state: string) => void;
+  /** カメラのアクセストークンを新しくする（本物の HA は、5 分ごとにする。属性だけが変わる） */
+  rotateAccessTokens: () => void;
+  /** これまでに呼ばれたサービス（断った物も。呼ばれた順の写し） */
+  serviceCalls: () => FakeServiceCall[];
+  /** 呼ばれたサービスの記録を、空にする */
+  clearServiceCalls: () => void;
+  /** true の間は、サービスを呼ばれると、本物の HA が失敗した時のように home_assistant_error で断る */
+  failServices: (on: boolean) => void;
+  /** これまでの WebRTC のつなぎ（閉じた物も） */
+  sessions: () => FakeWebRtcSession[];
+  /** HA の側で、カメラが止まったことにする（相手へ `{type:"error"}` を送り、映す側のページのつなぎを閉じる）。 */
+  failSession: (sessionId: string, message?: string) => void;
+  /** 開いている WebRTC のつなぎの数 */
+  readonly openSessions: number;
+  /** 認証を通った相手（api）の WebSocket の数 */
+  readonly connections: number;
+  /** つないでいる、映す側のページの数 */
+  readonly peers: number;
+  /** 相手（api）の WebSocket を、全部切る（つなぎ直しを試す時）。HA の側は、すぐ相手を忘れる（この後の知らせは届かない） */
+  dropConnections: () => void;
+  stop: () => Promise<void>;
+};
+
+export const FAKE_HA_VERSION = "2026.11.0";
+
+/** 首振りできるカメラの、ただ 1 つのプロファイルの token（unique_id の `#` の後ろ）。 */
+export const FAKE_PROFILE_TOKEN = "profile_1";
+
+/** 映す側のページが無い時に返す answer（中身は飾り。ブラウザには渡せない）。 */
+export const CANNED_ANSWER = [
+  "v=0",
+  "o=- 0 0 IN IP4 127.0.0.1",
+  "s=fake-home-assistant",
+  "t=0 0",
+  "m=video 9 UDP/TLS/RTP/SAVPF 96",
+  "c=IN IP4 0.0.0.0",
+  "a=mid:0",
+  "a=sendonly",
+  "a=rtpmap:96 H264/90000",
+  "",
+].join("\r\n");
+
+/** 映す側のページが無い時に、answer の後に 1 つだけ送る候補。 */
+export const CANNED_CANDIDATE: FakeIceCandidate = {
+  candidate: "candidate:1 1 udp 2130706431 127.0.0.1 50000 typ host",
+  sdpMid: "0",
+  sdpMLineIndex: 0,
+};
+
+/** カメラのほかに、いつもあるエンティティ（カメラだけを選び出しているかを確かめるため）。 */
+const OTHER_ENTITIES = {
+  "light.fake_lamp": { s: "on", a: { friendly_name: "照明（作り物）", supported_features: 0 } },
+  "sensor.fake_temperature": {
+    s: "21.5",
+    a: { friendly_name: "温度（作り物）", unit_of_measurement: "°C" },
+  },
+} as const;
+
+type Subscription =
+  | { kind: "entities" }
+  | { kind: "webrtc"; sessionId: string }
+  /** subscribe_events（eventType が null なら、全部の知らせ） */
+  | { kind: "events"; eventType: string | null };
+type ClientData = { kind: "client"; authed: boolean; subscriptions: Map<number, Subscription> };
+type PeerData = { kind: "peer" };
+type SocketData = ClientData | PeerData;
+type Socket = ServerWebSocket<SocketData>;
+
+type Session = FakeWebRtcSession & { socket: Socket; subscriptionId: number };
+
+type CameraState = {
+  entity: FakeCameraEntity & { state: string; webrtc: boolean };
+  accessToken: string;
+  lastChanged: number;
+  lastUpdated: number;
+};
+
+/** 届いた命令（id と type のほかは、命令ごとに違う）。 */
+type Command = { id: number; type: string; [key: string]: unknown };
+
+/** 登録簿の 1 つ（本物の HA の、登録簿の list の 1 つと同じ形）。 */
+type RegistryEntry = Record<string, unknown>;
+type Registries = { devices: RegistryEntry[]; entities: RegistryEntry[] };
+
+export async function startFakeHomeAssistant(
+  options: FakeHomeAssistantOptions,
+): Promise<FakeHomeAssistant> {
+  const haVersion = options.haVersion ?? FAKE_HA_VERSION;
+  const cameras = new Map<string, CameraState>();
+  for (const camera of options.cameras ?? []) {
+    cameras.set(camera.entityId, newCameraState(camera));
+  }
+  let devices = [...(options.devices ?? [])];
+  /** エンティティの登録簿の id（エンティティごとに 1 つ。変わらない） */
+  const entityRegistryIds = new Map<string, string>();
+  const clients = new Set<Socket>();
+  const peers: Socket[] = [];
+  const sessions: Session[] = [];
+  const serviceCalls: FakeServiceCall[] = [];
+  let failingServices = false;
+  const startedAt = Date.now() / 1000;
+
+  const server: Server<SocketData> = Bun.serve({
+    port: options.port ?? 0,
+    hostname: options.hostname ?? "127.0.0.1",
+    fetch(request, server) {
+      const path = new URL(request.url).pathname;
+      if (path === "/api/websocket") {
+        const data: ClientData = { kind: "client", authed: false, subscriptions: new Map() };
+        return server.upgrade(request, { data })
+          ? undefined
+          : new Response("WebSocket だけ", { status: 400 });
+      }
+      if (path === "/peer/ws") {
+        return server.upgrade(request, { data: { kind: "peer" } })
+          ? undefined
+          : new Response("WebSocket だけ", { status: 400 });
+      }
+      if (path === "/peer") {
+        return new Response(PEER_PAGE, { headers: { "content-type": "text/html; charset=utf-8" } });
+      }
+      const diagnostics = path.match(/^\/api\/diagnostics\/config_entry\/([^/]+)$/);
+      if (diagnostics?.[1] !== undefined) {
+        return diagnosticsResponse(request, decodeURIComponent(diagnostics[1]));
+      }
+      return new Response("Not Found", { status: 404 });
+    },
+    websocket: {
+      data: {} as SocketData,
+      open(ws) {
+        if (ws.data.kind === "peer") {
+          peers.push(ws);
+          return;
+        }
+        clients.add(ws);
+        send(ws, { type: "auth_required", ha_version: haVersion });
+      },
+      message(ws, raw) {
+        let message: unknown;
+        try {
+          message = JSON.parse(typeof raw === "string" ? raw : raw.toString());
+        } catch {
+          return;
+        }
+        if (typeof message !== "object" || message === null) return;
+        if (ws.data.kind === "peer") {
+          fromPeer(message as Record<string, unknown>);
+        } else {
+          fromClient(ws, ws.data, message as Record<string, unknown>);
+        }
+      },
+      close(ws) {
+        if (ws.data.kind === "peer") {
+          const index = peers.indexOf(ws);
+          if (index !== -1) peers.splice(index, 1);
+          return;
+        }
+        forget(ws, ws.data);
+      },
+    },
+  });
+
+  // --- 相手（api）から ---
+
+  function fromClient(ws: Socket, data: ClientData, message: Record<string, unknown>): void {
+    if (!data.authed) {
+      if (message.type === "auth" && message.access_token === options.token) {
+        data.authed = true;
+        send(ws, { type: "auth_ok", ha_version: haVersion });
+      } else {
+        send(ws, { type: "auth_invalid", message: "Invalid access token or password" });
+        ws.close();
+      }
+      return;
+    }
+    if (typeof message.id !== "number" || typeof message.type !== "string") return;
+    handleCommand(ws, data, message as Command);
+  }
+
+  /** 相手を忘れる（本物の HA も、つながりが切れると、その購読を全部やめる）。何度呼んでもよい。 */
+  function forget(ws: Socket, data: ClientData): void {
+    clients.delete(ws);
+    for (const subscription of data.subscriptions.values()) {
+      if (subscription.kind === "webrtc") closeSession(subscription.sessionId);
+    }
+    data.subscriptions.clear();
+  }
+
+  function handleCommand(ws: Socket, data: ClientData, command: Command) {
+    const { id } = command;
+    switch (command.type) {
+      case "supported_features":
+        return result(ws, id, null);
+      case "ping":
+        return send(ws, { id, type: "pong" });
+      case "subscribe_entities": {
+        data.subscriptions.set(id, { kind: "entities" });
+        result(ws, id, null);
+        const added: Record<string, unknown> = {};
+        for (const [entityId, entity] of Object.entries(OTHER_ENTITIES)) {
+          added[entityId] = { ...entity, c: ulid(), lc: startedAt, lu: startedAt };
+        }
+        for (const camera of cameras.values()) added[camera.entity.entityId] = compressed(camera);
+        return send(ws, { id, type: "event", event: { a: added } });
+      }
+      case "subscribe_events": {
+        const eventType = command.event_type;
+        if (eventType !== undefined && typeof eventType !== "string") {
+          return failure(
+            ws,
+            id,
+            "invalid_format",
+            "expected str for dictionary value @ data['event_type']",
+          );
+        }
+        data.subscriptions.set(id, { kind: "events", eventType: eventType ?? null });
+        return result(ws, id, null);
+      }
+      case "config/device_registry/list":
+        if (options.denyRegistry) return failure(ws, id, "unauthorized", "Unauthorized");
+        return result(ws, id, registries().devices);
+      case "config/entity_registry/list":
+        if (options.denyRegistry) return failure(ws, id, "unauthorized", "Unauthorized");
+        return result(ws, id, registries().entities);
+      case "unsubscribe_events": {
+        const subscriptionId = command.subscription;
+        const subscription =
+          typeof subscriptionId === "number" ? data.subscriptions.get(subscriptionId) : undefined;
+        if (typeof subscriptionId !== "number" || subscription === undefined) {
+          return failure(ws, id, "not_found", "Subscription not found.");
+        }
+        data.subscriptions.delete(subscriptionId);
+        if (subscription.kind === "webrtc") closeSession(subscription.sessionId);
+        return result(ws, id, null);
+      }
+      case "camera/capabilities": {
+        const camera = cameraOf(command.entity_id);
+        if (camera === undefined) return failure(ws, id, "not_found", "Camera not found");
+        return result(ws, id, {
+          frontend_stream_types: [camera.entity.webrtc ? "web_rtc" : "hls"],
+          two_way_audio: false,
+        });
+      }
+      case "camera/webrtc/get_client_config": {
+        if (cameraOf(command.entity_id) === undefined) {
+          return failure(ws, id, "not_found", "Camera not found");
+        }
+        return result(ws, id, { configuration: { iceServers: [] }, getCandidatesUpfront: false });
+      }
+      case "call_service":
+        return callService(ws, command);
+      case "camera/webrtc/offer":
+        return offer(ws, data, command);
+      case "camera/webrtc/candidate": {
+        const session = sessions.find(
+          (candidate) =>
+            candidate.sessionId === command.session_id &&
+            candidate.entityId === command.entity_id &&
+            !candidate.closed,
+        );
+        const candidate = iceCandidateOf(command.candidate);
+        if (session === undefined) return failure(ws, id, "not_found", "Unknown session");
+        if (candidate === null) return failure(ws, id, "invalid_format", "Invalid candidate");
+        session.candidates.push(candidate);
+        toPeer({ type: "candidate", sessionId: session.sessionId, candidate });
+        return result(ws, id, null);
+      }
+      default:
+        return failure(ws, id, "unknown_command", "Unknown command.");
+    }
+  }
+
+  function offer(ws: Socket, data: ClientData, command: Command) {
+    const { id } = command;
+    const camera = cameraOf(command.entity_id);
+    if (camera === undefined || typeof command.offer !== "string") {
+      return failure(ws, id, "not_found", "Camera not found");
+    }
+    if (!camera.entity.webrtc) {
+      return failure(
+        ws,
+        id,
+        "webrtc_offer_failed",
+        "Camera does not support WebRTC, frontend_stream_types={'hls'}",
+      );
+    }
+    const session: Session = {
+      sessionId: ulid(),
+      entityId: camera.entity.entityId,
+      offer: command.offer,
+      closed: false,
+      candidates: [],
+      socket: ws,
+      subscriptionId: id,
+    };
+    sessions.push(session);
+    data.subscriptions.set(id, { kind: "webrtc", sessionId: session.sessionId });
+    // 本物の HA と同じ順: 結果 → session → answer → 候補
+    result(ws, id, null);
+    toSession(session, { type: "session", session_id: session.sessionId });
+    if (!toPeer({ type: "offer", sessionId: session.sessionId, sdp: session.offer })) {
+      toSession(session, { type: "answer", answer: CANNED_ANSWER });
+      toSession(session, { type: "candidate", candidate: CANNED_CANDIDATE });
+    }
+  }
+
+  /**
+   * サービスを呼ぶ（本物の HA と同じ答え）。あるのは onvif.ptz だけ。本物の HA と同じく、
+   * カメラが首振りできなくても（ONVIF でない・PTZ が無い）、成功を返す（本物は、ログに書くだけ）。
+   */
+  function callService(ws: Socket, command: Command) {
+    const { id } = command;
+    const call: FakeServiceCall = {
+      domain: String(command.domain ?? ""),
+      service: String(command.service ?? ""),
+      serviceData: structuredClone(recordOf(command.service_data) ?? {}),
+      target: structuredClone(recordOf(command.target)),
+    };
+    serviceCalls.push(call);
+    if (call.domain !== "onvif" || call.service !== "ptz") {
+      return send(ws, {
+        id,
+        type: "result",
+        success: false,
+        error: {
+          code: "not_found",
+          message: `Service ${call.domain}.${call.service} not found.`,
+          translation_key: "service_not_found",
+          translation_domain: "homeassistant",
+          translation_placeholders: { domain: call.domain, service: call.service },
+        },
+      });
+    }
+    const invalid = invalidPtzData(call.serviceData);
+    if (invalid !== null) return failure(ws, id, "invalid_format", invalid);
+    // 本物の HA は、RelativeMove・AbsoluteMove に speed が無いと、カメラへ送る前に、HA の中でしくじる
+    // （ONVIF の client が「Speed.PanTilt.x が要る」と断る。HA 2026.11 で確かめた）
+    const mode = call.serviceData.move_mode ?? "RelativeMove";
+    if (
+      (mode === "RelativeMove" || mode === "AbsoluteMove") &&
+      call.serviceData.speed === undefined
+    ) {
+      return failure(ws, id, "unknown_error", "Unknown error");
+    }
+    if (failingServices) {
+      return failure(ws, id, "home_assistant_error", "Error trying to perform PTZ action (fake)");
+    }
+    // 本物の HA は、return_response が無ければ、context だけを返す
+    return result(ws, id, { context: { id: ulid(), parent_id: null, user_id: null } });
+  }
+
+  // --- 設定の診断（REST） ---
+
+  /** 首振りできるカメラの、設定（config entry）の id（エンティティごとに 1 つ。変わらない）。 */
+  function configEntryIdOf(entityId: string): string {
+    return `onvif-${entityId.replace(/[^a-zA-Z0-9_]/g, "_")}`;
+  }
+
+  /** 本物の HA の GET /api/diagnostics/config_entry/<id> と同じ形（ONVIF の連携の診断）。 */
+  function diagnosticsResponse(request: Request, configEntryId: string): Response {
+    if (request.method !== "GET") return new Response("405: Method Not Allowed", { status: 405 });
+    if (request.headers.get("authorization") !== `Bearer ${options.token}`) {
+      return new Response("401: Unauthorized", { status: 401 });
+    }
+    if (options.denyDiagnostics) return new Response("403: Forbidden", { status: 403 });
+    const camera = [...cameras.values()].find(
+      (candidate) =>
+        candidate.entity.ptz !== undefined &&
+        configEntryIdOf(candidate.entity.entityId) === configEntryId,
+    );
+    if (camera?.entity.ptz === undefined) return new Response(null, { status: 404 });
+    const { entityId, name, ptz } = camera.entity;
+    const mac = fakeMacOf(entityId);
+    const payload = {
+      home_assistant: { installation_type: "fake", version: haVersion, run_as_root: false },
+      custom_components: {},
+      integration_manifest: { domain: "onvif", name: "ONVIF", is_built_in: true },
+      setup_times: {},
+      data: {
+        // 本物の HA は、host・username・password を隠す
+        config: {
+          entry_id: configEntryId,
+          domain: "onvif",
+          title: name,
+          data: {
+            name,
+            host: "**REDACTED**",
+            port: 2020,
+            username: "**REDACTED**",
+            password: "**REDACTED**",
+          },
+          options: {},
+          unique_id: mac,
+          disabled_by: null,
+        },
+        device: {
+          info: {
+            manufacturer: "Fake",
+            model: "PTZ-1",
+            fw_version: "1.0",
+            serial_number: null,
+            mac,
+          },
+          capabilities: { snapshot: true, events: false, ptz: true, imaging: false },
+          profiles: [
+            {
+              index: 0,
+              token: FAKE_PROFILE_TOKEN,
+              name: "mainStream",
+              video: { encoding: "H264", resolution: { width: 1920, height: 1080 } },
+              ptz: {
+                continuous: true,
+                relative: ptz === "relative",
+                absolute: false,
+                presets: [],
+              },
+              video_source_token: "vs_1",
+            },
+          ],
+          services: {},
+          xaddrs: {},
+        },
+        events: { webhook_manager_state: 0, pullpoint_manager_state: 0 },
+      },
+      issues: [],
+    };
+    return new Response(JSON.stringify(payload, null, 2), {
+      headers: {
+        "content-type": "application/json",
+        "content-disposition": `attachment; filename="config_entry-onvif-${configEntryId}.json"`,
+      },
+    });
+  }
+
+  // --- 映す側のページから ---
+
+  function fromPeer(message: Record<string, unknown>): void {
+    const session = sessions.find((candidate) => candidate.sessionId === message.sessionId);
+    if (session === undefined || session.closed) return;
+    if (message.type === "answer" && typeof message.sdp === "string") {
+      toSession(session, { type: "answer", answer: message.sdp });
+    } else if (message.type === "candidate") {
+      const candidate = iceCandidateOf(message.candidate);
+      if (candidate !== null) toSession(session, { type: "candidate", candidate });
+    }
+  }
+
+  /** いちばん後からつないだ、映す側のページへ送る。ページが無ければ false。 */
+  function toPeer(message: object): boolean {
+    const peer = peers.at(-1);
+    if (peer === undefined) return false;
+    send(peer, message);
+    return true;
+  }
+
+  // --- WebRTC のつなぎ ---
+
+  function toSession(session: Session, event: object): void {
+    if (session.closed) return;
+    send(session.socket, { id: session.subscriptionId, type: "event", event });
+  }
+
+  function closeSession(sessionId: string): void {
+    const session = sessions.find((candidate) => candidate.sessionId === sessionId);
+    if (session === undefined || session.closed) return;
+    session.closed = true;
+    toPeer({ type: "close", sessionId });
+  }
+
+  // --- エンティティ ---
+
+  function cameraOf(entityId: unknown): CameraState | undefined {
+    return typeof entityId === "string" ? cameras.get(entityId) : undefined;
+  }
+
+  function newCameraState(camera: FakeCameraEntity): CameraState {
+    const now = Date.now() / 1000;
+    return {
+      entity: { state: "idle", webrtc: true, ...camera },
+      accessToken: randomHex(32),
+      lastChanged: now,
+      lastUpdated: now,
+    };
+  }
+
+  /** 本物の HA のカメラと同じ属性（アクセストークンも入っている。comu の api は、これを外へ出さない）。 */
+  function attributesOf(camera: CameraState): Record<string, unknown> {
+    return {
+      access_token: camera.accessToken,
+      entity_picture: `/api/camera_proxy/${camera.entity.entityId}?token=${camera.accessToken}`,
+      friendly_name: camera.entity.name,
+      supported_features: 2,
+      frontend_stream_type: camera.entity.webrtc ? "web_rtc" : "hls",
+    };
+  }
+
+  function compressed(camera: CameraState): Record<string, unknown> {
+    return {
+      s: camera.entity.state,
+      a: attributesOf(camera),
+      c: ulid(),
+      lc: camera.lastChanged,
+      lu: camera.lastUpdated,
+    };
+  }
+
+  /** エンティティを購読している相手の全部へ、違いを送る。 */
+  function publish(event: Record<string, unknown>): void {
+    for (const ws of clients) {
+      if (ws.data.kind !== "client") continue;
+      for (const [id, subscription] of ws.data.subscriptions) {
+        if (subscription.kind === "entities") send(ws, { id, type: "event", event });
+      }
+    }
+  }
+
+  function changed(camera: CameraState, stateChanged: boolean, attributesChanged: boolean) {
+    const now = Date.now() / 1000;
+    camera.lastUpdated = now;
+    if (stateChanged) camera.lastChanged = now;
+    const plus: Record<string, unknown> = { c: ulid() };
+    if (stateChanged) {
+      plus.s = camera.entity.state;
+      plus.lc = now;
+    } else {
+      plus.lu = now;
+    }
+    if (attributesChanged) plus.a = attributesOf(camera);
+    return { "+": plus };
+  }
+
+  function setCameras(next: FakeCameraEntity[]): void {
+    const before = registries();
+    const nextIds = new Set(next.map((camera) => camera.entityId));
+    const removed = [...cameras.keys()].filter((entityId) => !nextIds.has(entityId));
+    const added: Record<string, unknown> = {};
+    const updated: Record<string, unknown> = {};
+    for (const entityId of removed) cameras.delete(entityId);
+    for (const entity of next) {
+      const current = cameras.get(entity.entityId);
+      if (current === undefined) {
+        const camera = newCameraState(entity);
+        cameras.set(entity.entityId, camera);
+        added[entity.entityId] = compressed(camera);
+        continue;
+      }
+      const before = current.entity;
+      current.entity = { state: "idle", webrtc: true, ...entity };
+      const stateChanged = before.state !== current.entity.state;
+      const attributesChanged =
+        before.name !== current.entity.name || before.webrtc !== current.entity.webrtc;
+      if (stateChanged || attributesChanged) {
+        updated[entity.entityId] = changed(current, stateChanged, attributesChanged);
+      }
+    }
+    const event: Record<string, unknown> = {};
+    if (Object.keys(added).length > 0) event.a = added;
+    if (Object.keys(updated).length > 0) event.c = updated;
+    if (removed.length > 0) event.r = removed;
+    if (Object.keys(event).length > 0) publish(event);
+    // 機器に入っていないカメラも、エンティティの登録簿にはある
+    registriesChanged(before);
+  }
+
+  // --- 登録簿 ---
+
+  /** いまの登録簿（本物の HA の config/device_registry/list・config/entity_registry/list と同じ形）。 */
+  function registries(): Registries {
+    const entities = new Map<string, RegistryEntry>();
+    const addEntity = (entityId: string, deviceId: string | null, disabledBy: string | null) => {
+      if (entities.has(entityId)) return;
+      let registryId = entityRegistryIds.get(entityId);
+      if (registryId === undefined) {
+        registryId = randomHex(16);
+        entityRegistryIds.set(entityId, registryId);
+      }
+      // 首振りできるカメラは、ONVIF の連携のカメラ（unique_id は `<MAC>#<プロファイルの token>`）
+      const onvif = cameras.get(entityId)?.entity.ptz !== undefined;
+      entities.set(entityId, {
+        id: registryId,
+        entity_id: entityId,
+        unique_id: onvif ? `${fakeMacOf(entityId)}#${FAKE_PROFILE_TOKEN}` : entityId,
+        platform: onvif ? "onvif" : "fake",
+        device_id: deviceId,
+        area_id: null,
+        config_entry_id: onvif ? configEntryIdOf(entityId) : null,
+        disabled_by: disabledBy,
+        hidden_by: null,
+        entity_category: null,
+        has_entity_name: false,
+        name: null,
+        original_name: null,
+        icon: null,
+        labels: [],
+      });
+    };
+    for (const device of devices) {
+      for (const entityId of device.entityIds) {
+        addEntity(entityId, device.id, device.disabled ? "device" : null);
+      }
+      for (const entityId of device.disabledEntityIds ?? []) addEntity(entityId, device.id, "user");
+    }
+    for (const entityId of [...cameras.keys(), ...Object.keys(OTHER_ENTITIES)]) {
+      addEntity(entityId, null, null);
+    }
+    return {
+      devices: devices.map((device) => ({
+        id: device.id,
+        name: device.name,
+        name_by_user: device.nameByUser ?? null,
+        manufacturer: device.manufacturer ?? null,
+        model: device.model ?? null,
+        model_id: null,
+        sw_version: null,
+        hw_version: null,
+        serial_number: null,
+        entry_type: device.entryType ?? null,
+        disabled_by: device.disabled ? "user" : null,
+        area_id: null,
+        config_entries: [],
+        config_entries_subentries: {},
+        primary_config_entry: null,
+        identifiers: [],
+        connections: [],
+        via_device_id: null,
+        configuration_url: null,
+        labels: [],
+        created_at: startedAt,
+        modified_at: startedAt,
+      })),
+      entities: [...entities.values()],
+    };
+  }
+
+  /** 登録簿が `before` から変わった所を、変わった 1 つごとに知らせる（本物の HA と同じ）。 */
+  function registriesChanged(before: Registries): void {
+    const after = registries();
+    for (const [eventType, key, entries, previous] of [
+      ["device_registry_updated", "id", after.devices, before.devices],
+      ["entity_registry_updated", "entity_id", after.entities, before.entities],
+    ] as const) {
+      const dataKey = eventType === "device_registry_updated" ? "device_id" : "entity_id";
+      const old = new Map(previous.map((entry) => [entry[key], entry]));
+      const next = new Map(entries.map((entry) => [entry[key], entry]));
+      for (const [id, entry] of next) {
+        const was = old.get(id);
+        if (was === undefined) {
+          fire(eventType, { action: "create", [dataKey]: id });
+          continue;
+        }
+        // 本物の HA と同じく、changes には、変わった所の前の値を入れる
+        const changes: Record<string, unknown> = {};
+        for (const [field, value] of Object.entries(entry)) {
+          if (JSON.stringify(value) !== JSON.stringify(was[field])) changes[field] = was[field];
+        }
+        if (Object.keys(changes).length > 0) {
+          fire(eventType, { action: "update", [dataKey]: id, changes });
+        }
+      }
+      for (const id of old.keys()) {
+        if (!next.has(id)) fire(eventType, { action: "remove", [dataKey]: id });
+      }
+    }
+  }
+
+  /** subscribe_events で、その知らせを購読している相手の全部へ送る（本物の HA の知らせと同じ形）。 */
+  function fire(eventType: string, data: Record<string, unknown>): void {
+    const event = {
+      event_type: eventType,
+      data,
+      origin: "LOCAL",
+      time_fired: new Date().toISOString(),
+      context: { id: ulid(), parent_id: null, user_id: null },
+    };
+    for (const ws of clients) {
+      if (ws.data.kind !== "client") continue;
+      for (const [id, subscription] of ws.data.subscriptions) {
+        if (
+          subscription.kind === "events" &&
+          (subscription.eventType === null || subscription.eventType === eventType)
+        ) {
+          send(ws, { id, type: "event", event });
+        }
+      }
+    }
+  }
+
+  function setDevices(next: FakeDevice[]): void {
+    const before = registries();
+    devices = [...next];
+    registriesChanged(before);
+  }
+
+  function setState(entityId: string, state: string): void {
+    const camera = cameras.get(entityId);
+    if (camera === undefined) throw new Error(`${entityId} は無い`);
+    if (camera.entity.state === state) return;
+    camera.entity.state = state;
+    publish({ c: { [entityId]: changed(camera, true, false) } });
+  }
+
+  function rotateAccessTokens(): void {
+    const updated: Record<string, unknown> = {};
+    for (const camera of cameras.values()) {
+      camera.accessToken = randomHex(32);
+      updated[camera.entity.entityId] = changed(camera, false, true);
+    }
+    if (Object.keys(updated).length > 0) publish({ c: updated });
+  }
+
+  const port = server.port ?? 0;
+  const url = `http://${options.hostname ?? "127.0.0.1"}:${port}`;
+  return {
+    url,
+    port,
+    peerUrl: `${url}/peer`,
+    setCameras,
+    setDevices,
+    setState,
+    rotateAccessTokens,
+    serviceCalls: () => structuredClone(serviceCalls),
+    clearServiceCalls() {
+      serviceCalls.length = 0;
+    },
+    failServices(on) {
+      failingServices = on;
+    },
+    sessions: () =>
+      sessions.map(({ sessionId, entityId, offer, closed, candidates }) => ({
+        sessionId,
+        entityId,
+        offer,
+        closed,
+        candidates: [...candidates],
+      })),
+    failSession(sessionId, message = "Camera stopped streaming") {
+      const session = sessions.find((candidate) => candidate.sessionId === sessionId);
+      if (session === undefined) throw new Error(`${sessionId} は無い`);
+      toSession(session, { type: "error", code: "webrtc_offer_failed", message });
+      toPeer({ type: "close", sessionId });
+    },
+    get openSessions() {
+      return sessions.filter((session) => !session.closed).length;
+    },
+    get connections() {
+      return [...clients].filter((ws) => ws.data.kind === "client" && ws.data.authed).length;
+    },
+    get peers() {
+      return peers.length;
+    },
+    dropConnections() {
+      for (const ws of [...clients]) {
+        ws.close(1012, "dropped by the test");
+        if (ws.data.kind === "client") forget(ws, ws.data);
+      }
+    },
+    async stop() {
+      await server.stop(true);
+    },
+  };
+}
+
+function send(ws: Socket, message: object): void {
+  ws.send(JSON.stringify(message));
+}
+
+function result(ws: Socket, id: number, value: unknown): void {
+  send(ws, { id, type: "result", success: true, result: value });
+}
+
+function failure(ws: Socket, id: number, code: string, message: string): void {
+  send(ws, { id, type: "result", success: false, error: { code, message } });
+}
+
+/** オブジェクトなら、そのまま。違えば null。 */
+function recordOf(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+/** onvif.ptz の service_data を、本物の HA の決まりで確かめる。違えば、その訳（合っていれば null）。 */
+function invalidPtzData(data: Record<string, unknown>): string | null {
+  const choices: Record<string, readonly string[]> = {
+    pan: ["LEFT", "RIGHT"],
+    tilt: ["UP", "DOWN"],
+    zoom: ["ZOOM_OUT", "ZOOM_IN"],
+    move_mode: ["ContinuousMove", "RelativeMove", "AbsoluteMove", "GotoPreset", "Stop"],
+  };
+  // HA の small_float（0〜1 の数）
+  const smallFloats = ["distance", "speed", "continuous_duration"];
+  // preset と、エンティティのサービスに、いつも書ける所（target の代わりに service_data に書いてもよい）
+  const others = ["preset", "entity_id", "device_id", "area_id", "floor_id", "label_id"];
+  for (const [field, value] of Object.entries(data)) {
+    const allowed = choices[field];
+    if (allowed !== undefined) {
+      if (typeof value !== "string" || !allowed.includes(value)) {
+        return `value must be one of [${allowed.map((v) => `'${v}'`).join(", ")}] for dictionary value @ data['${field}']`;
+      }
+    } else if (smallFloats.includes(field)) {
+      if (typeof value !== "number" || value < 0 || value > 1) {
+        return `value must be at most 1 for dictionary value @ data['${field}']`;
+      }
+    } else if (!others.includes(field)) {
+      return `extra keys not allowed @ data['${field}']`;
+    }
+  }
+  return null;
+}
+
+/** カメラごとに決まった、作り物の MAC（エンティティから作る）。 */
+function fakeMacOf(entityId: string): string {
+  const hex = new Bun.CryptoHasher("sha1").update(entityId).digest("hex");
+  return Array.from({ length: 6 }, (_, i) => hex.slice(i * 2, i * 2 + 2)).join(":");
+}
+
+function iceCandidateOf(value: unknown): FakeIceCandidate | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { candidate, sdpMid, sdpMLineIndex, usernameFragment } = value as Record<string, unknown>;
+  if (typeof candidate !== "string") return null;
+  return {
+    candidate,
+    sdpMid: typeof sdpMid === "string" ? sdpMid : null,
+    sdpMLineIndex: typeof sdpMLineIndex === "number" ? sdpMLineIndex : null,
+    ...(typeof usernameFragment === "string" ? { usernameFragment } : {}),
+  };
+}
+
+const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+/** ULID に似た id（HA の session_id・context の id と同じ見た目）。 */
+function ulid(): string {
+  let time = Date.now();
+  let head = "";
+  for (let i = 0; i < 10; i++) {
+    head = CROCKFORD.charAt(time % 32) + head;
+    time = Math.floor(time / 32);
+  }
+  const random = crypto.getRandomValues(new Uint8Array(16));
+  return head + Array.from(random, (byte) => CROCKFORD.charAt(byte % 32)).join("");
+}
+
+function randomHex(bytes: number): string {
+  return Buffer.from(crypto.getRandomValues(new Uint8Array(bytes))).toString("hex");
+}

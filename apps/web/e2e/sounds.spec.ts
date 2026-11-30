@@ -3,15 +3,15 @@
 import type { Page } from "@playwright/test";
 import { MEDIA_BROWSER_ARGS } from "./stack/env";
 import {
-  callRoom,
+  callTablet,
   expect,
   login,
   makeWav,
   openManage,
   openRooms,
   openTablet,
-  roomTile,
   seedRoom,
+  tabletTile,
   test,
 } from "./support";
 
@@ -95,7 +95,7 @@ test("管理者が呼び出し音を入れると、呼び出されたタブレ�
       prepare: (page) => page.addInitScript(LISTEN),
     },
   );
-  const call = () => callRoom(admin, "リビング");
+  const call = () => callTablet(admin, TABLET.room, TABLET.name);
   const ringing = tablet.getByRole("dialog", { name: /から、呼び出しです/ });
   const cancel = async () => {
     await admin
@@ -123,7 +123,9 @@ test("管理者が呼び出し音を入れると、呼び出されたタブレ�
 
   await test.step("呼び出されたタブレットは、入れた音を、繰り返し鳴らす", async () => {
     await openRooms(admin);
-    await expect(roomTile(admin, "リビング")).toContainText("いま、つながります");
+    await expect(tabletTile(admin, TABLET.room, TABLET.name)).toHaveAccessibleDescription(
+      "つながっています",
+    );
     // ここまでに鳴った音（タブを押した音）は、数えない
     await forget(tablet);
     await call();

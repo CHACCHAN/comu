@@ -1,4 +1,5 @@
 export * from "./calls";
+export * from "./cameras";
 export * from "./devices";
 export * from "./error";
 export * from "./health";

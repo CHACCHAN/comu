@@ -32,11 +32,20 @@ livekit:
   # 必須。端末から見た LiveKit（例: wss://livekit.example.com）
   publicUrl: ""
 
-# 秘密の値。キーは DATABASE_URL・OIDC_CLIENT_SECRET・LIVEKIT_API_KEY・LIVEKIT_API_SECRET の 4 つ。
+# Home Assistant（LiveKit と同じく、このチャートの外に、別に入れる）。カメラは、HA にある物を部屋に置く。
+# 入れなければ、api は HA につながない（カメラを足せない）。入れる時は、secret の homeAssistantToken も要る。
+# カメラの映像は、HA（go2rtc）の WebRTC から端末へ直に流れるので、HA の WebRTC の口（go2rtc の 8555。TCP と UDP）を、
+# LAN の端末から届くように開ける（LiveKit と同じく hostNetwork など）。
+homeAssistant:
+  # api から見た HA（例: http://home-assistant.home-assistant.svc.cluster.local:8123）
+  url: ""
+
+# 秘密の値。キーは DATABASE_URL・OIDC_CLIENT_SECRET・LIVEKIT_API_KEY・LIVEKIT_API_SECRET の 4 つ
+# （と、homeAssistant.url を入れる時は HOME_ASSISTANT_TOKEN）。
 secret:
   # 先に作ってある Secret を使う時は、その名前。入れると、下の values は使わない
   existingSecret: ""
-  # existingSecret が空の時は、チャートが Secret を作る（4 つとも必須。値は Helm のリリース情報にも残る）
+  # existingSecret が空の時は、チャートが Secret を作る（4 つは必須。値は Helm のリリース情報にも残る）
   values:
     # 例: postgresql://comu:<パスワード>@comu-rw.comu-db.svc.cluster.local:5432/comu
     databaseUrl: ""
@@ -44,6 +53,9 @@ secret:
     # LiveKit の側の keys と同じ組。secret は 32 文字以上
     livekitApiKey: ""
     livekitApiSecret: ""
+    # HA の「長期間有効なアクセストークン」（HA の画面の、利用者のプロフィール →「セキュリティ」で作る）。
+    # homeAssistant.url を入れる時だけ要る。api だけが使い、端末には渡さない
+    homeAssistantToken: ""
 
 # api を起こす前に、DB の migration（prisma migrate deploy）を流す
 migration:

@@ -16,6 +16,8 @@ export type DomainEvents = {
   "calls.changed": Record<string, never>;
   /** ホームの画面（配置・設定・写真）を、管理者が変えた。 */
   "home.changed": Record<string, never>;
+  /** カメラが増えた・名前や部屋が変わった・消えた。 */
+  "cameras.changed": Record<string, never>;
   /** 地震の知らせ（緊急地震速報・地震情報）が届いた。家じゅうの画面へ送る。 */
   "home.alert": { alert: HomeAlert };
   /** 端末が消された。その端末のトークンはもう通らない。 */

@@ -7,7 +7,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import { ORIGIN, SUPPORT_URL } from "./stack/env";
+import { FAKE_HOME_ASSISTANT_URL, ORIGIN, SUPPORT_URL } from "./stack/env";
 
 /** `openPage` が開いた画面の入れ物。試験が終わるたびに閉じる。 */
 const opened = new Set<BrowserContext>();
@@ -45,6 +45,60 @@ async function support(path: string): Promise<void> {
 
 /** 進行中のペアリングを、期限が切れたのと同じ状態にする。 */
 export const expirePairings = () => support("/expire-pairings");
+
+/** 作り物の Home Assistant の様子（開いている WebRTC のつなぎの数・これまでのつなぎの数・api からのつながりの数）。 */
+export async function fakeHomeAssistant(): Promise<{
+  openSessions: number;
+  sessions: number;
+  connections: number;
+}> {
+  return (await fetch(`${SUPPORT_URL}/home-assistant`)).json();
+}
+
+/** 作り物の HA で、カメラの状態を変える（"unavailable" で、HA でカメラが使えなくなる）。 */
+export async function setHomeAssistantCameraState(entityId: string, state: string): Promise<void> {
+  const response = await fetch(`${SUPPORT_URL}/home-assistant/state`, {
+    method: "POST",
+    body: JSON.stringify({ entityId, state }),
+  });
+  if (!response.ok) throw new Error(`HA のカメラの状態を変えられない: ${await response.text()}`);
+}
+
+/** 作り物の HA が受けた、サービスの呼び出し（首振りの `onvif.ptz`）。 */
+export async function homeAssistantServiceCalls(): Promise<
+  Array<{
+    domain: string;
+    service: string;
+    serviceData: Record<string, unknown>;
+    target: Record<string, unknown> | null;
+  }>
+> {
+  return (await fetch(`${SUPPORT_URL}/home-assistant/service-calls`)).json();
+}
+
+/** 作り物の HA が、サービスの呼び出し（首振り）を、全部しくじる（`on: false` で戻る）。 */
+export async function failHomeAssistantServices(on: boolean): Promise<void> {
+  const response = await fetch(`${SUPPORT_URL}/home-assistant/fail-services`, {
+    method: "POST",
+    body: JSON.stringify({ on }),
+  });
+  if (!response.ok) throw new Error(`HA の呼び出しを変えられない: ${await response.text()}`);
+}
+
+/** 作り物の HA が、開いている WebRTC のつなぎを、全部「失敗」で終える（カメラが落ちた時と同じ）。 */
+export const failHomeAssistantSessions = () => support("/home-assistant/fail-sessions");
+
+/**
+ * 作り物のカメラのページを開く。HA に来た WebRTC のつなぎに、このページが答え、動く絵を送る
+ * （開いていないと、HA は、映像の無い、決まった answer を返す）。試験が終わると閉じる。
+ */
+export async function openCameraPeer(browser: Browser): Promise<Page> {
+  const context = await browser.newContext();
+  opened.add(context);
+  const page = await context.newPage();
+  await page.goto(`${FAKE_HOME_ASSISTANT_URL}/peer`);
+  return page;
+}
 
 export const VIEWPORT = {
   desktop: { width: 1440, height: 900 },
@@ -91,7 +145,7 @@ export async function login(
   if (tab === "rooms") await openRooms(page);
 }
 
-/** 「部屋」のタブ（部屋のカードと、「放送・まとめて呼ぶ」）を開く。 */
+/** 「部屋」のタブ（部屋ごとの段に並ぶ端末のタイルと、「放送・まとめて呼ぶ」）を開く。 */
 export async function openRooms(page: Page): Promise<void> {
   await page.getByRole("tab", { name: "部屋" }).click();
   await expect(page.getByRole("heading", { name: "部屋と端末", exact: true })).toBeVisible();
@@ -114,27 +168,84 @@ export async function expectTablet(tablet: Page, deviceName: string | RegExp): P
   await expect(tablet.getByRole("banner")).toContainText(deviceName);
 }
 
-/** 「管理」のタブの、部屋の面（名札の付いた 1 枚。その部屋の端末と「変更」）。 */
+/**
+ * 「管理」のタブの、部屋の面（名札の付いた 1 枚。その部屋の端末と「変更」）。
+ * 「部屋」のタブの部屋の段（`roomSection`）と、役割も名前も同じ。どちらが見つかるかは、開いているタブで決まる。
+ */
 export function roomPanel(page: Page, name: string) {
   return page.getByRole("region", { name, exact: true });
 }
 
-/** 「部屋」のタブの、部屋のタイル（押すと開く）。いまつながるか（「いま、つながります」など）も、この中に出る。 */
-export function roomTile(page: Page, name: string): Locator {
-  return page.getByRole("button", { name: `「${name}」を開く`, exact: true });
+/**
+ * 「部屋」のタブの、1 つの部屋の段。見出しは部屋の表札で、その下に、その部屋の端末（タブレット・カメラ）のタイルが並ぶ。
+ * 端末の無い部屋は、そのことを言う 1 行だけ。
+ */
+export function roomSection(page: Page, room: string): Locator {
+  return page.getByRole("region", { name: room, exact: true });
 }
 
-/** 開いた部屋（端末の一覧と、「呼び出す」「音を鳴らす」）。 */
-export function roomDialog(page: Page, name: string): Locator {
-  return page.getByRole("dialog", { name, exact: true });
+/**
+ * 部屋の段の中の、タブレットのタイル（押すと開く）。いまの様子（「つながっています」「通話中」
+ * 「さっきから、つながっていません」など）は、タイルの説明（accessible description）として読む。
+ */
+export function tabletTile(page: Page, room: string, device: string): Locator {
+  return roomSection(page, room).getByRole("button", {
+    name: `タブレット「${device}」を開く`,
+    exact: true,
+  });
 }
 
-/** 「部屋」のタブで、部屋のタイルを押して開く。 */
-export async function openRoom(page: Page, name: string): Promise<Locator> {
-  await roomTile(page, name).click();
-  const dialog = roomDialog(page, name);
+/** 部屋の段の中の、カメラのタイル（押すと開く）。いまの様子（「映せます」「いまは映せません」）は、タイルの説明として読む。 */
+export function cameraTile(page: Page, room: string, camera: string): Locator {
+  return roomSection(page, room).getByRole("button", {
+    name: `カメラ「${camera}」を開く`,
+    exact: true,
+  });
+}
+
+/** 開いたタブレット（置いてある部屋・いまの様子と、「呼び出す」「音を鳴らす」）。名前は、端末の名前。 */
+export function tabletDialog(page: Page, device: string): Locator {
+  return page.getByRole("dialog", { name: device, exact: true });
+}
+
+/** 開いたカメラ（置いてある部屋・いまの様子と、映像）。名前は、カメラの名前。 */
+export function cameraDialog(page: Page, camera: string): Locator {
+  return page.getByRole("dialog", { name: camera, exact: true });
+}
+
+/** 「部屋」のタブで、タブレットのタイルを押して開く。 */
+export async function openTabletTile(page: Page, room: string, device: string): Promise<Locator> {
+  await tabletTile(page, room, device).click();
+  const dialog = tabletDialog(page, device);
   await expect(dialog).toBeVisible();
   return dialog;
+}
+
+/** 「部屋」のタブで、カメラのタイルを押して開く（開いている間だけ、映像を受ける）。 */
+export async function openCameraTile(page: Page, room: string, camera: string): Promise<Locator> {
+  await cameraTile(page, room, camera).click();
+  const dialog = cameraDialog(page, camera);
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/** 開いたタブレットの「呼び出す」。呼び出せない時は出ず、代わりに理由が出る。 */
+export function callButton(scope: Page | Locator, device: string): Locator {
+  return scope.getByRole("button", { name: `「${device}」を呼び出す`, exact: true });
+}
+
+/** 開いたタブレットの「音を鳴らす」（押すと、同じ所がサウンドパネルになる）。 */
+export function soundButton(scope: Page | Locator, device: string): Locator {
+  return scope.getByRole("button", { name: `「${device}」で音を鳴らす`, exact: true });
+}
+
+/**
+ * タブレットを開いて、「呼び出す」を押す。鳴るのは、そのタブレット 1 台だけ
+ * （呼び出しが始まると、開いたタブレットは閉じ、通話の画面になる）。
+ */
+export async function callTablet(page: Page, room: string, device: string): Promise<void> {
+  const dialog = await openTabletTile(page, room, device);
+  await callButton(dialog, device).click();
 }
 
 /** 開いているダイアログを、見出しの「閉じる」で閉じる。 */
@@ -143,15 +254,47 @@ export async function closeDialog(page: Page): Promise<void> {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
-/** 部屋を開いて、「呼び出す」を押す（呼び出しが始まると、開いた部屋は閉じ、通話の画面になる）。 */
-export async function callRoom(page: Page, name: string): Promise<void> {
-  const room = await openRoom(page, name);
-  await room.getByRole("button", { name: `「${name}」を呼び出す`, exact: true }).click();
+/** 「放送・まとめて呼ぶ」（部屋を選んで、放送するか、まとめて呼び出す）のダイアログ。 */
+export function startCallDialog(page: Page): Locator {
+  return page.getByRole("dialog", { name: "放送・まとめて呼ぶ" });
 }
 
-/** 部屋のタイル・管理の部屋の面に出ている、管理者が入れた画像（無い時は、名前から選んだ絵が出ていて、これは 0 個）。 */
+/** 「部屋」のタブの「放送・まとめて呼ぶ」を開く。 */
+export async function openStartCall(page: Page): Promise<Locator> {
+  await page.getByRole("button", { name: "放送・まとめて呼ぶ" }).click();
+  const dialog = startCallDialog(page);
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/**
+ * 「放送・まとめて呼ぶ」を開き、することと部屋を選んで、始める。部屋を選ぶと、その部屋のタブレットの全部が鳴る
+ * （部屋をまとめて呼ぶのは、ここからだけ）。
+ */
+export async function startTogether(
+  page: Page,
+  kind: "放送する" | "通話する",
+  rooms: string[] | "家じゅう",
+): Promise<void> {
+  const dialog = await openStartCall(page);
+  await dialog.getByRole("radio", { name: new RegExp(`^${kind}`) }).check();
+  if (rooms === "家じゅう") await dialog.getByRole("checkbox", { name: /^家じゅう/ }).check();
+  else for (const room of rooms) await dialog.getByRole("checkbox", { name: room }).check();
+  await dialog
+    .getByRole("button", { name: kind === "放送する" ? "放送を始める" : "呼び出す" })
+    .click();
+}
+
+/**
+ * 管理者が部屋に入れた画像（無い時は、名前から選んだ絵が出ていて、これは 0 個）。
+ * 出るのは、「管理」のタブの部屋の面と、「放送・まとめて呼ぶ」の部屋の札（開いている時）。
+ * 「部屋」のタブの部屋の段には、出ない。
+ */
 export function roomPhoto(page: Page, name: string): Locator {
-  return roomPanel(page, name).or(roomTile(page, name)).locator("img");
+  const choice = startCallDialog(page)
+    .locator("label")
+    .filter({ has: page.getByRole("checkbox", { name, exact: true }) });
+  return roomPanel(page, name).or(choice).locator("img");
 }
 
 /** 画像が、絵として開けて、見えているか。返すのは、元の大きさ（px）。 */
@@ -209,12 +352,9 @@ export function makeWav(seconds: number, hz = 660): Buffer {
   return wav;
 }
 
-/** 端末の 1 行（「管理」のタブの部屋の面の中か、開いた部屋の中）。 */
+/** 端末の 1 行（「管理」のタブの部屋の面の中）。「部屋」のタブでは、`tabletTile` を使う。 */
 export function deviceRow(page: Page, room: string, device: string) {
-  return roomPanel(page, room)
-    .or(roomDialog(page, room))
-    .getByRole("listitem")
-    .filter({ hasText: device });
+  return roomPanel(page, room).getByRole("listitem").filter({ hasText: device });
 }
 
 /** 管理者の画面で、「管理」のタブ（部屋と端末を、追加する・変える）を開く。 */
@@ -238,20 +378,33 @@ export async function addRoom(
   await dialog.getByLabel("部屋の名前").fill(name);
   await dialog.getByRole("button", { name: "追加する" }).click();
   await expect(page.getByText(`部屋「${name}」を追加しました`)).toBeVisible();
-  // 「管理」のタブでは部屋の面、「部屋」のタブでは部屋のタイルに出る
-  await expect(from === "manage" ? roomPanel(page, name) : roomTile(page, name)).toBeVisible();
+  // 「管理」のタブでは部屋の面、「部屋」のタブでは部屋の段に出る
+  await expect(from === "manage" ? roomPanel(page, name) : roomSection(page, name)).toBeVisible();
 }
 
-/** 管理者の画面で、「管理」のタブの「端末を追加」を開き、番号・名前・部屋を入れて「登録する」を押す。 */
+/**
+ * 管理の「端末を追加」を開き、足す物（タブレットか、Home Assistant の機器）を選んだ所のダイアログを返す。
+ * もう開いていれば、そのまま。「端末を追加」（選ぶ所）が開いていれば、そこから選ぶ。
+ */
+export async function openAddDevice(page: Page, kind: "タブレット" | "Home Assistant の機器") {
+  const target = page.getByRole("dialog", { name: `${kind}を追加` });
+  if (await target.isVisible()) return target;
+  const chooser = page.getByRole("dialog", { name: "端末を追加" });
+  if (!(await chooser.isVisible())) {
+    await openManage(page);
+    await page.getByRole("button", { name: "端末を追加" }).click();
+  }
+  await chooser.getByRole("button", { name: kind, exact: true }).click();
+  await expect(target).toBeVisible();
+  return target;
+}
+
+/** 管理者の画面で、「管理」のタブの「端末を追加」→「タブレット」を開き、番号・名前・部屋を入れて「登録する」を押す。 */
 export async function submitAddDevice(
   page: Page,
   device: { code: string; name: string; room: string },
 ): Promise<void> {
-  if (!(await page.getByRole("dialog", { name: "端末を追加" }).isVisible())) {
-    await openManage(page);
-    await page.getByRole("button", { name: "端末を追加" }).click();
-  }
-  const dialog = page.getByRole("dialog", { name: "端末を追加" });
+  const dialog = await openAddDevice(page, "タブレット");
   await dialog.getByLabel("タブレットに出ている番号").fill(device.code);
   await dialog.getByLabel("端末の名前").fill(device.name);
   await dialog.getByLabel("置く部屋").selectOption({ label: device.room });

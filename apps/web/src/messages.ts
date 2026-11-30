@@ -4,7 +4,23 @@ import { isApiError } from "./api";
 const MESSAGES: Record<string, string> = {
   room_name_taken: "同じ名前の部屋が、もうあります。別の名前にしてください。",
   room_in_use:
-    "この部屋には、まだ端末があります。端末を別の部屋へ移すか削除してから、もう一度試してください。",
+    "この部屋には、まだ端末かカメラがあります。別の部屋へ移すか削除してから、もう一度試してください。",
+  camera_not_found: "そのカメラが見つかりません。もう削除されているかもしれません。",
+  home_assistant_unavailable:
+    "Home Assistant につながっていません。Home Assistant が動いているかと、comu に入れたトークンを確かめてください。",
+  camera_not_in_home_assistant:
+    "Home Assistant に、そのカメラがありません。Home Assistant で消されたか、名前（エンティティ）が変わったかもしれません。",
+  camera_stream_failed:
+    "Home Assistant が、このカメラの映像を出せませんでした。Home Assistant で、カメラが映るかを確かめてください。",
+  camera_unreachable:
+    "カメラの映像に、つながりませんでした。Home Assistant の映像の口（WebRTC）に、この端末から届くかを確かめてください。",
+  camera_changed: "カメラが変えられました。もう一度、開いてください。",
+  home_assistant_disconnected: "Home Assistant とのつながりが切れました。",
+  camera_already_placed: "そのカメラは、もうほかの部屋に置いてあります。",
+  camera_busy: "いま、映像を見ている画面が多すぎます。少し待ってから、もう一度試してください。",
+  camera_cannot_pan_tilt: "このカメラは、首振りできません。",
+  camera_pan_tilt_failed:
+    "カメラを動かせませんでした。Home Assistant で、カメラが動くかを確かめてください。",
   room_not_found: "その部屋が見つかりません。ほかの人が削除したかもしれません。",
   file_too_large: "ファイルが大きすぎます。もっと小さい物を選んでください。",
   unsupported_sound: "この音は使えません。MP3 か WAV の音を選んでください。",

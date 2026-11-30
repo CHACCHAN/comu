@@ -94,6 +94,15 @@ spec:
                 secretKeyRef:
                   name: {{ include "comu.secretName" . }}
                   key: LIVEKIT_API_SECRET
+            {{- with .Values.homeAssistant.url }}
+            - name: HOME_ASSISTANT_URL
+              value: {{ . | quote }}
+            - name: HOME_ASSISTANT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "comu.secretName" $ }}
+                  key: HOME_ASSISTANT_TOKEN
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

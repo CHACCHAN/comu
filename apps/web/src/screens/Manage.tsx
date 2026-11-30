@@ -1,4 +1,4 @@
-import type { Device, Room } from "@comu/shared";
+import type { Camera, Device, Room } from "@comu/shared";
 import { useId } from "react";
 import { Button } from "../ui/Button";
 import { CARD } from "../ui/Card";
@@ -8,15 +8,26 @@ import { Item, Stagger } from "../ui/motion";
 import { Picture, type PictureKind } from "../ui/Picture";
 import { Plate } from "../ui/Plate";
 import { RoomPicture } from "../ui/RoomPicture";
-import { DeviceRows, devicesOf, ReachLine, ROOM_LAMP, RoomWell, useRoomState } from "./room-parts";
+import {
+  CameraRows,
+  camerasOf,
+  DeviceRows,
+  devicesOf,
+  ReachLine,
+  ROOM_LAMP,
+  RoomWell,
+  useRoomState,
+} from "./room-parts";
 
 type Props = {
   rooms: Room[];
   devices: Device[];
+  cameras: Camera[];
   onAddRoom: () => void;
   onAddDevice: () => void;
   onEditRoom: (room: Room) => void;
   onEditDevice: (device: Device) => void;
+  onEditCamera: (camera: Camera) => void;
   onEditSounds: () => void;
   onEditSoundEffects: () => void;
   onEditHomeLayout: () => void;
@@ -26,18 +37,20 @@ type Props = {
 };
 
 /**
- * 管理のタブ（管理者だけ）。部屋と端末を、追加する・変える・削除する作業台。
- * 上に、絵の付いた大きな「追加」の札。下に、部屋ごとの面（絵・名札・その部屋の端末）。
+ * 管理のタブ（管理者だけ）。部屋と端末（タブレット・カメラ）を、追加する・変える・削除する作業台。
+ * 上に、絵の付いた大きな「追加」の札。下に、部屋ごとの面（絵・名札・その部屋の端末とカメラ）。
  * 様子（灯り・つながっているか）は、ホームと同じ言葉で出す。
  * その下に、家じゅうで同じになる物（ホームの画面・音）を変える札。
  */
 export function Manage({
   rooms,
   devices,
+  cameras,
   onAddRoom,
   onAddDevice,
   onEditRoom,
   onEditDevice,
+  onEditCamera,
   onEditSounds,
   onEditSoundEffects,
   onEditHomeLayout,
@@ -54,7 +67,7 @@ export function Manage({
         <h1 className="font-display text-2xl font-extrabold">部屋と端末の管理</h1>
         {rooms.length > 0 && (
           <p className="text-ink-soft">
-            部屋が {rooms.length} つ、端末が {devices.length} 台あります
+            部屋が {rooms.length} つ、端末が {devices.length + cameras.length} 台あります
           </p>
         )}
       </div>
@@ -72,7 +85,7 @@ export function Manage({
           <AddTile
             picture="tablet-add"
             label="端末を追加"
-            detail="タブレットに出ている番号を入れます"
+            detail="タブレットか、Home Assistant の機器を足します"
             primary
             onClick={onAddDevice}
           />
@@ -96,8 +109,10 @@ export function Manage({
               <RoomLedger
                 room={room}
                 devices={devicesOf(devices, room)}
+                cameras={camerasOf(cameras, room)}
                 onEditRoom={onEditRoom}
                 onEditDevice={onEditDevice}
+                onEditCamera={onEditCamera}
               />
             </Item>
           ))}
@@ -210,13 +225,17 @@ function AddTile({
 function RoomLedger({
   room,
   devices,
+  cameras,
   onEditRoom,
   onEditDevice,
+  onEditCamera,
 }: {
   room: Room;
   devices: Device[];
+  cameras: Camera[];
   onEditRoom: (room: Room) => void;
   onEditDevice: (device: Device) => void;
+  onEditCamera: (camera: Camera) => void;
 }) {
   const headingId = useId();
   const { reach, presences, lost } = useRoomState(devices);
@@ -249,14 +268,19 @@ function RoomLedger({
           変更
         </Button>
       </div>
-      <div className="p-3">
-        {devices.length === 0 ? (
+      <div className="flex flex-col gap-2 p-3">
+        {devices.length === 0 && cameras.length === 0 ? (
           <p className="flex items-center gap-3 rounded-md border-[0.12rem] border-line border-dashed px-3 py-2.5 text-sm text-ink-soft">
             <TabletIcon screen="unknown" className="size-7 shrink-0" />
             <span>この部屋には、まだ端末がありません。「端末を追加」から登録できます。</span>
           </p>
         ) : (
-          <DeviceRows devices={devices} presences={presences} onEditDevice={onEditDevice} />
+          <>
+            {devices.length > 0 && (
+              <DeviceRows devices={devices} presences={presences} onEditDevice={onEditDevice} />
+            )}
+            {cameras.length > 0 && <CameraRows cameras={cameras} onEditCamera={onEditCamera} />}
+          </>
         )}
       </div>
     </section>

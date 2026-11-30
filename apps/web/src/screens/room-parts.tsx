@@ -1,5 +1,5 @@
-// 部屋の面の中身。ホームのカード（RoomList）と、管理の面（Manage）で、同じ言葉・同じ印を使う。
-import type { Device, Room } from "@comu/shared";
+// 部屋の面の中身。「部屋」のタブ（RoomList）と、管理の面（Manage）で、同じ言葉・同じ印を使う。
+import type { Camera, Device, Room } from "@comu/shared";
 import { useRef } from "react";
 import { ACTIVITY_WORDS } from "../calls/ongoing";
 import { type CallReach, callReachOf } from "../calls/reach";
@@ -8,9 +8,10 @@ import { type Presence, useConnectionLost, usePresence } from "../realtime/Realt
 import { lastSeenText, offlineSinceText } from "../time";
 import { Button } from "../ui/Button";
 import { cx } from "../ui/cx";
-import { TabletIcon } from "../ui/icons";
+import { CameraIcon, TabletIcon } from "../ui/icons";
 import { ListRow } from "../ui/ListRow";
 import { Stagger, Swap } from "../ui/motion";
+import { Picture } from "../ui/Picture";
 import type { PlateLamp } from "../ui/Plate";
 import { RoomPhoto } from "../ui/RoomPhoto";
 import { RoomPicture } from "../ui/RoomPicture";
@@ -85,6 +86,55 @@ export function RoomWell({
         <RoomPhoto src={image} lit={lit} />
       )}
     </div>
+  );
+}
+
+/**
+ * 端末（タブレット・カメラ）の絵のくぼみ。つながっている（映せる）間は、部屋の絵と同じく、あたたかい色になり、絵の灯りが点く。
+ * 大きさは、置く側が決める（`className` はくぼみ、`pictureClassName` は絵）。
+ */
+export function DeviceWell({
+  kind,
+  lit,
+  className,
+  pictureClassName,
+}: {
+  kind: "tablet" | "camera";
+  lit: boolean;
+  className?: string;
+  pictureClassName?: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cx(
+        "relative flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-well",
+        className,
+      )}
+    >
+      <span
+        className={cx(
+          "absolute inset-0 bg-sun-wash transition-opacity duration-500",
+          lit ? "opacity-100" : "opacity-0",
+        )}
+      />
+      <Picture kind={kind} lit={lit} className={cx("relative", pictureClassName)} />
+    </span>
+  );
+}
+
+/** カメラが、いま映せるか。首振りできるカメラは、そのことも言う。 */
+export function CameraDetail({ camera }: { camera: Camera }) {
+  return (
+    <Swap id={camera.available ? "on" : "off"}>
+      {camera.available ? (
+        <span className="font-bold text-ink">
+          映せます{camera.panTilt && <span className="font-normal text-ink-soft">・首振り</span>}
+        </span>
+      ) : (
+        "いまは映せません"
+      )}
+    </Swap>
   );
 }
 
@@ -195,7 +245,7 @@ function DeviceIcon({ presence }: { presence: Presence }) {
  * 端末がいまつながっているか。つながっていなければ、いつからか。分からない間は、最後につながった時だけ。
  * 通話の途中の端末は、していること（通話中・呼び出し中・放送中）を言う。
  */
-function DeviceDetail({ device, presence }: { device: Device; presence: Presence }) {
+export function DeviceDetail({ device, presence }: { device: Device; presence: Presence }) {
   const activity = useActivity()(device.id);
   return (
     <Swap id={activity ?? presence}>
@@ -215,4 +265,45 @@ function DeviceDetail({ device, presence }: { device: Device; presence: Presence
 /** その部屋の端末。 */
 export function devicesOf(devices: Device[], room: Room): Device[] {
   return devices.filter((device) => device.roomId === room.id);
+}
+
+/** その部屋のカメラ。 */
+export function camerasOf(cameras: Camera[], room: Room): Camera[] {
+  return cameras.filter((camera) => camera.roomId === room.id);
+}
+
+/**
+ * その部屋のカメラの行（管理の面）。Home Assistant のどのカメラかと、いま映せるかを言い、行の端に「変更」。
+ */
+export function CameraRows({
+  cameras,
+  onEditCamera,
+}: {
+  cameras: Camera[];
+  onEditCamera: (camera: Camera) => void;
+}) {
+  return (
+    <Stagger as="ul" aria-label="カメラ" className="flex flex-col gap-2">
+      {cameras.map((camera) => {
+        return (
+          <ListRow
+            key={camera.id}
+            icon={<CameraIcon className="size-7 shrink-0 text-ink" />}
+            title={camera.name}
+            detail={`${camera.entityId}${camera.available ? "" : "・いまは映せません"}`}
+            action={
+              <Button
+                variant="quiet"
+                className="px-4!"
+                aria-label={`カメラ「${camera.name}」を変更`}
+                onClick={() => onEditCamera(camera)}
+              >
+                変更
+              </Button>
+            }
+          />
+        );
+      })}
+    </Stagger>
+  );
 }

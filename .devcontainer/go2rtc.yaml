@@ -1,0 +1,25 @@
+# 開発の go2rtc の設定（compose が、2 つ目の -config として、読むだけで渡す）。Home Assistant が、カメラの映像を、ここから WebRTC で端末へ送る（HA の configuration.yaml の go2rtc: url）。
+# api（1984）は compose の中だけで使う（HA が使う。外には出さない）。WebRTC（8555）は、LAN の端末から届くように出す。
+api:
+  listen: ":1984"
+  # homeassistant/configuration.yaml の組と同じ（開発専用）
+  username: comu-dev
+  password: comu-dev-go2rtc-not-for-production
+
+# RTSP の口は、compose の中だけ（ホストには出さない）。HA の仮想のカメラ（ONVIF のカメラ。camera.comu_dev_camera）が、下の仮想のカメラを、ここから読む
+rtsp:
+  listen: ":8554"
+
+# 仮想のカメラ（開発専用）。作り物の ONVIF のカメラ（compose の camera）の絵（y4m）を、ffmpeg が H.264 にする。見る人がいる間だけ動く。
+# HA には、.devcontainer/homeassistant/setup.ts が、ONVIF のカメラ（camera:8080）として足す。
+# そのカメラが、映像の URL（GetStreamUri）として rtsp://go2rtc:8554/comu_dev_camera を返す
+streams:
+  comu_dev_camera: "ffmpeg:http://camera:8080/video.y4m#video=h264"
+
+webrtc:
+  listen: ":8555"
+  # 端末に知らせる宛先。コンテナの IP では LAN の端末から届かないので、ホストの IP（.env から来る）にする
+  candidates:
+    - ${COMU_DEV_HOST_IP}:8555
+  # 家の LAN の中だけ（STUN は使わない）
+  ice_servers: []

@@ -3,10 +3,12 @@
 //   2. 試験用の IdP を起動する
 //   3. 試験の前の片付け（DB と Redis を空にする）を受ける口を開く
 //   4. 作り物の、地震の配信（WebSocket）。試験が頼んだ知らせを、つないで来た api へ流す
+//   5. 作り物の Home Assistant（カメラ。映像は、試験のブラウザで開く「作り物のカメラ」のページが送る）
 // api の試験の道具（apps/api/test）は使わない。api の中身には、DB と Redis の外からだけ触る。
+import { type FakeCameraEntity, startFakeHomeAssistant } from "@comu/fake-home-assistant";
 import { startFakeOidc } from "@comu/fake-oidc";
 import { RedisClient, SQL } from "bun";
-import { apiEnv, idp, SUPPORT_PORT, stores } from "./env";
+import { apiEnv, FAKE_HOME_ASSISTANT, idp, SUPPORT_PORT, stores } from "./env";
 
 const { database, devDatabaseUrl, databaseUrl, redisUrl } = stores(process.env);
 
@@ -50,6 +52,10 @@ async function resetOnce(): Promise<void> {
     await sql.unsafe(`TRUNCATE ${names} RESTART IDENTITY CASCADE`);
   }
   await redis.send("FLUSHDB", []);
+  homeAssistant.setCameras(HA_CAMERAS);
+  homeAssistant.setDevices(FAKE_HOME_ASSISTANT.devices);
+  homeAssistant.clearServiceCalls();
+  homeAssistant.failServices(false);
 }
 
 const RESET_TRIES = 5;
@@ -91,6 +97,20 @@ async function expirePairings(): Promise<void> {
   if (keys.length > 0) await redis.send("DEL", keys);
 }
 
+// 5. Home Assistant。e2e の api は、起きた時から、ここへつないでいる
+const HA_CAMERAS: FakeCameraEntity[] = [
+  // リビングのカメラは、首振りできる（ONVIF の PTZ。RelativeMove）
+  { ...FAKE_HOME_ASSISTANT.cameras.living, ptz: "relative" },
+  FAKE_HOME_ASSISTANT.cameras.entrance,
+  { ...FAKE_HOME_ASSISTANT.cameras.hlsOnly, webrtc: false },
+];
+const homeAssistant = await startFakeHomeAssistant({
+  port: FAKE_HOME_ASSISTANT.port,
+  token: FAKE_HOME_ASSISTANT.token,
+  cameras: HA_CAMERAS,
+  devices: FAKE_HOME_ASSISTANT.devices,
+});
+
 // 4. 地震の配信。api は、管理者が「受ける」にした時だけ、ここ（`QUAKE_WS_URL`）へつなぎに来る
 const QUAKE_TOPIC = "quake";
 let quakeListeners = 0;
@@ -122,6 +142,35 @@ const server = Bun.serve({
     "/quake-listeners": () => Response.json({ count: quakeListeners }),
     "/reset": { POST: () => reply(reset) },
     "/expire-pairings": { POST: () => reply(expirePairings) },
+    // HA の様子（開いている WebRTC のつなぎの数）と、HA を変える（カメラが使えなくなる・つなぎが切れる）
+    "/home-assistant": () =>
+      Response.json({
+        openSessions: homeAssistant.openSessions,
+        sessions: homeAssistant.sessions().length,
+        connections: homeAssistant.connections,
+      }),
+    "/home-assistant/state": {
+      POST: async (request) => {
+        const { entityId, state } = (await request.json()) as { entityId: string; state: string };
+        return reply(async () => homeAssistant.setState(entityId, state));
+      },
+    },
+    // HA が受けたサービスの呼び出し（首振り）と、呼び出しを全部しくじらせる
+    "/home-assistant/service-calls": () => Response.json(homeAssistant.serviceCalls()),
+    "/home-assistant/fail-services": {
+      POST: async (request) => {
+        const { on } = (await request.json()) as { on: boolean };
+        return reply(async () => homeAssistant.failServices(on));
+      },
+    },
+    "/home-assistant/fail-sessions": {
+      POST: () =>
+        reply(async () => {
+          for (const session of homeAssistant.sessions()) {
+            if (!session.closed) homeAssistant.failSession(session.sessionId);
+          }
+        }),
+    },
   },
 });
 console.log(`e2e: 試験用の IdP ${idp.issuer}、片付けの口 ${SUPPORT_PORT}`);

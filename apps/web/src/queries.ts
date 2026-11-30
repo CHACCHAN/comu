@@ -1,7 +1,13 @@
 import {
   type ApprovePairingRequest,
   approvePairingResponseSchema,
+  type Camera,
+  type CameraPanTiltDirection,
   type ClaimPairingResponse,
+  type CreateCameraRequest,
+  cameraListResponseSchema,
+  cameraResponseSchema,
+  cameraSourcesResponseSchema,
   claimPairingResponseSchema,
   type Device,
   deviceListResponseSchema,
@@ -28,6 +34,7 @@ import {
   soundListResponseSchema,
   soundResponseSchema,
   startPairingResponseSchema,
+  type UpdateCameraRequest,
   type UpdateDeviceRequest,
   type UpdateHomeSettingsRequest,
   weatherResponseSchema,
@@ -40,7 +47,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { api, call, download, isApiError } from "./api";
+import { api, call, download, isApiError, openStream } from "./api";
 import { clearDeviceToken, getDeviceToken, setDeviceToken } from "./device-token";
 
 const ROOM_IMAGE = "room-image";
@@ -50,6 +57,9 @@ const keys = {
   me: ["me"],
   rooms: ["rooms"],
   devices: ["devices"],
+  cameras: ["cameras"],
+  /** 先が `cameras` と同じなので、`cameras` を取り直すと、これも取り直す */
+  cameraSources: ["cameras", "sources"],
   people: ["people"],
   ongoingCalls: ["ongoing-calls"],
   roomImage: (roomId: string, version: string) => [ROOM_IMAGE, roomId, version],
@@ -151,6 +161,89 @@ export function useDevices() {
     queryFn: async () => (await call(api.devices.$get(), deviceListResponseSchema)).devices,
     refetchInterval: LIST_REFRESH_MS,
   });
+}
+
+/**
+ * 部屋に置いたカメラ（作った順。Home Assistant のカメラ）。古い api には無いので、その時は、空のまま（画面は `?? []`）。
+ * HA のつながりが変わると、`cameras` の合図で取り直す（`available` が変わる）。
+ */
+export function useCameras() {
+  return useQuery({
+    queryKey: keys.cameras,
+    queryFn: async () => (await call(api.cameras.$get(), cameraListResponseSchema)).cameras,
+    refetchInterval: LIST_REFRESH_MS,
+    retry: false,
+  });
+}
+
+/** カメラの首振り。1 回で、その向きへ 1 歩動く（動き終わるのは待たない）。 */
+export function usePanTiltCamera() {
+  return useMutation({
+    mutationFn: ({
+      cameraId,
+      direction,
+    }: {
+      cameraId: string;
+      direction: CameraPanTiltDirection;
+    }) =>
+      call(api.cameras[":id"]["pan-tilt"].$post({ param: { id: cameraId }, json: { direction } })),
+  });
+}
+
+/**
+ * Home Assistant にあるカメラと、api と HA のつながり（管理者だけ）。部屋に置くカメラを選ぶ所で使う。
+ * 開いている間は、HA で足したカメラが出るように、少しずつ取り直す。
+ */
+export function useCameraSources(enabled = true) {
+  return useQuery({
+    queryKey: keys.cameraSources,
+    queryFn: () => call(api.cameras.sources.$get(), cameraSourcesResponseSchema),
+    enabled,
+    refetchInterval: 10_000,
+    retry: false,
+  });
+}
+
+/** カメラを部屋に置く（管理者）。api は、HA にそのカメラがあるかを確かめる。 */
+export function useAddCamera() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (json: CreateCameraRequest): Promise<Camera> =>
+      (await call(api.cameras.$post({ json }), cameraResponseSchema)).camera,
+    onSettled: () => client.invalidateQueries({ queryKey: keys.cameras }),
+  });
+}
+
+/** カメラの名前・部屋・HA のカメラを変える（管理者）。 */
+export function useUpdateCamera() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...json }: UpdateCameraRequest & { id: string }): Promise<Camera> =>
+      (await call(api.cameras[":id"].$patch({ param: { id }, json }), cameraResponseSchema)).camera,
+    onSettled: () => client.invalidateQueries({ queryKey: keys.cameras }),
+  });
+}
+
+export function useDeleteCamera() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => call(api.cameras[":id"].$delete({ param: { id } })),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.cameras }),
+  });
+}
+
+/**
+ * カメラの映像のつなぎ（WebRTC）。画面の offer を送り、HA の answer と候補の流れ（NDJSON）を受ける。
+ * 流れを閉じる（`signal` を abort する）と、api が HA の側のつなぎも閉じる。
+ */
+export function openCameraWebRtc(
+  id: string,
+  offer: string,
+  signal: AbortSignal,
+): Promise<ReadableStream<Uint8Array>> {
+  return openStream(
+    api.cameras[":id"].webrtc.$post({ param: { id }, json: { offer } }, { init: { signal } }),
+  );
 }
 
 /**
@@ -449,12 +542,19 @@ export function useDeleteSoundEffect() {
 }
 
 /** 部屋のタブレットで、効果音を鳴らす。鳴らしたタブレットの数を返す。 */
+/** 効果音を鳴らす。宛先は、部屋（その部屋のタブレットの全部）か、タブレット 1 台。 */
 export function usePlaySoundEffect() {
   return useMutation({
-    mutationFn: async ({ effectId, roomId }: { effectId: string; roomId: string }) =>
+    mutationFn: async ({
+      effectId,
+      target,
+    }: {
+      effectId: string;
+      target: { roomId: string } | { deviceId: string };
+    }) =>
       (
         await call(
-          api.sounds.effects[":id"].play.$post({ param: { id: effectId }, json: { roomId } }),
+          api.sounds.effects[":id"].play.$post({ param: { id: effectId }, json: target }),
           playSoundEffectResponseSchema,
         )
       ).played,
@@ -529,6 +629,11 @@ export function refreshPeople(client: QueryClient): void {
 /** 続いている通話を取り直す（通話が変わった・合図がつながり直した）。 */
 export function refreshOngoingCalls(client: QueryClient): void {
   client.invalidateQueries({ queryKey: keys.ongoingCalls });
+}
+
+/** カメラの一覧を取り直す（カメラが変わった・合図がつながり直した）。 */
+export function refreshCameras(client: QueryClient): void {
+  client.invalidateQueries({ queryKey: keys.cameras });
 }
 
 export function refreshDevices(client: QueryClient): void {
