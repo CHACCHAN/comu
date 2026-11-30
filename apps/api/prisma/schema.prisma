@@ -65,6 +65,20 @@ model Sound {
   @@map("sounds")
 }
 
+/// 持ち主: sounds。サウンドパネルの効果音のうち、管理者が入れた物。初めから入っている効果音は、画面がその場で作る（行は無い）。
+model SoundEffect {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  /// 画面に出る名前（管理者が付ける）
+  name        String
+  /// 中身の先頭のバイトから見分けた形式（送り主の言う形式は信じない）
+  contentType String
+  bytes       Bytes
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@map("sound_effects")
+}
+
 /// 持ち主: home。ホームの画面（スマートホームのトップ画面）の配置と設定。家じゅうで同じなので、行は 1 つだけ（id は 1）。
 /// 行が無い間は、初めの配置（`packages/shared` の `DEFAULT_HOME_LAYOUT`）。
 model HomeBoard {
@@ -118,6 +132,8 @@ model Device {
   dimBrightness   Int       @default(1)
   /// 画面のボタンを押した時に、音を鳴らす
   tapSound        Boolean   @default(true)
+  /// 通話の音量（%）。アプリ（APK）が、通話が始まった時に、通話の音量をこの大きさにする
+  callVolume      Int       @default(80)
   lastSeenAt      DateTime? @db.Timestamptz(3)
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @db.Timestamptz(3)

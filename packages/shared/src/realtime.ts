@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { callSchema } from "./calls";
 import { homeAlertSchema } from "./home";
+import { soundEffectSchema, soundEffectSenderSchema } from "./sounds";
 
 /**
  * `POST /api/realtime/ticket` の返事。
@@ -60,8 +61,17 @@ export const realtimeServerMessageSchema = z.discriminatedUnion("type", [
    * 通話のいまの全部が入っているので、画面は前の物と置き換える。`status` が `ended` なら、片付ける。
    */
   z.object({ type: z.literal("call"), call: callSchema }),
-  /** 地震の知らせ（緊急地震速報・地震情報）。家じゅうの画面に届く。 */
+  /** 地震の知らせ（緊急地震速報・その取り消し・地震情報）。タブレット（端末トークンでつないだ画面）にだけ届く。 */
   z.object({ type: z.literal("alert"), alert: homeAlertSchema }),
+  /**
+   * サウンドパネルで、この端末（タブレット）に、効果音が鳴らされた。鳴らす先のタブレットにだけ届く。
+   * 古い画面は、知らない合図として読み捨てる（鳴らないだけ）。
+   */
+  z.object({
+    type: z.literal("soundEffect"),
+    effect: soundEffectSchema,
+    from: soundEffectSenderSchema,
+  }),
   z.object({ type: z.literal("pong") }),
 ]);
 

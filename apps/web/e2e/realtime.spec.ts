@@ -3,12 +3,16 @@
 import type { Page, WebSocketRoute } from "@playwright/test";
 import {
   addRoom,
+  closeDialog,
   deviceRow,
   expect,
   login,
   openPage,
+  openRoom,
   registerTablet,
+  roomDialog,
   roomPanel,
+  roomTile,
   test,
 } from "./support";
 
@@ -105,7 +109,8 @@ test("タブレットがつながっている間は灯りが点き、タブレ�
     const row = deviceRow(admin, "リビング", TABLET.name);
     await expect(row).toContainText("つながっています", SOON);
     await expect(roomPanel(admin, "リビング")).toContainText("いま、つながります");
-    // タブレット自身の画面でも
+    // タブレット自身の画面でも（部屋を開くと、端末の一覧が出る）
+    await openRoom(tablet, "リビング");
     await expect(deviceRow(tablet, "リビング", TABLET.name)).toContainText("つながっています");
     await expect(deviceRow(tablet, "リビング", TABLET.name)).toContainText("この端末");
     // 端末のいない部屋は、つながらない
@@ -139,16 +144,15 @@ test("管理者が変えたことが、家族とタブレットの画面にも�
 
   await test.step("部屋を追加すると、家族の画面に出る", async () => {
     await addRoom(admin, "リビング");
-    await expect(roomPanel(member, "リビング")).toBeVisible(SOON);
+    await expect(roomTile(member, "リビング")).toBeVisible(SOON);
   });
 
   await test.step("タブレットを登録すると、家族の画面に、つながっている端末として出る", async () => {
     await registerTablet(admin, tablet, TABLET);
-    await expect(deviceRow(member, "リビング", TABLET.name)).toContainText(
-      "つながっています",
-      SOON,
-    );
-    await expect(roomPanel(member, "リビング")).toContainText("いま、つながります");
+    await expect(roomTile(member, "リビング")).toContainText("いま、つながります", SOON);
+    // 開いた部屋は、開いたまま、変わったことを追いかける
+    await openRoom(member, "リビング");
+    await expect(deviceRow(member, "リビング", TABLET.name)).toContainText("つながっています");
   });
   await mark(tablet);
 
@@ -159,10 +163,11 @@ test("管理者が変えたことが、家族とタブレットの画面にも�
     await dialog.getByRole("button", { name: "保存する" }).click();
     await expect(admin.getByText("部屋の名前を変えました")).toBeVisible();
 
-    await expect(roomPanel(member, "居間")).toBeVisible(SOON);
-    await expect(roomPanel(member, "リビング")).toHaveCount(0);
+    // 家族が開いていた部屋も、名前が変わる
+    await expect(roomDialog(member, "居間")).toBeVisible(SOON);
+    await expect(roomDialog(member, "リビング")).toHaveCount(0);
     await expect(tablet.getByRole("banner")).toContainText("居間", SOON);
-    await expect(roomPanel(tablet, "居間")).toBeVisible();
+    await expect(roomTile(tablet, "居間")).toBeVisible();
   });
 
   await test.step("端末の名前を変えると、そのタブレットの上の帯の名前も変わる", async () => {
@@ -186,6 +191,7 @@ test("管理者が端末を削除すると、タブレットは、ひとりで�
   await login(admin, "admin");
   await addRoom(admin, "リビング");
   await registerTablet(admin, tablet, TABLET);
+  await openRoom(tablet, "リビング");
   await expect(deviceRow(tablet, "リビング", TABLET.name)).toContainText("つながっています", SOON);
   await mark(tablet);
 
@@ -220,6 +226,7 @@ test("サーバーとの接続が切れると知らせが出て、つながり�
   await registerTablet(admin, tablet, TABLET);
   await login(member, "member");
   const row = deviceRow(member, "リビング", TABLET.name);
+  await openRoom(member, "リビング");
   await expect(row).toContainText("つながっています", SOON);
   await expect(member.getByRole("status")).toHaveCount(0);
   await mark(member);
@@ -227,10 +234,12 @@ test("サーバーとの接続が切れると知らせが出て、つながり�
   await gate.cut();
 
   await test.step("少し待っても戻らなければ、知らせが出て、端末の様子は「分からない」になる", async () => {
-    await expect(member.getByRole("status")).toHaveText(LOST);
-    await expect(row).not.toContainText("つながっています");
+    await expect(row).not.toContainText("つながっています", SOON);
     await expect(row).not.toContainText("つながっていません");
-    await expect(roomPanel(member, "リビング")).toContainText("いまは分かりません");
+    await expect(roomDialog(member, "リビング")).toContainText("いまは分かりません");
+    await closeDialog(member);
+    await expect(member.getByRole("status")).toHaveText(LOST);
+    await expect(roomTile(member, "リビング")).toContainText("いまは分かりません");
   });
 
   await test.step("切れている間に、部屋が増え、タブレットが閉じられる", async () => {
@@ -241,7 +250,7 @@ test("サーバーとの接続が切れると知らせが出て、つながり�
       SOON,
     );
     // 切れている家族の画面には、まだ届いていない
-    await expect(roomPanel(member, "キッチン")).toHaveCount(0);
+    await expect(roomTile(member, "キッチン")).toHaveCount(0);
     await expect(member.getByRole("status")).toHaveText(LOST);
   });
 
@@ -250,9 +259,10 @@ test("サーバーとの接続が切れると知らせが出て、つながり�
   await test.step("つながり直すと知らせが消え、切れていた間のことも出る", async () => {
     // つなぎ直す間隔は、長くて 10 秒あまり
     await expect(member.getByRole("status")).toHaveCount(0, { timeout: 20_000 });
-    await expect(roomPanel(member, "キッチン")).toBeVisible(SOON);
-    await expect(row).toContainText("つながっていません", SOON);
-    await expect(roomPanel(member, "リビング")).toContainText("いまは、つながりません");
+    await expect(roomTile(member, "キッチン")).toBeVisible(SOON);
+    await expect(roomTile(member, "リビング")).toContainText("いまは、つながりません", SOON);
+    await openRoom(member, "リビング");
+    await expect(row).toContainText("つながっていません");
     await expectNotReloaded(member);
   });
 });
@@ -305,6 +315,7 @@ test("切符が使えなかった時は、新しい切符をもらって、つ�
   });
   await login(member, "member");
 
+  await openRoom(member, "リビング");
   await expect(deviceRow(member, "リビング", TABLET.name)).toContainText("つながっています", SOON);
   expect(tickets).toBe(2);
   await expect(member.getByRole("status")).toHaveCount(0);
@@ -322,6 +333,7 @@ test("線が黙って切れた時は、返事が来ないことで気づいて�
   await registerTablet(admin, tablet, TABLET);
   await login(member, "member");
   const row = deviceRow(member, "リビング", TABLET.name);
+  await openRoom(member, "リビング");
   await expect(row).toContainText("つながっています", SOON);
   expect(gate.counts.connected).toBe(1);
 

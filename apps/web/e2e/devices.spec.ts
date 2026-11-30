@@ -1,12 +1,14 @@
 // 管理者が端末を管理する・登録の番号を入れる。
 import {
   addRoom,
+  closeDialog,
   expect,
   expectTablet,
   expirePairings,
   login,
   openManage,
   openPage,
+  openRoom,
   readCode,
   roomPanel,
   seedDevice,
@@ -24,8 +26,10 @@ test("端末の名前を変え、別の部屋へ移す", async ({ page }) => {
   await seedRoom(page, "キッチン");
   await seedDevice(page, { name: "タブレット 1", room: living });
   await page.reload();
-  await expect(roomPanel(page, "リビング").getByText("タブレット 1")).toBeVisible();
-  await expect(roomPanel(page, "リビング")).toContainText("まだ使われていません");
+  const room = await openRoom(page, "リビング");
+  await expect(room.getByText("タブレット 1")).toBeVisible();
+  await expect(room).toContainText("まだ使われていません");
+  await closeDialog(page);
 
   await openManage(page);
   await page.getByRole("button", { name: "端末「タブレット 1」を変更" }).click();

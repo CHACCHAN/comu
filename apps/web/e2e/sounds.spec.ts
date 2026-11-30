@@ -3,13 +3,14 @@
 import type { Page } from "@playwright/test";
 import { MEDIA_BROWSER_ARGS } from "./stack/env";
 import {
+  callRoom,
   expect,
   login,
   makeWav,
   openManage,
   openRooms,
   openTablet,
-  roomPanel,
+  roomTile,
   seedRoom,
   test,
 } from "./support";
@@ -94,7 +95,7 @@ test("管理者が呼び出し音を入れると、呼び出されたタブレ�
       prepare: (page) => page.addInitScript(LISTEN),
     },
   );
-  const call = admin.getByRole("button", { name: "「リビング」を呼び出す" });
+  const call = () => callRoom(admin, "リビング");
   const ringing = tablet.getByRole("dialog", { name: /から、呼び出しです/ });
   const cancel = async () => {
     await admin
@@ -122,10 +123,10 @@ test("管理者が呼び出し音を入れると、呼び出されたタブレ�
 
   await test.step("呼び出されたタブレットは、入れた音を、繰り返し鳴らす", async () => {
     await openRooms(admin);
-    await expect(roomPanel(admin, "リビング")).toContainText("いま、つながります");
+    await expect(roomTile(admin, "リビング")).toContainText("いま、つながります");
     // ここまでに鳴った音（タブを押した音）は、数えない
     await forget(tablet);
-    await call.click();
+    await call();
     await expect(ringing).toBeVisible();
     await expect.poll(async () => (await filesHeard(tablet)).slice(0, 2)).toEqual([0.4, 0.4]);
     // 初めから入っている音は、鳴らしていない
@@ -145,7 +146,7 @@ test("管理者が呼び出し音を入れると、呼び出されたタブレ�
     // 終わりの音（さっきの取り消し）が鳴り終わるのを待ってから、数え直す
     await expect(tablet.getByText("呼び出しは、取り消されました。")).toHaveCount(0);
     await forget(tablet);
-    await call.click();
+    await call();
     await expect(ringing).toBeVisible();
     await expect.poll(async () => (await heard(tablet)).at(-1)?.kind).toBe("built-in");
     expect(await filesHeard(tablet)).toEqual([]);

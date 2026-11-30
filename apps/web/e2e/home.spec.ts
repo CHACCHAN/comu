@@ -591,14 +591,33 @@ test("管理者が写真を入れると、家じゅうのホームの写真立�
     await expect(dialog.getByLabel("写真を替える間隔")).toHaveValue("10");
   });
 
-  await test.step("削除すると、写真立てからも消える", async () => {
-    await dialog.getByRole("button", { name: "写真 1 を削除" }).click();
-    await expect(dialog).toContainText("いま 1 枚");
-    await expect(tile(tablet, "写真").getByRole("img", { name: /^写真（1 枚のうち/ })).toBeVisible(
-      SOON,
-    );
-    await dialog.getByRole("button", { name: "写真 1 を削除" }).click();
+  await test.step("写真ごとの削除のボタンは無い。「選んで削除」で写真を押して選び、やめれば何も消えない", async () => {
+    await expect(dialog.getByRole("button", { name: /削除$/ })).toHaveCount(1);
+    await dialog.getByRole("button", { name: "選んで削除" }).click();
+    // 選ぶまでは、削除できない。追加もできない（する事を 1 つにする）
+    await expect(dialog.getByRole("button", { name: "削除", exact: true })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "写真を追加" })).toHaveCount(0);
+    const first = dialog.getByRole("button", { name: "写真 1", exact: true });
+    await first.click();
+    await expect(first).toHaveAttribute("aria-pressed", "true");
+    await expect(dialog).toContainText("1 枚を選んでいます");
+    // もう 1 度押すと、選ぶのをやめる
+    await first.click();
+    await expect(first).toHaveAttribute("aria-pressed", "false");
+    await first.click();
+    await dialog.getByRole("button", { name: "やめる" }).click();
+    await expect(dialog).toContainText("いま 2 枚");
+    await expect(dialog.getByRole("button", { name: "写真 1", exact: true })).toHaveCount(0);
+  });
+
+  await test.step("選んだ写真を、まとめて削除すると、写真立てからも消える", async () => {
+    await dialog.getByRole("button", { name: "選んで削除" }).click();
+    await dialog.getByRole("button", { name: "写真 1", exact: true }).click();
+    await dialog.getByRole("button", { name: "写真 2", exact: true }).click();
+    await dialog.getByRole("button", { name: "2 枚を削除" }).click();
+    await expect(admin.getByText("写真を 2 枚、削除しました")).toBeVisible();
     await expect(dialog).toContainText("まだ写真がありません。");
+    await expect(dialog.getByRole("button", { name: "写真を追加" })).toBeVisible();
     await expect(tile(tablet, "写真")).toContainText("写真は、まだありません", SOON);
   });
 });

@@ -11,6 +11,15 @@ export const dimAfterSecondsSchema = z.number().int().min(10).max(86_400).nullab
 /** 暗くした時の、ディスプレイの明るさ（%）。0 は、その端末で出せる、いちばん暗い明るさ。 */
 export const dimBrightnessSchema = z.number().int().min(0).max(100);
 
+/**
+ * 通話の音量（%）。通話の間、Android は音を「通話の音」に切り替える（エコーを消すため。止められない）。
+ * タブレットのアプリ（APK）は、通話が始まった時に、通話の音量を、この大きさにする。ブラウザでは効かない。
+ */
+export const callVolumeSchema = z.number().int().min(0).max(100);
+
+/** 通話の音量の、初めの値（古い api が返さない時も、これ）。 */
+export const DEFAULT_CALL_VOLUME = 80;
+
 export const deviceSchema = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -21,6 +30,8 @@ export const deviceSchema = z.object({
   dimBrightness: dimBrightnessSchema,
   /** 画面のボタンを押した時に、音を鳴らすか。古い api は返さない（その時は、鳴らす）。 */
   tapSound: z.boolean().optional(),
+  /** 通話の音量（%）。古い api は返さない（その時は `DEFAULT_CALL_VOLUME`）。 */
+  callVolume: callVolumeSchema.optional(),
   /** 端末トークンで最後に api を呼んだ時刻。まだ無ければ null。 */
   lastSeenAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
@@ -35,6 +46,7 @@ export const updateDeviceRequestSchema = z
     dimAfterSeconds: dimAfterSecondsSchema.optional(),
     dimBrightness: dimBrightnessSchema.optional(),
     tapSound: z.boolean().optional(),
+    callVolume: callVolumeSchema.optional(),
   })
   .refine((v) => Object.values(v).some((value) => value !== undefined), {
     message: "変えるものが、どれか 1 つは要る",

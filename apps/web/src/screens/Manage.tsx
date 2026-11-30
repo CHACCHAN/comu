@@ -18,6 +18,7 @@ type Props = {
   onEditRoom: (room: Room) => void;
   onEditDevice: (device: Device) => void;
   onEditSounds: () => void;
+  onEditSoundEffects: () => void;
   onEditHomeLayout: () => void;
   onEditHomeSettings: () => void;
   onEditQuakeSettings: () => void;
@@ -38,6 +39,7 @@ export function Manage({
   onEditRoom,
   onEditDevice,
   onEditSounds,
+  onEditSoundEffects,
   onEditHomeLayout,
   onEditHomeSettings,
   onEditQuakeSettings,
@@ -152,6 +154,12 @@ export function Manage({
             label="音を変える"
             detail="呼び出し音や、放送の始まりの音を入れ替えます"
             onClick={onEditSounds}
+          />
+          <AddTile
+            picture="bell"
+            label="効果音を入れる"
+            detail="部屋のタブレットで鳴らす音（サウンドパネル）を、足したり外したりします"
+            onClick={onEditSoundEffects}
           />
         </div>
       </section>

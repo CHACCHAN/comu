@@ -2,7 +2,8 @@
 // 始まっている通話には、呼ばれていない端末・人も、途中から入れる。
 import type { Page } from "@playwright/test";
 import {
-  callRoomButton,
+  callRoom,
+  closeDialog,
   expectHome,
   hangUpButton,
   house,
@@ -13,6 +14,7 @@ import {
   MEMBER,
   ongoingCalls,
   openMember,
+  openRoom,
   outgoing,
   STUDY,
   talking,
@@ -33,7 +35,7 @@ test("通話が始まると、どの画面にも、誰と誰が通話中かが�
   const phone = await openMember(browser);
   await expect(ongoingCalls(study)).toHaveCount(0);
 
-  await callRoomButton(kitchen, "リビング").click();
+  await callRoom(kitchen, "リビング");
 
   await test.step("呼び出している間は、「呼び出し中」と出る。まだ、途中からは入れない", async () => {
     await expect(incoming(living)).toBeVisible();
@@ -52,9 +54,13 @@ test("通話が始まると、どの画面にも、誰と誰が通話中かが�
       await expect(ongoing(page)).toContainText("通話中");
       await expect(joinButton(page)).toBeVisible();
     }
-    // 端末の行も、「つながっています」の代わりに、通話中と言う
+    // 開いた部屋の端末の行も、「つながっています」の代わりに、通話中と言う
+    await openRoom(study, "リビング");
     await expect(deviceRow(study, "リビング", LIVING.name)).toContainText("通話中");
+    await closeDialog(study);
+    await openRoom(study, "書斎");
     await expect(deviceRow(study, "書斎", STUDY.name)).toContainText("つながっています");
+    await closeDialog(study);
   });
 
   await joinButton(study).click();
@@ -92,6 +98,7 @@ test("通話が始まると、どの画面にも、誰と誰が通話中かが�
     await expect(living.getByText("通話が終わりました。")).toBeVisible();
     await expectHome(living);
     for (const page of [study, phone, living]) await expect(ongoingCalls(page)).toHaveCount(0);
+    await openRoom(study, "リビング");
     await expect(deviceRow(study, "リビング", LIVING.name)).toContainText("つながっています");
   });
 });
@@ -106,7 +113,7 @@ test("スマホの人も、タブレットどうしの通話に、途中から�
   if (!kitchen || !living) throw new Error("タブレットが無い");
   const phone = await openMember(browser);
 
-  await callRoomButton(kitchen, "リビング").click();
+  await callRoom(kitchen, "リビング");
   await incoming(living).getByRole("button", { name: "出る" }).click();
   await expectPlaying(videoOf(living, "キッチン"));
 
@@ -138,7 +145,7 @@ test("放送は、どこからどこへかが出るが、途中からは入れ�
   } = await house(browser, [KITCHEN, LIVING, STUDY]);
   if (!kitchen || !living || !study) throw new Error("タブレットが無い");
 
-  await callRoomButton(kitchen, "リビング").click();
+  await callRoom(kitchen, "リビング");
   await expect(ongoing(study)).toContainText("呼び出し中");
   await outgoing(kitchen).getByRole("button", { name: "やめる" }).click();
   await expect(ongoingCalls(study)).toHaveCount(0);

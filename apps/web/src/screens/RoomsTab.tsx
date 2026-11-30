@@ -7,7 +7,7 @@ import { Lists } from "./Lists";
 import { RoomList } from "./RoomList";
 
 /**
- * 「部屋」のタブ。部屋のカード（呼び出す）を並べる。見出しの右に、家じゅうへの「放送・まとめて呼ぶ」。
+ * 「部屋」のタブ。部屋のタイル（押すと開き、呼び出す・音を鳴らす）を並べる。見出しの右に、家じゅうへの「放送・まとめて呼ぶ」。
  * 部屋が少ない間は、送らずに、全部が見える。
  */
 export function RoomsTab({
@@ -32,7 +32,9 @@ export function RoomsTab({
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <h1 className="font-display text-2xl font-extrabold">部屋と端末</h1>
-          <p className="text-sm text-ink-soft">呼びたい部屋の「呼び出す」を押してください。</p>
+          <p className="text-sm text-ink-soft">
+            部屋を押すと開き、呼び出したり、タブレットで音を鳴らしたりできます。
+          </p>
         </div>
         {onBroadcast && (
           <Button

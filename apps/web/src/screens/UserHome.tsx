@@ -9,6 +9,7 @@ import { HomePhotosDialog } from "../manage/HomePhotosDialog";
 import { HomeSettingsDialog } from "../manage/HomeSettingsDialog";
 import { QuakeSettingsDialog } from "../manage/QuakeSettingsDialog";
 import { RoomDialog } from "../manage/RoomDialog";
+import { SoundEffectsDialog } from "../manage/SoundEffectsDialog";
 import { SoundsDialog } from "../manage/SoundsDialog";
 import { errorMessage } from "../messages";
 import { useDevices, useHome, useLogout, useRooms } from "../queries";
@@ -40,6 +41,7 @@ type Open =
   | { kind: "add-device" }
   | { kind: "edit-device"; device: Device }
   | { kind: "sounds" }
+  | { kind: "sound-effects" }
   | { kind: "home-layout" }
   | { kind: "home-settings" }
   | { kind: "quake-settings" }
@@ -49,9 +51,9 @@ type Open =
 /**
  * ログインした利用者の画面。
  *   ホーム … 家の入口の画面（時計・天気予報・ニュース・写真・いまの様子）。広い画面では、送らずに全部が見える
- *   部屋   … 部屋のカード（呼び出す）と、「放送・まとめて呼ぶ」
- *   人     … いま comu を開いている、ほかの人のカード（呼び出す）。タブの肩に、人数
- *   管理   … 部屋と端末・ホームの画面・家の音を、変える（管理者だけ）
+ *   部屋   … 部屋のタイル（押して開くと、呼び出す・タブレットで音を鳴らす）と、「放送・まとめて呼ぶ」
+ *   人     … いま comu を開いている、ほかの人のタイル（押して開くと、呼び出す）。タブの肩に、人数
+ *   管理   … 部屋と端末・ホームの画面・家の音・効果音を、変える（管理者だけ）
  * ホームのほかでは、右（狭い画面では上）に「いまの様子」。下の帯に文字サイズとログアウト。
  */
 export function UserHome({ user }: { user: UserPrincipal }) {
@@ -177,6 +179,7 @@ export function UserHome({ user }: { user: UserPrincipal }) {
                       onEditRoom={(room) => setOpen({ kind: "edit-room", room })}
                       onEditDevice={(device) => setOpen({ kind: "edit-device", device })}
                       onEditSounds={() => setOpen({ kind: "sounds" })}
+                      onEditSoundEffects={() => setOpen({ kind: "sound-effects" })}
                       onEditHomeLayout={() => setOpen({ kind: "home-layout" })}
                       onEditHomeSettings={() => setOpen({ kind: "home-settings" })}
                       onEditQuakeSettings={() => setOpen({ kind: "quake-settings" })}
@@ -207,6 +210,9 @@ export function UserHome({ user }: { user: UserPrincipal }) {
           <DeviceDialog key="edit-device" device={open.device} rooms={rooms} onClose={close} />
         )}
         {open?.kind === "sounds" && <SoundsDialog key="sounds" onClose={close} />}
+        {open?.kind === "sound-effects" && (
+          <SoundEffectsDialog key="sound-effects" onClose={close} />
+        )}
         {open?.kind === "home-layout" && home && (
           <HomeLayoutDialog key="home-layout" home={home} onClose={close} />
         )}

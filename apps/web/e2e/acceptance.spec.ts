@@ -1,10 +1,12 @@
 // フェーズ 1 の受け入れ: 管理者がログインして部屋を作り、タブレットを番号で登録し、最後に削除する。
 import {
   addRoom,
+  closeDialog,
   expect,
   expectTablet,
   login,
   openPage,
+  openRoom,
   openRooms,
   roomPanel,
   startRegistration,
@@ -57,9 +59,10 @@ for (const adminSize of ["desktop", "phone"] as const) {
       // 上の帯に、この端末の部屋（名札）と名前
       await expectTablet(tablet, /リビング.*リビングのタブレット/);
       await openRooms(tablet);
-      await expect(
-        roomPanel(tablet, "リビング").getByText("この端末", { exact: true }),
-      ).toBeVisible();
+      // この端末の部屋のタイルは、縁が青い。開くと、この端末に印が付いている
+      const room = await openRoom(tablet, "リビング");
+      await expect(room.getByText("この端末", { exact: true })).toBeVisible();
+      await closeDialog(tablet);
     };
 
     await test.step("タブレットは、ひとりでにホームへ切り替わる", async () => {

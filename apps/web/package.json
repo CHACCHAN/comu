@@ -7,7 +7,8 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "bun test src",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "icons": "bun scripts/pwa-icons.ts"
   },
   "dependencies": {
     "@capacitor-community/screen-brightness": "8.0.0",

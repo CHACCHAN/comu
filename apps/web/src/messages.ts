@@ -10,6 +10,9 @@ const MESSAGES: Record<string, string> = {
   unsupported_sound: "この音は使えません。MP3 か WAV の音を選んでください。",
   unsupported_image: "この画像は使えません。写真（JPEG）か PNG・WebP の画像を選んでください。",
   too_many_photos: "写真が、もういっぱいです。どれかを外してから、もう一度試してください。",
+  too_many_sound_effects:
+    "効果音が、もういっぱいです。どれかを外してから、もう一度試してください。",
+  sound_effect_not_found: "その効果音が見つかりません。ほかの人が外したかもしれません。",
   photo_not_found: "その写真が見つかりません。ほかの人が外したかもしれません。",
   device_not_found: "その端末が見つかりません。もう削除されているかもしれません。",
   pairing_not_found:

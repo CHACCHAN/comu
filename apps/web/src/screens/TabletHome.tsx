@@ -1,9 +1,11 @@
-import type { DevicePrincipal } from "@comu/shared";
+import { DEFAULT_CALL_VOLUME, type DevicePrincipal } from "@comu/shared";
 import { useEffect, useId, useState } from "react";
 import { useAlertShowing } from "../alerts/AlertProvider";
+import { setCallVolume } from "../call-volume";
 import { useCallView, useStartCall } from "../calls/CallProvider";
 import { StartCallDialog } from "../calls/StartCallDialog";
 import { useDevices, useRooms } from "../queries";
+import { useSoundEffectReceiver } from "../sound-panel/use-sound-effect-receiver";
 import { AppBuild } from "../ui/AppBuild";
 import { cx } from "../ui/cx";
 import { HomeIcon, PeopleIcon, RoomsIcon } from "../ui/icons";
@@ -29,11 +31,13 @@ type TabId = (typeof TAB_IDS)[number];
 /**
  * 登録済みのタブレットの画面。壁に掛けたまま、1 m 離れても読める。
  *   ホーム … 家の入口の画面（時計・天気予報・ニュース・写真・いまの様子）。管理者が決めた配置で、送らずに全部が見える
- *   部屋   … 部屋のカード（呼び出す）と、「放送・まとめて呼ぶ」
- *   人     … いま comu を開いている人（スマホ・パソコン）のカード（呼び出す）。タブの肩に、人数
+ *   部屋   … 部屋のタイル（押して開くと、呼び出す・音を鳴らす）と、「放送・まとめて呼ぶ」
+ *   人     … いま comu を開いている人（スマホ・パソコン）のタイル（押して開くと、呼び出す）。タブの肩に、人数
  * 上の帯の右に、この端末の部屋（名札）と名前。下の帯に文字サイズ。管理の操作とログアウトは出さない。
  * アプリの中では、しばらく誰も触らないと、ディスプレイが暗くなり、真っ黒な画面に時計だけになる
  * （`useDimWhenIdle`・`DarkScreen`。時間と明るさは、端末ごとの設定）。暗くなったら、ホームに戻しておく。
+ * ほかの画面のサウンドパネルから、この部屋に鳴らされた効果音を鳴らす（`useSoundEffectReceiver`）。
+ * 通話でつながったら、通話の音量を、端末ごとの設定にそろえる（アプリの中だけ。`setCallVolume`）。
  */
 export function TabletHome({ device }: { device: DevicePrincipal }) {
   const calling = useStartCall();
@@ -45,7 +49,8 @@ export function TabletHome({ device }: { device: DevicePrincipal }) {
   const rooms = useRooms().data ?? [];
   const devices = useDevices().data ?? [];
   const online = useOnlinePeopleCount();
-  const inCall = useCallView().screen !== "none";
+  const callScreen = useCallView().screen;
+  const inCall = callScreen !== "none";
   // この端末の設定（管理者が「端末の変更」で決める）。一覧が変わると、すぐに追いかける
   const self = devices.find((other) => other.id === device.deviceId);
   // 緊急地震速報が出ている間は、暗くしない（暗くしていれば、戻す）
@@ -57,6 +62,14 @@ export function TabletHome({ device }: { device: DevicePrincipal }) {
   useReloadOnNewBuild(inCall);
   // 押した時の音（端末ごとの設定。通話の間は、マイクが拾うので鳴らさない）
   useTapSound((self?.tapSound ?? true) && !inCall);
+  // サウンドパネルから、この部屋に鳴らされた効果音
+  useSoundEffectReceiver();
+  // 通話でつながったら（マイクが開き、端末が「通話」の状態になってから）、通話の音量をそろえる
+  const talking = callScreen === "talking";
+  const callVolume = self?.callVolume ?? DEFAULT_CALL_VOLUME;
+  useEffect(() => {
+    if (talking) setCallVolume(callVolume);
+  }, [talking, callVolume]);
   // 次に来た人が、家の入口の画面から始められるように
   useEffect(() => {
     if (dim.dark) setTab("home");

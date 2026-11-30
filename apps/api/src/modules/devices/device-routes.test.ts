@@ -58,6 +58,7 @@ test("一覧は作った順で、家族の利用者にも端末にも見える�
     dimAfterSeconds: 180,
     dimBrightness: 1,
     tapSound: true,
+    callVolume: 80,
     lastSeenAt: null,
     createdAt: at(1).toISOString(),
   });
@@ -157,6 +158,20 @@ test("変更: 押した時の音。登録した時は、鳴らす", async () => 
 
   const bad = await devices(adminUser, "PATCH", `/${device.id}`, { tapSound: "off" });
   expect(bad.status).toBe(400);
+});
+
+test("変更: 通話の音量。登録した時は 80%。0〜100 の整数だけ", async () => {
+  const room = await createRoom();
+  const { device } = await pairDevice(room.id);
+  expect(device.callVolume).toBe(80);
+
+  expect(await patch(device.id, { callVolume: 100 })).toEqual({ ...device, callVolume: 100 });
+  expect(await patch(device.id, { callVolume: 0 })).toEqual({ ...device, callVolume: 0 });
+  for (const body of [{ callVolume: 101 }, { callVolume: -1 }, { callVolume: 50.5 }]) {
+    const bad = await devices(adminUser, "PATCH", `/${device.id}`, body);
+    expect(bad.status).toBe(400);
+  }
+  expect(await list()).toEqual([{ ...device, callVolume: 0 }]);
 });
 
 test("変更: 名前だけ・部屋だけ・両方", async () => {

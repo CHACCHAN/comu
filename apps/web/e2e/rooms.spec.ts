@@ -10,6 +10,7 @@ import {
   openPage,
   roomPanel,
   roomPhoto,
+  roomTile,
   seedDevice,
   seedRoom,
   test,
@@ -119,7 +120,7 @@ test("端末が無い部屋は、確かめてから削除できる", async ({ pa
   await expect(roomPanel(page, "書斎")).toHaveCount(0);
 });
 
-test("部屋に画像を入れると、絵の代わりにカードに出る。ほかの画面にも、すぐ出る", async ({
+test("部屋に画像を入れると、絵の代わりに部屋のタイルと面に出る。ほかの画面にも、すぐ出る", async ({
   page,
   browser,
 }) => {
@@ -127,7 +128,7 @@ test("部屋に画像を入れると、絵の代わりにカードに出る。�
   await seedRoom(page, "リビング");
   const member = await openPage(browser, "phone");
   await login(member, "member");
-  await expect(roomPanel(member, "リビング")).toBeVisible();
+  await expect(roomTile(member, "リビング")).toBeVisible();
   await expect(roomPhoto(member, "リビング")).toHaveCount(0);
 
   await openManage(page);
@@ -150,7 +151,7 @@ test("部屋に画像を入れると、絵の代わりにカードに出る。�
   // 家族の画面にも、読み込み直さなくても出る
   await expectPhotoShown(roomPhoto(member, "リビング"));
 
-  // 読み込み直しても残っていて、ホームのカードにも出る
+  // 読み込み直しても残っていて、管理の面にも出る
   await page.reload();
   await expectPhotoShown(roomPhoto(page, "リビング"));
   await openManage(page);

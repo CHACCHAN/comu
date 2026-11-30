@@ -1,13 +1,15 @@
-// 通話の音と、画面の音（押した音・知らせの音）。初めから入っている音は、ファイルを持たず、その場で作る（WebAudio）。家の LAN だけで動くので、外からは読まない。
+// 通話の音と、画面の音（押した音・知らせの音）と、サウンドパネルの効果音。初めから入っている音は、ファイルを持たず、その場で作る（WebAudio）。家の LAN だけで動くので、外からは読まない。
 // 管理者が音のファイルを入れた所（`packages/shared` の `SOUND_SLOTS`）は、作った音の代わりに、その音を鳴らす。
 //
 // ブラウザは、人が画面に触るまで音を出させないことがある。その間は鳴らない（画面は、音が無くても分かるように作る）。
 import {
+  type BuiltInSoundEffectId,
   DEFAULT_QUAKE_ALARM_SOUND,
   type QuakeAlarmChoice,
   type QuakeAlarmSound,
   quakeAlarmChoiceSchema,
   type Sound,
+  type SoundEffect,
   type SoundSlot,
 } from "@comu/shared";
 
@@ -383,6 +385,134 @@ export function previewSound(slot: SoundSlot, onEnd: () => void): () => void {
       return;
     }
     const playing = playSlot(ctx, slot);
+    stopSound = playing.stop;
+    timer = window.setTimeout(onEnd, playing.lengthMs + 100);
+  });
+  return () => {
+    stopped = true;
+    window.clearTimeout(timer);
+    stopSound?.();
+  };
+}
+
+// ---- サウンドパネルの効果音
+
+/** 管理者が入れた効果音。 */
+type FileEffect = Extract<SoundEffect, { kind: "file" }>;
+
+/**
+ * 初めから入っている効果音（その場で作る）。
+ * ピンポン＝玄関の呼び鈴のような 2 つの音、チャイム＝学校のような 4 つの音（ウェストミンスターの鐘。昔からの節）、
+ * ファンファーレ＝ラッパのような上がる音、ブッブー＝はずれの低いブザー。
+ */
+const EFFECTS: Record<BuiltInSoundEffectId, Note[]> = {
+  pinpon: [
+    [1318.5, 0, 0.7, 0.22],
+    [1046.5, 0.34, 1.2, 0.22],
+  ],
+  chime: [
+    [659.25, 0, 0.95, 0.18],
+    [523.25, 0.48, 0.95, 0.18],
+    [587.33, 0.96, 0.95, 0.18],
+    [392, 1.44, 1.6, 0.18],
+  ],
+  fanfare: [
+    [523.25, 0, 0.16, 0.12, "triangle"],
+    [523.25, 0.2, 0.16, 0.12, "triangle"],
+    [523.25, 0.4, 0.16, 0.12, "triangle"],
+    [659.25, 0.6, 0.4, 0.12, "triangle"],
+    [587.33, 1.04, 0.16, 0.12, "triangle"],
+    [783.99, 1.24, 0.9, 0.12, "triangle"],
+  ],
+  boo: [
+    [233.08, 0, 0.32, 0.11, "square"],
+    [196, 0.4, 0.75, 0.11, "square"],
+  ],
+};
+
+/** 開いておいた、入れた効果音（id ごと。版が変われば、取り直す）。 */
+const effectFiles = new Map<string, { version: string; buffer: AudioBuffer }>();
+
+/** いま鳴っている効果音を止める（次の効果音が来たら、重ねずに、前の物を止める）。 */
+let stopEffect: (() => void) | null = null;
+
+/** 入れた効果音を開く。取れない・開けない時は null（初めからの音で代える）。 */
+async function effectBuffer(
+  effect: FileEffect,
+  load: (effect: FileEffect) => Promise<ArrayBuffer>,
+): Promise<AudioBuffer | null> {
+  const cached = effectFiles.get(effect.id);
+  if (cached?.version === effect.version) return cached.buffer;
+  try {
+    const buffer = await decodeSound(await load(effect));
+    effectFiles.set(effect.id, { version: effect.version, buffer });
+    return buffer;
+  } catch (error) {
+    console.warn(`comu: 効果音「${effect.name}」を開けないので、初めからの音で代える`, error);
+    return null;
+  }
+}
+
+/** 効果音を 1 度鳴らす。鳴らせない（音を出せない）時は null。`lengthMs` は、鳴り終わるまで。 */
+async function startEffect(
+  effect: SoundEffect,
+  load: (effect: FileEffect) => Promise<ArrayBuffer>,
+): Promise<{ stop: () => void; lengthMs: number } | null> {
+  const buffer = effect.kind === "file" ? await effectBuffer(effect, load) : null;
+  const ctx = await audio();
+  if (ctx === null) return null;
+  stopEffect?.();
+  let playing: { stop: () => void; lengthMs: number };
+  if (buffer !== null) {
+    playing = { stop: playBuffer(ctx, buffer), lengthMs: buffer.duration * 1_000 };
+  } else {
+    const notes = EFFECTS[effect.kind === "built-in" ? effect.id : "pinpon"];
+    const lengthMs = Math.max(...notes.map(([, at, length]) => at + length)) * 1_000;
+    playing = { stop: play(ctx, notes), lengthMs };
+  }
+  const stop = playing.stop;
+  stopEffect = stop;
+  return {
+    stop: () => {
+      stop();
+      if (stopEffect === stop) stopEffect = null;
+    },
+    lengthMs: playing.lengthMs,
+  };
+}
+
+/**
+ * サウンドパネルで鳴らされた効果音を、このタブレットで鳴らす。鳴っている効果音があれば、止めてから鳴らす。
+ * 入れた効果音が取れない・開けない時は、初めからの「ピンポン」で代える（音が鳴らないままにはしない）。
+ */
+export function playSoundEffect(
+  effect: SoundEffect,
+  load: (effect: FileEffect) => Promise<ArrayBuffer>,
+): void {
+  void startEffect(effect, load);
+}
+
+/**
+ * 効果音を、この画面だけで試しに鳴らす（管理の「効果音」）。鳴り終わるか、鳴らせなかった時に `onEnd` を呼ぶ。
+ * 返る関数で、途中でも止める（その時は `onEnd` を呼ばない）。
+ */
+export function previewSoundEffect(
+  effect: SoundEffect,
+  load: (effect: FileEffect) => Promise<ArrayBuffer>,
+  onEnd: () => void,
+): () => void {
+  let stopped = false;
+  let stopSound: (() => void) | null = null;
+  let timer: number | undefined;
+  void startEffect(effect, load).then((playing) => {
+    if (playing === null) {
+      if (!stopped) onEnd();
+      return;
+    }
+    if (stopped) {
+      playing.stop();
+      return;
+    }
     stopSound = playing.stop;
     timer = window.setTimeout(onEnd, playing.lengthMs + 100);
   });

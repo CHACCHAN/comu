@@ -14,13 +14,17 @@ import {
   newsResponseSchema,
   ongoingCallsResponseSchema,
   type Principal,
+  playSoundEffectResponseSchema,
   type Room,
   realtimeTicketResponseSchema,
   roomListResponseSchema,
   roomResponseSchema,
   type Sound,
+  type SoundEffect,
   type SoundSlot,
   type StartPairingResponse,
+  soundEffectListResponseSchema,
+  soundEffectResponseSchema,
   soundListResponseSchema,
   soundResponseSchema,
   startPairingResponseSchema,
@@ -50,6 +54,7 @@ const keys = {
   ongoingCalls: ["ongoing-calls"],
   roomImage: (roomId: string, version: string) => [ROOM_IMAGE, roomId, version],
   sounds: ["sounds"],
+  soundEffects: ["sound-effects"],
   home: ["home"],
   weather: ["home-weather"],
   news: ["home-news"],
@@ -394,9 +399,66 @@ export function useSaveSound() {
   });
 }
 
-/** 合図で「家の音が変わった」と知った時に、取り直す。 */
+/** 合図で「家の音が変わった」と知った時に、取り直す（家の音と、サウンドパネルの効果音）。 */
 export function refreshSounds(client: QueryClient): void {
   client.invalidateQueries({ queryKey: keys.sounds });
+  client.invalidateQueries({ queryKey: keys.soundEffects });
+}
+
+/** サウンドパネルの効果音（初めから入っている物と、管理者が入れた物）。 */
+export function useSoundEffects(enabled = true) {
+  return useQuery({
+    queryKey: keys.soundEffects,
+    queryFn: async () =>
+      (await call(api.sounds.effects.$get(), soundEffectListResponseSchema)).effects,
+    enabled,
+    refetchInterval: LIST_REFRESH_MS,
+  });
+}
+
+/** 管理者が入れた効果音の中身を取る。 */
+export async function fetchSoundEffectFile(
+  effect: Extract<SoundEffect, { kind: "file" }>,
+): Promise<ArrayBuffer> {
+  const request = api.sounds.effects[":id"].file.$get({
+    param: { id: effect.id },
+    query: { v: effect.version },
+  });
+  return (await download(request)).arrayBuffer();
+}
+
+/** 効果音を入れる（管理者）。本文は、音そのもの。 */
+export function useAddSoundEffect() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ name, file }: { name: string; file: Blob }): Promise<SoundEffect> => {
+      const request = api.sounds.effects.$post({ query: { name } }, { init: { body: file } });
+      return (await call(request, soundEffectResponseSchema)).effect;
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: keys.soundEffects }),
+  });
+}
+
+/** 入れた効果音を外す（管理者）。 */
+export function useDeleteSoundEffect() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => call(api.sounds.effects[":id"].$delete({ param: { id } })),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.soundEffects }),
+  });
+}
+
+/** 部屋のタブレットで、効果音を鳴らす。鳴らしたタブレットの数を返す。 */
+export function usePlaySoundEffect() {
+  return useMutation({
+    mutationFn: async ({ effectId, roomId }: { effectId: string; roomId: string }) =>
+      (
+        await call(
+          api.sounds.effects[":id"].play.$post({ param: { id: effectId }, json: { roomId } }),
+          playSoundEffectResponseSchema,
+        )
+      ).played,
+  });
 }
 
 export function useDeleteRoom() {

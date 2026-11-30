@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "comu",
+  "short_name": "comu",
+  "description": "家の中の端末と、声とカメラでつなぐ",
+  "lang": "ja",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#e3eefb",
+  "theme_color": "#e3eefb",
+  "icons": [
+    { "src": "/icons/comu-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/comu-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    {
+      "src": "/icons/comu-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

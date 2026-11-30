@@ -13,6 +13,7 @@ beforeAll(async () => {
   await mkdir(join(dir, "dist/assets"), { recursive: true });
   await writeFile(join(dir, "dist/index.html"), "<!doctype html><title>comu</title>");
   await writeFile(join(dir, "dist/favicon.svg"), "<svg xmlns='http://www.w3.org/2000/svg'/>");
+  await writeFile(join(dir, "dist/manifest.webmanifest"), '{"name":"comu"}');
   await writeFile(join(dir, "dist/assets/index-abc123.js"), "console.log('comu')");
   // dist の外にある、見せてはいけないファイル
   await writeFile(join(dir, "secret.txt"), "見せない");
@@ -50,6 +51,14 @@ describe("serveWebDist", () => {
     expect(response.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(await response.text()).toBe("console.log('comu')");
+  });
+
+  test("PWA の manifest は、manifest の形で返す。毎回確かめさせる", async () => {
+    const response = await app.request("/manifest.webmanifest");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("application/manifest+json");
+    expect(response.headers.get("cache-control")).toBe("no-cache");
+    expect(await response.json()).toEqual({ name: "comu" });
   });
 
   test("ほかのファイルは、毎回確かめさせる", async () => {

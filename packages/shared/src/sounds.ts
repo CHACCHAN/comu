@@ -47,3 +47,76 @@ export type SoundType = (typeof SOUND_TYPES)[number];
 export type Sound = z.infer<typeof soundSchema>;
 export type SoundListResponse = z.infer<typeof soundListResponseSchema>;
 export type SoundResponse = z.infer<typeof soundResponseSchema>;
+
+// ---- サウンドパネル（効果音）
+
+/**
+ * サウンドパネルの、初めから入っている効果音。画面が、その場で作る（ファイルを持たない）。
+ * 管理者が入れた効果音（`POST /api/sounds/effects`）は、この後に、入れた順に並ぶ。
+ */
+export const BUILT_IN_SOUND_EFFECT_IDS = ["pinpon", "chime", "fanfare", "boo"] as const;
+export const builtInSoundEffectIdSchema = z.enum(BUILT_IN_SOUND_EFFECT_IDS);
+export type BuiltInSoundEffectId = z.infer<typeof builtInSoundEffectIdSchema>;
+
+/** 初めから入っている効果音の名前（画面と api で同じ）。 */
+export const BUILT_IN_SOUND_EFFECT_NAMES: Record<BuiltInSoundEffectId, string> = {
+  pinpon: "ピンポン",
+  chime: "チャイム",
+  fanfare: "ファンファーレ",
+  boo: "ブッブー",
+};
+
+/** 効果音の id。初めから入っている物は名前の id、入れた物は uuid。 */
+export const soundEffectIdSchema = z.union([builtInSoundEffectIdSchema, z.uuid()]);
+
+/** 効果音の名前（管理者が付ける）。 */
+export const SOUND_EFFECT_NAME_MAX = 20;
+export const soundEffectNameSchema = z.string().trim().min(1).max(SOUND_EFFECT_NAME_MAX);
+
+/** 管理者が入れられる効果音の数の上限（初めから入っている物は数えない）。 */
+export const SOUND_EFFECT_MAX_COUNT = 30;
+
+/**
+ * サウンドパネルの効果音。
+ * - `built-in`: 初めから入っている物（画面が、その場で作る）
+ * - `file`: 管理者が入れた物。中身は `GET /api/sounds/effects/:id/file?v=<版>`
+ */
+export const soundEffectSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("built-in"), id: builtInSoundEffectIdSchema, name: z.string() }),
+  z.object({ kind: z.literal("file"), id: z.uuid(), name: z.string(), version: z.string() }),
+]);
+
+/** `GET /api/sounds/effects` の返事。初めから入っている物が先、入れた物は入れた順。 */
+export const soundEffectListResponseSchema = z.object({
+  effects: z.array(soundEffectSchema),
+});
+
+/** `POST /api/sounds/effects?name=<名前>` の返事（本文は、音そのもの）。 */
+export const soundEffectResponseSchema = z.object({
+  effect: soundEffectSchema,
+});
+
+/** `POST /api/sounds/effects?name=<名前>` の問い。 */
+export const addSoundEffectQuerySchema = z.object({ name: soundEffectNameSchema });
+
+/**
+ * `POST /api/sounds/effects/:id/play` の本文。その部屋の、いまつながっているタブレット（鳴らした端末のほか）で鳴らす。
+ * 断る時: 404 `room_not_found`・`sound_effect_not_found`、409 `nobody_reachable`（鳴らせるタブレットが無い）。
+ */
+export const playSoundEffectRequestSchema = z.object({ roomId: z.uuid() });
+
+/** `POST /api/sounds/effects/:id/play` の返事。鳴らしたタブレットの数。 */
+export const playSoundEffectResponseSchema = z.object({ played: z.number().int().min(1) });
+
+/** 効果音を鳴らした人・端末（鳴ったタブレットに、誰からかを出す）。 */
+export const soundEffectSenderSchema = z.object({
+  kind: z.enum(["user", "device"]),
+  name: z.string(),
+});
+
+export type SoundEffect = z.infer<typeof soundEffectSchema>;
+export type SoundEffectListResponse = z.infer<typeof soundEffectListResponseSchema>;
+export type SoundEffectResponse = z.infer<typeof soundEffectResponseSchema>;
+export type PlaySoundEffectRequest = z.infer<typeof playSoundEffectRequestSchema>;
+export type PlaySoundEffectResponse = z.infer<typeof playSoundEffectResponseSchema>;
+export type SoundEffectSender = z.infer<typeof soundEffectSenderSchema>;

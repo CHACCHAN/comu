@@ -1,12 +1,14 @@
 // だれに何が見えるか: 入口・家族（管理者でない人）・ログアウト。
 import {
+  closeDialog,
   expect,
   expectTablet,
   login,
   openPage,
+  openRoom,
   openRooms,
   readCode,
-  roomPanel,
+  roomTile,
   seedDevice,
   seedRoom,
   submitAddDevice,
@@ -64,8 +66,14 @@ test("家族（管理者でない人）は、一覧を見られるが、変え�
   await login(page, "member", "home");
   await expect(page.getByText("家族（試験用） さん")).toBeVisible();
   await openRooms(page);
-  await expect(roomPanel(page, "リビング").getByText("リビングのタブレット")).toBeVisible();
-  await expect(roomPanel(page, "書斎")).toContainText("この部屋には、まだ端末がありません。");
+  await expect(
+    (await openRoom(page, "リビング")).getByText("リビングのタブレット", { exact: true }),
+  ).toBeVisible();
+  await closeDialog(page);
+  await expect(await openRoom(page, "書斎")).toContainText("この部屋には、まだ端末がありません。");
+  // 端末の追加の案内（管理のタブ）は、家族には出さない
+  await expect(page.getByRole("dialog")).not.toContainText("「管理」のタブ");
+  await closeDialog(page);
 
   await expect(page.getByRole("button", { name: /追加|変更|削除/ })).toHaveCount(0);
   // 変える操作の入口（「管理」のタブ）も、家族には出ない
@@ -84,12 +92,12 @@ test("ログアウトすると入口に戻り、一覧には届かなくなる",
   await login(page, "admin");
   await seedRoom(page, "リビング");
   await page.reload();
-  await expect(roomPanel(page, "リビング")).toBeVisible();
+  await expect(roomTile(page, "リビング")).toBeVisible();
 
   await page.getByRole("button", { name: "ログアウト" }).click();
 
   await expect(page.getByRole("link", { name: /^ログイン/ })).toBeVisible();
-  await expect(roomPanel(page, "リビング")).toHaveCount(0);
+  await expect(roomTile(page, "リビング")).toHaveCount(0);
 
   // 開き直しても入口のまま。api も、もう一覧を返さない
   await page.goto("/");

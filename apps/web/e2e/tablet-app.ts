@@ -4,7 +4,7 @@
 //   - Capacitor の橋（native-bridge.js）は本物。`Capacitor.isNativePlatform()` が true になる
 //   - ブラウザの名乗り（User-Agent）の後ろに、アプリの版が付く
 // 作り物の所: 橋の向こう（Android の側）。要るのは保存先（Preferences）・画面の明るさ（ScreenBrightness）・
-// アプリの設定（`window.comuShell`。つなぐ先）だけなので、試験の側の入れ物（`FakeTablet`）で代える。
+// 通話の音量（CallAudio）・アプリの設定（`window.comuShell`。つなぐ先）だけなので、試験の側の入れ物（`FakeTablet`）で代える。
 // APK の中の 1 枚のページ（apps/tablet/shell/index.html。アプリの設定と、サーバーに届かない時の画面）は、
 // 実機と同じ URL（`SHELL_URL`）で開く。
 import { readFileSync } from "node:fs";
@@ -28,6 +28,8 @@ export type FakeTablet = {
   storage: Map<string, string>;
   /** 画面の明るさ（0〜1）。-1 は、端末の設定のまま。 */
   brightness: number;
+  /** 画面が決めた通話の音量（%）の、決めた順。 */
+  callVolumes: number[];
   /** アプリの設定の、つなぐ先。まだ決めていなければ、空。 */
   server: string;
   /** サーバーの画面から「つなぐ先を変える」を押した印（APK の中のページが、1 度だけ読む）。 */
@@ -39,6 +41,7 @@ export function newTablet(options: { server?: string } = {}): FakeTablet {
   return {
     storage: new Map(),
     brightness: -1,
+    callVolumes: [],
     server: options.server ?? ORIGIN,
     settingsRequested: false,
   };
@@ -58,10 +61,10 @@ type NativeCall = {
   callbackId: string;
   pluginId: string;
   methodName: string;
-  options: { key?: string; value?: string; brightness?: number };
+  options: { key?: string; value?: string; brightness?: number; percent?: number };
 };
 
-/** 橋の向こう（Android の側）の代わり。保存先（Preferences）と、画面の明るさ（ScreenBrightness）に答える。 */
+/** 橋の向こう（Android の側）の代わり。保存先（Preferences）・画面の明るさ（ScreenBrightness）・通話の音量（CallAudio）に答える。 */
 function answerNative(tablet: FakeTablet, call: NativeCall) {
   const { callbackId, pluginId, methodName, options } = call;
   const ok = (result: object) => ({
@@ -86,6 +89,9 @@ function answerNative(tablet: FakeTablet, call: NativeCall) {
       return ok({});
     case "ScreenBrightness.getBrightness":
       return ok({ brightness: tablet.brightness });
+    case "CallAudio.setVolume":
+      tablet.callVolumes.push(options.percent ?? -1);
+      return ok({ index: Math.round(((options.percent ?? 0) * 15) / 100), max: 15 });
     default:
       return {
         callbackId,
@@ -144,6 +150,7 @@ async function newAppContext(browser: Browser, tablet: FakeTablet): Promise<Brow
     window.Capacitor.PluginHeaders = [
       ["Preferences", ["get", "set", "remove"]],
       ["ScreenBrightness", ["setBrightness", "getBrightness"]],
+      ["CallAudio", ["setVolume"]],
     ].map(([name, methods]) => ({
       name,
       methods: methods.map((method) => ({ name: method, rtype: "promise" })),

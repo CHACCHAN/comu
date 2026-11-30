@@ -2,6 +2,8 @@
 import type { Browser, Locator, Page } from "@playwright/test";
 import { expect, login, openPage, openTablet, seedRoom } from "./support";
 
+export { callRoom, closeDialog, openRoom, roomDialog, roomTile } from "./support";
+
 export const ADMIN = "管理者（試験用）";
 export const MEMBER = "家族（試験用）";
 export const LIVING = { name: "リビングのタブレット", room: "リビング" };
@@ -14,17 +16,28 @@ export const incoming = (page: Page) => layer(page, /から、呼び出しです
 export const outgoing = (page: Page) => layer(page, /呼び出しています/);
 export const talking = (page: Page) => layer(page, /通話中/);
 
-export const callRoomButton = (page: Page, room: string) =>
-  page.getByRole("button", { name: `「${room}」を呼び出す` });
 export const hangUpButton = (page: Page) => page.getByRole("button", { name: "切る", exact: true });
 
 /** 「つながっている人」の面（いま comu を開いている人の並び）。 */
 export const peopleSection = (page: Page) => page.getByRole("region", { name: "つながっている人" });
-/** 「つながっている人」の中の、1 人のカード。 */
-export const personCard = (page: Page, name: string) =>
-  peopleSection(page).getByRole("region", { name: `${name} さん` });
-export const callPersonButton = (page: Page, name: string) =>
-  page.getByRole("button", { name: `${name} さんを呼び出す` });
+/** 「つながっている人」の中の、1 人のタイル（押すと開く）。いまの様子も、この中に出る。 */
+export const personTile = (page: Page, name: string) =>
+  peopleSection(page).getByRole("button", { name: `${name} さんを開く`, exact: true });
+/** 開いた人（いまの様子と「呼び出す」）。 */
+export const personDialog = (page: Page, name: string) =>
+  page.getByRole("dialog", { name: `${name} さん`, exact: true });
+/** 人のタイルを押して開く。 */
+export async function openPerson(page: Page, name: string): Promise<Locator> {
+  await personTile(page, name).click();
+  const dialog = personDialog(page, name);
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+/** 人を開いて、「呼び出す」を押す（呼び出しが始まると、開いた人は閉じ、通話の画面になる）。 */
+export async function callPerson(page: Page, name: string): Promise<void> {
+  const person = await openPerson(page, name);
+  await person.getByRole("button", { name: `${name} さんを呼び出す`, exact: true }).click();
+}
 
 /** 「いまの様子」の中の「いまの通話」（家の中で続いている通話の並び）。 */
 export const ongoingCalls = (page: Page): Locator => page.getByRole("list", { name: "いまの通話" });

@@ -114,14 +114,44 @@ export async function expectTablet(tablet: Page, deviceName: string | RegExp): P
   await expect(tablet.getByRole("banner")).toContainText(deviceName);
 }
 
-/** 部屋の面（名札の付いた 1 枚）。 */
+/** 「管理」のタブの、部屋の面（名札の付いた 1 枚。その部屋の端末と「変更」）。 */
 export function roomPanel(page: Page, name: string) {
   return page.getByRole("region", { name, exact: true });
 }
 
-/** 部屋の面に出ている、管理者が入れた画像（無い時は、名前から選んだ絵が出ていて、これは 0 個）。 */
+/** 「部屋」のタブの、部屋のタイル（押すと開く）。いまつながるか（「いま、つながります」など）も、この中に出る。 */
+export function roomTile(page: Page, name: string): Locator {
+  return page.getByRole("button", { name: `「${name}」を開く`, exact: true });
+}
+
+/** 開いた部屋（端末の一覧と、「呼び出す」「音を鳴らす」）。 */
+export function roomDialog(page: Page, name: string): Locator {
+  return page.getByRole("dialog", { name, exact: true });
+}
+
+/** 「部屋」のタブで、部屋のタイルを押して開く。 */
+export async function openRoom(page: Page, name: string): Promise<Locator> {
+  await roomTile(page, name).click();
+  const dialog = roomDialog(page, name);
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/** 開いているダイアログを、見出しの「閉じる」で閉じる。 */
+export async function closeDialog(page: Page): Promise<void> {
+  await page.getByRole("dialog").getByRole("button", { name: "閉じる" }).first().click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+/** 部屋を開いて、「呼び出す」を押す（呼び出しが始まると、開いた部屋は閉じ、通話の画面になる）。 */
+export async function callRoom(page: Page, name: string): Promise<void> {
+  const room = await openRoom(page, name);
+  await room.getByRole("button", { name: `「${name}」を呼び出す`, exact: true }).click();
+}
+
+/** 部屋のタイル・管理の部屋の面に出ている、管理者が入れた画像（無い時は、名前から選んだ絵が出ていて、これは 0 個）。 */
 export function roomPhoto(page: Page, name: string): Locator {
-  return roomPanel(page, name).locator("img");
+  return roomPanel(page, name).or(roomTile(page, name)).locator("img");
 }
 
 /** 画像が、絵として開けて、見えているか。返すのは、元の大きさ（px）。 */
@@ -179,9 +209,12 @@ export function makeWav(seconds: number, hz = 660): Buffer {
   return wav;
 }
 
-/** 部屋の面の中の、端末の 1 行。 */
+/** 端末の 1 行（「管理」のタブの部屋の面の中か、開いた部屋の中）。 */
 export function deviceRow(page: Page, room: string, device: string) {
-  return roomPanel(page, room).getByRole("listitem").filter({ hasText: device });
+  return roomPanel(page, room)
+    .or(roomDialog(page, room))
+    .getByRole("listitem")
+    .filter({ hasText: device });
 }
 
 /** 管理者の画面で、「管理」のタブ（部屋と端末を、追加する・変える）を開く。 */
@@ -205,7 +238,8 @@ export async function addRoom(
   await dialog.getByLabel("部屋の名前").fill(name);
   await dialog.getByRole("button", { name: "追加する" }).click();
   await expect(page.getByText(`部屋「${name}」を追加しました`)).toBeVisible();
-  await expect(roomPanel(page, name)).toBeVisible();
+  // 「管理」のタブでは部屋の面、「部屋」のタブでは部屋のタイルに出る
+  await expect(from === "manage" ? roomPanel(page, name) : roomTile(page, name)).toBeVisible();
 }
 
 /** 管理者の画面で、「管理」のタブの「端末を追加」を開き、番号・名前・部屋を入れて「登録する」を押す。 */

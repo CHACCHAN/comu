@@ -24,6 +24,8 @@ helm
 **/*.test.tsx
 apps/api/test
 apps/web/e2e
+# 手で回す道具（PWA のアイコンを作る。作った PNG は public/ にあり、dist に入る）
+apps/web/scripts
 
 # タブレットのアプリ（APK はリリースの workflow が別に作る）。依存を入れるのに package.json だけ要る
 apps/tablet/*

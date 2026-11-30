@@ -18,7 +18,7 @@ import java.util.List;
 /**
  * 壁に掛けたタブレットのための入れ物（殻）。画面そのもの（apps/web）は、Capacitor の WebView が、サーバーから開く。
  * ここでするのは、WebView の外の事だけ: つなぐ先を決める・画面を消さない・全画面・触らなくても音を鳴らす・
- * スクロールの棒を出さない・カメラとマイクの許可。
+ * スクロールの棒を出さない・カメラとマイクの許可・通話の音量（CallAudioPlugin）。
  */
 public class MainActivity extends BridgeActivity {
 
@@ -40,6 +40,9 @@ public class MainActivity extends BridgeActivity {
             .setErrorPath("index.html")
             .setAppendedUserAgentString(builtIn.getAppendedUserAgentString())
             .create();
+
+        // このアプリの中に書いたプラグイン（npm のプラグインと違い、cap sync では入らないので、ここで入れる）
+        registerPlugin(CallAudioPlugin.class);
 
         super.onCreate(savedInstanceState);
 

@@ -2,7 +2,7 @@
 // 本物の api と LiveKit を相手に、Chromium の作り物のカメラとマイクで、映像が届く所まで確かめる。
 import {
   ADMIN,
-  callPersonButton,
+  callPerson,
   expectHome,
   hangUpButton,
   house,
@@ -13,7 +13,7 @@ import {
   openMember,
   outgoing,
   peopleSection,
-  personCard,
+  personTile,
   talking,
 } from "./call-support";
 import { expect, expectPlaying, login, openPage, openPeople, test, videoOf } from "./support";
@@ -30,8 +30,8 @@ test("タブレットから、スマホで comu を開いている人を呼び�
     await expect(tablet.getByRole("tab", { name: /^人/ })).toContainText("1");
     await openPeople(tablet);
     // 管理者は、パソコンで開いている。家族は、まだ開いていない
-    await expect(personCard(tablet, ADMIN)).toContainText("いま、つながっています");
-    await expect(personCard(tablet, MEMBER)).toHaveCount(0);
+    await expect(personTile(tablet, ADMIN)).toContainText("いま、つながっています");
+    await expect(personTile(tablet, MEMBER)).toHaveCount(0);
   });
 
   const phone = await openMember(browser);
@@ -39,12 +39,12 @@ test("タブレットから、スマホで comu を開いている人を呼び�
 
   await test.step("スマホで開くと、タブレットの並びに出る。自分の画面には、自分は出ない", async () => {
     await expect(tablet.getByRole("tab", { name: /^人/ })).toContainText("2");
-    await expect(personCard(tablet, MEMBER)).toContainText("いま、つながっています");
-    await expect(personCard(phone, ADMIN)).toBeVisible();
-    await expect(personCard(phone, MEMBER)).toHaveCount(0);
+    await expect(personTile(tablet, MEMBER)).toContainText("いま、つながっています");
+    await expect(personTile(phone, ADMIN)).toBeVisible();
+    await expect(personTile(phone, MEMBER)).toHaveCount(0);
   });
 
-  await callPersonButton(tablet, MEMBER).click();
+  await callPerson(tablet, MEMBER);
 
   await test.step("スマホが鳴り、どの部屋からかが分かる", async () => {
     await expect(outgoing(tablet)).toContainText(MEMBER);
@@ -70,8 +70,8 @@ test("タブレットから、スマホで comu を開いている人を呼び�
 
   await test.step("スマホの画面を閉じると、タブレットの並びから消える", async () => {
     await phone.context().close();
-    await expect(personCard(tablet, MEMBER)).toHaveCount(0);
-    await expect(personCard(tablet, ADMIN)).toBeVisible();
+    await expect(personTile(tablet, MEMBER)).toHaveCount(0);
+    await expect(personTile(tablet, ADMIN)).toBeVisible();
   });
 });
 
@@ -85,7 +85,7 @@ test("人から人へも呼び出せる。「出ない」を押すと、かけ�
   await expect(admin.getByRole("tab", { name: /^人/ })).toHaveAccessibleName("人");
 
   const phone = await openMember(browser);
-  await callPersonButton(admin, MEMBER).click();
+  await callPerson(admin, MEMBER);
   await expect(outgoing(admin)).toContainText(MEMBER);
   await expect(incoming(phone)).toContainText(`${ADMIN} さん`);
 
@@ -106,7 +106,7 @@ test("同じ人が、スマホとパソコンで開いていると、両方が�
   const desktop = await openMember(browser, "desktop");
 
   await openPeople(tablet);
-  await callPersonButton(tablet, MEMBER).click();
+  await callPerson(tablet, MEMBER);
   await expect(incoming(phone)).toBeVisible();
   await expect(incoming(desktop)).toBeVisible();
 

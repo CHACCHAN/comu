@@ -6,17 +6,19 @@ import { eew, eewScreen, expectQuakeFeedOpen, seedHomeSettings, sendQuake } from
 import { MEDIA_BROWSER_ARGS, ORIGIN } from "./stack/env";
 import {
   addRoom,
+  callRoom,
   drawPng,
   expect,
   expectPhotoShown,
   expectPlaying,
   expectTablet,
   login,
+  openManage,
   openPage,
   openRooms,
   readCode,
-  roomPanel,
   roomPhoto,
+  roomTile,
   seedRoomImage,
   submitAddDevice,
   test,
@@ -69,7 +71,7 @@ async function installAndRegister(browser: Browser, prepare?: (app: Page) => Pro
   await submitAddDevice(admin, { code, ...TABLET });
   await expect(admin.getByText(`端末「${TABLET.name}」を登録しました`)).toBeVisible();
   await expectTabletHome(app);
-  // アプリを開くと「ホーム」から始まる。部屋のカードは、「部屋」のタブ
+  // アプリを開くと「ホーム」から始まる。部屋のタイルは、「部屋」のタブ
   await openRooms(app);
   return { admin, app, device };
 }
@@ -101,7 +103,7 @@ test("アプリで登録すると、ホームになり、つながっている�
 
   // 合図（WebSocket）がつながり、在席が付く
   await openRooms(admin);
-  await expect(roomPanel(admin, TABLET.room)).toContainText("いま、つながります");
+  await expect(roomTile(admin, TABLET.room)).toContainText("いま、つながります");
 
   expect(device.storage.get(TOKEN_KEY)).toEqual(expect.any(String));
   // WebView のデータ（消されることがある）には置かない
@@ -142,7 +144,7 @@ test("アプリを起動し直しても、登録は残る。管理者が端末�
   expect(device.storage.has(TOKEN_KEY)).toBe(false);
 });
 
-test("管理者が部屋に画像を入れると、アプリのカードにも出る。起動し直しても出る", async ({
+test("管理者が部屋に画像を入れると、アプリの部屋のタイルにも出る。起動し直しても出る", async ({
   browser,
 }) => {
   const { admin, app, device } = await installAndRegister(browser);
@@ -161,25 +163,55 @@ test("管理者が部屋に画像を入れると、アプリのカードにも�
   await expectPhotoShown(roomPhoto(again, TABLET.room));
 });
 
-test("スマホからの呼び出しに、アプリで出ると、おたがいの映像が届く", async ({ browser }) => {
-  const { app } = await installAndRegister(browser);
+test("スマホからの呼び出しに、アプリで出ると、おたがいの映像が届く。通話の音量は、端末の設定（初めは 80%）になる", async ({
+  browser,
+}) => {
+  const { app, device } = await installAndRegister(browser);
   const phone = await openPage(browser, "phone");
   await login(phone, "member");
-  await expect(roomPanel(phone, TABLET.room)).toContainText("いま、つながります");
+  await expect(roomTile(phone, TABLET.room)).toContainText("いま、つながります");
 
-  await phone.getByRole("button", { name: `「${TABLET.room}」を呼び出す` }).click();
+  await callRoom(phone, TABLET.room);
   const incoming = app.getByRole("dialog", { name: /から、呼び出しです/ });
   await expect(incoming).toContainText(`${MEMBER} さん`);
+  // 鳴っている間は、まだ通話の音量に触らない（マイクを開いてから、端末が「通話」の状態になる）
+  expect(device.callVolumes).toEqual([]);
   await incoming.getByRole("button", { name: "出る" }).click();
 
   await expect(app.getByRole("dialog", { name: /通話中/ })).toContainText(`${MEMBER}と通話中`);
   await expectPlaying(videoOf(phone, TABLET.room));
   await expectPlaying(videoOf(app, MEMBER));
   await expectPlaying(videoOf(app, "こちら"));
+  // つながったら、通話の音量を、端末の設定にそろえる
+  await expect.poll(() => device.callVolumes).toEqual([80]);
 
   await phone.getByRole("button", { name: "切る", exact: true }).click();
   await expect(app.getByText("通話が終わりました。")).toBeVisible();
   await expectTabletHome(app);
+});
+
+test("管理者が「通話の音量」を変えると、次の通話から、その音量になる", async ({ browser }) => {
+  const { admin, app, device } = await installAndRegister(browser);
+
+  await openManage(admin);
+  await admin.getByRole("button", { name: `端末「${TABLET.name}」を変更` }).click();
+  const dialog = admin.getByRole("dialog", { name: "端末の変更" });
+  const volume = dialog.getByLabel("通話の音量");
+  await expect(volume).toHaveValue("80");
+  await expect(dialog).toContainText("声はスピーカーから出ます");
+  await volume.selectOption({ label: "100%（いちばん大きく）" });
+  await dialog.getByRole("button", { name: "保存する" }).click();
+  await expect(admin.getByText("端末の変更を保存しました")).toBeVisible();
+
+  const phone = await openPage(browser, "phone");
+  await login(phone, "member");
+  await callRoom(phone, TABLET.room);
+  await app
+    .getByRole("dialog", { name: /から、呼び出しです/ })
+    .getByRole("button", { name: "出る" })
+    .click();
+  await expect(app.getByRole("dialog", { name: /通話中/ })).toBeVisible();
+  await expect.poll(() => device.callVolumes).toEqual([100]);
 });
 
 test("アプリは、しばらく誰も触らないと、ディスプレイを暗くし、真っ黒な画面に時計だけを出す。触ると、元に戻る", async ({
@@ -250,12 +282,12 @@ test("暗い間に呼び出されると、ひとりでに明るくなる。通�
   const { app, device } = await installAndRegister(browser, (page) => page.clock.install());
   const phone = await openPage(browser, "phone");
   await login(phone, "member");
-  await expect(roomPanel(phone, TABLET.room)).toContainText("いま、つながります");
+  await expect(roomTile(phone, TABLET.room)).toContainText("いま、つながります");
 
   await app.clock.fastForward(DIM_AFTER_MS);
   await expect.poll(() => device.brightness).toBe(DIMMEST);
 
-  await phone.getByRole("button", { name: `「${TABLET.room}」を呼び出す` }).click();
+  await callRoom(phone, TABLET.room);
   const incoming = app.getByRole("dialog", { name: /から、呼び出しです/ });
   await expect(incoming).toContainText(`${MEMBER} さん`);
   await expect.poll(() => device.brightness).toBe(SYSTEM_BRIGHTNESS);
@@ -592,9 +624,9 @@ test("通話の間に新しい画面が出ても、通話は切らない。終�
   });
   const phone = await openPage(browser, "phone");
   await login(phone, "member");
-  await expect(roomPanel(phone, TABLET.room)).toContainText("いま、つながります");
+  await expect(roomTile(phone, TABLET.room)).toContainText("いま、つながります");
 
-  await phone.getByRole("button", { name: `「${TABLET.room}」を呼び出す` }).click();
+  await callRoom(phone, TABLET.room);
   await app
     .getByRole("dialog", { name: /から、呼び出しです/ })
     .getByRole("button", { name: "出る" })

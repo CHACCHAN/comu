@@ -24,7 +24,7 @@ import {
   stopRealtime,
 } from "./modules/realtime";
 import { listRooms, roomRoutes } from "./modules/rooms";
-import { soundRoutes } from "./modules/sounds";
+import { createSoundEffects, soundRoutes } from "./modules/sounds";
 import { isDbReachable } from "./platform/db";
 import { env } from "./platform/env";
 import { events } from "./platform/events";
@@ -65,6 +65,17 @@ const calls = createCalls({
   notify: sendRealtime,
 });
 
+// サウンドパネル（sounds）が頼むこと: 部屋の端末は devices・rooms から、在席と合図は realtime から
+const soundEffects = createSoundEffects({
+  async roomDeviceIds(roomId) {
+    const [devices, rooms] = await Promise.all([listDevices(), listRooms()]);
+    if (!rooms.some((room) => room.id === roomId)) return null;
+    return devices.filter((device) => device.roomId === roomId).map((device) => device.id);
+  },
+  onlineDeviceIds: listOnlineDeviceIds,
+  notify: sendRealtime,
+});
+
 // ホームの画面（配置・天気・ニュース・写真）と、地震の知らせ。知らせは、platform/events を通って realtime が画面へ送る
 const home = createHome({ quakeUrl: env.QUAKE_WS_URL });
 
@@ -99,6 +110,8 @@ const api = new Hono<AppEnv>()
   .route("/auth", authRoutes)
   .route("/users", userRoutes)
   .route("/rooms", roomRoutes)
+  // 効果音（/sounds/effects）は、家の音の所（/sounds/:slot）より先に置く
+  .route("/sounds/effects", soundEffects)
   .route("/sounds", soundRoutes)
   .route("/home", home.routes)
   .route("/devices", deviceRoutes)

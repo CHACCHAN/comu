@@ -1,4 +1,4 @@
-import { type Device, deviceNameSchema, type Room } from "@comu/shared";
+import { DEFAULT_CALL_VOLUME, type Device, deviceNameSchema, type Room } from "@comu/shared";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../messages";
 import { useDeleteDevice, useUpdateDevice } from "../queries";
@@ -33,6 +33,14 @@ const DIM_BRIGHTNESS_CHOICES: Array<[percent: number, label: string]> = [
   [50, "50%"],
 ];
 
+/** 「通話の音量」の選択肢（%）。 */
+const CALL_VOLUME_CHOICES: Array<[percent: number, label: string]> = [
+  [40, "40%"],
+  [60, "60%"],
+  [80, "80%"],
+  [100, "100%（いちばん大きく）"],
+];
+
 /** 選択肢に無い値（api から直接入れた値）も、選べるように足す。 */
 function withCurrent(
   choices: Array<[number, string]>,
@@ -49,7 +57,10 @@ type Props = {
   onClose: () => void;
 };
 
-/** 端末の名前を変える・別の部屋へ移す・端末の設定（自動で出る・ディスプレイを暗くする・押した時の音）を決める・削除する。 */
+/**
+ * 端末の名前を変える・別の部屋へ移す・端末の設定（自動で出る・ディスプレイを暗くする・押した時の音・通話の音量）を
+ * 決める・削除する。
+ */
 export function DeviceDialog({ device, rooms, onClose }: Props) {
   const toast = useToast();
   const update = useUpdateDevice();
@@ -61,6 +72,8 @@ export function DeviceDialog({ device, rooms, onClose }: Props) {
   const [dimBrightness, setDimBrightness] = useState(device.dimBrightness);
   // 古い api は、この設定を返さない（その間は、鳴らす）
   const [tapSound, setTapSound] = useState(device.tapSound ?? true);
+  const initialCallVolume = device.callVolume ?? DEFAULT_CALL_VOLUME;
+  const [callVolume, setCallVolume] = useState(initialCallVolume);
   const [nameError, setNameError] = useState<string>();
   const [confirming, setConfirming] = useState(false);
 
@@ -80,6 +93,7 @@ export function DeviceDialog({ device, rooms, onClose }: Props) {
       dimAfterSeconds: dimAfterSeconds === device.dimAfterSeconds ? undefined : dimAfterSeconds,
       dimBrightness: dimBrightness === device.dimBrightness ? undefined : dimBrightness,
       tapSound: tapSound === (device.tapSound ?? true) ? undefined : tapSound,
+      callVolume: callVolume === initialCallVolume ? undefined : callVolume,
     };
     if (Object.values(changes).every((value) => value === undefined)) {
       onClose();
@@ -197,14 +211,29 @@ export function DeviceDialog({ device, rooms, onClose }: Props) {
             </SelectField>
           )}
         </fieldset>
-        <div className="rounded-md bg-well px-4 py-3">
+        <fieldset className="flex flex-col gap-4 rounded-md bg-well px-4 py-3">
+          <legend className="sr-only">音</legend>
           <SwitchField
             label="押した時に、音を鳴らす"
             hint="ボタンやタブを押した時に、小さな音が鳴ります。通話の間は、鳴りません。"
             checked={tapSound}
             onChange={setTapSound}
           />
-        </div>
+          <SelectField
+            label="通話の音量"
+            hint="通話でつながると、相手の声が、この音量になります（声はスピーカーから出ます）。通話の途中に音量のボタンで変えても、次の通話は、この音量から始まります。アプリを入れたタブレットで効きます。"
+            value={String(callVolume)}
+            onChange={(event) => setCallVolume(Number(event.target.value))}
+          >
+            {withCurrent(CALL_VOLUME_CHOICES, callVolume, (percent) => `${percent}%`).map(
+              ([percent, label]) => (
+                <option key={percent} value={percent}>
+                  {label}
+                </option>
+              ),
+            )}
+          </SelectField>
+        </fieldset>
         {update.isError && <Notice tone="danger">{errorMessage(update.error)}</Notice>}
         <DialogActions>
           <Button type="submit" variant="primary" busy={update.isPending}>

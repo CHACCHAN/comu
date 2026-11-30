@@ -14,6 +14,8 @@ import {
 import { ORIGIN } from "./stack/env";
 import {
   addRoom,
+  callRoom,
+  closeDialog,
   drawPng,
   expect,
   expectPlaying,
@@ -23,9 +25,11 @@ import {
   openManage,
   openPage,
   openPeople,
+  openRoom,
   openRooms,
   openTablet,
   roomPanel,
+  roomTile,
   seedRoom,
   startRegistration,
   submitAddDevice,
@@ -70,15 +74,20 @@ test("各画面の写真を撮る", async ({ browser }) => {
   await expect(tablet.getByRole("region", { name: "時計" })).toBeVisible();
   await shoot(tablet, "tablet-home.tablet.light");
   await openRooms(tablet);
-  await expect(roomPanel(tablet, "リビング").getByText("この端末", { exact: true })).toBeVisible();
+  await expect(roomTile(tablet, "リビング")).toContainText("いま");
   await shoot(tablet, "tablet-rooms.tablet.light");
+  await expect(
+    (await openRoom(tablet, "リビング")).getByText("この端末", { exact: true }),
+  ).toBeVisible();
+  await shoot(tablet, "tablet-room-dialog.tablet.light");
+  await closeDialog(tablet);
 
   await addRoom(admin, "書斎");
   await expect(roomPanel(admin, "リビング")).toContainText("つながっています");
   await expect(admin.getByRole("status")).toHaveCount(0);
   await shoot(admin, "admin-manage.tablet.light");
   await openRooms(admin);
-  await expect(roomPanel(admin, "リビング")).toContainText("つながっています");
+  await expect(roomTile(admin, "リビング")).toContainText("いま、つながります");
   await shoot(admin, "admin-rooms.tablet.light");
   await openPeople(admin);
   await shoot(admin, "admin-people.tablet.light");
@@ -98,12 +107,12 @@ test("各画面の写真を撮る", async ({ browser }) => {
   await expect(phone.getByRole("region", { name: "時計" })).toBeVisible();
   await shoot(phone, "admin-home.phone.dark");
   await openRooms(phone);
-  await expect(roomPanel(phone, "リビング")).toContainText("つながっています");
+  await expect(roomTile(phone, "リビング")).toContainText("いま、つながります");
   await shoot(phone, "admin-rooms.phone.dark");
 
   // タブレットを閉じたあと（灯りが消える）
   await tablet.close();
-  await expect(roomPanel(phone, "リビング")).toContainText("つながっていません");
+  await expect(roomTile(phone, "リビング")).toContainText("いまは、つながりません");
   await shoot(phone, "admin-rooms-tablet-gone.phone.dark");
 });
 
@@ -125,12 +134,20 @@ test("通話の画面の写真を撮る", async ({ browser }) => {
   );
   const phone = await openPage(browser, "phone", "dark");
   await login(phone, "member");
-  await expect(roomPanel(phone, "リビング")).toContainText("いま、つながります");
+  await expect(roomTile(phone, "リビング")).toContainText("いま、つながります");
   await shoot(phone, "home-call.phone.dark");
   await shoot(living, "tablet-home-call.tablet.light");
 
+  // 部屋を開く・サウンドパネル
+  const room = await openRoom(phone, "リビング");
+  await shoot(phone, "room-dialog.phone.dark");
+  await room.getByRole("button", { name: "「リビング」で音を鳴らす" }).click();
+  await expect(room.getByRole("list", { name: "効果音" }).getByRole("button")).toHaveCount(4);
+  await shoot(phone, "sound-panel.phone.dark");
+  await room.getByRole("button", { name: "もどる" }).click();
+
   // スマホからリビングを呼び出す
-  await phone.getByRole("button", { name: "「リビング」を呼び出す" }).click();
+  await room.getByRole("button", { name: "「リビング」を呼び出す" }).click();
   await expect(living.getByRole("button", { name: "出る" })).toBeVisible();
   await expectPlaying(videoOf(phone, "こちら"));
   await shoot(phone, "call-outgoing.phone.dark");
@@ -149,7 +166,7 @@ test("通話の画面の写真を撮る", async ({ browser }) => {
   await expect(living.getByRole("dialog")).toHaveCount(0);
 
   // キッチンのタブレットから、リビングを呼び出す（部屋から部屋へ）
-  await kitchen.getByRole("button", { name: "「リビング」を呼び出す" }).click();
+  await callRoom(kitchen, "リビング");
   await expect(living.getByRole("button", { name: "出る" })).toBeVisible();
   await shoot(kitchen, "call-outgoing.tablet.dark");
   await shoot(living, "call-incoming-from-room.tablet.light");
@@ -162,7 +179,7 @@ test("通話の画面の写真を撮る", async ({ browser }) => {
 
   // パソコンから、家じゅうへ放送する
   await admin.reload();
-  await expect(roomPanel(admin, "リビング")).toContainText("いま、つながります");
+  await expect(roomTile(admin, "リビング")).toContainText("いま、つながります");
   await admin.getByRole("button", { name: "放送・まとめて呼ぶ" }).click();
   const choose = admin.getByRole("dialog", { name: "放送・まとめて呼ぶ" });
   await choose.getByRole("checkbox", { name: /^家じゅう/ }).check();
