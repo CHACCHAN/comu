@@ -3,7 +3,9 @@
 //
 // 相手の様子は、`CallMedia.token` に JSON で書く:
 //   { "remotes": [{ "id": "<CallParticipant.id>", "camera": true, "mic": true, "speaking": false }],
-//     "link": "connected", "audioBlocked": false, "mic": "on", "camera": "on", "speaking": false }
+//     "link": "connected", "audioBlocked": false, "mic": "on", "camera": "on", "speaking": false,
+//     "closeAfter": 2500 }
+// `closeAfter` を書くと、つないでから、その長さ（ミリ秒）で、サーバーが部屋を閉じたことにする（終わった知らせを撮る）。
 import type { CallMedia } from "@comu/shared";
 import type {
   Attachable,
@@ -21,6 +23,7 @@ type Script = {
   mic?: InputState;
   camera?: InputState;
   speaking?: boolean;
+  closeAfter?: number;
 };
 
 /** 部屋の中に人がいるような絵を、ゆっくり動かして流す。`hue` で、部屋ごとに色を変える。 */
@@ -84,9 +87,10 @@ export function openPreviewSession(media: CallMedia): MediaSession {
   let mic: InputState = media.canPublish ? (script.mic ?? "on") : "off";
   let camera: InputState = media.canPublish ? (script.camera ?? "on") : "off";
   let audioBlocked = script.audioBlocked ?? false;
+  let link: MediaLink = script.link ?? "connected";
 
   const build = (): MediaSnapshot => ({
-    link: script.link ?? "connected",
+    link,
     audioBlocked,
     canPublish: media.canPublish,
     mic,
@@ -100,6 +104,13 @@ export function openPreviewSession(media: CallMedia): MediaSession {
     snapshot = build();
     for (const listener of listeners) listener();
   };
+
+  if (script.closeAfter !== undefined) {
+    window.setTimeout(() => {
+      link = "closed";
+      refresh();
+    }, script.closeAfter);
+  }
 
   return {
     getSnapshot: () => snapshot,

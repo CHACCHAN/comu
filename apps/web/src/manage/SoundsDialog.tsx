@@ -194,7 +194,7 @@ function SoundRow({
           <span
             className={cx(
               "rounded-full px-2.5 py-0.5 text-sm font-bold",
-              custom ? "bg-blue text-on-blue" : "bg-surface text-ink-soft",
+              custom ? "bg-frame text-on-frame" : "bg-surface text-ink-soft",
             )}
           >
             {custom ? "入れた音" : "初めの音"}

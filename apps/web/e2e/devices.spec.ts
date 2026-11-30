@@ -1,6 +1,7 @@
 // 管理者が端末を管理する・登録の番号を入れる。
 import {
   addRoom,
+  deviceCard,
   expect,
   expectTablet,
   expirePairings,
@@ -8,15 +9,13 @@ import {
   openAddDevice,
   openManage,
   openPage,
-  openRooms,
+  openRoom,
   readCode,
   roomPanel,
-  roomSection,
   seedDevice,
   seedRoom,
   startRegistration,
   submitAddDevice,
-  tabletTile,
   test,
 } from "./support";
 
@@ -28,10 +27,9 @@ test("端末の名前を変え、別の部屋へ移す", async ({ page }) => {
   await seedRoom(page, "キッチン");
   await seedDevice(page, { name: "タブレット 1", room: living });
   await page.reload();
-  // 「部屋」のタブの、部屋の段に、まだ使われていないタブレットとして出る
-  await expect(tabletTile(page, "リビング", "タブレット 1")).toHaveAccessibleDescription(
-    "まだ使われていません",
-  );
+  // 部屋の面に、まだ 1 度もつながっていないタブレットとして出る（いつからかは言わない）
+  await openRoom(page, "リビング");
+  await expect(deviceCard(page, "タブレット 1")).toHaveAccessibleDescription("つながらない");
 
   await openManage(page);
   await page.getByRole("button", { name: "端末「タブレット 1」を変更" }).click();
@@ -46,10 +44,12 @@ test("端末の名前を変え、別の部屋へ移す", async ({ page }) => {
 
   await page.reload();
   await expect(roomPanel(page, "キッチン").getByText("キッチンのタブレット")).toBeVisible();
-  // 「部屋」のタブでも、移した先の部屋に出る
-  await openRooms(page);
-  await expect(tabletTile(page, "キッチン", "キッチンのタブレット")).toBeVisible();
-  await expect(roomSection(page, "リビング")).toContainText("この部屋には、まだ端末がありません。");
+  // 部屋の面でも、移した先の部屋に出る
+  await openRoom(page, "キッチン");
+  await expect(deviceCard(page, "キッチンのタブレット")).toBeVisible();
+  await openRoom(page, "リビング");
+  await expect(page.getByRole("main")).toContainText("この部屋には、まだ端末がありません");
+  await expect(deviceCard(page, "キッチンのタブレット")).toHaveCount(0);
 });
 
 test("違う番号を入れると理由が出て、正しい番号に直せば登録できる", async ({ page, browser }) => {

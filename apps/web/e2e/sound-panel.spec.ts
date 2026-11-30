@@ -5,17 +5,21 @@ import type { Page } from "@playwright/test";
 import { forgetHeard, HEAR_SOUNDS, heard } from "./home-support";
 import { MEDIA_BROWSER_ARGS } from "./stack/env";
 import {
+  callButton,
   closeDialog,
+  deviceCard,
   expect,
   login,
   makeWav,
   openManage,
   openPage,
+  openRoom,
+  openSoundDialog,
   openTablet,
-  openTabletTile,
+  places,
   seedRoom,
   soundButton,
-  tabletTile,
+  soundDialog,
   test,
 } from "./support";
 
@@ -63,12 +67,10 @@ async function house(browser: Parameters<typeof openPage>[0], secondInLiving = f
   return { admin, living, kitchen, living2 };
 }
 
-/** 「部屋」のタブで、タブレットを開いて、サウンドパネル（効果音の並び）にする。 */
+/** 部屋を開いて、タブレットのカードの「音」を押し、「音を鳴らす」（サウンドパネル）を開く。どのタブレットで鳴るかが出る。 */
 async function openSoundPanel(page: Page, tablet: { name: string; room: string }) {
-  const dialog = await openTabletTile(page, tablet.room, tablet.name);
-  await soundButton(dialog, tablet.name).click();
-  await expect(dialog.getByRole("region", { name: "サウンドパネル" })).toBeVisible();
-  await expect(dialog).toContainText("押すと、このタブレットで鳴ります。");
+  const dialog = await openSoundDialog(page, tablet);
+  await expect(dialog).toContainText(`${tablet.name} で鳴ります`);
   return dialog;
 }
 
@@ -79,9 +81,8 @@ test("タブレットを開いて「音を鳴らす」から選ぶと、その�
   if (!living2) throw new Error("タブレットが無い");
   const phone = await openPage(browser, "phone");
   await login(phone, "member");
-  await expect(tabletTile(phone, "リビング", LIVING.name)).toHaveAccessibleDescription(
-    "つながっています",
-  );
+  await openRoom(phone, "リビング");
+  await expect(deviceCard(phone, LIVING.name)).toHaveAccessibleDescription("呼べます");
 
   const panel = await openSoundPanel(phone, LIVING);
 
@@ -112,18 +113,17 @@ test("タブレットを開いて「音を鳴らす」から選ぶと、その�
     }
   });
 
-  await test.step("「もどる」で、開いたタブレットに戻れる", async () => {
-    await panel.getByRole("button", { name: "もどる" }).click();
-    await expect(panel.getByRole("button", { name: `「${LIVING.name}」を呼び出す` })).toBeVisible();
+  await test.step("鳴らしても閉じない。「閉じる」で、部屋の面に戻る", async () => {
+    await expect(panel).toBeVisible();
+    await closeDialog(phone);
+    await expect(callButton(phone, LIVING.name)).toBeVisible();
   });
 
   await test.step("開いている間に、タブレットがつながらなくなったら、鳴らせないことを言う", async () => {
-    await soundButton(panel, LIVING.name).click();
+    await soundButton(phone, LIVING.name).click();
+    await expect(soundDialog(phone)).toBeVisible();
     await living.context().close();
-    await expect(tabletTile(phone, "リビング", LIVING.name)).toHaveAccessibleDescription(
-      "さっきから、つながっていません",
-      SOON,
-    );
+    await expect(deviceCard(phone, LIVING.name)).toHaveAccessibleDescription(/^つながらない/, SOON);
     await panel.getByRole("button", { name: "「チャイム」を鳴らす" }).click();
     await expect(panel.getByRole("alert")).toContainText(
       "いま、このタブレットはつながっていません。",
@@ -194,6 +194,6 @@ test("管理者が入れた効果音を、タブレットから、ほかの部�
 
 test("家族の利用者には、効果音を入れる所は出ない", async ({ page }) => {
   await login(page, "member");
-  await expect(page.getByRole("tab", { name: "管理" })).toHaveCount(0);
+  await expect(places(page).getByRole("button", { name: "管理" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "効果音を入れる" })).toHaveCount(0);
 });

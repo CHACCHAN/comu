@@ -13,10 +13,23 @@ import {
   openMember,
   outgoing,
   peopleSection,
-  personTile,
+  personCard,
   talking,
 } from "./call-support";
-import { expect, expectPlaying, login, openPage, openPeople, test, videoOf } from "./support";
+import {
+  expect,
+  expectPlaying,
+  login,
+  openPage,
+  openPeople,
+  places,
+  test,
+  videoOf,
+} from "./support";
+
+/** 行き先の「人」。いま開いている人の数が付く（「いま 2 人」。誰もいなければ「いません」）。 */
+const peoplePlace = (page: Parameters<typeof places>[0]) =>
+  places(page).getByRole("button", { name: /^人/ });
 
 test("タブレットから、スマホで comu を開いている人を呼び出せる。出ると映像が届き、画面を閉じると、並びから消える", async ({
   browser,
@@ -26,22 +39,22 @@ test("タブレットから、スマホで comu を開いている人を呼び�
   } = await house(browser, [LIVING]);
   if (!tablet) throw new Error("タブレットが無い");
 
-  await test.step("画面を開いている人だけが、「人」のタブの「つながっている人」に並ぶ。タブの肩に、人数が出る", async () => {
-    await expect(tablet.getByRole("tab", { name: /^人/ })).toContainText("1");
+  await test.step("画面を開いている人だけが、「人」の「つながっている人」に並ぶ。行き先の「人」に、人数が出る", async () => {
+    await expect(peoplePlace(tablet)).toContainText("いま 1 人");
     await openPeople(tablet);
     // 管理者は、パソコンで開いている。家族は、まだ開いていない
-    await expect(personTile(tablet, ADMIN)).toContainText("いま、つながっています");
-    await expect(personTile(tablet, MEMBER)).toHaveCount(0);
+    await expect(personCard(tablet, ADMIN)).toContainText("いま開いています");
+    await expect(personCard(tablet, MEMBER)).toHaveCount(0);
   });
 
   const phone = await openMember(browser);
   await openPeople(phone);
 
   await test.step("スマホで開くと、タブレットの並びに出る。自分の画面には、自分は出ない", async () => {
-    await expect(tablet.getByRole("tab", { name: /^人/ })).toContainText("2");
-    await expect(personTile(tablet, MEMBER)).toContainText("いま、つながっています");
-    await expect(personTile(phone, ADMIN)).toBeVisible();
-    await expect(personTile(phone, MEMBER)).toHaveCount(0);
+    await expect(peoplePlace(tablet)).toContainText("いま 2 人");
+    await expect(personCard(tablet, MEMBER)).toContainText("いま開いています");
+    await expect(personCard(phone, ADMIN)).toBeVisible();
+    await expect(personCard(phone, MEMBER)).toHaveCount(0);
   });
 
   await callPerson(tablet, MEMBER);
@@ -70,8 +83,9 @@ test("タブレットから、スマホで comu を開いている人を呼び�
 
   await test.step("スマホの画面を閉じると、タブレットの並びから消える", async () => {
     await phone.context().close();
-    await expect(personTile(tablet, MEMBER)).toHaveCount(0);
-    await expect(personTile(tablet, ADMIN)).toBeVisible();
+    await expect(personCard(tablet, MEMBER)).toHaveCount(0);
+    await expect(personCard(tablet, ADMIN)).toBeVisible();
+    await expect(peoplePlace(tablet)).toContainText("いま 1 人");
   });
 });
 
@@ -82,9 +96,11 @@ test("人から人へも呼び出せる。「出ない」を押すと、かけ�
   await login(admin, "admin");
   await openPeople(admin);
   await expect(peopleSection(admin)).toContainText("いまは、誰もつながっていません");
-  await expect(admin.getByRole("tab", { name: /^人/ })).toHaveAccessibleName("人");
+  await expect(peoplePlace(admin)).toContainText("いません");
 
   const phone = await openMember(browser);
+  // 開くと、読み込み直さなくても、カードが出る
+  await expect(personCard(admin, MEMBER)).toContainText("いま開いています");
   await callPerson(admin, MEMBER);
   await expect(outgoing(admin)).toContainText(MEMBER);
   await expect(incoming(phone)).toContainText(`${ADMIN} さん`);

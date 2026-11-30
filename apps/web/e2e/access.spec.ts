@@ -1,14 +1,20 @@
 // だれに何が見えるか: 入口・家族（管理者でない人）・ログアウト。
 import {
-  closeDialog,
+  callButton,
+  deviceCard,
   expect,
   expectTablet,
   login,
+  logout,
+  moreDialog,
+  openMore,
   openPage,
+  openRoom,
   openRooms,
-  openTabletTile,
+  places,
   readCode,
-  roomSection,
+  roomHeading,
+  roomPlace,
   seedDevice,
   seedRoom,
   submitAddDevice,
@@ -32,7 +38,7 @@ test("ログインに失敗して戻ってくると、知らせが出て、や�
 
   await page.getByRole("link", { name: /^ログイン/ }).click();
   await page.getByRole("link", { name: "管理者（試験用）" }).click();
-  await expect(page.getByRole("tab", { name: "ホーム" })).toBeVisible();
+  await expect(places(page).getByRole("button", { name: "ホーム" })).toBeVisible();
   // ログインのあとに、失敗の知らせを持ち越さない
   await expect(page).toHaveURL("/");
 });
@@ -63,45 +69,52 @@ test("家族（管理者でない人）は、一覧を見られるが、変え�
   await seedRoom(admin, "書斎");
   await seedDevice(admin, { name: "リビングのタブレット", room: living });
 
-  await login(page, "member", "home");
+  await login(page, "member");
   await expect(page.getByText("家族（試験用） さん")).toBeVisible();
-  await openRooms(page);
-  // 部屋の段に、その部屋のタブレットが並び、開ける
-  const opened = await openTabletTile(page, "リビング", "リビングのタブレット");
-  await expect(opened.getByText("リビング", { exact: true })).toBeVisible();
-  await closeDialog(page);
-  await expect(roomSection(page, "書斎")).toContainText("この部屋には、まだ端末がありません。");
-  // 端末の追加の案内（管理のタブ）は、家族には出さない
-  await expect(roomSection(page, "書斎")).not.toContainText("「管理」のタブ");
+  // 部屋の面に、その部屋のタブレットのカードが並び、呼べる
+  await openRoom(page, "リビング");
+  const card = deviceCard(page, "リビングのタブレット");
+  await expect(card).toBeVisible();
+  await expect(callButton(card, "リビングのタブレット")).toBeVisible();
+  await openRoom(page, "書斎");
+  await expect(page.getByRole("main")).toContainText("この部屋には、まだ端末がありません");
+  // 端末の追加の案内（管理）は、家族には出さない
+  await expect(page.getByRole("main")).not.toContainText("管理で、端末を追加できます");
 
   await expect(page.getByRole("button", { name: /追加|変更|削除/ })).toHaveCount(0);
-  // 変える操作の入口（「管理」のタブ）も、家族には出ない
-  await expect(page.getByRole("tab", { name: "ホーム" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "管理" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "ログアウト" })).toBeVisible();
+  // 変える操作の入口（「管理」）も、家族には出ない。ログアウトは「その他」にある
+  await expect(places(page).getByRole("button", { name: "ホーム" })).toBeVisible();
+  await expect(places(page).getByRole("button", { name: "管理" })).toHaveCount(0);
+  await expect((await openMore(page)).getByRole("button", { name: "ログアウト" })).toBeVisible();
 });
 
-test("家族には、部屋がまだ無い時に、待つように伝える", async ({ page }) => {
-  await login(page, "member");
-  await expect(page.getByRole("heading", { name: "まだ部屋がありません" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /追加/ })).toHaveCount(0);
+test("家族には、部屋がまだ無い時に、待つように伝える（スマホの「部屋」のタブ）", async ({
+  browser,
+}) => {
+  const phone = await openPage(browser, "phone");
+  await login(phone, "member");
+  await openRooms(phone);
+  await expect(phone.getByRole("heading", { name: "まだ部屋がありません" })).toBeVisible();
+  await expect(phone.getByRole("button", { name: /追加/ })).toHaveCount(0);
 });
 
 test("ログアウトすると入口に戻り、一覧には届かなくなる", async ({ page }) => {
   await login(page, "admin");
   await seedRoom(page, "リビング");
   await page.reload();
-  await expect(roomSection(page, "リビング")).toBeVisible();
+  await openRoom(page, "リビング");
 
-  await page.getByRole("button", { name: "ログアウト" }).click();
+  await logout(page);
 
   await expect(page.getByRole("link", { name: /^ログイン/ })).toBeVisible();
-  await expect(roomSection(page, "リビング")).toHaveCount(0);
+  await expect(moreDialog(page)).toHaveCount(0);
+  await expect(roomHeading(page, "リビング")).toHaveCount(0);
+  await expect(roomPlace(page, "リビング")).toHaveCount(0);
 
   // 開き直しても入口のまま。api も、もう一覧を返さない
   await page.goto("/");
   await expect(page.getByRole("link", { name: /^ログイン/ })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "ホーム" })).toHaveCount(0);
+  await expect(places(page)).toHaveCount(0);
   expect((await page.request.get("/api/rooms")).status()).toBe(401);
   expect((await page.request.get("/api/devices")).status()).toBe(401);
 });

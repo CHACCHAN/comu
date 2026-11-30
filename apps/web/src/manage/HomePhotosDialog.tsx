@@ -301,15 +301,15 @@ function PhotoCell({
         onClick={onToggle}
         className={cx(
           "pressable relative flex w-full rounded-md p-1 outline-offset-2 transition-transform duration-200",
-          selected ? "scale-[0.94] bg-blue" : "bg-transparent",
+          selected ? "scale-[0.94] bg-frame" : "bg-transparent",
         )}
       >
         {picture}
         <span
           aria-hidden="true"
           className={cx(
-            "absolute top-2 right-2 flex size-8 items-center justify-center rounded-full border-[0.14rem] border-surface shadow-raised",
-            selected ? "animate-pop bg-blue text-on-blue" : "bg-surface/80",
+            "absolute top-2 right-2 flex size-8 items-center justify-center rounded-full border-[0.14rem] border-surface shadow-[var(--shadow-raised)]",
+            selected ? "animate-pop bg-frame text-on-frame" : "bg-surface/80",
           )}
         >
           {selected && <CheckIcon className="size-5" />}

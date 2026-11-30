@@ -269,8 +269,10 @@ function DevicePicker({
       className="flex flex-col gap-1.5"
       aria-describedby={cx(`${id}-hint`, error && `${id}-error`)}
     >
-      <legend className="pb-1.5 font-display font-extrabold">Home Assistant の機器</legend>
-      <p id={`${id}-hint`} className="text-sm text-ink-soft">
+      <legend className="pb-1.5 font-display font-extrabold md:text-lg">
+        Home Assistant の機器
+      </legend>
+      <p id={`${id}-hint`} className="text-sm text-ink-soft md:text-base">
         Home Assistant の画面で足した機器が、ここに出ます。いま部屋に置けるのは、カメラだけです。
       </p>
       {rows.length > 0 && (
@@ -310,13 +312,13 @@ function PickerOption({
   return (
     <label
       className={cx(
-        "relative isolate flex min-h-touch-lg items-center gap-3 rounded-md border-[0.12rem] py-2 pr-3 pl-2.5 transition-colors duration-150",
+        "relative isolate flex min-h-touch-lg items-center gap-3 rounded-md border-[0.12rem] py-2 pr-3 pl-2.5 transition-colors duration-150 md:min-h-touch-xl md:gap-4 md:pr-4 md:pl-3",
         "has-focus-visible:outline-3 has-focus-visible:outline-focus has-focus-visible:outline-offset-2",
         disabled
           ? "cursor-not-allowed border-line bg-well text-ink-soft"
           : checked
-            ? "pressable cursor-pointer border-blue bg-blue-wash shadow-ledge-blue"
-            : "pressable cursor-pointer border-line-strong bg-surface shadow-ledge",
+            ? "pressable cursor-pointer border-frame bg-frame-wash shadow-ledge-frame"
+            : "pressable cursor-pointer border-line-strong bg-surface shadow-[var(--shadow-ledge)]",
       )}
     >
       <input
@@ -332,17 +334,20 @@ function PickerOption({
       <span
         aria-hidden="true"
         className={cx(
-          "flex size-11 shrink-0 items-center justify-center rounded-full transition-colors duration-150",
-          disabled ? "bg-line/60" : checked ? "bg-blue text-on-blue" : "bg-well text-blue-ink",
+          "flex size-11 shrink-0 items-center justify-center rounded-full transition-colors duration-150 md:size-14",
+          disabled ? "bg-line/60" : checked ? "bg-frame text-on-frame" : "bg-well text-frame-ink",
         )}
       >
-        <Icon className="size-6" />
+        <Icon className="size-6 md:size-7" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="font-display font-extrabold leading-snug [overflow-wrap:anywhere]">
+        <span className="font-display font-extrabold leading-snug [overflow-wrap:anywhere] md:text-lg">
           {row.name}
         </span>
-        <span id={`${id}-detail`} className="text-sm leading-snug [overflow-wrap:anywhere]">
+        <span
+          id={`${id}-detail`}
+          className="text-sm leading-snug [overflow-wrap:anywhere] md:text-base"
+        >
           {row.detail && (
             <span className={disabled ? undefined : "text-ink-soft"}>{row.detail}</span>
           )}
@@ -357,11 +362,11 @@ function PickerOption({
         <span
           aria-hidden="true"
           className={cx(
-            "flex size-7 shrink-0 items-center justify-center rounded-full border-[0.12rem]",
-            checked ? "border-blue bg-blue text-on-blue" : "border-line-strong bg-surface",
+            "flex size-7 shrink-0 items-center justify-center rounded-full border-[0.12rem] md:size-9",
+            checked ? "border-frame bg-frame text-on-frame" : "border-line-strong bg-surface",
           )}
         >
-          {checked && <CheckIcon className="size-5 animate-pop" />}
+          {checked && <CheckIcon className="size-5 animate-pop md:size-6" />}
         </span>
       )}
     </label>
@@ -374,7 +379,7 @@ export function SuggestButton({ onClick, children }: { onClick: () => void; chil
     <button
       type="button"
       onClick={onClick}
-      className="pressable inline-flex min-h-touch items-center self-start rounded-full border-[0.09rem] border-line-strong bg-surface px-4 text-left font-display font-extrabold text-blue-ink hover:bg-blue-wash active:bg-blue-wash"
+      className="pressable inline-flex min-h-touch items-center self-start rounded-full border-[0.12rem] border-line-strong bg-surface px-4 text-left font-display font-extrabold text-frame-ink hover:bg-frame-wash active:bg-frame-wash md:min-h-touch-lg md:px-5 md:text-lg"
     >
       {children}
     </button>

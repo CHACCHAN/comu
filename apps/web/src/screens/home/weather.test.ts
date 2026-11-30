@@ -1,5 +1,14 @@
 import { expect, test } from "bun:test";
-import { barOf, clockText, dayLabel, degrees, hoursOf, japanHourKey, skyOf } from "./weather";
+import {
+  barOf,
+  clockText,
+  dayLabel,
+  degrees,
+  hoursOf,
+  japanHourKey,
+  nearDayLabel,
+  skyOf,
+} from "./weather";
 
 test("天気の番号を、言葉と絵の種類に直す。知らない番号でも、止まらない", () => {
   expect(skyOf(0)).toEqual({ sky: "clear", label: "快晴" });
@@ -21,6 +30,10 @@ test("予報の日は、きょう・あす、その先は日付と曜日", () =>
   expect(dayLabel("2026-11-29", 1)).toBe("あす");
   expect(dayLabel("2026-12-01", 3)).toBe("12/1（火）");
   expect(dayLabel("こわれた日付", 2)).toBe("こわれた日付");
+  // ホームの小さな予報は、あさってまで言葉で
+  expect(nearDayLabel("2026-11-30", 2)).toBe("あさって");
+  expect(nearDayLabel("2026-11-29", 1)).toBe("あす");
+  expect(nearDayLabel("2026-12-01", 3)).toBe("12/1（火）");
 });
 
 test("時間ごとの予報: 日本の時計で、その日の、いまから先だけを出す", () => {

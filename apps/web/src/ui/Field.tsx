@@ -8,11 +8,15 @@ import {
 import { cx } from "./cx";
 import { BangIcon, ChevronDownIcon } from "./icons";
 
-/** 入力欄。面から一段へこんだ、くぼみの色。選ぶと、枠が青くなる。誤りがあると、枠が赤く太くなる。 */
+/**
+ * 入力欄。面から一段へこんだ、くぼみの色。選ぶと、枠が骨組みの色（明るい時はココア、暗い時はクリーム）になり、
+ * まわりに、うすい光の輪が出る。誤りがあると、枠が赤く太くなる。広い画面では、64px の高さ。
+ */
 const CONTROL =
-  "min-h-touch w-full rounded-sm border-[0.12rem] border-line-strong bg-well px-4 text-ink " +
-  "transition-colors duration-150 placeholder:text-ink-soft/70 focus:border-blue " +
-  "aria-invalid:border-[0.16rem] aria-invalid:border-danger";
+  "min-h-touch w-full rounded-sm border-[0.14rem] border-line-strong bg-well px-4 text-ink md:min-h-touch-lg md:px-5 " +
+  "outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-ink-soft/70 " +
+  "focus:border-frame focus:ring-[0.3rem] focus:ring-frame/15 " +
+  "aria-invalid:border-[0.18rem] aria-invalid:border-danger aria-invalid:focus:ring-danger/15";
 
 type FieldProps = {
   label: string;
@@ -30,12 +34,12 @@ function Field({
   children,
 }: FieldProps & { id: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="font-display font-extrabold">
+    <div className="flex flex-col gap-1.5 md:gap-2">
+      <label htmlFor={id} className="font-display font-extrabold md:text-lg">
         {label}
       </label>
       {hint && (
-        <p id={`${id}-hint`} className="text-sm text-ink-soft">
+        <p id={`${id}-hint`} className="text-sm text-ink-soft md:text-base">
           {hint}
         </p>
       )}
@@ -91,7 +95,9 @@ export function TextField({
         inputMode={digits ? "numeric" : undefined}
         className={cx(
           CONTROL,
-          digits ? "py-1 font-display text-2xl font-extrabold tracking-[0.3em]" : "text-base",
+          digits
+            ? "py-1 font-display text-2xl font-extrabold tracking-[0.3em]"
+            : "text-base md:text-lg",
           className,
         )}
         {...rest}
@@ -161,15 +167,15 @@ export function CodeField({
                 // biome-ignore lint/suspicious/noArrayIndexKey: 桁の場所ごとに、中の字だけを入れ替える
                 key={index}
                 className={cx(
-                  "flex h-14 min-w-0 flex-1 items-center justify-center rounded-sm transition-colors duration-150",
+                  "flex h-14 min-w-0 flex-1 items-center justify-center rounded-sm transition-colors duration-150 md:h-16",
                   // 3 桁ずつに分ける
                   index > 0 && (index === length / 2 ? "ml-[5%]" : "ml-[2%]"),
                   error
                     ? "border-[0.16rem] border-danger bg-well"
                     : here
-                      ? "border-[0.16rem] border-blue bg-surface"
+                      ? "border-[0.18rem] border-frame bg-surface ring-[0.25rem] ring-frame/15"
                       : full
-                        ? "border-[0.12rem] border-blue bg-blue-wash"
+                        ? "border-[0.12rem] border-frame bg-frame-wash"
                         : char !== undefined
                           ? "border-[0.12rem] border-line-strong bg-surface"
                           : "border-[0.12rem] border-line-strong bg-well",
@@ -181,7 +187,7 @@ export function CodeField({
                   </span>
                 ) : (
                   // 次に入る所で点滅する、縦の棒（入力している間だけ）
-                  here && <span className="h-7 w-[0.16rem] animate-blink rounded-full bg-blue" />
+                  here && <span className="h-7 w-[0.16rem] animate-blink rounded-full bg-frame" />
                 )}
               </span>
             );
@@ -209,12 +215,12 @@ export function SelectField({
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy(id, { label, hint, error })}
-          className={cx(CONTROL, "appearance-none pr-12 text-base", className)}
+          className={cx(CONTROL, "appearance-none pr-12 text-base md:text-lg", className)}
           {...rest}
         >
           {children}
         </select>
-        <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-4 size-5 -translate-y-1/2 text-ink-soft" />
+        <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-4 size-6 -translate-y-1/2 text-ink-soft" />
       </div>
     </Field>
   );
@@ -239,7 +245,7 @@ export function SwitchField({
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="flex min-h-touch cursor-pointer items-center gap-4">
-        <span className="flex-1 font-display font-extrabold">{label}</span>
+        <span className="flex-1 font-display font-extrabold md:text-lg">{label}</span>
         {/* 本物の入力は、見えないまま、つまみの上に重ねる（押す所が、そのまま入力になる） */}
         <span className="relative flex shrink-0">
           <input
@@ -257,13 +263,13 @@ export function SwitchField({
             className={cx(
               "relative flex h-11 w-[5.25rem] items-center rounded-full border-[0.12rem] p-1 font-display text-sm font-extrabold transition-colors duration-200",
               "peer-focus-visible:outline-3 peer-focus-visible:outline-focus peer-focus-visible:outline-offset-2",
-              checked ? "border-blue-deep bg-blue" : "border-line-strong bg-well",
+              checked ? "border-frame-deep bg-frame" : "border-line-strong bg-well",
             )}
           >
             {/* みぞの中の字。つまみの無い側に出る */}
             <span
               className={cx(
-                "absolute inset-y-0 left-0 flex w-11 items-center justify-center text-on-blue transition-opacity duration-200",
+                "absolute inset-y-0 left-0 flex w-11 items-center justify-center text-on-frame transition-opacity duration-200",
                 checked ? "opacity-100" : "opacity-0",
               )}
             >
@@ -281,14 +287,14 @@ export function SwitchField({
             <span
               className={cx(
                 "relative size-8 rounded-full shadow-knob transition-[translate,background-color] duration-300 ease-spring",
-                checked ? "translate-x-[2.6rem] bg-on-blue" : "bg-line-strong",
+                checked ? "translate-x-[2.6rem] bg-on-frame" : "bg-line-strong",
               )}
             />
           </span>
         </span>
       </label>
       {hint && (
-        <p id={`${id}-hint`} className="text-sm text-ink-soft">
+        <p id={`${id}-hint`} className="text-sm text-ink-soft md:text-base">
           {hint}
         </p>
       )}

@@ -5,28 +5,6 @@ import { cx } from "../ui/cx";
 import { RoomPhoto } from "../ui/RoomPhoto";
 import { RoomPicture } from "../ui/RoomPicture";
 
-/** 鈴（呼び出し）。src/ui/icons.tsx と同じ、24px の線のアイコン。 */
-export function BellIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      width="24"
-      height="24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className ?? "size-6 shrink-0"}
-    >
-      <path d="M12 2.8v1.6" />
-      <path d="M6.2 16.2v-5.6a5.8 5.8 0 0 1 11.6 0v5.6l1.7 2.3h-15l1.7-2.3Z" />
-      <path d="M10 21a2.2 2.2 0 0 0 4 0" />
-    </svg>
-  );
-}
-
 /**
  * 人の絵（スマホやパソコンから、かけてきた人）。部屋の絵と同じ 80×64・同じ線。
  * `lit` の時は、手に持ったスマホの画面が黄に点く。
@@ -43,7 +21,7 @@ function PersonPicture({ lit, className }: { lit: boolean; className?: string })
       strokeLinejoin="round"
       className={cx("shrink-0 text-ink", className)}
     >
-      <path d="M14 57c0-11.5 9.5-19 22-19s22 7.5 22 19Z" className="fill-blue" />
+      <path d="M14 57c0-11.5 9.5-19 22-19s22 7.5 22 19Z" className="fill-frame" />
       <circle cx="36" cy="22" r="12.5" className="fill-surface" />
       <rect
         x="55"
@@ -60,15 +38,12 @@ function PersonPicture({ lit, className }: { lit: boolean; className?: string })
 
 const DISH_SIZE = {
   /**
-   * 呼び出されている時の主役。画面の高さから、帯・名札・押す所の分（rem）を引いた残りに合わせて縮む
-   * （文字サイズ「大」でも、はみ出さない）。
+   * のれんの上の、かけてきた部屋。画面の高さと幅に合わせて縮む（文字サイズ「大」でも、のれんがはみ出さない）。
    */
-  hero: "size-[clamp(7rem,calc(100dvh-33rem),min(15rem,60vw))] border-[0.45rem]",
-  /** 呼び出している相手。狭い画面では、下にこちらの映り方も置くので、その分も引く。 */
-  lg: "size-[clamp(5rem,calc(100dvh-41rem),min(12rem,46vw))] border-[0.4rem] lg:size-[min(13rem,calc(100dvh-26rem))]",
-  /** 2 枚を横に並べる時（つないでいる途中）。 */
-  duo: "size-[min(11rem,22dvh,30vw)] border-[0.35rem]",
-  md: "size-24 border-[0.3rem]",
+  noren: "size-[min(10rem,18dvh,34vw)] border-[0.4rem]",
+  /** 呼び出している相手（1 部屋）。画面の高さから、上と下の段の分（rem）を引いた残りに合わせて縮む。 */
+  lg: "size-[clamp(6rem,calc(100dvh-34rem),12rem)] border-[0.4rem]",
+  md: "size-24 border-[0.3rem] md:size-28",
   sm: "size-13 border-[0.2rem]",
 } as const;
 
@@ -107,7 +82,7 @@ export function Dish({
     <span
       aria-hidden="true"
       className={cx(
-        "relative isolate inline-flex shrink-0 transition-opacity duration-300",
+        "call-dish relative isolate inline-flex shrink-0 transition-opacity duration-300",
         dim && "opacity-55",
         className,
       )}

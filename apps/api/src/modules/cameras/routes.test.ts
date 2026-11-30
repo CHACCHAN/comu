@@ -33,8 +33,20 @@ function fakeHomeAssistant() {
   const state = {
     status: "connected" as HomeAssistantStatus,
     cameras: [
-      { entityId: "camera.living_room", name: "Living", available: true, panTilt: true },
-      { entityId: "camera.entrance", name: "Entrance", available: true, panTilt: false },
+      {
+        entityId: "camera.living_room",
+        name: "Living",
+        available: true,
+        panTilt: true,
+        panTiltHome: true,
+      },
+      {
+        entityId: "camera.entrance",
+        name: "Entrance",
+        available: true,
+        panTilt: false,
+        panTiltHome: false,
+      },
     ] as SourceCamera[],
     devices: [] as SourceDevice[],
     /** 次の startWebRtc を、この訳で断る */
@@ -167,6 +179,7 @@ test("管理者が、HA にあるカメラを部屋に置く。1 台のカメラ
     entityId: "camera.living_room",
     available: true,
     panTilt: true,
+    panTiltHome: true,
   });
 
   const twice = await send(adminUser, "POST", "/", {
@@ -258,13 +271,33 @@ test("一覧は、ログインした人と端末が読める。映せるか（av
   expect((await list(devicePrincipal()))[0]?.entityId).toBe("camera.living_room");
 
   ha.state.cameras = [
-    { entityId: "camera.living_room", name: "Living", available: false, panTilt: true },
+    {
+      entityId: "camera.living_room",
+      name: "Living",
+      available: false,
+      panTilt: true,
+      panTiltHome: true,
+    },
   ];
-  expect((await list(memberUser))[0]).toMatchObject({ available: false, panTilt: true });
+  expect((await list(memberUser))[0]).toMatchObject({
+    available: false,
+    panTilt: true,
+    panTiltHome: true,
+  });
   ha.state.cameras = [];
-  expect((await list(memberUser))[0]).toMatchObject({ available: false, panTilt: false });
+  expect((await list(memberUser))[0]).toMatchObject({
+    available: false,
+    panTilt: false,
+    panTiltHome: false,
+  });
   ha.state.cameras = [
-    { entityId: "camera.living_room", name: "Living", available: true, panTilt: true },
+    {
+      entityId: "camera.living_room",
+      name: "Living",
+      available: true,
+      panTilt: true,
+      panTiltHome: true,
+    },
   ];
   ha.state.status = "unreachable";
   expect((await list(memberUser))[0]).toMatchObject({ available: false, panTilt: false });
@@ -426,7 +459,7 @@ test("映像のつなぎ: 始められない時は、訳を返す。開きすぎ
   expect(cameras.openSessions).toBe(0);
 });
 
-test("首振り: 見られる人と端末の全部が、1 歩ずつ動かせる。HA が断った訳は、そのまま返す", async () => {
+test("首振り: 見られる人と端末の全部が、1 歩ずつ動かせ、元の向きにも戻せる。HA が断った訳は、そのまま返す", async () => {
   const roomId = await seedRoom();
   const added = await addCamera(roomId);
   for (const principal of [memberUser, devicePrincipal()]) {
@@ -436,10 +469,13 @@ test("首振り: 見られる人と端末の全部が、1 歩ずつ動かせる�
   expect((await send(adminUser, "POST", `/${added.id}/pan-tilt`, { direction: "up" })).status).toBe(
     204,
   );
+  const home = await send(memberUser, "POST", `/${added.id}/pan-tilt`, { direction: "home" });
+  expect(home.status).toBe(204);
   expect(ha.state.moves).toEqual([
     { entityId: "camera.living_room", direction: "left" },
     { entityId: "camera.living_room", direction: "left" },
     { entityId: "camera.living_room", direction: "up" },
+    { entityId: "camera.living_room", direction: "home" },
   ]);
 
   for (const [code, status] of [
@@ -469,5 +505,5 @@ test("首振り: 見られる人と端末の全部が、1 歩ずつ動かせる�
     body: JSON.stringify({ direction: "left" }),
   });
   expect(anonymous.status).toBe(401);
-  expect(ha.state.moves).toHaveLength(3);
+  expect(ha.state.moves).toHaveLength(4);
 });

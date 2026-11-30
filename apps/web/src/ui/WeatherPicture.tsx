@@ -68,19 +68,19 @@ const SKIES: Record<Sky, (night: boolean) => ReactNode> = {
   drizzle: () => (
     <>
       {cloud(9)}
-      <path d="M23 48v.1M32 52v.1M41 48v.1M27.5 57v.1M36.5 57v.1" className="stroke-blue" />
+      <path d="M23 48v.1M32 52v.1M41 48v.1M27.5 57v.1M36.5 57v.1" className="stroke-frame" />
     </>
   ),
   rain: () => (
     <>
       {cloud(9)}
-      <path d="m24 46-3 9M33.5 46l-3 9M43 46l-3 9" className="stroke-blue" />
+      <path d="m24 46-3 9M33.5 46l-3 9M43 46l-3 9" className="stroke-frame" />
     </>
   ),
   snow: () => (
     <>
       {cloud(9)}
-      <g className="fill-surface stroke-blue" strokeWidth="2.4">
+      <g className="fill-surface stroke-frame" strokeWidth="2.4">
         <circle cx="22" cy="50" r="3" />
         <circle cx="33" cy="55" r="3" />
         <circle cx="44" cy="50" r="3" />

@@ -1,5 +1,12 @@
 import { expect, test } from "bun:test";
-import { type QuakeAlert, quakeDetail, quakeHeadline, scaleRangeText, tsunamiText } from "./words";
+import {
+  type QuakeAlert,
+  quakeDetail,
+  quakeHeadline,
+  scaleRangeText,
+  tsunamiText,
+  tsunamiTone,
+} from "./words";
 
 test("予想される震度の幅を、言葉にする", () => {
   expect(scaleRangeText(45, 99)).toBe("震度 5 弱 程度以上");
@@ -39,4 +46,13 @@ test("津波の言葉。分からない時は、何も言わない", () => {
   expect(tsunamiText("none")).toContain("心配は、ありません");
   expect(tsunamiText("watch")).toContain("津波注意報");
   expect(tsunamiText("unknown")).toBeNull();
+});
+
+test("津波の 1 行の出し方。安心してよい時と、海から離れる時を、分けて見せる", () => {
+  expect(tsunamiTone("none")).toBe("safe");
+  expect(tsunamiTone("slight")).toBe("safe");
+  expect(tsunamiTone("checking")).toBe("check");
+  expect(tsunamiTone("watch")).toBe("warn");
+  expect(tsunamiTone("warning")).toBe("warn");
+  expect(tsunamiTone("unknown")).toBeNull();
 });

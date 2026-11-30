@@ -56,6 +56,11 @@ export function dayLabel(date: string, index: number): string {
   return `${month}/${day}（${WEEKDAYS[when.getDay()]}）`;
 }
 
+/** ホームの小さな予報の日: 「きょう」「あす」「あさって」。その先は `dayLabel` と同じ。短く、声に出して通じる言い方。 */
+export function nearDayLabel(date: string, index: number): string {
+  return index === 2 ? "あさって" : dayLabel(date, index);
+}
+
 /** いまの、日本の時計の「2026-11-29T06」。予報の時刻（日本の時計の `2026-11-29T06:00`）と、字のまま比べる。 */
 export function japanHourKey(now: number): string {
   return new Date(now + 9 * 3_600_000).toISOString().slice(0, 13);

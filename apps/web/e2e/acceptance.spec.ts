@@ -1,17 +1,19 @@
 // フェーズ 1 の受け入れ: 管理者がログインして部屋を作り、タブレットを番号で登録し、最後に削除する。
 import {
   addRoom,
-  closeDialog,
+  callButton,
+  deviceCard,
   expect,
   expectTablet,
   login,
   openPage,
-  openRooms,
-  openTabletTile,
+  openRoom,
+  places,
   roomPanel,
+  roomPlace,
+  soundButton,
   startRegistration,
   submitAddDevice,
-  tabletTile,
   test,
   VIEWPORT,
 } from "./support";
@@ -27,9 +29,8 @@ for (const adminSize of ["desktop", "phone"] as const) {
 
     await test.step("管理者がログインして、部屋を追加する", async () => {
       // ログインすると「ホーム」が出て、時計の面に、誰の画面かが出る
-      await login(admin, "admin", "home");
+      await login(admin, "admin");
       await expect(admin.getByText("管理者（試験用） さん")).toBeVisible();
-      await openRooms(admin);
       await addRoom(admin, "リビング");
     });
 
@@ -57,17 +58,17 @@ for (const adminSize of ["desktop", "phone"] as const) {
     });
 
     const expectTabletHome = async () => {
-      // 上の帯に、この端末の部屋（名札）と名前
+      // 「その他」に、この端末の部屋（名札）と名前
       await expectTablet(tablet, /リビング.*リビングのタブレット/);
-      await openRooms(tablet);
-      // 部屋の段に、この端末のタイルがあり、印が付いている。開いても、この端末と分かる
-      await expect(tabletTile(tablet, "リビング", "リビングのタブレット")).toContainText(
-        "この端末",
-      );
-      const opened = await openTabletTile(tablet, "リビング", "リビングのタブレット");
-      await expect(opened.getByText("この端末", { exact: true })).toBeVisible();
-      await expect(opened).toContainText("この端末です。");
-      await closeDialog(tablet);
+      // レールの、この端末の部屋に「ここ」と出る
+      await expect(roomPlace(tablet, "リビング")).toContainText("ここ");
+      // 部屋の面に、この端末のカードがあり、印が付いている。自分は呼べず、理由が出ている
+      await openRoom(tablet, "リビング");
+      const own = deviceCard(tablet, "リビングのタブレット");
+      await expect(own).toHaveAccessibleDescription("この端末");
+      await expect(own).toContainText("自分は呼べません");
+      await expect(callButton(own, "リビングのタブレット")).toBeDisabled();
+      await expect(soundButton(own, "リビングのタブレット")).toBeDisabled();
     };
 
     await test.step("タブレットは、ひとりでにホームへ切り替わる", async () => {
@@ -75,7 +76,7 @@ for (const adminSize of ["desktop", "phone"] as const) {
       await expect(tablet).toHaveURL("/");
       // タブレットには、管理の操作を出さない
       await expect(tablet.getByRole("button", { name: /追加|変更|ログアウト/ })).toHaveCount(0);
-      await expect(tablet.getByRole("tab", { name: "管理" })).toHaveCount(0);
+      await expect(places(tablet).getByRole("button", { name: "管理" })).toHaveCount(0);
     });
 
     await test.step("読み込み直しても、登録されたまま", async () => {

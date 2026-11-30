@@ -69,7 +69,7 @@ export function TextSizeSwitch({ className }: { className?: string }) {
               className={cx(
                 "relative isolate flex min-h-touch min-w-12 cursor-pointer items-center justify-center whitespace-nowrap rounded-full px-3 font-display font-extrabold leading-none transition-colors duration-200 sm:min-w-16 sm:px-4",
                 "has-focus-visible:outline-3 has-focus-visible:outline-focus has-focus-visible:outline-offset-2",
-                selected ? "text-on-blue" : "text-ink",
+                selected ? "text-on-frame" : "text-ink",
               )}
             >
               {/* 本物の入力は、見えないまま、押す所の全部に重ねる */}
@@ -81,7 +81,7 @@ export function TextSizeSwitch({ className }: { className?: string }) {
                 className="absolute inset-0 z-10 size-full cursor-pointer opacity-0"
               />
               {selected && (
-                <SlidingPill group={name} className="absolute inset-0 -z-1 rounded-full bg-blue" />
+                <SlidingPill group={name} className="absolute inset-0 -z-1 rounded-full bg-frame" />
               )}
               {option.label}
             </label>

@@ -13,7 +13,7 @@
 //   PTZ があるかを見る（HA の onvif.ptz は、動かせないカメラでも、ログに書くだけで成功を返すので、先に知っておく）。
 //   診断を読めない時は、首振りできないとする（カメラは使える）
 import {
-  type CameraPanTiltDirection,
+  type CameraPanTiltMove,
   type HomeAssistantStatus,
   type IceCandidate,
   iceCandidateSchema,
@@ -69,6 +69,8 @@ const RELATIVE_MOVE_SPEED = 0.5;
  */
 const CONTINUOUS_MOVE_SPEED = 0.5;
 const CONTINUOUS_MOVE_SECONDS = 0.3;
+/** 元の向きへ戻る速さ（0〜1）。遠くから戻ることもあるので、1 歩の時より速くする。 */
+const HOME_MOVE_SPEED = 1;
 
 export class HomeAssistantError extends Error {
   readonly code: HomeAssistantErrorCode;
@@ -94,6 +96,9 @@ export type HomeAssistantOptions = {
 /** 首振りの動かし方（HA の onvif.ptz の move_mode）。 */
 type PanTiltMode = "RelativeMove" | "ContinuousMove";
 
+/** 首振りできるカメラの、動かし方と、元の向きへ戻せるか（AbsoluteMove ができる）。 */
+type PanTiltWay = { mode: PanTiltMode; home: boolean };
+
 /** ONVIF の連携のカメラのエンティティ（エンティティの登録簿から）。 */
 type OnvifCamera = {
   entityId: string;
@@ -107,7 +112,10 @@ type OnvifCamera = {
 type OnvifDiagnostics = {
   /** 機器に PTZ のサービスがある */
   ptz: boolean;
-  profiles: { token: string; ptz: { relative: boolean; continuous: boolean } | null }[];
+  profiles: {
+    token: string;
+    ptz: { relative: boolean; continuous: boolean; absolute: boolean } | null;
+  }[];
 };
 
 /** 開いている WebRTC のつなぎ（中だけで使う）。 */
@@ -134,10 +142,10 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
       : { first: options.retryMs, max: options.retryMs, auth: options.retryMs };
 
   let status: HomeAssistantStatus = configured ? "connecting" : "unconfigured";
-  /** エンティティの購読から作った、カメラの一覧（panTilt の無い物） */
-  let entityCameras: Omit<HomeAssistantCamera, "panTilt">[] = [];
+  /** エンティティの購読から作った、カメラの一覧（panTilt・panTiltHome の無い物） */
+  let entityCameras: Omit<HomeAssistantCamera, "panTilt" | "panTiltHome">[] = [];
   /** 首振りできるカメラと、その動かし方（登録簿と診断から。エンティティの購読とは別に届く） */
-  let panTiltModes = new Map<string, PanTiltMode>();
+  let panTiltModes = new Map<string, PanTiltWay>();
   /** 外へ渡すカメラの一覧（entityCameras に panTilt を付けた物） */
   let cameras: HomeAssistantCamera[] = [];
   let camerasKey = JSON.stringify(cameras);
@@ -204,7 +212,7 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
     refreshCameras();
   }
 
-  function setPanTiltModes(next: Map<string, PanTiltMode>): void {
+  function setPanTiltModes(next: Map<string, PanTiltWay>): void {
     panTiltModes = next;
     refreshCameras();
   }
@@ -214,6 +222,7 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
     const next = entityCameras.map((camera) => ({
       ...camera,
       panTilt: panTiltModes.has(camera.entityId),
+      panTiltHome: panTiltModes.get(camera.entityId)?.home === true,
     }));
     const key = JSON.stringify(next);
     if (key === camerasKey) return;
@@ -317,10 +326,10 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
       await Promise.all(entryIds.map(async (id) => [id, await readDiagnostics(id)] as const)),
     );
     if (!current()) return;
-    const modes = new Map<string, PanTiltMode>();
+    const modes = new Map<string, PanTiltWay>();
     for (const camera of onvif) {
-      const mode = panTiltModeOf(camera.uniqueId, diagnostics.get(camera.configEntryId) ?? null);
-      if (mode !== null) modes.set(camera.entityId, mode);
+      const way = panTiltWayOf(camera.uniqueId, diagnostics.get(camera.configEntryId) ?? null);
+      if (way !== null) modes.set(camera.entityId, way);
     }
     setPanTiltModes(modes);
   }
@@ -363,7 +372,7 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
     return null;
   }
 
-  async function panTilt(entityId: string, direction: CameraPanTiltDirection): Promise<void> {
+  async function panTilt(entityId: string, direction: CameraPanTiltMove): Promise<void> {
     const conn = connection;
     if (stopped || conn === null || status !== "connected") {
       throw new HomeAssistantError("home_assistant_unavailable", "HA につながっていない");
@@ -372,13 +381,16 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
     if (camera === undefined) {
       throw new HomeAssistantError("camera_not_in_home_assistant", `HA に ${entityId} が無い`);
     }
-    const mode = panTiltModes.get(entityId);
-    if (!camera.panTilt || mode === undefined) {
+    const way = panTiltModes.get(entityId);
+    if (!camera.panTilt || way === undefined) {
       throw new HomeAssistantError("camera_cannot_pan_tilt", `${entityId} は首振りできない`);
+    }
+    if (direction === "home" && !way.home) {
+      throw new HomeAssistantError("camera_cannot_pan_tilt", `${entityId} は元の向きに戻せない`);
     }
     try {
       await withTimeout(
-        callService(conn, "onvif", "ptz", panTiltServiceData(mode, direction), {
+        callService(conn, "onvif", "ptz", panTiltServiceData(way.mode, direction), {
           entity_id: entityId,
         }),
         PAN_TILT_TIMEOUT_MS,
@@ -641,7 +653,9 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
 }
 
 /** HA のエンティティから、カメラの一覧を作る（名前の順。首振りは、別に付ける）。 */
-function camerasOf(entities: HassEntityStates): Omit<HomeAssistantCamera, "panTilt">[] {
+function camerasOf(
+  entities: HassEntityStates,
+): Omit<HomeAssistantCamera, "panTilt" | "panTiltHome">[] {
   return Object.values(entities)
     .filter((entity) => entity.entity_id.startsWith("camera."))
     .map((entity) => {
@@ -724,7 +738,11 @@ function onvifDiagnosticsOf(value: unknown): OnvifDiagnostics | null {
       ptz:
         ptz === null
           ? null
-          : { relative: ptz.relative === true, continuous: ptz.continuous === true },
+          : {
+              relative: ptz.relative === true,
+              continuous: ptz.continuous === true,
+              absolute: ptz.absolute === true,
+            },
     });
   }
   return { ptz: recordOf(device.capabilities)?.ptz === true, profiles };
@@ -734,25 +752,32 @@ function onvifDiagnosticsOf(value: unknown): OnvifDiagnostics | null {
  * カメラの首振りの動かし方。HA の ONVIF のカメラは、プロファイルごとに 1 つのエンティティで、
  * unique_id は `<MAC か製造番号>#<プロファイルの token>`。そのプロファイルに RelativeMove があれば RelativeMove、
  * ContinuousMove だけなら ContinuousMove、PTZ が無ければ null。プロファイルが見つからない時は、機器に PTZ があれば
- * RelativeMove とする（HA の onvif.ptz の初めの動かし方）。
+ * RelativeMove とする（HA の onvif.ptz の初めの動かし方）。元の向きへ戻せるのは、そのプロファイルに AbsoluteMove が
+ * ある時だけ（プロファイルが見つからない時は、戻せないとする）。
  */
-function panTiltModeOf(uniqueId: string, diagnostics: OnvifDiagnostics | null): PanTiltMode | null {
+function panTiltWayOf(uniqueId: string, diagnostics: OnvifDiagnostics | null): PanTiltWay | null {
   if (diagnostics === null) return null;
   // token に # が入っていても合うように、後ろが合う物のうち、いちばん長い token を選ぶ
   const profile = diagnostics.profiles
     .filter((candidate) => uniqueId.endsWith(`#${candidate.token}`))
     .sort((a, b) => b.token.length - a.token.length)[0];
-  if (profile === undefined) return diagnostics.ptz ? "RelativeMove" : null;
-  if (profile.ptz?.relative) return "RelativeMove";
-  if (profile.ptz?.continuous) return "ContinuousMove";
+  if (profile === undefined) return diagnostics.ptz ? { mode: "RelativeMove", home: false } : null;
+  const home = profile.ptz?.absolute === true;
+  if (profile.ptz?.relative) return { mode: "RelativeMove", home };
+  if (profile.ptz?.continuous) return { mode: "ContinuousMove", home };
   return null;
 }
 
-/** HA の onvif.ptz に渡す物（向きは、左右なら pan、上下なら tilt）。 */
+/**
+ * HA の onvif.ptz に渡す物（向きは、左右なら pan、上下なら tilt）。
+ * 元の向き（home）は、AbsoluteMove に向きを渡さない（HA は、pan・tilt・zoom を 0＝真ん中にして送る）。
+ * AbsoluteMove も、speed が無いと、HA の中でしくじるので渡す。
+ */
 function panTiltServiceData(
   mode: PanTiltMode,
-  direction: CameraPanTiltDirection,
+  direction: CameraPanTiltMove,
 ): Record<string, string | number> {
+  if (direction === "home") return { move_mode: "AbsoluteMove", speed: HOME_MOVE_SPEED };
   const move: Record<string, string> =
     direction === "left" || direction === "right"
       ? { pan: direction === "left" ? "LEFT" : "RIGHT" }

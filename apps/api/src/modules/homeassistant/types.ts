@@ -1,7 +1,7 @@
 // homeassistant: api と Home Assistant（HA）のつながり。HA に触るのは、このモジュールだけ
 // （ライブラリは、公式の home-assistant-js-websocket。HA の WebSocket の API を使う）。
 // ほかのモジュールは、ここの型で、ports から使う（中身は app.ts が渡す）。
-import type { CameraPanTiltDirection, HomeAssistantStatus, IceCandidate } from "@comu/shared";
+import type { CameraPanTiltMove, HomeAssistantStatus, IceCandidate } from "@comu/shared";
 
 /** HA にあるカメラ（camera.* のエンティティ）。 */
 export type HomeAssistantCamera = {
@@ -15,6 +15,11 @@ export type HomeAssistantCamera = {
    * （RelativeMove か ContinuousMove）があると言っている時だけ true。診断を読めない時（トークンが管理者でない）は false。
    */
   panTilt: boolean;
+  /**
+   * 首振りを、元の向き（真ん中）に戻せるか。首振りできて、診断が、そのプロファイルで AbsoluteMove（向きを数で決めて動かす）が
+   * できると言っている時だけ true（HA の onvif.ptz の AbsoluteMove に、向きを渡さないと、真ん中＝pan 0・tilt 0 へ動く）。
+   */
+  panTiltHome: boolean;
 };
 
 /**
@@ -52,7 +57,7 @@ export type HomeAssistantErrorCode =
   | "camera_not_in_home_assistant"
   /** HA が、そのカメラの WebRTC を始められない（WebRTC に対応していない・カメラに届かないなど） */
   | "camera_stream_failed"
-  /** そのカメラは首振りできない（panTilt が false） */
+  /** そのカメラは首振りできない（panTilt が false）。元の向きへは、panTiltHome が false */
   | "camera_cannot_pan_tilt"
   /** HA が、首振りを断った・しくじった */
   | "camera_pan_tilt_failed";
@@ -82,11 +87,11 @@ export type HomeAssistant = {
     onEvent: (event: WebRtcEvent) => void,
   ) => Promise<WebRtcSession>;
   /**
-   * 首振り（HA の `onvif.ptz` を呼ぶ）。1 回で、その向きへ決まった幅だけ動かす。
+   * 首振り（HA の `onvif.ptz` を呼ぶ）。1 回で、その向きへ決まった幅だけ動かす。`home` は、元の向き（真ん中）へ戻す。
    * 動かせない時は `HomeAssistantError`（home_assistant_unavailable・camera_not_in_home_assistant・
    * camera_cannot_pan_tilt・camera_pan_tilt_failed）で断る。
    */
-  panTilt: (entityId: string, direction: CameraPanTiltDirection) => Promise<void>;
+  panTilt: (entityId: string, direction: CameraPanTiltMove) => Promise<void>;
   /** つながりを閉じ、つなぎ直しもやめる（開いている WebRTC のつなぎは、error で終わる） */
   stop: () => void;
 };

@@ -6,7 +6,7 @@ import { Spinner } from "./Spinner";
  * ボタンの色。色には役目がある（index.css の頭を参照）:
  *   primary       黄。その面・その画面で、いちばんしてほしい事（呼び出す・保存する・登録する）。1 つの面に 1 つ
  *   secondary     白。そのほかの操作（やめる・もう一度試す）
- *   blue          青。次へ進む・選ぶ（骨組みの操作）
+ *   frame         骨組みの色。次へ進む・選ぶ（骨組みの操作）
  *   quiet         厚みの無い、青い字の小さいボタン。行の端に置く操作（変更）
  *   danger        赤。「削除する」の確かめだけ
  *   danger-quiet  厚みの無い、赤い字の小さいボタン。削除へ進む入口
@@ -17,7 +17,7 @@ import { Spinner } from "./Spinner";
 type Variant =
   | "primary"
   | "secondary"
-  | "blue"
+  | "frame"
   | "quiet"
   | "danger"
   | "danger-quiet"
@@ -30,7 +30,7 @@ type Size = "md" | "lg" | "xl";
 const CHUNKY: Partial<Record<Variant, string>> = {
   primary: "tone-sun",
   secondary: "tone-surface",
-  blue: "tone-blue",
+  frame: "tone-frame",
   danger: "tone-danger",
   lamp: "tone-lamp",
   answer: "tone-answer",
@@ -40,15 +40,19 @@ const CHUNKY: Partial<Record<Variant, string>> = {
 /** 厚みの無い、細い枠だけのボタン。 */
 const FLAT: Partial<Record<Variant, string>> = {
   quiet:
-    "border-[0.09rem] border-line-strong bg-surface text-blue-ink hover:bg-blue-wash active:bg-blue-wash",
+    "border-[0.12rem] border-line-strong bg-surface text-frame-ink hover:bg-frame-wash active:bg-frame-wash",
   "danger-quiet":
-    "border-[0.09rem] border-danger/50 bg-surface text-danger hover:bg-danger-wash active:bg-danger-wash",
+    "border-[0.12rem] border-danger/55 bg-surface text-danger hover:bg-danger-wash active:bg-danger-wash",
 };
 
+/**
+ * 大きさ。広い画面（タブレット・パソコン。`md:` から）では、離れた所からでも押せるように、どれも 64px 以上にする。
+ * スマホでは、48px 以上。
+ */
 const SIZE: Record<Size, string> = {
-  md: "min-h-touch gap-2 px-6 text-base",
-  lg: "min-h-touch-lg gap-2.5 px-8 text-lg [--depth:0.34rem]",
-  // 壁のタブレットの「出る」「切る」
+  md: "min-h-touch gap-2 px-6 text-base md:min-h-touch-lg md:gap-2.5 md:px-7 md:text-lg md:[--depth:0.34rem]",
+  lg: "min-h-touch-lg gap-2.5 px-8 text-lg md:text-xl [--depth:0.34rem] md:[--depth:0.4rem]",
+  // 壁のタブレットの「出る」「切る」・その画面の主役
   xl: "min-h-touch-xl gap-3 px-10 text-2xl [--depth:0.45rem]",
 };
 

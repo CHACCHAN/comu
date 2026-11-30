@@ -6,7 +6,7 @@ import { CloseIcon } from "./icons";
 type Props = {
   title: string;
   /** 見出しの帯の色。`danger` は、削除を確かめる時だけ。 */
-  tone?: "navy" | "danger";
+  tone?: "band" | "danger";
   /** 広い画面での幅。`wide` は、並べて見る物（ホームの配置・写真の並び）の時。 */
   size?: "md" | "wide";
   /**
@@ -23,13 +23,14 @@ type Props = {
 const CLOSE_MS = 140;
 
 /**
- * 前に出て、後ろを押せなくする画面（ブラウザの `<dialog>`）。紺の見出しの帯と、白い中身。
+ * 前に出て、後ろを押せなくする画面（ブラウザの `<dialog>`）。見出しの帯（`band`）と、白い（暗い時はこげ茶の）中身。
+ * 角は大きく丸く（40px）、閉じるボタンは、帯の右に、印と言葉で置く。
  * 親が出している間だけ開く。スマホでは下から出るシート、広い画面では中央に跳ねて出る。
  * 親が `<Presence>`（src/ui/motion.tsx）で包んでいれば、閉じる時にも短い動きが付く。
  */
 export function Dialog({
   title,
-  tone = "navy",
+  tone = "band",
   size = "md",
   away = false,
   onClose,
@@ -79,32 +80,42 @@ export function Dialog({
       }}
       className={cx(
         "dialog-panel fixed inset-0 mx-0 mt-auto mb-0 max-h-[92dvh] w-full max-w-full overflow-hidden",
-        "rounded-t-lg bg-surface shadow-raised",
-        "sm:m-auto sm:rounded-lg",
-        size === "wide" ? "sm:max-w-[min(64rem,calc(100vw-3rem))]" : "sm:max-w-md",
+        "rounded-t-xl border-[0.09rem] border-line border-b-0 bg-surface shadow-[var(--shadow-raised)]",
+        "sm:m-auto sm:rounded-xl sm:border-b-[0.09rem]",
+        size === "wide" ? "sm:max-w-[min(64rem,calc(100vw-3rem))]" : "sm:max-w-[36rem]",
       )}
     >
       {/* 見出しの帯は動かさず、中身だけを送る（スクロールの棒が、帯や角の丸みにかからない） */}
       <div className="flex max-h-[92dvh] flex-col">
         <div
           className={cx(
-            "flex min-h-16 shrink-0 items-center justify-between gap-3 py-2 pr-2 pl-5 sm:pl-7",
-            tone === "danger" ? "bg-danger text-on-danger" : "bg-navy text-on-navy",
+            "relative flex min-h-18 shrink-0 items-center justify-between gap-3 py-2.5 pr-3 pl-6 sm:pl-8 md:min-h-20 md:pr-4",
+            tone === "danger" ? "bg-danger text-on-danger" : "bg-band text-on-band",
           )}
         >
-          <h2 id={titleId} className="font-display text-xl font-extrabold leading-snug">
+          {/* スマホの下から出るシートの、つまみの印（飾り） */}
+          <span
+            aria-hidden="true"
+            className="absolute top-1.5 left-1/2 h-1.5 w-12 -translate-x-1/2 rounded-full bg-current opacity-30 sm:hidden"
+          />
+          <h2
+            id={titleId}
+            className="font-display text-xl font-extrabold leading-snug md:text-2xl md:leading-snug"
+          >
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="閉じる"
-            className="pressable flex size-touch shrink-0 items-center justify-center rounded-full hover:bg-current/15 active:bg-current/15 focus-visible:outline-current"
+            className="pressable flex min-h-touch shrink-0 items-center justify-center gap-1.5 rounded-full bg-current/12 px-3 font-display font-extrabold hover:bg-current/20 active:bg-current/20 focus-visible:outline-current md:min-h-14 md:px-5 md:text-lg"
           >
-            <CloseIcon />
+            <CloseIcon className="size-6 shrink-0" />
+            {/* 狭い画面では、印だけを見せる（読み上げの名前は、どの幅でも「閉じる」） */}
+            <span className="max-md:sr-only">閉じる</span>
           </button>
         </div>
-        <div className="flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-7">
+        {/* 中の余白は p-5（広い画面は p-7）。端まで広げる物（下に付いたままの欄）は、この余白の分だけ外へ出す */}
+        <div className="flex min-h-0 flex-col gap-6 overflow-y-auto overscroll-contain p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-7">
           {children}
         </div>
       </div>
@@ -128,19 +139,19 @@ export function DialogLead({
   return (
     <div
       className={cx(
-        "flex items-center gap-4 rounded-md p-3 pr-4",
+        "flex items-center gap-4 rounded-lg p-3 pr-5 sm:gap-5",
         tone === "danger" ? "bg-danger-wash" : "bg-well",
       )}
     >
-      <span className="flex shrink-0 animate-pop items-center justify-center rounded-sm bg-surface p-2 [animation-delay:120ms]">
-        {picture}
+      <span className="flex shrink-0 animate-pop items-center justify-center rounded-md bg-surface p-2.5 [animation-delay:120ms]">
+        <span className="flex animate-hop [animation-delay:420ms]">{picture}</span>
       </span>
-      <div className="min-w-0 text-ink-soft">{children}</div>
+      <div className="min-w-0 text-ink-soft md:text-lg md:leading-relaxed">{children}</div>
     </div>
   );
 }
 
-/** ダイアログの下に並べるボタンの列。スマホでは縦に積み、主なボタンを上にする。 */
+/** ダイアログの下に並べるボタンの列。スマホでは縦に積み（幅いっぱい）、主なボタンを上にする。 */
 export function DialogActions({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-3 pt-1 sm:flex-row-reverse">{children}</div>;
+  return <div className="flex flex-col gap-3 pt-2 sm:flex-row-reverse sm:gap-4">{children}</div>;
 }

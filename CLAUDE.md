@@ -18,7 +18,7 @@ apps/api/src/modules/    機能のモジュール（auth・devices・cameras・h
 apps/api/src/app.ts      ルートの組み立てと、送り主（principal）の決定。型 AppType を web が使う
 apps/api/prisma/         schema と migration
 apps/api/test/           試験の準備（setup.ts）と、モジュールの決まりの検査
-apps/web/src/            画面。api は src/api.ts（Hono の RPC クライアント）から呼ぶ。ui/ は共通の部品、screens/ は画面（screens/home/ はホームに置く面）、manage/ は管理の操作、alerts/ は地震の知らせ、cameras/ はカメラの映像
+apps/web/src/            画面。api は src/api.ts（Hono の RPC クライアント）から呼ぶ。ui/ は共通の部品、screens/ は画面（screens/home/ はホームに置く面、screens/room/ は部屋の面とカメラの面、Navigation.tsx は左のレールと下のタブ）、manage/ は管理の操作、alerts/ は地震の知らせ、cameras/ はカメラの映像
 apps/web/e2e/            画面を通した試験（*.spec.ts）。design-preview/ は作り物のデータで見た目だけを確かめる道具
 apps/tablet/             タブレットのアプリ（Capacitor）。android/ は Android のプロジェクト、shell/ は APK の中に入れる 1 枚のページ、scripts/ は APK を作る・入れる道具
 packages/shared/src/     api と web で共有する Zod のスキーマと型（api の約束はここ）
@@ -68,21 +68,22 @@ docs/release.md          リリースの出し方と、要る設定
 - 通話が終わると、api は LiveKit の部屋を消す。画面には「部屋が閉じた」（LiveKit）と「通話が終わった」（合図）が別々の道で届き、順は決まらない。部屋が閉じたのを「接続が切れた」と扱わない（`apps/web/src/calls/media.ts` の `closed` と `lost`。`controller.ts` は、合図を少し待ち、来なければサーバーに確かめる）。
 - 通話は `calls` モジュール。LiveKit に触るのは `calls` だけ。通話が変わったら、その通話にいる全員へ `{ type: "call", call }` を送り、家じゅうの画面へ `calls.changed` を知らせる（画面は `GET /api/calls/ongoing` を取り直して、「いまの様子」に、誰がどことつないでいるかを出す）。
 - 呼べる相手は、端末（タブレット）と、人（ログインして画面を開いている利用者。スマホ・パソコン）。在席は `realtime` が、端末と人の両方に付ける（人は、開いている画面がいくつあっても 1 人）。人の一覧は `auth`（`GET /api/users`）。人への通話は、その人の画面の全部に届き、どれか 1 つで出る。
+- 出られなかった呼び出し（不在着信）は、ホームのいちばん上に出す（`screens/MissedCalls.tsx`。「呼び返す」「見ました」）。数えるのは、自分が呼ばれ、誰も出ないまま終わった通話だけ（放送・断った・3 秒より早くやめた呼び出しは入らない）。「見ました」は、サーバーに覚える（`call_participants.dismissedAt`。人は、開いている画面の全部で消える）。`GET /api/calls/missed`・`POST /api/calls/missed/dismiss`。
 - カメラは、Home Assistant（HA）を基点にする（利用者が決めた）。カメラそのもの（ONVIF の IP・カメラのアカウント）は、HA の画面で足し（自動で探す働きは、comu には作らない）、comu の管理者は、HA にあるカメラ（`camera.*` のエンティティ）を選んで部屋に置く（管理の「端末を追加」→「Home Assistant の機器」。「端末を追加」は、タブレットか Home Assistant の機器かを選ぶ所から始まる。HA から置ける物はカメラに限らなくなるので、選ぶ所はカメラに限った言い方にしない（利用者が決めた）。いま置けるのはカメラだけ。選ぶ所には、HA の機器を初めから一覧で出し、置けない物（カメラの無い機器・ほかの部屋に置いたカメラ）は、グレーにして訳を添える（利用者が決めた。機器は HA のデバイスの登録簿から。サービスと止めてある機器は出さない）。e2e は `support.ts` の `openAddDevice`）。1 台のカメラは、1 つの部屋にだけ置ける。
   - HA に触るのは `homeassistant` モジュールだけ（公式の `home-assistant-js-websocket` で、HA の WebSocket の API。利用者が決めた）。HA とつなぐのは api だけで、HA のトークン（`HOME_ASSISTANT_TOKEN`）は、画面には渡さない（利用者が決めた）。URL とトークンが無ければ、HA にはつながず、カメラは足せない。ほかのモジュールは、自分の `ports.ts` から使う（`cameras` がその形。中身は `app.ts` が渡す）。HA のエンティティの属性（`access_token`・`entity_picture` など）は、外へ出さない。
   - 部屋に置いたカメラは `cameras` モジュール（テーブルは `cameras`。エンティティを持つ）。HA のつながりか、HA のカメラが変わったら `cameras.changed` を出す（画面の「いま映せるか」＝`available` が変わる）。
   - 映像は WebRTC（HA の go2rtc。利用者が決めた）。画面は offer（受けるだけ・映像だけ・候補を集め終えてから）を `POST /api/cameras/:id/webrtc` に送り、api が HA の `camera/webrtc/offer` へ取り次いで、answer と候補を行ごとの流れ（NDJSON。形は `packages/shared` の `cameraSignalSchema`）で返す。画面が流れを閉じると、api が HA の側も閉じる。映像そのものは、HA から画面へ直に流れる（k3s では、LiveKit と同じく、HA の WebRTC の口を LAN の端末から届くように開ける）。STUN・TURN は使わない。音は受けない。画面は `apps/web/src/cameras/`（`<video>`）。
-  - 映すのは、「部屋」のタブで、カメラのタイルを開いた所（`screens/WatchCamera.tsx`）。見られるのは、部屋を見られる人と端末の全部。HA のカメラの一覧（`GET /api/cameras/sources`）は、管理者だけ。
-  - 首振りできるカメラ（`panTilt`。HA の ONVIF の連携の診断で、profile に PTZ がある物）は、十字のボタンで、1 歩ずつ動かせる（`POST /api/cameras/:id/pan-tilt` → HA の `onvif.ptz`。`cameras/PanTiltPad.tsx`）。
+  - 映すのは、部屋の面のカメラのカードの「映す」で開く、カメラの面（`screens/room/CameraScreen.tsx`。部屋の面と入れ替わる）。見られるのは、部屋を見られる人と端末の全部。HA のカメラの一覧（`GET /api/cameras/sources`）は、管理者だけ。
+  - 首振りできるカメラ（`panTilt`。HA の ONVIF の連携の診断で、profile に PTZ がある物）は、十字のボタンで、1 歩ずつ動かせる（`POST /api/cameras/:id/pan-tilt` → HA の `onvif.ptz`。`cameras/PanTiltPad.tsx`）。profile に AbsoluteMove もあるカメラ（`panTiltHome`）は、「元の向き」で真ん中へ戻せる（`direction: "home"` → `onvif.ptz` の AbsoluteMove に向きを渡さない。HA は pan・tilt を 0 にして送る）。
   - 試験の HA は、api の `cameras` は手で書いた ports、`homeassistant` と e2e は作り物（`packages/fake-home-assistant`）。e2e では `e2e/stack/support.ts` が起こし（`FAKE_HOME_ASSISTANT`）、映像は、試験が開く「作り物のカメラ」のページ（`openCameraPeer`）が送る。
 - 秘密（セッションの Cookie の値・端末トークン・ペアリングの秘密）は、そのままでは DB にも Redis にも置かない（SHA-256 だけ）。カメラのパスワードは、comu には置かない（HA が持つ）。
 - 試験は `bun test`。試験のファイルは、確かめるコードの隣に `*.test.ts` で置く。DB と Redis は compose の本物を使い、モックにしない（試験は DB `comu_test` と Redis の 1 番を使うので、開発のデータには触らない。同時に別の所でも回す時は `COMU_TEST_SLOT=1`〜`14` を付けて分ける）。モジュールだけを試す時は `test/helpers.ts` の `appAs`（知らせたことは `eventsDuring`）、全体は `src/*acceptance.test.ts`。通話は Playwright の偽カメラ・偽マイクで確かめる（コンテナの中では、Chromium に `--disable-features=WebRtcHideLocalIpsWithMdns` が要る。無いと映像・音声がつながらない）。
-- 「部屋」のタブは、Google Home のアプリのように、部屋ごとの段（表札）の下に、その部屋の端末（タブレット・カメラ）のタイルが並ぶ（利用者が決めた。`screens/RoomList.tsx`）。タイルを押すと、その端末が開く（タブレットは `TabletDialog`＝1 台だけを呼ぶ・音を鳴らす、カメラは `WatchCamera`）。部屋をまとめて呼ぶのは「放送・まとめて呼ぶ」から。
+- 画面の形は「のれん＋まど」（2026-11-30 に、利用者が決めた）。広い画面（`md` から）は、左のレール（のれん）に、ホーム・部屋ごと（名前と、いまの様子の 1 言）・人・管理（管理者だけ）・下に「その他」が並ぶ（部屋が多ければ、レールが送れる）。狭い画面（スマホ）は、下のタブ（ホーム・部屋・人・管理・その他）。選んだ行き先は `screens/place.ts`（sessionStorage）。部屋を選ぶと、部屋の面（`screens/room/RoomScreen.tsx`）に、端末ごとの大きなカードが並び、カードの上で、そのまま呼ぶ・音を鳴らす・映す。部屋をまとめて呼ぶのは、部屋の面の下の帯の「放送・まとめて呼ぶ」から。「その他」に、文字サイズと、画面の色（自動・明・暗。`ui/Theme.tsx`。`html[data-theme]`）を並べる（利用者が決めた）。
 - 画面の言葉は、家族だけが使う物のようには書かない（「家族の写真」「家族が…」と書かず、「写真」「ほかの人が…」のように、誰が使っても通じる言い方にする。利用者が決めた）。
-- 画面は、店の注文タブレットのような「キオスク」の見た目にする（明るい地・白いカード・ぷっくりした大きなボタン・タブ・動きは多め）。利用者の好みで決めた。
-- 画面の色・字の大きさ・角の丸み・影は `apps/web/src/index.css` の `@theme` にある物だけを使う。色には役目がある: 青＝骨組み（タブ・選んである物・入力の枠）、黄＝その面でいちばんしてほしい事（1 つの面に 1 つ）、緑＝通話に出る・入るだけ、赤＝切る・出ない・削除だけ、灯りの橙＝つながっている。色だけで伝えず、言葉か形も添える。
-- 画面の部品は `apps/web/src/ui/` の物を使う（ボタンは `Button`、面は `Card`・`Panel`、タブは `Tabs`、画面の枠は `AppShell`）。部屋の名前は表札（`Plate`）で出す。押す所は 48px 以上。大きさは rem で書く（下の帯の「文字サイズ」が、根の字の大きさを変える）。
-- 動きは `apps/web/src/ui/motion.tsx` の部品と `index.css` の `animate-*` でそろえる。動かすのは transform と opacity だけ。くり返す動きは 1 画面に 3 つまで。言葉・数字・面の中身は、動きを待たずに変える。動きを減らす設定の端末では、フェードだけにする。
+- 画面は、店の注文タブレットのような「キオスク」の見た目に、熊のような柔らかさを足す（クリームの地・白いカード・ぷっくりした大きなボタン・動きは豪華に）。情報は多くしすぎず、高齢者が見て分かる形にする（利用者が決めた）: 説明の文は置かない（短い 1 行まで）、様子は大きな 1 言＋灯りか形、ボタンは絵と言葉の両方、タブレットでは押す所 4rem 以上（主役は 5.5rem 以上）、押せない時は訳を言葉で。明るい時も暗い時も、同じように見えること。
+- 画面の色・字の大きさ・角の丸み・影は `apps/web/src/index.css` の `@theme` にある物だけを使う。色には役目がある: `frame`（明るい時はココア、暗い時はクリーム）＝骨組み（選んである物・入力の枠）、`plate`＝表札、`rail`＝レール、黄（`sun`。はちみつ）＝その面でいちばんしてほしい事（1 つの面に 1 つ）、緑＝通話に出る・入るだけ、赤＝切る・出ない・削除だけ、灯りの橙＝つながっている。色だけで伝えず、言葉か形も添える。暗い時の色は、`index.css` の `:root[data-theme="dark"]` で塗り替える（影の色も、`--color-ledge-shade` などの変数。Tailwind は影の値を使う所へ書き写すので、影そのものは塗り替えられない）。
+- 画面の部品は `apps/web/src/ui/` の物を使う（ボタンは `Button`、面は `Card`・`Panel`、画面の枠は `AppShell`、レールは `Rail`、下のタブは `BottomTabs`）。部屋の名前は表札（`Plate`）で出す。押す所は 48px 以上。大きさは rem で書く（「その他」の「文字サイズ」が、根の字の大きさを変える）。
+- 動きは `apps/web/src/ui/motion.tsx` の部品と `index.css` の `animate-*` でそろえる。動かすのは transform と opacity だけ。くり返す動きは 1 画面に 3 つまで（息をする灯り `animate-breathe` は、その面でいちばん大事な様子の 1 つだけ。のれんの揺れ `animate-sway` は、呼ばれた時の画面）。言葉・数字・面の中身は、動きを待たずに変える。動きを減らす設定の端末では、フェードだけにする。
 - スクロールの棒は、`index.css` の頭で、全部の所に同じ形を付けてある（丸いつまみだけ。溝と矢印のボタンは出さない）。部品ごとに付け直さない。`scrollbar-color`・`scrollbar-width` を Chrome に効く所へ書くと、形の指定が捨てられて OS の棒に戻るので書かない。ダイアログは、見出しの帯を動かさず、中身だけを送る（`ui/Dialog.tsx`）。Playwright は棒を隠して撮るので、見た目を確かめる時は `ignoreDefaultArgs: ["--hide-scrollbars"]` で起動する。
 - 本番のイメージは 1 つ（`Dockerfile`）。環境変数 `WEB_DIST` がある時だけ、api がビルド済みの画面を配る（`platform/web-dist.ts`。開発では Vite が配る）。イメージの中身は、動かすのに要る依存だけ（`bun install --production --filter '@comu/api'`）なので、api が実行の時に使うパッケージは `dependencies` に置く（Prisma の CLI も、migration を同じイメージで流すので `dependencies`）。イメージに入れるファイルを足す時は、`Dockerfile` と `.dockerignore` を見る。
 - イメージは、root でなく、ファイルを書けない設定で動く（チャートの `securityContext`）。api は、`/tmp` のほかにファイルを書かない。
@@ -90,7 +91,7 @@ docs/release.md          リリースの出し方と、要る設定
 - 版は、リリースのタグ（`v1.2.3`）が元。イメージ・チャート・APK の版は、リリースの workflow がタグから入れる（リポジトリの中の版は、開発の時の仮の物）。APK の版の番号（versionCode）は `apps/tablet/scripts/apk.ts` が名前から作る。
 - スマホ・パソコンには、PWA として入れられる（利用者が決めた）。アプリの名乗りは `apps/web/public/manifest.webmanifest`、アイコンは `public/icons/`（絵を変えたら `bun run --filter '@comu/web' icons`＝`scripts/pwa-icons.ts` で作り直す。絵は favicon・タブレットのアプリと同じ）。入れた comu の中身は、ブラウザの画面と同じ（`isTabletApp` ではない）。service worker は置かない（入れるのに要らない。画面を覚えさせると、新しい画面が届かなくなる）。入れられるのは、端末が信頼する HTTPS の所だけで、開発の入口（自己署名）では、端末に Caddy の根の証明書を入れないと入れられない。確かめるのは e2e の `pwa.spec.ts`（Chromium に「入れられるか」を尋ねる）。
 - 字と書体は外から読み込まない（丸ゴシックは `@fontsource/m-plus-rounded-1c` を一緒に配る。家の LAN だけで動く）。
-- 画面の振る舞いは `apps/web/e2e/*.spec.ts` で確かめる。人が見る物（役割・ラベル・文言）で書き、CSS のクラスには頼らない。e2e の `login`・`openTablet` は、開いた後に「部屋」のタブまで進める（通話や管理の試験が、そこから始まるので）。ホームから始める時は、`"home"` を渡す。
+- 画面の振る舞いは `apps/web/e2e/*.spec.ts` で確かめる。人が見る物（役割・ラベル・文言）で書き、CSS のクラスには頼らない。e2e の `login`・`openTablet` は、ホームが出た所で終わる（タブレットは、レールの自分の部屋に「ここ」が出るまで）。部屋・人・管理・その他へは、`support.ts` の `openRoom`・`openPeople`・`openManage`・`openMore` で進む（広い画面はレール、スマホは下のタブを押す）。
 - 「できた」と言う前に、試験を通し、入口の URL で実際に動かして確かめる。
 
 ## 進め方（エージェント）

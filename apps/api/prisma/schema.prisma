@@ -212,24 +212,26 @@ model Call {
 
 /// 持ち主: calls。通話の中の 1 人（1 台）。LiveKit の中での名乗り（identity）は、この id。
 model CallParticipant {
-  id        String               @id @default(uuid(7)) @db.Uuid
-  callId    String               @db.Uuid
-  call      Call                 @relation(fields: [callId], references: [id], onDelete: Cascade)
-  role      CallRole
+  id          String               @id @default(uuid(7)) @db.Uuid
+  callId      String               @db.Uuid
+  call        Call                 @relation(fields: [callId], references: [id], onDelete: Cascade)
+  role        CallRole
   /// 端末か利用者の、どちらか一方が入る。外部キーにはしない（端末や利用者が消されても、通話の記録は残す）
-  deviceId  String?              @db.Uuid
-  userId    String?              @db.Uuid
+  deviceId    String?              @db.Uuid
+  userId      String?              @db.Uuid
   /// 通話を始めた時の写し（後で名前や部屋が変わっても、記録は変えない）
-  name      String
-  roomId    String?              @db.Uuid
-  roomName  String?
-  state     CallParticipantState
+  name        String
+  roomId      String?              @db.Uuid
+  roomName    String?
+  state       CallParticipantState
   /// 人が出るのを待たずに入る（放送、または自動応答の端末）
-  autoJoin  Boolean              @default(false)
-  joinedAt  DateTime?            @db.Timestamptz(3)
-  leftAt    DateTime?            @db.Timestamptz(3)
-  createdAt DateTime             @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime             @updatedAt @db.Timestamptz(3)
+  autoJoin    Boolean              @default(false)
+  joinedAt    DateTime?            @db.Timestamptz(3)
+  leftAt      DateTime?            @db.Timestamptz(3)
+  /// 出られなかった呼び出し（missed）を、受けた側が「見た」として片付けた時刻
+  dismissedAt DateTime?            @db.Timestamptz(3)
+  createdAt   DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime             @updatedAt @db.Timestamptz(3)
 
   @@index([callId])
   @@index([deviceId, state])

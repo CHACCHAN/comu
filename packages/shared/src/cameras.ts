@@ -23,6 +23,8 @@ export const cameraSchema = z.object({
   available: z.boolean(),
   /** 首振り（上下左右）できるか。HA が「このカメラは首振りできる」と言っている時だけ true（いまは ONVIF の PTZ） */
   panTilt: z.boolean(),
+  /** 首振りを、元の向き（真ん中）に戻せるか。HA が「向きを数で決めて動かせる」（ONVIF の AbsoluteMove）と言っている時だけ true */
+  panTiltHome: z.boolean(),
   createdAt: z.iso.datetime(),
 });
 
@@ -37,12 +39,15 @@ export const createCameraRequestSchema = z.object({
 export const CAMERA_PAN_TILT_DIRECTIONS = ["left", "right", "up", "down"] as const;
 export const cameraPanTiltDirectionSchema = z.enum(CAMERA_PAN_TILT_DIRECTIONS);
 
+/** 首振りの動かし方。向き（1 歩）か、`home`（元の向き＝真ん中へ戻す。`panTiltHome` のカメラだけ）。 */
+export const cameraPanTiltMoveSchema = z.enum([...CAMERA_PAN_TILT_DIRECTIONS, "home"]);
+
 /**
  * `POST /api/cameras/:id/pan-tilt` の本文。見られる人と端末の全部が動かせる。動かし終わるのを待たずに 204 を返す。
- * 断る時: 404 `camera_not_found`、422 `camera_cannot_pan_tilt`・`camera_not_in_home_assistant`、
- * 502 `camera_pan_tilt_failed`、503 `home_assistant_unavailable`。
+ * 断る時: 404 `camera_not_found`、422 `camera_cannot_pan_tilt`（首振りできない・元の向きに戻せない）・
+ * `camera_not_in_home_assistant`、502 `camera_pan_tilt_failed`、503 `home_assistant_unavailable`。
  */
-export const cameraPanTiltRequestSchema = z.object({ direction: cameraPanTiltDirectionSchema });
+export const cameraPanTiltRequestSchema = z.object({ direction: cameraPanTiltMoveSchema });
 
 /** `PATCH /api/cameras/:id` の本文。変えるものだけを入れる（どれか 1 つは要る）。 */
 export const updateCameraRequestSchema = z
@@ -171,6 +176,7 @@ export type Camera = z.infer<typeof cameraSchema>;
 export type CreateCameraRequest = z.infer<typeof createCameraRequestSchema>;
 export type UpdateCameraRequest = z.infer<typeof updateCameraRequestSchema>;
 export type CameraPanTiltDirection = z.infer<typeof cameraPanTiltDirectionSchema>;
+export type CameraPanTiltMove = z.infer<typeof cameraPanTiltMoveSchema>;
 export type CameraPanTiltRequest = z.infer<typeof cameraPanTiltRequestSchema>;
 export type HomeAssistantStatus = z.infer<typeof homeAssistantStatusSchema>;
 export type CameraSource = z.infer<typeof cameraSourceSchema>;

@@ -10,10 +10,10 @@ type Size = "md" | "lg" | "hero" | "xl";
 export type PlateLamp = "lit" | "unlit" | "unknown";
 
 const SIZE: Record<Size, string> = {
-  md: "px-[0.85em] py-[0.2em] text-lg",
-  lg: "px-[0.85em] py-[0.2em] text-lg lg:text-xl",
-  hero: "px-[0.6em] py-[0.12em] text-3xl lg:text-4xl",
-  xl: "px-[0.6em] py-[0.14em] text-3xl sm:text-4xl lg:text-5xl",
+  md: "px-[0.6em] py-[0.16em] text-lg",
+  lg: "px-[0.6em] py-[0.16em] text-lg lg:text-xl",
+  hero: "px-[0.5em] py-[0.12em] text-3xl lg:text-4xl",
+  xl: "px-[0.5em] py-[0.14em] text-3xl sm:text-4xl lg:text-5xl",
 };
 
 const BULB: Record<PlateLamp, string> = {
@@ -60,8 +60,9 @@ export function Lamp({ state, className }: { state: PlateLamp; className?: strin
 }
 
 /**
- * 部屋の名札。部屋の名前は、どの画面でもこの形（紺の札に、丸ゴシックの白い字）で出す。
- * `lamp` を渡すと、名前の左に灯りを付ける。
+ * 部屋の名札（表札）。部屋の名前は、どの画面でもこの形で出す: 角の丸い板に、丸ゴシックの太い字。
+ * 明るい時はココアの板にクリームの字、暗い時はクリームの板に濃い茶の字。板の下の縁に、うすい影（厚み）。
+ * `lamp` を渡すと、名前の左に灯りを付ける（灯りは、板の色に負けないように、小さな受け皿に載せる）。
  */
 export function Plate({
   size = "md",
@@ -77,14 +78,21 @@ export function Plate({
   return (
     <span
       className={cx(
-        "max-w-full rounded-[1.05em] bg-plate font-display font-extrabold text-on-plate leading-snug",
-        "ring-2 ring-on-plate/25 ring-inset",
-        lamp === undefined ? "inline-block" : "inline-flex items-center gap-[0.5em]",
+        "max-w-full rounded-[0.4em] bg-plate font-display font-extrabold text-on-plate leading-snug",
+        "inset-shadow-[0_-0.1em_0_0_color-mix(in_srgb,var(--color-plate)_72%,black)]",
+        lamp === undefined ? "inline-block" : "inline-flex items-center gap-[0.45em]",
         SIZE[size],
         className,
       )}
     >
-      {lamp !== undefined && <Lamp state={lamp} />}
+      {lamp !== undefined && (
+        <span
+          aria-hidden="true"
+          className="flex shrink-0 items-center justify-center rounded-full bg-on-plate/15 p-[0.14em]"
+        >
+          <Lamp state={lamp} />
+        </span>
+      )}
       {lamp === undefined ? children : <span className="min-w-0">{children}</span>}
     </span>
   );

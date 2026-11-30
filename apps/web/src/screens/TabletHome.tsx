@@ -1,39 +1,35 @@
 import { DEFAULT_CALL_VOLUME, type DevicePrincipal } from "@comu/shared";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAlertShowing } from "../alerts/AlertProvider";
 import { setCallVolume } from "../call-volume";
 import { useCallView, useStartCall } from "../calls/CallProvider";
 import { StartCallDialog } from "../calls/StartCallDialog";
-import { useDevices, useRooms } from "../queries";
+import { useCameras, useDevices, useRooms } from "../queries";
 import { useSoundEffectReceiver } from "../sound-panel/use-sound-effect-receiver";
-import { AppBuild } from "../ui/AppBuild";
-import { cx } from "../ui/cx";
-import { HomeIcon, PeopleIcon, RoomsIcon } from "../ui/icons";
 import { Presence } from "../ui/motion";
-import { Plate } from "../ui/Plate";
 import { AppShell } from "../ui/Shell";
-import { type TabDef, TabPanels, Tabs } from "../ui/Tabs";
-import { TextSizeSwitch } from "../ui/TextSize";
 import { useTapSound } from "../ui/use-tap-sound";
-import { useRoomy, useWide } from "../ui/use-wide";
+import { useRoomy } from "../ui/use-wide";
 import { useReloadOnNewBuild } from "../web-build";
 import { DarkScreen } from "./DarkScreen";
 import { HomeBoard } from "./home/HomeBoard";
-import { NowPanel, NowStrip } from "./NowPanel";
+import { Lists } from "./Lists";
+import { MoreDialog } from "./MoreDialog";
+import { NavRail, NavTabs } from "./Navigation";
 import { PeopleTab, useOnlinePeopleCount } from "./PeopleList";
-import { RoomsTab } from "./RoomsTab";
+import { HOME, placeKey, useRememberedPlace } from "./place";
+import { CameraScreen } from "./room/CameraScreen";
+import { RoomIndex } from "./room/RoomIndex";
+import { RoomScreen } from "./room/RoomScreen";
 import { useDimWhenIdle } from "./use-dim-when-idle";
-import { useRememberedTab } from "./use-tab";
-
-const TAB_IDS = ["home", "rooms", "people"] as const;
-type TabId = (typeof TAB_IDS)[number];
 
 /**
- * 登録済みのタブレットの画面。壁に掛けたまま、1 m 離れても読める。
+ * 登録済みのタブレットの画面（のれん＋まど）。壁に掛けたまま、2 m 離れても読める。
+ * 左のレール（狭い画面では下のタブ）で行き先を選ぶ:
  *   ホーム … 家の入口の画面（時計・天気予報・ニュース・写真・いまの様子）。管理者が決めた配置で、送らずに全部が見える
- *   部屋   … 部屋のタイル（押して開くと、呼び出す・音を鳴らす）と、「放送・まとめて呼ぶ」
- *   人     … いま comu を開いている人（スマホ・パソコン）のタイル（押して開くと、呼び出す）。タブの肩に、人数
- * 上の帯の右に、この端末の部屋（名札）と名前。下の帯に文字サイズ。管理の操作とログアウトは出さない。
+ *   部屋   … 1 部屋ずつ。大きなカードの上で、そのまま呼ぶ・音を鳴らす・映す。下の帯に「放送・まとめて呼ぶ」
+ *   人     … いま comu を開いている人（スマホ・パソコン）。押して呼び出す
+ *   その他 … 文字サイズと画面の色（自動・明・暗）。この端末の部屋と名前
  * アプリの中では、しばらく誰も触らないと、ディスプレイが暗くなり、真っ黒な画面に時計だけになる
  * （`useDimWhenIdle`・`DarkScreen`。時間と明るさは、端末ごとの設定）。暗くなったら、ホームに戻しておく。
  * ほかの画面のサウンドパネルから、この部屋に鳴らされた効果音を鳴らす（`useSoundEffectReceiver`）。
@@ -41,14 +37,22 @@ type TabId = (typeof TAB_IDS)[number];
  */
 export function TabletHome({ device }: { device: DevicePrincipal }) {
   const calling = useStartCall();
-  const wide = useWide();
   const roomy = useRoomy();
-  const base = useId();
-  const [tab, setTab] = useRememberedTab<TabId>(TAB_IDS, "home");
   const [choosing, setChoosing] = useState(false);
-  const rooms = useRooms().data ?? [];
+  const [more, setMore] = useState(false);
+  const roomsQuery = useRooms();
+  const rooms = roomsQuery.data ?? [];
   const devices = useDevices().data ?? [];
+  const cameras = useCameras().data ?? [];
   const online = useOnlinePeopleCount();
+  const [place, setPlace] = useRememberedPlace(
+    // 消えた部屋は、ホームに戻す（一覧が取れるまでは、そのまま待つ）
+    (p) =>
+      p.kind !== "manage" &&
+      (p.kind !== "room" ||
+        roomsQuery.data === undefined ||
+        rooms.some((room) => room.id === p.roomId)),
+  );
   const callScreen = useCallView().screen;
   const inCall = callScreen !== "none";
   // この端末の設定（管理者が「端末の変更」で決める）。一覧が変わると、すぐに追いかける
@@ -72,85 +76,99 @@ export function TabletHome({ device }: { device: DevicePrincipal }) {
   }, [talking, callVolume]);
   // 次に来た人が、家の入口の画面から始められるように
   useEffect(() => {
-    if (dim.dark) setTab("home");
-  }, [dim.dark, setTab]);
+    if (dim.dark) setPlace(HOME);
+  }, [dim.dark, setPlace]);
   // 部屋の名前は、一覧が取れるまで分からない
   const roomName = rooms.find((room) => room.id === device.roomId)?.name ?? "部屋";
-
-  const tabs: Array<TabDef<TabId>> = [
-    { id: "home", label: "ホーム", icon: <HomeIcon /> },
-    { id: "rooms", label: "部屋", icon: <RoomsIcon /> },
-    {
-      id: "people",
-      label: "人",
-      icon: <PeopleIcon />,
-      badge: online,
-      badgeLabel: `いま ${online} 人`,
-    },
-  ];
+  const broadcast =
+    devices.length > 1
+      ? () => {
+          calling.clearFailure();
+          setChoosing(true);
+        }
+      : undefined;
   // ホームは、広い画面では、見えている広さにぴったり収める
-  const fit = tab === "home" && roomy;
+  const fit = place.kind === "home" && roomy;
+  const nav = {
+    place,
+    onChoose: setPlace,
+    online,
+    onMore: () => setMore(true),
+  };
 
   return (
     <AppShell
-      tabs={<Tabs base={base} label="画面" tabs={tabs} value={tab} onChange={setTab} />}
-      aside={
-        <p className="hidden min-w-0 shrink-0 items-center gap-3 md:flex">
-          <Plate>{roomName}</Plate>
-          <span className="max-w-[12em] truncate font-display font-extrabold">{device.name}</span>
-        </p>
-      }
+      page={placeKey(place)}
       fit={fit}
-      side={tab !== "home" && wide ? <NowPanel calling={calling} /> : undefined}
-      bottom={
-        <>
-          <TextSizeSwitch />
-          <AppBuild />
-        </>
+      rail={
+        <NavRail
+          {...nav}
+          rooms={rooms}
+          devices={devices}
+          cameras={cameras}
+          selfDeviceId={device.deviceId}
+        />
       }
+      tabs={<NavTabs {...nav} />}
     >
-      <TabPanels
-        base={base}
-        tabs={tabs}
-        value={tab}
-        className={cx("flex flex-col gap-4 sm:gap-5", fit && "min-h-0 flex-1")}
-      >
-        {(id) =>
-          id === "home" ? (
-            <>
-              <h1 className="sr-only">ホーム</h1>
-              {!fit && <NowStrip calling={calling} />}
-              <HomeBoard
-                // 暗くなったら、広げていた面も、元の配置に戻す
-                key={dim.dark ? "dark" : "awake"}
-                owner={{ kind: "device", roomName, deviceName: device.name }}
-                fit={fit}
-                calling={calling}
-              />
-            </>
-          ) : (
-            <>
-              {!wide && <NowStrip calling={calling} />}
-              {id === "rooms" ? (
-                <RoomsTab
+      {place.kind === "home" ? (
+        <>
+          <h1 className="sr-only">ホーム</h1>
+          <HomeBoard
+            // 暗くなったら、広げていた面も、元の配置に戻す
+            key={dim.dark ? "dark" : "awake"}
+            owner={{ kind: "device", roomName, deviceName: device.name }}
+            fit={fit}
+            calling={calling}
+          />
+        </>
+      ) : place.kind === "people" ? (
+        <PeopleTab calling={calling} />
+      ) : (
+        <Lists>
+          {(rooms, devices) => {
+            if (place.kind !== "room") {
+              return (
+                <RoomIndex
+                  rooms={rooms}
+                  devices={devices}
+                  cameras={cameras}
                   selfDeviceId={device.deviceId}
-                  calling={calling}
-                  onBroadcast={
-                    devices.length > 1
-                      ? () => {
-                          calling.clearFailure();
-                          setChoosing(true);
-                        }
-                      : undefined
-                  }
+                  onOpen={(roomId) => setPlace({ kind: "room", roomId })}
+                  onBroadcast={broadcast}
                 />
-              ) : (
-                <PeopleTab calling={calling} />
-              )}
-            </>
-          )
-        }
-      </TabPanels>
+              );
+            }
+            const room = rooms.find((each) => each.id === place.roomId);
+            if (room === undefined) return null;
+            const roomDevices = devices.filter((each) => each.roomId === room.id);
+            const camera = cameras.find((each) => each.id === place.cameraId);
+            return camera !== undefined && camera.roomId === room.id ? (
+              <CameraScreen
+                camera={camera}
+                room={room}
+                devices={roomDevices}
+                selfDeviceId={device.deviceId}
+                calling={calling}
+                onClose={() => setPlace({ kind: "room", roomId: room.id })}
+                onBroadcast={broadcast}
+              />
+            ) : (
+              <RoomScreen
+                room={room}
+                devices={roomDevices}
+                cameras={cameras.filter((each) => each.roomId === room.id)}
+                selfDeviceId={device.deviceId}
+                calling={calling}
+                canManage={false}
+                onOpenCamera={(cameraId) => setPlace({ kind: "room", roomId: room.id, cameraId })}
+                onBack={() => setPlace({ kind: "rooms" })}
+                onBroadcast={broadcast}
+              />
+            );
+          }}
+        </Lists>
+      )}
 
       <Presence>
         {choosing && (
@@ -161,6 +179,13 @@ export function TabletHome({ device }: { device: DevicePrincipal }) {
             selfDeviceId={device.deviceId}
             calling={calling}
             onClose={() => setChoosing(false)}
+          />
+        )}
+        {more && (
+          <MoreDialog
+            key="more"
+            here={{ roomName, deviceName: device.name }}
+            onClose={() => setMore(false)}
           />
         )}
       </Presence>

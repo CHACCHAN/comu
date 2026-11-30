@@ -137,9 +137,21 @@ test("つながると、camera.* だけを、名前の順の一覧にする。�
   expect(ha.connections).toBe(1);
   // friendly_name が無い（空の）カメラは、エンティティを名前にする
   expect(home.cameras()).toEqual([
-    { entityId: "camera.garage", name: "camera.garage", available: true, panTilt: false },
-    { entityId: "camera.living_room", name: "居間", available: true, panTilt: false },
-    { entityId: "camera.gate", name: "門", available: false, panTilt: false },
+    {
+      entityId: "camera.garage",
+      name: "camera.garage",
+      available: true,
+      panTilt: false,
+      panTiltHome: false,
+    },
+    {
+      entityId: "camera.living_room",
+      name: "居間",
+      available: true,
+      panTilt: false,
+      panTiltHome: false,
+    },
+    { entityId: "camera.gate", name: "門", available: false, panTilt: false, panTiltHome: false },
   ]);
   const exposed = JSON.stringify([home.cameras(), changes]);
   expect(exposed).not.toContain("token");
@@ -462,15 +474,27 @@ function diagnosticsLogs(): string[] {
   return logs.flatMap((log) => log.mock.calls.map(String)).filter((line) => line.includes("診断"));
 }
 
-test("首振り: ONVIF のカメラは、診断のプロファイルに PTZ があれば panTilt。動かし方に合わせて onvif.ptz を呼ぶ", async () => {
+test("首振り: ONVIF のカメラは、診断のプロファイルに PTZ があれば panTilt（AbsoluteMove もあれば panTiltHome）。動かし方に合わせて onvif.ptz を呼ぶ", async () => {
   const ha = await startHa({ cameras: [PTZ_LIVING, PTZ_GATE, GARAGE] });
   const { home, changes } = connect(ha.url);
   await until(() => panTilts(home).length === 2, "首振りできると分かる");
 
   expect(home.cameras()).toEqual([
-    { entityId: "camera.garage", name: "camera.garage", available: true, panTilt: false },
-    { entityId: "camera.living_room", name: "居間", available: true, panTilt: true },
-    { entityId: "camera.gate", name: "門", available: true, panTilt: true },
+    {
+      entityId: "camera.garage",
+      name: "camera.garage",
+      available: true,
+      panTilt: false,
+      panTiltHome: false,
+    },
+    {
+      entityId: "camera.living_room",
+      name: "居間",
+      available: true,
+      panTilt: true,
+      panTiltHome: true,
+    },
+    { entityId: "camera.gate", name: "門", available: true, panTilt: true, panTiltHome: false },
   ]);
   // 登録簿と診断の中身（設定の id・MAC・プロファイル）は、外へ出さない
   const exposed = JSON.stringify([home.cameras(), home.devices(), changes]);
@@ -485,6 +509,8 @@ test("首振り: ONVIF のカメラは、診断のプロファイルに PTZ が�
   // ContinuousMove だけのカメラは、少しの間だけ動かして止める（止めるのは HA）
   await home.panTilt(GATE.entityId, "right");
   await home.panTilt(GATE.entityId, "down");
+  // 元の向きへは、AbsoluteMove に向きを渡さない（HA が真ん中へ動かす）
+  await home.panTilt(LIVING.entityId, "home");
   const living = { entity_id: LIVING.entityId };
   const gate = { entity_id: GATE.entityId };
   const relative = { move_mode: "RelativeMove", distance: 0.1, speed: 0.5 };
@@ -496,11 +522,18 @@ test("首振り: ONVIF のカメラは、診断のプロファイルに PTZ が�
     { domain: "onvif", service: "ptz", serviceData: { tilt: "DOWN", ...relative }, target: living },
     { domain: "onvif", service: "ptz", serviceData: { pan: "RIGHT", ...continuous }, target: gate },
     { domain: "onvif", service: "ptz", serviceData: { tilt: "DOWN", ...continuous }, target: gate },
+    {
+      domain: "onvif",
+      service: "ptz",
+      serviceData: { move_mode: "AbsoluteMove", speed: 1 },
+      target: living,
+    },
   ]);
 
-  // 首振りできないカメラは、HA に頼まずに断る
+  // 首振りできないカメラと、AbsoluteMove の無いカメラの元の向きは、HA に頼まずに断る
   expect(await failureOf(home.panTilt(GARAGE.entityId, "left"))).toBe("camera_cannot_pan_tilt");
-  expect(ha.serviceCalls()).toHaveLength(6);
+  expect(await failureOf(home.panTilt(GATE.entityId, "home"))).toBe("camera_cannot_pan_tilt");
+  expect(ha.serviceCalls()).toHaveLength(7);
   expect(diagnosticsLogs()).toEqual([]);
 });
 

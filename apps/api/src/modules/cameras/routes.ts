@@ -107,6 +107,7 @@ export function createCameras(options: CamerasOptions) {
       entityId: row.entityId,
       available: connected && source?.available === true,
       panTilt: connected && source?.panTilt === true,
+      panTiltHome: connected && source?.panTilt === true && source.panTiltHome === true,
       createdAt: row.createdAt.toISOString(),
     };
   }
@@ -199,7 +200,7 @@ export function createCameras(options: CamerasOptions) {
       await events.emit("cameras.changed", {});
       return c.body(null, 204);
     })
-    // 首振り（上下左右に 1 歩）。見られる人と端末の全部が動かせる（見ているのと同じ人たち）
+    // 首振り（上下左右に 1 歩か、元の向きへ）。見られる人と端末の全部が動かせる（見ているのと同じ人たち）
     .post(
       "/:id/pan-tilt",
       requirePrincipal,

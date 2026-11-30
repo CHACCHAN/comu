@@ -209,7 +209,7 @@ export function HomeLayoutDialog({ home, onClose }: { home: Home; onClose: () =>
                       style={rectOf(widget)}
                       className="absolute p-1"
                     >
-                      <div className="size-full rounded-md border-[0.16rem] border-blue border-dashed bg-blue-wash" />
+                      <div className="size-full rounded-md border-[0.16rem] border-frame border-dashed bg-frame-wash" />
                     </div>,
                   ],
             )}
@@ -234,7 +234,9 @@ export function HomeLayoutDialog({ home, onClose }: { home: Home; onClose: () =>
                   }
                   className={cx(
                     "relative size-full rounded-md border-[0.09rem] bg-surface",
-                    held ? "border-blue shadow-raised" : "border-line shadow-ledge",
+                    held
+                      ? "border-frame shadow-[var(--shadow-raised)]"
+                      : "border-line shadow-[var(--shadow-ledge)]",
                     drag?.kind === kind && drag.preview === null && "opacity-60",
                   )}
                 >
@@ -276,7 +278,7 @@ export function HomeLayoutDialog({ home, onClose }: { home: Home; onClose: () =>
                     onPointerUp={release}
                     onPointerCancel={() => setDrag(null)}
                     onKeyDown={(event) => onKey(widget, "resize", event)}
-                    className="absolute right-0 bottom-0 flex size-touch cursor-nwse-resize touch-none items-end justify-end rounded-md p-1.5 text-blue-ink"
+                    className="absolute right-0 bottom-0 flex size-touch cursor-nwse-resize touch-none items-end justify-end rounded-md p-1.5 text-frame-ink"
                   >
                     <ResizeIcon className="size-6" />
                   </button>
@@ -300,7 +302,7 @@ export function HomeLayoutDialog({ home, onClose }: { home: Home; onClose: () =>
               return (
                 <Button
                   key={kind}
-                  variant="blue"
+                  variant="frame"
                   disabled={next === null}
                   onClick={() => {
                     setStill(null);

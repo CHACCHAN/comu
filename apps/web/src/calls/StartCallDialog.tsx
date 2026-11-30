@@ -5,9 +5,9 @@ import { useRoomImage } from "../queries";
 import { usePresence } from "../realtime/RealtimeProvider";
 import { Button } from "../ui/Button";
 import { cx } from "../ui/cx";
-import { Dialog, DialogActions } from "../ui/Dialog";
-import { CheckIcon, MegaphoneIcon, PhoneIcon } from "../ui/icons";
-import { Roll, Swap } from "../ui/motion";
+import { Dialog } from "../ui/Dialog";
+import { CheckIcon, CloseIcon, MegaphoneIcon, PhoneIcon } from "../ui/icons";
+import { Item, Roll, Stagger, Swap } from "../ui/motion";
 import { Notice } from "../ui/Notice";
 import { Plate } from "../ui/Plate";
 import { RoomPhoto } from "../ui/RoomPhoto";
@@ -29,37 +29,40 @@ const KINDS: Array<{ kind: CallKind; title: string; detail: string; icon: ReactN
   {
     kind: "broadcast",
     title: "放送する",
-    detail: "こちらの声と映像を流します。相手の端末で、すぐに流れます。",
-    icon: <MegaphoneIcon className="size-8 shrink-0" />,
+    detail: "相手の端末で、すぐに流れます",
+    icon: <MegaphoneIcon className="size-9 shrink-0" />,
   },
   {
     kind: "call",
     title: "通話する",
-    detail: "呼び出し音を鳴らし、出た部屋と、おたがいに話します。",
-    icon: <PhoneIcon className="size-8 shrink-0" />,
+    detail: "出た部屋と、話します",
+    icon: <PhoneIcon className="size-9 shrink-0" />,
   },
 ];
 
-/** 選ぶ札（ラジオ・チェック）の形。選ぶと、青い縁と青い台になる。本物の入力は、見えないまま、札の全部に重ねる。 */
+/**
+ * 選ぶ札（ラジオ・チェック）の形。選ぶと、骨組みの色の縁と台になる。本物の入力は、見えないまま、札の全部に重ねる。
+ * 店のタブレットの品物の札のように、大きく、押すと少し縮む。
+ */
 const TILE =
-  "relative isolate flex rounded-md border-[0.12rem] transition-colors duration-150 " +
+  "relative isolate flex rounded-lg border-[0.15rem] transition-colors duration-150 " +
   "has-focus-visible:outline-3 has-focus-visible:outline-focus has-focus-visible:outline-offset-2";
-const TILE_ON = "border-blue bg-blue-wash shadow-ledge-blue";
+const TILE_ON = "border-frame bg-frame-wash shadow-ledge-frame";
 const TILE_OFF = "border-line-strong bg-surface shadow-ledge";
 const INPUT = "absolute inset-0 z-10 size-full opacity-0";
 
-/** 札の隅の、選んだ印。選ぶと、青い丸にチェックが跳ねて出る。 */
+/** 札の隅の、選んだ印。選ぶと、骨組みの色の丸に、チェックが跳ねて出る。 */
 function Check({ on, className }: { on: boolean; className?: string }) {
   return (
     <span
       aria-hidden="true"
       className={cx(
-        "flex size-7 shrink-0 items-center justify-center rounded-full border-[0.12rem]",
-        on ? "border-blue bg-blue text-on-blue" : "border-line-strong bg-surface",
+        "flex size-9 shrink-0 items-center justify-center rounded-full border-[0.15rem]",
+        on ? "border-frame bg-frame text-on-frame" : "border-line-strong bg-surface",
         className,
       )}
     >
-      {on && <CheckIcon className="size-5 animate-pop" />}
+      {on && <CheckIcon className="size-6 animate-pop" />}
     </span>
   );
 }
@@ -126,10 +129,10 @@ export function StartCallDialog({
 
   return (
     <Dialog title="放送・まとめて呼ぶ" onClose={onClose}>
-      <form onSubmit={submit} noValidate className="call-picker flex flex-col gap-5 sm:gap-6">
+      <form onSubmit={submit} noValidate className="call-picker flex flex-col gap-4 md:gap-5">
         <fieldset className="flex flex-col">
-          <legend className="pb-2 font-display font-extrabold">すること</legend>
-          <div className="grid grid-cols-2 gap-3">
+          <legend className="pb-2 font-display text-xl font-extrabold">すること</legend>
+          <div className="grid grid-cols-2 gap-3 md:gap-4">
             {KINDS.map((option) => {
               const on = kind === option.kind;
               return (
@@ -137,7 +140,7 @@ export function StartCallDialog({
                   key={option.kind}
                   className={cx(
                     TILE,
-                    "pressable min-h-touch-lg cursor-pointer flex-col items-center gap-2 p-3 text-center sm:flex-row sm:items-center sm:gap-4 sm:p-4 sm:text-left",
+                    "pressable min-h-touch-xl cursor-pointer flex-col items-center gap-2 p-3 pt-4 text-center md:min-h-touch-lg md:flex-row md:gap-4 md:py-2.5 md:text-left",
                     on ? TILE_ON : TILE_OFF,
                   )}
                 >
@@ -151,40 +154,44 @@ export function StartCallDialog({
                   <span
                     aria-hidden="true"
                     className={cx(
-                      "flex size-14 shrink-0 items-center justify-center rounded-full transition-colors duration-150",
-                      on ? "bg-blue text-on-blue" : "bg-well text-ink-soft",
+                      "flex size-16 shrink-0 items-center justify-center rounded-full transition-colors duration-150 md:size-14",
+                      on ? "bg-frame text-on-frame" : "bg-well text-ink-soft",
                     )}
                   >
-                    {option.icon}
+                    <span key={String(on)} className={cx("inline-flex", on && "animate-hop")}>
+                      {option.icon}
+                    </span>
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="font-display text-lg font-extrabold leading-snug">
+                    <span className="font-display text-xl font-extrabold leading-snug md:text-2xl">
                       {option.title}
                     </span>
-                    {/* 広い画面では、札の中に説明を書く。狭い画面では、選んだ方の説明だけを、下に出す */}
-                    <span className="text-sm text-ink-soft max-sm:hidden">{option.detail}</span>
+                    {/* 広い画面では、札の中に一言。狭い画面では、選んだ方の一言だけを、下に出す */}
+                    <span className="text-base text-ink-soft leading-snug max-md:hidden">
+                      {option.detail}
+                    </span>
                   </span>
-                  <Check on={on} className="absolute top-2 right-2 sm:static" />
+                  <Check on={on} className="absolute top-2 right-2 md:static" />
                 </label>
               );
             })}
           </div>
-          <p className="min-h-12 pt-2 text-sm text-ink-soft sm:hidden">
+          <p className="min-h-10 pt-2 text-base text-ink-soft md:hidden">
             <Swap id={kind}>{detail}</Swap>
           </p>
         </fieldset>
 
         <fieldset className="flex flex-col">
-          <legend className="pb-2 font-display font-extrabold">どの部屋へ</legend>
+          <legend className="pb-2 font-display text-xl font-extrabold">どの部屋へ</legend>
           {callable.length === 0 ? (
-            <p className="rounded-md bg-well px-4 py-3 text-ink-soft">
+            <p className="rounded-md bg-well px-4 py-3 text-lg text-ink-soft">
               いま、呼び出せる部屋がありません。
             </p>
           ) : (
             <label
               className={cx(
                 TILE,
-                "pressable min-h-touch-lg cursor-pointer items-center gap-3 p-2.5 pr-4 sm:gap-4",
+                "pressable min-h-touch-lg cursor-pointer items-center gap-3 p-2.5 pr-4 md:gap-4",
                 everyone ? TILE_ON : TILE_OFF,
               )}
             >
@@ -200,53 +207,62 @@ export function StartCallDialog({
               />
               <span
                 aria-hidden="true"
-                className="flex h-14 w-18 shrink-0 items-center justify-center rounded-sm bg-sun-wash"
+                className="flex h-14 w-20 shrink-0 items-center justify-center rounded-md bg-well"
               >
                 <RoomPicture name="" lit className="h-11 w-auto" />
               </span>
-              <span className="min-w-0 flex-1 font-display text-lg font-extrabold leading-snug">
-                家じゅう
-                <span className="inline-block font-sans text-base font-normal text-ink-soft">
-                  （つながる部屋の全部）
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="font-display text-xl font-extrabold leading-snug md:text-2xl">
+                  家じゅう
                 </span>
+                <span className="text-base text-ink-soft leading-snug">つながる部屋の全部</span>
               </span>
               <Check on={everyone} />
             </label>
           )}
-          <div className="grid grid-cols-2 gap-3 pt-3 sm:grid-cols-4">
+          <Stagger className="grid grid-cols-2 gap-3 pt-3 sm:grid-cols-4">
             {reaches.map(({ room, reach }) => {
               const ok = reach === "ok";
               const on = chosen.includes(room.id);
               return (
-                <label
-                  key={room.id}
-                  className={cx(
-                    TILE,
-                    "flex-col items-start gap-2 p-2.5",
-                    ok && "pressable cursor-pointer",
-                    !ok ? "border-line border-dashed bg-well" : on ? TILE_ON : TILE_OFF,
-                  )}
-                >
-                  <input
-                    type="checkbox"
-                    className={cx(INPUT, ok && "cursor-pointer")}
-                    aria-label={room.name}
-                    disabled={!ok}
-                    checked={on}
-                    onChange={(event) => toggle(room.id, event.target.checked)}
-                  />
-                  <RoomTileArt room={room} ok={ok} />
-                  <Plate className={cx(!ok && "opacity-55")}>{room.name}</Plate>
-                  {!ok && (
-                    <span className="text-sm leading-snug text-ink-soft">{WHY_NOT[reach]}</span>
-                  )}
-                  {ok && <Check on={on} className="absolute top-1.5 right-1.5" />}
-                </label>
+                <Item key={room.id} className="flex">
+                  <label
+                    className={cx(
+                      TILE,
+                      "w-full flex-col items-start gap-2 p-2.5",
+                      ok && "pressable cursor-pointer",
+                      !ok
+                        ? "border-line-strong border-dashed bg-transparent shadow-none"
+                        : on
+                          ? TILE_ON
+                          : TILE_OFF,
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      className={cx(INPUT, ok && "cursor-pointer")}
+                      aria-label={room.name}
+                      disabled={!ok}
+                      checked={on}
+                      onChange={(event) => toggle(room.id, event.target.checked)}
+                    />
+                    <RoomTileArt room={room} ok={ok} />
+                    <Plate size="lg" className={cx(!ok && "opacity-55")}>
+                      {room.name}
+                    </Plate>
+                    {!ok && (
+                      <span className="font-bold text-ink-soft text-sm leading-snug">
+                        {WHY_NOT[reach]}
+                      </span>
+                    )}
+                    {ok && <Check on={on} className="absolute top-2 right-2" />}
+                  </label>
+                </Item>
               );
             })}
-          </div>
+          </Stagger>
           {nothingPicked && callable.length > 0 && (
-            <p role="alert" className="animate-pop pt-3 text-sm font-bold text-danger">
+            <p role="alert" className="animate-wiggle pt-3 text-lg font-bold text-danger">
               部屋を 1 つ以上、選んでください。
             </p>
           )}
@@ -254,34 +270,40 @@ export function StartCallDialog({
 
         {failed !== null && <Notice tone="danger">{errorMessage(failed)}</Notice>}
         {/* 部屋が多くて中身を送る時も、選んだ数と「始める」は、下に付いたまま見えている（ダイアログの余白の分まで、白で覆う） */}
-        <div className="sticky bottom-0 z-20 -mx-5 -mb-5 flex flex-col gap-3 border-line border-t-[0.09rem] bg-surface px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:-mx-7 sm:-mb-7 sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:pb-5">
+        {/*
+          スマホでは、数と「やめる」を 1 行に、「始める」を幅いっぱいに。広い画面では、全部を 1 行に。
+          ダイアログの中身の下の余白の分だけ、下へずらして付ける（付く位置は、余白の内側で決まるので、
+          そのままだと余白の分だけ浮いて、部屋の札の下を隠す）
+        */}
+        <div className="sticky -bottom-(--pad) z-20 -mx-5 -mb-(--pad) flex flex-wrap items-center gap-3 border-line border-t-[0.09rem] bg-surface px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] [--pad:max(1.25rem,env(safe-area-inset-bottom))] sm:-mx-7 sm:flex-nowrap sm:gap-4 sm:px-7 sm:pb-5 sm:[--pad:1.75rem]">
           {/* 店のタブレットの「合計」のように、選んだ数を、いつも出しておく */}
-          <p className="flex items-baseline gap-1.5 font-display font-extrabold text-ink-soft">
+          <p className="mr-auto flex items-baseline gap-1.5 font-display text-lg font-extrabold text-ink-soft">
             <span className="sr-only">選んだ部屋は {chosen.length} つ</span>
             <span aria-hidden="true" className="flex items-baseline gap-1.5">
               選んだ部屋
-              <Roll value={String(chosen.length)} className="text-2xl leading-none text-ink" />つ
+              <Roll value={String(chosen.length)} className="text-3xl leading-none text-ink" />つ
             </span>
           </p>
-          <DialogActions>
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              busy={calling.pending === WHERE}
-              disabled={callable.length === 0 || calling.busy}
-            >
-              {kind === "broadcast" ? (
-                <MegaphoneIcon className="size-7 shrink-0" />
-              ) : (
-                <PhoneIcon className="size-7 shrink-0" />
-              )}
-              {kind === "broadcast" ? "放送を始める" : "呼び出す"}
-            </Button>
-            <Button size="lg" onClick={onClose}>
-              やめる
-            </Button>
-          </DialogActions>
+          <Button size="lg" onClick={onClose}>
+            <CloseIcon className="size-7 shrink-0" />
+            やめる
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            size="xl"
+            shine={chosen.length > 0}
+            busy={calling.pending === WHERE}
+            disabled={callable.length === 0 || calling.busy}
+            className="max-sm:basis-full"
+          >
+            {kind === "broadcast" ? (
+              <MegaphoneIcon className="size-8 shrink-0" />
+            ) : (
+              <PhoneIcon className="size-8 shrink-0" />
+            )}
+            {kind === "broadcast" ? "放送を始める" : "呼び出す"}
+          </Button>
         </div>
       </form>
     </Dialog>
@@ -295,12 +317,16 @@ function RoomTileArt({ room, ok }: { room: Room; ok: boolean }) {
     <span
       aria-hidden="true"
       className={cx(
-        "relative flex h-14 w-full items-center justify-center overflow-hidden rounded-sm",
-        ok ? "bg-sun-wash" : "bg-surface",
+        "relative flex h-18 w-full items-center justify-center overflow-hidden rounded-md bg-well sm:h-12",
+        !ok && "opacity-70",
       )}
     >
       {image === undefined ? (
-        <RoomPicture name={room.name} lit={ok} className={cx("h-11 w-auto", !ok && "opacity-55")} />
+        <RoomPicture
+          name={room.name}
+          lit={ok}
+          className={cx("h-13 w-auto sm:h-10", !ok && "opacity-55")}
+        />
       ) : (
         <RoomPhoto src={image} lit={ok} />
       )}

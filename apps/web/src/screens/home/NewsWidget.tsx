@@ -12,7 +12,7 @@ import { TILE, TileHeading, TileNote } from "./widgets";
 const TURN_MS = 12_000;
 
 /**
- * ニュースの見出し。1 つを大きく出し、しばらくすると次の見出しに替わる。下に、続きの見出しを、入るだけ並べる。
+ * ニュースの見出し。1 つを大きく出し、しばらくすると次の見出しに替わる。下に、続きの見出しを 2 つまで、1 行ずつ並べる。
  * 管理者が出どころを選ぶまでは、出さない（家の外へ尋ねない）。取れない時は、そのことを言う。
  */
 export function NewsWidget({
@@ -73,27 +73,31 @@ function Headlines({ news }: { news: News }) {
       <TileHeading icon={<NewsIcon />} aside={news.sourceName}>
         ニュース
       </TileHeading>
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 pt-2 pb-5">
         <Swap id={lead.title} className="block! shrink-0">
-          <p className="line-clamp-3 font-display text-lg font-extrabold leading-snug [@container_(min-height:15rem)]:text-xl">
+          <p className="line-clamp-2 font-display text-2xl font-extrabold leading-snug [@container_(min-height:20rem)]:line-clamp-3">
             {lead.title}
           </p>
-          <p className="pt-1 text-sm leading-snug text-ink-soft">{byline(lead)}</p>
+          <p className="truncate pt-1 text-lg text-ink-soft">{byline(lead)}</p>
         </Swap>
         {rest.length > 0 && (
-          // 続きは、入るだけ（入りきらない分は、下で切れる。順に、上へ回ってくる）
+          // 続きは 2 つまで（順に、上へ回ってくる）
+          // 面が低い時は、1 つだけ（もっと低ければ、出さない）
           <ul
             aria-label="続きの見出し"
-            className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden border-line border-t-[0.09rem] pt-2.5"
+            className="hidden min-h-0 flex-1 flex-col gap-1.5 overflow-hidden border-line border-t-[0.09rem] pt-3 [@container_(min-height:15rem)]:flex"
           >
-            {rest.map((item) => (
+            {rest.slice(0, 2).map((item, index) => (
               <li
                 key={item.title}
-                className="flex shrink-0 items-baseline gap-2 text-sm leading-snug"
+                className={cx(
+                  "shrink-0 items-baseline gap-2.5 text-xl leading-snug",
+                  index === 0 ? "flex" : "hidden [@container_(min-height:19rem)]:flex",
+                )}
               >
                 <span
                   aria-hidden="true"
-                  className="size-1.5 shrink-0 -translate-y-0.5 rounded-full bg-blue"
+                  className="size-2 shrink-0 -translate-y-1 rounded-full bg-line-strong"
                 />
                 <span className="min-w-0 truncate">{item.title}</span>
               </li>
@@ -127,7 +131,7 @@ function AllHeadlines({ news }: { news: News }) {
         <div
           role="group"
           aria-label="分野で絞る"
-          className="flex shrink-0 flex-wrap gap-2 px-4 pt-3"
+          className="flex shrink-0 flex-wrap gap-2 px-5 pt-3"
         >
           {[null, ...topics].map((choice) => (
             <button
@@ -136,9 +140,9 @@ function AllHeadlines({ news }: { news: News }) {
               aria-pressed={choice === chosen}
               onClick={() => setTopic(choice)}
               className={cx(
-                "pressable inline-flex min-h-touch items-center rounded-full border-[0.12rem] px-4 font-display font-extrabold transition-colors duration-150",
+                "pressable inline-flex min-h-touch items-center rounded-full border-[0.12rem] px-5 font-display text-lg font-extrabold transition-colors duration-150",
                 choice === chosen
-                  ? "border-blue-deep bg-blue text-on-blue"
+                  ? "border-frame-deep bg-frame text-on-frame"
                   : "border-line-strong bg-surface text-ink",
               )}
             >
@@ -149,7 +153,7 @@ function AllHeadlines({ news }: { news: News }) {
       )}
       <ul
         aria-label="見出し"
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-2"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 py-2"
       >
         {items.map((item) => {
           const open = item.title === opened;
@@ -163,10 +167,10 @@ function AllHeadlines({ news }: { news: News }) {
                 className="flex min-h-touch w-full items-center gap-3 py-3 text-left"
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="font-display text-lg font-extrabold leading-snug">
+                  <span className="font-display text-xl font-extrabold leading-snug">
                     {item.title}
                   </span>
-                  <span className="text-sm leading-snug text-ink-soft">{byline(item)}</span>
+                  <span className="text-lg leading-snug text-ink-soft">{byline(item)}</span>
                 </span>
                 <ChevronDownIcon
                   className={cx(
@@ -176,9 +180,9 @@ function AllHeadlines({ news }: { news: News }) {
                 />
               </button>
               {open && (
-                <div className="mb-3 flex animate-rise flex-col gap-2 rounded-lg bg-well p-4">
+                <div className="mb-3 flex animate-rise flex-col gap-2 rounded-md bg-well p-4 text-lg">
                   {item.publishedAt !== null && (
-                    <p className="text-sm text-ink-soft">
+                    <p className="text-ink-soft">
                       {dateTimeText(item.publishedAt)}
                       {item.source !== null && `・${item.source}`}
                     </p>
@@ -193,12 +197,12 @@ function AllHeadlines({ news }: { news: News }) {
                           <li key={other.title} className="flex items-baseline gap-2 leading-snug">
                             <span
                               aria-hidden="true"
-                              className="size-1.5 shrink-0 -translate-y-0.5 rounded-full bg-blue"
+                              className="size-2 shrink-0 -translate-y-0.5 rounded-full bg-line-strong"
                             />
                             <span className="min-w-0">
                               {other.title}
                               {other.source !== null && (
-                                <span className="text-sm text-ink-soft">（{other.source}）</span>
+                                <span className="text-ink-soft">（{other.source}）</span>
                               )}
                             </span>
                           </li>

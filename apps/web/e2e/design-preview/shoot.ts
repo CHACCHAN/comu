@@ -128,6 +128,7 @@ const cameras: Camera[] = [
     entityId: "camera.living_room",
     available: true,
     panTilt: true,
+    panTiltHome: true,
     createdAt: iso(10 * 24 * HOUR),
   },
   {
@@ -137,6 +138,7 @@ const cameras: Camera[] = [
     entityId: "camera.kitchen_door",
     available: false,
     panTilt: false,
+    panTiltHome: false,
     createdAt: iso(10 * 24 * HOUR),
   },
 ];
@@ -330,6 +332,7 @@ function apiFor(principal: unknown, overrides: Api = {}): Api {
     },
     "GET /api/calls/current": { body: { call: null } },
     "GET /api/calls/ongoing": { body: { calls: [] } },
+    "GET /api/calls/missed": { body: { calls: [] } },
     "GET /api/home": { body: { home } },
     "GET /api/home/weather": { body: { weather } },
     "GET /api/home/news": { body: { news } },
@@ -432,6 +435,8 @@ type MediaScript = {
   audioBlocked?: boolean;
   mic?: "on" | "off" | "unavailable";
   camera?: "on" | "off" | "unavailable";
+  /** つないでから、この長さ（ミリ秒）で、サーバーが映像の部屋を閉じたことにする。 */
+  closeAfter?: number;
 };
 
 /** `POST /api/calls`・`answer` の返事。 */
@@ -477,6 +482,12 @@ const kitchenBroadcasts = callOf({
   ],
 });
 
+/** キッチンとこども部屋が通話中（ホームの「いまの様子」の写真のため。リビングの端末も、スマホの人も入っていない）。 */
+const kitchenTalksToKids = callOf({
+  caller: { who: "kitchen" },
+  callees: [{ who: "kids", state: "joined" }],
+});
+
 // --- 撮る画面 ---
 
 type Scene = {
@@ -489,15 +500,25 @@ type Scene = {
   online?: string[] | "down";
   /** 合図がつながった直後に、サーバーから届くメッセージ（通話の呼び出しなど）。 */
   push?: unknown[];
-  /** 文字サイズ（画面の下の帯で選ぶ物。ブラウザが覚えている）。既定は「標準」。 */
+  /** 文字サイズ（「その他」で選ぶ物。ブラウザが覚えている）。既定は「標準」。 */
   textSize?: "large";
+  /** 開いておく行き先（src/screens/place.ts。ブラウザのタブが覚えている）。既定はホーム。 */
+  place?: { kind: string; roomId?: string; cameraId?: string };
   /** 写真を撮る前にする操作。 */
   act?: (page: Page) => Promise<void>;
 };
 
 const open = (label: string) => (page: Page) => page.getByRole("button", { name: label }).click();
-/** 管理のタブ（部屋と端末を、追加する・変える）を開く。 */
-const manage = (page: Page) => page.getByRole("tab", { name: "管理" }).click();
+/** 見えている方の行き先の列（広い画面は左のレール、狭い画面は下のタブ）で、行き先を選ぶ。 */
+const go = (name: string) => (page: Page) =>
+  page
+    .getByRole("navigation", { name: "行き先" })
+    .filter({ visible: true })
+    .getByRole("button", { name })
+    .first()
+    .click();
+/** 管理（部屋と端末を、追加する・変える）を開く。 */
+const manage = go("管理");
 /** 管理のタブを開いてから、ボタンを押す。 */
 const manageThen = (label: string) => async (page: Page) => {
   await manage(page);
@@ -508,24 +529,78 @@ const addTablet = async (page: Page) => {
   await manageThen("端末を追加")(page);
   await page.getByRole("button", { name: "タブレット", exact: true }).click();
 };
-/** 「部屋」のタブ（部屋ごとの段に、端末のタイル）を開く。 */
-const roomsTab = (page: Page) => page.getByRole("tab", { name: "部屋" }).click();
-/** 「部屋」のタブで、タブレットのタイルを押して開く。 */
-const openTablet = (device: string) => async (page: Page) => {
-  await roomsTab(page);
-  await open(`タブレット「${device}」を開く`)(page);
-  await page.getByRole("dialog", { name: device }).waitFor();
+/** 部屋を開く（広い画面はレールの部屋、狭い画面は「部屋」のタブの一覧から）。 */
+const roomsTab = async (page: Page) => {
+  if ((page.viewportSize()?.width ?? 0) >= 768) return go("リビング")(page);
+  await go("部屋")(page);
+  await open("リビング")(page);
 };
-/** タブレットを開いて、「呼び出す」を押す（鳴るのは、そのタブレット 1 台）。 */
+/** リビング（タブレットとカメラのある部屋）を開いておく。 */
+const LIVING = { kind: "room", roomId: ROOM.living } as const;
+/**
+ * タブレットのある部屋の面を開いて、そのタブレットのカード（大きな 1 枚）が出るまで待つ
+ * （広い画面はレールの部屋、狭い画面は「部屋」のタブの一覧から）。
+ */
+const openTablet = (device: string) => async (page: Page) => {
+  const roomId = devices.find((each) => each.name === device)?.roomId;
+  const room = rooms.find((each) => each.id === roomId)?.name ?? "";
+  if ((page.viewportSize()?.width ?? 0) >= 768) await go(room)(page);
+  else {
+    await go("部屋")(page);
+    await open(room)(page);
+  }
+  await page.getByRole("article", { name: device }).waitFor();
+};
+/** タブレットのカードの「呼ぶ」を押す（鳴るのは、そのタブレット 1 台）。 */
 const callTablet = (device: string) => async (page: Page) => {
   await openTablet(device)(page);
   await open(`「${device}」を呼び出す`)(page);
 };
-/** 「部屋」のタブで、カメラのタイルを押して開く。 */
-const openCamera = (camera: string) => async (page: Page) => {
-  await roomsTab(page);
-  await open(`カメラ「${camera}」を開く`)(page);
-  await page.getByRole("dialog", { name: camera }).waitFor();
+/** タブレットのカードの「音」を押して、効果音の並びが出るまで待つ。 */
+const soundsOf = (device: string) => async (page: Page) => {
+  await openTablet(device)(page);
+  await open(`「${device}」で音を鳴らす`)(page);
+  await page.getByRole("list", { name: "効果音" }).waitFor();
+};
+/**
+ * カメラの面を、直に開いておく（部屋の面で、カメラを開いた後と同じ行き先）。見出し（カメラの名前）が出るまで待つ。
+ * 場面に `...openCamera(…)` で混ぜる。
+ */
+const openCamera = (roomId: string, cameraId: string, name: string) => ({
+  place: { kind: "room", roomId, cameraId },
+  act: (page: Page) => page.getByRole("heading", { level: 1, name, exact: true }).waitFor(),
+});
+/** リビングのカメラ（首振りできる）を開いておく。 */
+const LIVING_CAMERA = openCamera(ROOM.living, CAMERA.living, "リビングのカメラ");
+/**
+ * 映っているカメラを、つなぎ直させる（画面が裏に回って、戻った時と同じ）。つなぎ直す時の返事は `reply`
+ * （"hang" は、返事をしない＝つないでいる途中のまま）。作りものの映像（camera-feed.ts）の前で横取りする。
+ */
+const reconnectCamera = (answer: "hang" | Reply) => async (page: Page) => {
+  await LIVING_CAMERA.act(page);
+  await page.getByText("いま", { exact: true }).waitFor();
+  const reply = answer === "hang" ? answer : { status: answer.status ?? 200, body: answer.body };
+  await page.evaluate((reply) => {
+    const before = window.fetch;
+    const intercept = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!/\/api\/cameras\/[^/]+\/webrtc$/.test(new URL(url, location.href).pathname)) {
+        return before(input, init);
+      }
+      if (reply === "hang") return new Promise<Response>(() => {});
+      return Promise.resolve(Response.json(reply.body, { status: reply.status }));
+    };
+    // 型は Bun の fetch（`preconnect` を持つ）になっているが、ページの中の fetch は、ブラウザの物
+    window.fetch = intercept as typeof window.fetch;
+  }, reply);
+  const visibility = (state: string) =>
+    page.evaluate((state) => {
+      Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+  await visibility("hidden");
+  await page.waitForTimeout(150);
+  await visibility("visible");
 };
 /**
  * サーバーとつながっていない知らせが出るのを待つ。狭い画面のホームでは、配置の中の「いまの様子」は隠してあり、
@@ -533,11 +608,40 @@ const openCamera = (camera: string) => async (page: Page) => {
  */
 const serverLost = (page: Page) =>
   page.getByText("サーバーとつながっていません").filter({ visible: true }).first().waitFor();
-/** 「部屋」のタブの「放送・まとめて呼ぶ」を開く（部屋をまとめて呼ぶのは、ここからだけ）。 */
+/**
+ * 「放送・まとめて呼ぶ」を開く（広い画面は、部屋の面の下の帯から。狭い画面は、「部屋」のタブの一覧のいちばん上から）。
+ */
 const startTogether = async (page: Page) => {
-  await roomsTab(page);
+  if ((page.viewportSize()?.width ?? 0) >= 768) await go("リビング")(page);
+  else await go("部屋")(page);
   await open("放送・まとめて呼ぶ")(page);
 };
+
+/** 出られなかった呼び出し（新しい順）。キッチンから 2 回。 */
+const missedCalls = [
+  {
+    callId: "5a0c1e2f-3b4d-4e5f-8a6b-7c8d9e0f1a01",
+    from: {
+      deviceId: DEVICE.kitchen,
+      userId: null,
+      name: "キッチンのタブレット",
+      roomId: ROOM.kitchen,
+      roomName: "キッチン",
+    },
+    at: iso(12 * MIN),
+  },
+  {
+    callId: "5a0c1e2f-3b4d-4e5f-8a6b-7c8d9e0f1a02",
+    from: {
+      deviceId: DEVICE.kitchen,
+      userId: null,
+      name: "キッチンのタブレット",
+      roomId: ROOM.kitchen,
+      roomName: "キッチン",
+    },
+    at: iso(40 * MIN),
+  },
+];
 
 const SCENES: Scene[] = [
   { name: "welcome", path: "/", api: apiFor(null) },
@@ -567,57 +671,102 @@ const SCENES: Scene[] = [
     },
   },
 
-  // 「部屋」のタブ（部屋ごとの段に、タブレットとカメラのタイル）
-  { name: "rooms-admin", path: "/", api: apiFor(admin), act: roomsTab },
-  { name: "rooms-member", path: "/", api: apiFor(member), act: roomsTab },
-  { name: "rooms-admin-empty", path: "/", api: apiFor(admin, nothing), act: roomsTab },
-  { name: "rooms-member-empty", path: "/", api: apiFor(member, nothing), act: roomsTab },
+  // 部屋の面（「rooms-」。大きなカードで、呼ぶ・音・映す）と、スマホの部屋の一覧（「rooms-index」）
+  // リビング: 呼べるタブレット 1 台（黄の「呼ぶ」）・つながらないタブレット・首振りできるカメラ（3 枚のます目）
+  { name: "rooms-admin", path: "/", api: apiFor(admin), place: LIVING },
+  { name: "rooms-member", path: "/", api: apiFor(member), place: LIVING },
+  { name: "rooms-large", path: "/", api: apiFor(member), place: LIVING, textSize: "large" },
   {
-    name: "dialog-tablet",
+    // 呼べるタブレットが 2 台ある部屋: 見出しに「リビング を呼ぶ」（主役）。カードの「呼ぶ」は白
+    name: "rooms-two-callable",
     path: "/",
     api: apiFor(member),
-    act: openTablet("リビングのタブレット"),
+    online: [...ONLINE, DEVICE.tv],
+    place: LIVING,
   },
   {
-    // つながっていないタブレットは、呼び出せない（そのことを言う）
-    name: "dialog-tablet-offline",
+    // 通話の途中のタブレット（「通話中」の札。呼べないが、音は鳴らせる）と、下の帯の「いまの様子」
+    name: "rooms-in-call",
     path: "/",
-    api: apiFor(member),
-    act: openTablet("テレビの横"),
+    api: apiFor(member, { "GET /api/calls/ongoing": { body: { calls: [kitchenTalksToLiving] } } }),
+    place: LIVING,
   },
   {
-    name: "dialog-tablet-sounds",
+    // サーバーとつながっていない間は、「分かりません」
+    name: "rooms-lost",
     path: "/",
     api: apiFor(member),
+    online: "down",
+    place: LIVING,
+    act: serverLost,
+  },
+  // キッチン: タブレット 1 台と、いま映せないカメラ（2 枚を横に並べる）
+  {
+    name: "rooms-kitchen",
+    path: "/",
+    api: apiFor(member),
+    place: { kind: "room", roomId: ROOM.kitchen },
+  },
+  // こども部屋: つながらないタブレット 1 台だけ（横に広い 1 枚）
+  {
+    name: "rooms-kids",
+    path: "/",
+    api: apiFor(member),
+    place: { kind: "room", roomId: ROOM.kids },
+  },
+  // 書斎: 端末の無い部屋（管理者には、管理で足せることを言う）
+  {
+    name: "rooms-study-empty",
+    path: "/",
+    api: apiFor(admin),
+    place: { kind: "room", roomId: ROOM.study },
+  },
+  { name: "rooms-index", path: "/", api: apiFor(member), place: { kind: "rooms" } },
+  {
+    name: "rooms-admin-empty",
+    path: "/",
+    api: apiFor(admin, nothing),
+    place: { kind: "rooms" },
+  },
+  {
+    name: "rooms-member-empty",
+    path: "/",
+    api: apiFor(member, nothing),
+    place: { kind: "rooms" },
+  },
+  {
+    // 「音」を押して開く、効果音の並び
+    name: "rooms-sounds",
+    path: "/",
+    api: apiFor(member),
+    act: soundsOf("リビングのタブレット"),
+  },
+  {
+    // 鳴らせた時（ボタンが跳ねて、紙ふぶき。下に知らせ）
+    name: "rooms-sound-played",
+    path: "/",
+    api: apiFor(member, { "POST /api/sounds/effects/fanfare/play": { body: { played: 1 } } }),
     act: async (page) => {
-      await openTablet("リビングのタブレット")(page);
-      await open("「リビングのタブレット」で音を鳴らす")(page);
-      await page.getByRole("list", { name: "効果音" }).waitFor();
+      await soundsOf("リビングのタブレット")(page);
+      await open("「ファンファーレ」を鳴らす")(page);
+      await page.getByText("「リビングのタブレット」で「ファンファーレ」を鳴らしました").waitFor();
     },
   },
   {
-    // 首振りできるカメラ（映像の横に、向きを変える十字のボタン）
-    name: "dialog-camera-pan-tilt",
+    // 首振りできるカメラ（広い画面では、映像の右下に十字の台）。リビングのタブレットが呼べるので「リビング を呼ぶ」
+    name: "camera-pan-tilt",
     path: "/",
     api: apiFor(member),
-    act: async (page) => {
-      await openCamera("リビングのカメラ")(page);
-      await page.getByRole("group", { name: "カメラの向き" }).waitFor();
-    },
+    ...LIVING_CAMERA,
   },
   {
     // いま映せないカメラ（首振りもできない）
-    name: "dialog-camera-unavailable",
+    name: "camera-unavailable",
     path: "/",
     api: apiFor(member),
-    act: openCamera("勝手口"),
+    ...openCamera(ROOM.kitchen, CAMERA.kitchen, "勝手口"),
   },
-  {
-    name: "people",
-    path: "/",
-    api: apiFor(member),
-    act: (page) => page.getByRole("tab", { name: /^人/ }).click(),
-  },
+  { name: "people", path: "/", api: apiFor(member), place: { kind: "people" } },
 
   { name: "manage", path: "/", api: apiFor(admin), act: manage },
   { name: "manage-empty", path: "/", api: apiFor(admin, nothing), act: manage },
@@ -627,10 +776,17 @@ const SCENES: Scene[] = [
     path: "/",
     // 「いまの様子」に、続いている通話（誰がどことつないでいるか）も出す
     api: apiFor(member, { "GET /api/calls/ongoing": { body: { calls: [kitchenTalksToLiving] } } }),
-    // 狭い画面でだけ、たたんである「いまの様子」を開く
+    // 狭い画面は、上の札を押して開く。広い画面は、ホームの「いまの様子」を広げる
     act: async (page) => {
-      const strip = page.getByRole("button", { name: /^いまの様子/ });
-      if (await strip.isVisible()) await strip.click();
+      // 札の名前は「いまの様子：…」（「いまの様子を広げる」のボタンと分ける）
+      const pill = page.getByRole("button", { name: /^いまの様子：/ });
+      if (await pill.isVisible()) {
+        await pill.click();
+        await page.getByRole("dialog", { name: "いまの様子" }).waitFor();
+      } else {
+        await page.getByRole("heading", { name: "いまの様子" }).click();
+        await page.getByRole("region", { name: "いまの様子（広げています）" }).waitFor();
+      }
     },
   },
 
@@ -745,8 +901,21 @@ const SCENES: Scene[] = [
     online: "down",
     act: serverLost,
   },
-  // この端末のタイルは、その部屋の先頭に「この端末」の印つきで出る
-  { name: "tablet-rooms", path: "/", api: apiFor(tablet), deviceToken: true, act: roomsTab },
+  // タブレットの画面の部屋の面。ほかの部屋（キッチン）と、この端末のある部屋（リビング。この端末のカードが先頭）
+  {
+    name: "tablet-rooms",
+    path: "/",
+    api: apiFor(tablet),
+    deviceToken: true,
+    place: { kind: "room", roomId: ROOM.kitchen },
+  },
+  {
+    name: "tablet-rooms-here",
+    path: "/",
+    api: apiFor(tablet),
+    deviceToken: true,
+    place: LIVING,
+  },
 
   {
     name: "pair",
@@ -973,7 +1142,7 @@ const SCENES: Scene[] = [
       await page.getByRole("checkbox", { name: /^家じゅう/ }).check();
       await page.getByRole("button", { name: "呼び出す", exact: true }).click();
       await page.getByRole("button", { name: "切る", exact: true }).waitFor();
-      await page.getByRole("button", { name: "マイクを切る" }).click();
+      await page.getByRole("button", { name: "マイクを止める" }).click();
     },
   },
   {
@@ -1072,6 +1241,298 @@ const SCENES: Scene[] = [
     ],
     act: (page) => page.getByRole("button", { name: "閉じる" }).waitFor(),
   },
+
+  // カメラの面（「camera-pan-tilt」「camera-unavailable」は、上の部屋の場面の並び）
+  {
+    // 文字サイズ「大」でも、映像・十字の台・黄のボタンが 1 画面に収まる
+    name: "camera-large",
+    path: "/",
+    api: apiFor(member),
+    textSize: "large",
+    ...LIVING_CAMERA,
+  },
+  {
+    // リビングのタブレットで、リビングのカメラを開く。ほかのタブレット（テレビの横）はつながっていないので、
+    // 部屋は呼べず、黄のボタンは「ほかの部屋に知らせる」
+    name: "camera-tablet",
+    path: "/",
+    api: apiFor(tablet),
+    deviceToken: true,
+    ...LIVING_CAMERA,
+  },
+  {
+    // 首振りの途中（HA の返事を待っている）。押した矢印だけが明るく、ほかは押せない
+    name: "camera-moving",
+    path: "/",
+    api: apiFor(member, { [`POST /api/cameras/${CAMERA.living}/pan-tilt`]: "hang" }),
+    place: LIVING_CAMERA.place,
+    act: async (page) => {
+      await LIVING_CAMERA.act(page);
+      await open("右へ向ける")(page);
+    },
+  },
+  {
+    // HA がカメラを動かせなかった時は、下の段に、そのことを言う
+    name: "camera-move-failed",
+    path: "/",
+    api: apiFor(member, {
+      [`POST /api/cameras/${CAMERA.living}/pan-tilt`]: error(502, "camera_pan_tilt_failed"),
+    }),
+    place: LIVING_CAMERA.place,
+    act: async (page) => {
+      await LIVING_CAMERA.act(page);
+      await open("右へ向ける")(page);
+      await page.getByRole("alert").waitFor();
+    },
+  },
+  {
+    // カメラにつないでいる途中（絵が浮き沈みし、点が跳ねる）
+    name: "camera-connecting",
+    path: "/",
+    api: apiFor(member),
+    place: LIVING_CAMERA.place,
+    act: reconnectCamera("hang"),
+  },
+  {
+    // つなげなかった（HA が映像を出せなかった）。訳と「もう一度」
+    name: "camera-failed",
+    path: "/",
+    api: apiFor(member),
+    place: LIVING_CAMERA.place,
+    act: async (page) => {
+      await reconnectCamera(error(502, "camera_stream_failed"))(page);
+      await page.getByRole("button", { name: "もう一度" }).waitFor();
+    },
+  },
+
+  // --- 人・管理・入口（W5） ---
+  {
+    // 誰も開いていない時
+    name: "people-empty",
+    path: "/",
+    api: apiFor(member, { "GET /api/users": { body: { users: [people[2]] } } }),
+    place: { kind: "people" },
+  },
+  {
+    // 呼べる人が 1 人だけ（その人の「呼ぶ」が、はちみつ色）
+    name: "people-one",
+    path: "/",
+    api: apiFor(member, { "GET /api/users": { body: { users: [people[1], people[2]] } } }),
+    place: { kind: "people" },
+  },
+  {
+    // 通話の途中の人は、呼べない訳を言う
+    name: "people-in-call",
+    path: "/",
+    api: apiFor(admin, { "GET /api/calls/ongoing": { body: { calls: [memberCallsLiving] } } }),
+    place: { kind: "people" },
+  },
+  {
+    name: "people-large",
+    path: "/",
+    api: apiFor(member),
+    place: { kind: "people" },
+    textSize: "large",
+  },
+  {
+    name: "manage-large",
+    path: "/",
+    api: apiFor(admin),
+    place: { kind: "manage" },
+    textSize: "large",
+  },
+  {
+    name: "dialog-add-ha",
+    path: "/",
+    api: apiFor(admin, {
+      "GET /api/cameras/sources": {
+        body: {
+          status: "connected",
+          sources: [
+            { entityId: "camera.entrance", name: "玄関のカメラ", available: true, cameraId: null },
+            {
+              entityId: "camera.living_room",
+              name: "リビングのカメラ",
+              available: true,
+              cameraId: CAMERA.living,
+            },
+          ],
+          otherDevices: [{ id: "ha-light-1", name: "リビングの電球", detail: "Philips Hue" }],
+        },
+      },
+    }),
+    act: async (page) => {
+      await manageThen("端末を追加")(page);
+      await page.getByRole("button", { name: "Home Assistant の機器", exact: true }).click();
+    },
+  },
+  {
+    name: "dialog-edit-quake",
+    path: "/",
+    api: apiFor(admin),
+    act: manageThen("地震の知らせを決める"),
+  },
+  {
+    // 地震情報（タブレットに届いた本物）。中身を押し下げて、上に出る
+    name: "quake-banner",
+    path: "/",
+    api: apiFor(tablet),
+    deviceToken: true,
+    push: [
+      {
+        type: "alert",
+        alert: {
+          kind: "quake",
+          id: "preview-quake",
+          occurredAt: iso(4 * MIN),
+          hypocenter: "千葉県北西部",
+          magnitude: 4.6,
+          maxScale: 40,
+          localScale: 30,
+          localName: "東京",
+          tsunami: "none",
+        },
+      },
+    ],
+    act: (page) => page.getByRole("status").filter({ hasText: "地震情報" }).waitFor(),
+  },
+  {
+    // 緊急地震速報（画面いっぱい）。この家の地域に「ここ」
+    name: "quake-eew",
+    path: "/",
+    api: apiFor(tablet),
+    deviceToken: true,
+    push: [
+      {
+        type: "alert",
+        alert: {
+          kind: "eew",
+          id: "preview-eew",
+          eventId: "preview-eew",
+          cancelled: false,
+          issuedAt: iso(0),
+          hypocenter: "千葉県北西部",
+          areas: [
+            { name: "東京都23区", scaleFrom: 45, scaleTo: 50, mine: true },
+            { name: "千葉県北西部", scaleFrom: 50, scaleTo: 55, mine: false },
+            { name: "埼玉県南部", scaleFrom: 40, scaleTo: 45, mine: false },
+            { name: "神奈川県東部", scaleFrom: 40, scaleTo: 45, mine: false },
+          ],
+        },
+      },
+    ],
+    act: (page) => page.getByRole("alertdialog").waitFor(),
+  },
+  // ホーム: 通話が続いている時の「いまの様子」（タブレットは面の中、スマホは上の札）
+  {
+    name: "tablet-home-call",
+    path: "/",
+    api: apiFor(tablet, { "GET /api/calls/ongoing": { body: { calls: [kitchenTalksToKids] } } }),
+    deviceToken: true,
+    online: ONLINE_MORE,
+  },
+  {
+    name: "home-member-call",
+    path: "/",
+    api: apiFor(member, { "GET /api/calls/ongoing": { body: { calls: [kitchenTalksToKids] } } }),
+    online: ONLINE_MORE,
+  },
+  // スマホのホームの下の方（天気予報・ニュース）。広い画面では、何もしない（1 画面に収まっている）
+  {
+    name: "home-member-lower",
+    path: "/",
+    api: apiFor(member),
+    act: async (page) => {
+      await page.getByRole("region", { name: "ニュース", exact: true }).scrollIntoViewIfNeeded();
+    },
+  },
+  // ホームの面を広げた所（時計・天気予報）
+  {
+    name: "home-open-clock",
+    path: "/",
+    api: apiFor(tablet),
+    deviceToken: true,
+    act: async (page) => {
+      await page.getByRole("region", { name: "時計", exact: true }).click();
+      await page.getByRole("region", { name: "時計（広げています）" }).waitFor();
+    },
+  },
+  {
+    name: "home-open-weather",
+    path: "/",
+    api: apiFor(member),
+    act: async (page) => {
+      await page.getByRole("region", { name: "天気予報", exact: true }).click();
+      await page.getByRole("region", { name: "天気予報（広げています）" }).waitFor();
+    },
+  },
+
+  // --- 通話の終わり（W4） ---
+  {
+    // 話したあとで、相手が切った（映像の部屋が閉じ、サーバーに確かめると、通話はもう無い）。
+    // 誰と・どれだけ話したかと、「もう一度呼ぶ」
+    name: "call-ended-talked",
+    path: "/",
+    api: apiFor(member, {
+      "POST /api/calls": joined(
+        callOf({ caller: { who: "member" }, callees: [{ who: "living", state: "joined" }] }),
+        { remotes: [{ id: PARTY.living }], closeAfter: 2_500 },
+        true,
+        201,
+      ),
+    }),
+    act: async (page) => {
+      await callTablet("リビングのタブレット")(page);
+      await page.getByRole("button", { name: "もう一度呼ぶ" }).waitFor();
+    },
+  },
+  {
+    // 出て話している途中で、接続が切れた（サーバーは、まだ続いていると言う）。受けた側なので「かけ直す」
+    name: "call-ended-lost",
+    path: "/",
+    api: apiFor(tablet, {
+      "GET /api/calls/current": { body: { call: kitchenCallsLiving } },
+      [ANSWER]: joined(kitchenTalksToLiving, {
+        remotes: [{ id: PARTY.kitchen }],
+        closeAfter: 2_500,
+      }),
+    }),
+    deviceToken: true,
+    push: [callMessage(kitchenCallsLiving)],
+    act: async (page) => {
+      await open("出る")(page);
+      await page.getByRole("button", { name: "かけ直す" }).waitFor();
+    },
+  },
+  {
+    // 「かけ直す」を押したが、相手がつながらなかった
+    name: "call-refused",
+    path: "/",
+    api: apiFor(tablet, { "POST /api/calls": error(409, "nobody_reachable") }),
+    deviceToken: true,
+    push: [
+      callMessage(kitchenCallsLiving),
+      callMessage(
+        callOf({ caller: { who: "kitchen" }, callees: [{ who: "living" }], ended: "cancelled" }),
+      ),
+    ],
+    act: async (page) => {
+      await open("かけ直す")(page);
+      await page.getByText("呼び出せませんでした").waitFor();
+    },
+  },
+  {
+    // 出られなかった呼び出し（不在着信）が、ホームのいちばん上に出る
+    name: "home-missed",
+    path: "/",
+    api: apiFor(tablet, { "GET /api/calls/missed": { body: { calls: missedCalls } } }),
+    deviceToken: true,
+  },
+  {
+    name: "home-member-missed",
+    path: "/",
+    api: apiFor(member, { "GET /api/calls/missed": { body: { calls: missedCalls.slice(0, 1) } } }),
+  },
 ];
 
 // --- 撮る ---
@@ -1114,13 +1575,17 @@ async function shoot(context: BrowserContext, scene: Scene, file: string) {
   // 文字サイズと端末トークンは、ブラウザが覚えている（src/ui/TextSize.tsx・src/device-token.ts と同じ鍵）。
   // 前の画面のものを持ち越さない
   await page.addInitScript(
-    ({ size, device }) => {
+    ({ size, device, place }) => {
       if (size) localStorage.setItem("comu.textSize", size);
       else localStorage.removeItem("comu.textSize");
       if (device) localStorage.setItem("comu.deviceToken", "preview-token");
       else localStorage.removeItem("comu.deviceToken");
+      // 画面の色は「自動」（撮る時の明暗に従う）
+      localStorage.removeItem("comu.theme");
+      if (place) sessionStorage.setItem("comu.place", JSON.stringify(place));
+      else sessionStorage.removeItem("comu.place");
     },
-    { size: scene.textSize, device: scene.deviceToken === true },
+    { size: scene.textSize, device: scene.deviceToken === true, place: scene.place },
   );
   await page.addInitScript(fakeCameraFeed);
   await page.goto(ORIGIN + scene.path);

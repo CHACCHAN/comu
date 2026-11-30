@@ -12,7 +12,7 @@ import {
   openStartCall,
   roomPanel,
   roomPhoto,
-  roomSection,
+  roomPlace,
   seedDevice,
   seedRoom,
   test,
@@ -33,12 +33,14 @@ async function chooseRoomImage(
   return dialog;
 }
 
-test("部屋を追加し、名前を変える", async ({ page }) => {
+test("部屋を追加し、名前を変える", async ({ browser }) => {
+  const page = await openPage(browser, "phone");
   await login(page, "admin");
+  await openRooms(page);
   await expect(page.getByRole("heading", { name: "まず、部屋を追加しましょう" })).toBeVisible();
 
-  // 部屋がまだ無い時は、ホームの案内から、そのまま追加できる
-  await addRoom(page, "リビング", "home");
+  // 部屋がまだ無い時は、スマホの「部屋」のタブの案内から、そのまま追加できる
+  await addRoom(page, "リビング", "here");
 
   await openManage(page);
   await page.getByRole("button", { name: "部屋「リビング」を変更" }).click();
@@ -76,6 +78,7 @@ test("同じ名前の部屋は作れず、名前を変えれば続けられる",
 
 test("名前が空のままでは追加できない", async ({ page }) => {
   await login(page, "admin");
+  await openManage(page);
   await page.getByRole("button", { name: "部屋を追加" }).click();
   const dialog = page.getByRole("dialog", { name: "部屋を追加" });
   await dialog.getByLabel("部屋の名前").fill("   ");
@@ -134,8 +137,7 @@ test("部屋に画像を入れると、絵の代わりに、管理の面と、�
   await seedDevice(page, { name: "リビングのタブレット", room: living });
   const member = await openPage(browser, "phone");
   await login(member, "member");
-  // 家族の画面で、部屋を選ぶ所を開いておく（まだ、名前から選んだ絵）
-  await expect(roomSection(member, "リビング")).toBeVisible();
+  // 家族の画面（スマホ）で、部屋を選ぶ所を開いておく（まだ、名前から選んだ絵）
   const picker = await openStartCall(member);
   await expect(roomPhoto(member, "リビング")).toHaveCount(0);
 
@@ -158,15 +160,17 @@ test("部屋に画像を入れると、絵の代わりに、管理の面と、�
   expect(await expectPhotoShown(roomPhoto(page, "リビング"))).toEqual({ width: 1280, height: 853 });
   // 家族の画面（開いていた、部屋を選ぶ所）にも、読み込み直さなくても出る
   await expectPhotoShown(roomPhoto(member, "リビング"));
-  // 「部屋」のタブの部屋の段は、端末のタイルが並ぶ所なので、画像は出さない
+  // スマホの「部屋」のタブの一覧の行にも、絵の代わりに出る
   await picker.getByRole("button", { name: "やめる" }).click();
-  await expect(roomSection(member, "リビング").locator("img")).toHaveCount(0);
+  await expectPhotoShown(roomPlace(member, "リビング").locator("img"));
+  // 部屋の面（端末のカードが並ぶ所）には、画像は出さない
+  await roomPlace(member, "リビング").click();
+  await expect(member.getByRole("main").locator("img")).toHaveCount(0);
 
   // 読み込み直しても残っていて、管理者の、部屋を選ぶ所にも出る
   await page.reload();
   await expectPhotoShown(roomPhoto(page, "リビング"));
-  await openRooms(page);
-  await openStartCall(page);
+  await openStartCall(page, "リビング");
   await expectPhotoShown(roomPhoto(page, "リビング"));
 });
 
@@ -211,6 +215,7 @@ test("部屋の画像は、入れ替えたり、外したりできる。外す�
 
 test("新しい部屋を追加する時にも、画像を一緒に入れられる", async ({ page }) => {
   await login(page, "admin");
+  await openManage(page);
   await page.getByRole("button", { name: "部屋を追加" }).click();
   const dialog = page.getByRole("dialog", { name: "部屋を追加" });
   await dialog.getByLabel("部屋の名前").fill("書斎");

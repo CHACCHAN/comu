@@ -99,10 +99,11 @@ async function expirePairings(): Promise<void> {
 
 // 5. Home Assistant。e2e の api は、起きた時から、ここへつないでいる
 const HA_CAMERAS: FakeCameraEntity[] = [
-  // リビングのカメラは、首振りできる（ONVIF の PTZ。RelativeMove）
+  // リビングのカメラは、首振りできる（ONVIF の PTZ。RelativeMove と、元の向きへ戻す AbsoluteMove）
   { ...FAKE_HOME_ASSISTANT.cameras.living, ptz: "relative" },
   FAKE_HOME_ASSISTANT.cameras.entrance,
-  { ...FAKE_HOME_ASSISTANT.cameras.hlsOnly, webrtc: false },
+  // 古いカメラは、WebRTC で映せず、首振りは、押している間だけ動く物（ContinuousMove だけ。元の向きへは戻せない）
+  { ...FAKE_HOME_ASSISTANT.cameras.hlsOnly, webrtc: false, ptz: "continuous" },
 ];
 const homeAssistant = await startFakeHomeAssistant({
   port: FAKE_HOME_ASSISTANT.port,

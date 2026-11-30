@@ -1,6 +1,6 @@
 // cameras が、ほかのモジュールに頼むこと。cameras はほかのモジュールを import しないので、
 // 中身は app.ts が渡す（Home Assistant とのつながりは homeassistant）。
-import type { CameraPanTiltDirection, HomeAssistantStatus, IceCandidate } from "@comu/shared";
+import type { CameraPanTiltMove, HomeAssistantStatus, IceCandidate } from "@comu/shared";
 
 /** Home Assistant（HA）にあるカメラ。 */
 export type SourceCamera = {
@@ -9,6 +9,8 @@ export type SourceCamera = {
   available: boolean;
   /** 首振りできるか（HA がそう言っている） */
   panTilt: boolean;
+  /** 首振りを、元の向き（真ん中）に戻せるか */
+  panTiltHome: boolean;
 };
 
 /** HA にある機器（電球・センサー・カメラなど）。`cameraEntityIds` は、その機器の camera.* のエンティティ。 */
@@ -52,7 +54,7 @@ export type CameraPorts = {
     /** つながりか、カメラか機器の一覧が変わった時に呼ぶ。返る関数で、やめる */
     onChange(listener: () => void): () => void;
     /** 首振り（その向きへ、決まった幅だけ）。断る時は `code` を持つ Error */
-    panTilt(entityId: string, direction: CameraPanTiltDirection): Promise<void>;
+    panTilt(entityId: string, direction: CameraPanTiltMove): Promise<void>;
     /** 画面の offer で、HA の WebRTC のつなぎを始める。返る物の `close` で閉じる */
     startWebRtc(
       entityId: string,

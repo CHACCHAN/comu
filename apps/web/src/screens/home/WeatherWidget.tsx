@@ -5,11 +5,11 @@ import { Swap } from "../../ui/motion";
 import { Spinner } from "../../ui/Spinner";
 import { WeatherPicture } from "../../ui/WeatherPicture";
 import { WeatherDetail } from "./WeatherDetail";
-import { dayLabel, degrees, skyOf } from "./weather";
+import { degrees, nearDayLabel, skyOf } from "./weather";
 import { TILE, TileHeading, TileNote } from "./widgets";
 
 /**
- * 天気予報。いまの天気と気温、きょうの最高・最低・雨の確率。面が高い時は、あすからの予報も出す。
+ * 天気予報。いまの天気と気温、きょうの最高・最低・雨の確率。面が高い時は、あす・あさっても出す。
  * 管理者が場所を選ぶまでは、出さない（家の外へ尋ねない）。取れない時は、そのことを言う。
  */
 export function WeatherWidget({
@@ -51,65 +51,66 @@ export function WeatherWidget({
   );
 }
 
+/**
+ * ホームの天気: きょうを大きく（絵・いまの気温・天気の言葉、最高と最低・雨の確率）。
+ * 面が高い時だけ、あす・あさってを小さく添える。絵は、ゆっくり浮き沈みする。
+ */
 function Forecast({ weather }: { weather: Weather }) {
   const now = skyOf(weather.current.code);
   const [today, ...later] = weather.days;
   return (
     <>
       <TileHeading icon={<WeatherIcon />}>{weather.placeName}の天気</TileHeading>
-      <div className="flex min-h-0 flex-1 flex-col justify-center gap-3 p-4">
-        <div className="flex min-w-0 items-center justify-center gap-4">
-          <WeatherPicture
-            sky={now.sky}
-            night={!weather.current.isDay}
-            className="h-16 [@container_(min-height:15rem)]:h-20"
-          />
-          <div className="flex min-w-0 flex-col">
-            <p className="flex items-baseline gap-2.5 font-display font-extrabold leading-none">
-              <span className="text-4xl tabular-nums">
-                <span className="sr-only">いまの気温 </span>
-                <Swap id={degrees(weather.current.temperature)}>
-                  {degrees(weather.current.temperature)}
-                </Swap>
-              </span>
-              <span className="text-lg leading-tight">{now.label}</span>
-            </p>
-            {today && (
-              <p className="pt-1.5 text-sm leading-snug text-ink-soft">
-                最高 <b className="text-ink">{degrees(today.max)}</b>・最低{" "}
-                <b className="text-ink">{degrees(today.min)}</b>
-                {today.rainChance !== null && (
-                  <>
-                    ・雨 <b className="text-ink">{Math.round(today.rainChance)}%</b>
-                  </>
-                )}
-              </p>
-            )}
-          </div>
+      <div className="flex min-h-0 flex-1 flex-col justify-center-safe gap-4 overflow-hidden px-5 pt-1 pb-5">
+        <div className="flex min-w-0 items-center gap-4">
+          <span className="flex shrink-0 animate-bob">
+            <WeatherPicture
+              sky={now.sky}
+              night={!weather.current.isDay}
+              className="h-18 [@container_(min-width:17rem)_and_(min-height:15rem)]:h-24"
+            />
+          </span>
+          <p className="flex min-w-0 flex-col font-display font-extrabold">
+            <span className="text-4xl leading-none tabular-nums [@container_(min-width:17rem)_and_(min-height:15rem)]:text-5xl">
+              <span className="sr-only">いまの気温 </span>
+              <Swap id={degrees(weather.current.temperature)}>
+                {degrees(weather.current.temperature)}
+              </Swap>
+            </span>
+            <span className="truncate pt-1 text-2xl leading-tight">{now.label}</span>
+          </p>
         </div>
+        {today && (
+          <p className="flex shrink-0 flex-wrap items-baseline gap-x-4 font-display text-xl font-bold tabular-nums">
+            <Range max={today.max} min={today.min} />
+            {today.rainChance !== null && (
+              <span className="text-ink-soft">雨 {Math.round(today.rainChance)}%</span>
+            )}
+          </p>
+        )}
         {later.length > 0 && (
+          // 面が高い時だけ（小さな面では、きょうだけにする）
           <ul
             aria-label="これからの予報"
-            className="hidden shrink-0 grid-cols-3 gap-2 border-line border-t-[0.09rem] pt-3 [@container_(min-height:17rem)]:grid"
+            className="hidden shrink-0 grid-cols-2 gap-3 border-line border-t-[0.09rem] pt-4 [@container_(min-height:27rem)]:grid"
           >
-            {later.slice(0, 3).map((day, index) => {
+            {later.slice(0, 2).map((day, index) => {
               const sky = skyOf(day.code);
               return (
                 <li
                   key={day.date}
-                  className="flex min-w-0 flex-col items-center gap-0.5 text-center"
+                  className="flex min-w-0 flex-col items-center gap-1 text-center font-display font-bold"
                 >
-                  <span className="font-display text-sm font-extrabold">
-                    {dayLabel(day.date, index + 1)}
+                  <span className="text-xl font-extrabold">
+                    {nearDayLabel(day.date, index + 1)}
                   </span>
-                  <WeatherPicture sky={sky.sky} className="h-10" />
+                  <WeatherPicture sky={sky.sky} className="h-12" />
                   <span className="sr-only">{sky.label}</span>
-                  <span className="text-sm leading-snug tabular-nums">
-                    {degrees(day.max)}
-                    <span className="text-ink-soft"> / {degrees(day.min)}</span>
+                  <span className="text-xl tabular-nums">
+                    <Range max={day.max} min={day.min} />
                   </span>
                   {day.rainChance !== null && (
-                    <span className="text-sm leading-snug text-ink-soft">
+                    <span className="text-lg text-ink-soft tabular-nums">
                       雨 {Math.round(day.rainChance)}%
                     </span>
                   )}
@@ -120,5 +121,20 @@ function Forecast({ weather }: { weather: Weather }) {
         )}
       </div>
     </>
+  );
+}
+
+/** 「16° / 8°」。最高を濃く、最低をうすく。読み上げでは「最高」「最低」と言う。 */
+function Range({ max, min }: { max: number; min: number }) {
+  return (
+    <span className="whitespace-nowrap">
+      <span className="sr-only">最高 </span>
+      {degrees(max)}
+      <span className="text-ink-soft">
+        {" "}
+        / <span className="sr-only">最低 </span>
+        {degrees(min)}
+      </span>
+    </span>
   );
 }

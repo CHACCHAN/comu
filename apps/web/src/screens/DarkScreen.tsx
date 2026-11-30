@@ -5,10 +5,11 @@ import { useNow } from "../use-now";
 const NUDGES = [0, 0.4, 0.8, 0.4] as const;
 
 /**
- * 暗くしている間の画面。真っ黒な地の右上に、時計だけを出す（`useDimWhenIdle` が、明るさも下げている）。
+ * 暗くしている間の画面。真っ黒な地の右上に、大きな時計だけを出す（`useDimWhenIdle` が、明るさも下げている）。
+ * 字は、まぶしくない、あたたかい薄い色（`on-night`）の、細めの丸い字。夜中に見ても、目にやさしい。
  * どこを触っても、元の画面に戻る。その 1 回は戻すだけで、下にあるボタンは押さない
  * （指を離した時に戻す。触った時に戻すと、離した所にあるボタンが押されてしまう）。
- * 動きは付けない。
+ * 動きは付けない（「:」も点滅させない）。時計は、分ごとに少しずつ場所をずらす（焼き付かないように）。
  */
 export function DarkScreen({ onWake }: { onWake: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -35,11 +36,13 @@ export function DarkScreen({ onWake }: { onWake: () => void }) {
       <time
         dateTime={`${hours}:${minutes}`}
         style={{ top: `${1.5 + nudge}rem`, right: `${1.5 + nudge}rem` }}
-        className="absolute mt-[env(safe-area-inset-top)] mr-[env(safe-area-inset-right)] font-display text-4xl font-extrabold leading-none tabular-nums"
+        className="absolute mt-[env(safe-area-inset-top)] mr-[env(safe-area-inset-right)] font-display text-6xl font-medium leading-none tracking-[-0.02em] tabular-nums max-md:text-5xl"
       >
         <span className="sr-only">{`${now.getHours()} 時 ${now.getMinutes()} 分`}</span>
         <span aria-hidden="true">
-          {hours}:{minutes}
+          {hours}
+          <span className="px-[0.03em] opacity-60">:</span>
+          {minutes}
         </span>
       </time>
     </dialog>

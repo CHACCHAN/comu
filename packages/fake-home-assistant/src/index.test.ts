@@ -424,7 +424,7 @@ test("首振り: 設定の診断を、本物の HA の形で答える（Relative
               token: FAKE_PROFILE_TOKEN,
               name: expect.any(String),
               video: { encoding: "H264", resolution: { width: 1920, height: 1080 } },
-              ptz: { continuous: true, relative, absolute: false, presets: [] },
+              ptz: { continuous: true, relative, absolute: relative, presets: [] },
               video_source_token: "vs_1",
             },
           ],

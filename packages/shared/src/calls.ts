@@ -161,6 +161,41 @@ export const ongoingCallsResponseSchema = z.object({
   calls: z.array(callSchema),
 });
 
+/**
+ * 出られなかった呼び出し（不在着信）の 1 件。自分（端末・人）が呼ばれ、誰も出ないまま終わった通話
+ * （呼び出しの期限が過ぎた・かけた側がやめた）。放送と、すぐにやめた呼び出し（押し間違い）は入らない。
+ * ほかの誰か（同じ部屋のもう 1 台など）が出た通話も入らない。
+ */
+export const missedCallSchema = z.object({
+  callId: z.uuid(),
+  /** かけた側（通話を始めた時の写し）。端末か人の、どちらか一方。 */
+  from: z.object({
+    deviceId: z.uuid().nullable(),
+    userId: z.uuid().nullable(),
+    name: z.string(),
+    roomId: z.uuid().nullable(),
+    roomName: z.string().nullable(),
+  }),
+  /** 呼び出しが始まった時刻。 */
+  at: z.iso.datetime(),
+});
+
+/**
+ * `GET /api/calls/missed` の返事。自分への不在着信のうち、まだ片付けていない物（新しい順。7 日より前の物は入らない。
+ * 多くても 20 件）。変わった時（新しく来た・ほかの画面で片付けた）は、合図 `{ type: "changed", topic: "calls" }` が届く。
+ */
+export const missedCallsResponseSchema = z.object({
+  calls: z.array(missedCallSchema),
+});
+
+/**
+ * `POST /api/calls/missed/dismiss` の本文。`until` までに始まった不在着信を「見た」として片付ける（204）。
+ * 画面が見ていた間より後に来た物は、残す。人は、開いている画面の全部で片付く。
+ */
+export const dismissMissedCallsRequestSchema = z.object({
+  until: z.iso.datetime(),
+});
+
 export type CallKind = z.infer<typeof callKindSchema>;
 export type CallTarget = z.infer<typeof callTargetSchema>;
 export type StartCallRequest = z.infer<typeof startCallRequestSchema>;
@@ -174,3 +209,6 @@ export type JoinCallResponse = z.infer<typeof joinCallResponseSchema>;
 export type CallResponse = z.infer<typeof callResponseSchema>;
 export type CurrentCallResponse = z.infer<typeof currentCallResponseSchema>;
 export type OngoingCallsResponse = z.infer<typeof ongoingCallsResponseSchema>;
+export type MissedCall = z.infer<typeof missedCallSchema>;
+export type MissedCallsResponse = z.infer<typeof missedCallsResponseSchema>;
+export type DismissMissedCallsRequest = z.infer<typeof dismissMissedCallsRequestSchema>;

@@ -2,7 +2,9 @@
 import {
   type CallResponse,
   type CurrentCallResponse,
+  dismissMissedCallsRequestSchema,
   type JoinCallResponse,
+  type MissedCallsResponse,
   type OngoingCallsResponse,
   startCallRequestSchema,
 } from "@comu/shared";
@@ -43,6 +45,21 @@ export function createCallRoutes(service: CallService, livekit: LiveKit) {
       .get("/ongoing", requirePrincipal, async (c) => {
         return c.json({ calls: await service.ongoing() } satisfies OngoingCallsResponse, 200);
       })
+      // 自分（この端末・この人）への不在着信
+      .get("/missed", requirePrincipal, async (c) => {
+        const calls = await service.missed(c.get("principal"));
+        return c.json({ calls } satisfies MissedCallsResponse, 200);
+      })
+      .post(
+        "/missed/dismiss",
+        requirePrincipal,
+        validate("json", dismissMissedCallsRequestSchema),
+        async (c) => {
+          const { until } = c.req.valid("json");
+          await service.dismissMissed(c.get("principal"), new Date(until));
+          return c.body(null, 204);
+        },
+      )
       .post("/", requirePrincipal, validate("json", startCallRequestSchema), async (c) => {
         const result = await service.start(c.get("principal"), c.req.valid("json"));
         if (result.ok) {

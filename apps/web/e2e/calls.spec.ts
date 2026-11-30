@@ -5,7 +5,8 @@ import { E2E_RING_SECONDS } from "./stack/env";
 import {
   callButton,
   callTablet,
-  closeDialog,
+  deviceCard,
+  deviceCards,
   drawPng,
   expect,
   expectPhotoShown,
@@ -14,17 +15,15 @@ import {
   MEDIA,
   openManage,
   openPage,
-  openRooms,
+  openRoom,
   openStartCall,
   openTablet,
-  openTabletTile,
+  places,
   roomPhoto,
-  roomSection,
   seedRoom,
   seedRoomImage,
   soundButton,
   startTogether,
-  tabletTile,
   test,
   videoOf,
 } from "./support";
@@ -51,10 +50,10 @@ const listening = (page: Page) => layer(page, /からの放送です/);
 
 const hangUpButton = (page: Page) => page.getByRole("button", { name: "切る", exact: true });
 
-/** 通話の画面が片付いて、元の画面（「部屋」のタブ）に戻っている。 */
+/** 通話の画面が片付いて、元の画面（行き先の並びのある画面）に戻っている。 */
 async function expectHome(page: Page, _kind: "user" | "tablet"): Promise<void> {
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "部屋と端末", exact: true })).toBeVisible();
+  await expect(places(page)).toBeVisible();
 }
 
 /** 終わった知らせが出て、ひとりでに消える。 */
@@ -75,17 +74,15 @@ async function house(browser: Browser, tablets: Array<{ name: string; room: stri
   return { admin, tablets: pages };
 }
 
-/** 部屋の段の中の、タブレットのタイルの全部（並んでいる順）。 */
-const tabletTiles = (page: Page, room: string) =>
-  roomSection(page, room).getByRole("button", { name: /^タブレット「.+」を開く$/ });
+/** 出られなかった呼び出し（ホームのいちばん上）。 */
+const missedCalls = (page: Page) => page.getByRole("region", { name: "出られなかった呼び出し" });
 
-/** 家族として、スマホでログインし、そのタブレットが「部屋」のタブで、つながっていると出るまで待つ。 */
+/** 家族として、スマホでログインし、そのタブレットの部屋を開いて、呼べると出るまで待つ。 */
 async function openMember(browser: Browser, tablet: { name: string; room: string }): Promise<Page> {
   const phone = await openPage(browser, "phone");
   await login(phone, "member");
-  await expect(tabletTile(phone, tablet.room, tablet.name)).toHaveAccessibleDescription(
-    "つながっています",
-  );
+  await openRoom(phone, tablet.room);
+  await expect(deviceCard(phone, tablet.name)).toHaveAccessibleDescription("呼べます");
   return phone;
 }
 
@@ -139,16 +136,15 @@ test("タブレットから、別の部屋のタブレットを呼び出せる�
   } = await house(browser, [KITCHEN, LIVING]);
   if (!kitchen || !living) throw new Error("タブレットが無い");
 
-  await expect(tabletTile(kitchen, "リビング", LIVING.name)).toHaveAccessibleDescription(
-    "つながっています",
-  );
-  // 自分（この端末）には、印が付いている。開くと、呼び出すボタンが無く、理由が出ている。音も鳴らせない
-  await expect(tabletTile(kitchen, "キッチン", KITCHEN.name)).toContainText("この端末");
-  const own = await openTabletTile(kitchen, "キッチン", KITCHEN.name);
-  await expect(own).toContainText("この端末です。");
-  await expect(callButton(own, KITCHEN.name)).toHaveCount(0);
+  await openRoom(kitchen, "リビング");
+  await expect(deviceCard(kitchen, LIVING.name)).toHaveAccessibleDescription("呼べます");
+  // 自分（この端末）には、印が付いている。「呼ぶ」は押せず、理由が出ている。音も鳴らせない
+  await openRoom(kitchen, "キッチン");
+  const own = deviceCard(kitchen, KITCHEN.name);
+  await expect(own).toHaveAccessibleDescription("この端末");
+  await expect(own).toContainText("自分は呼べません");
+  await expect(callButton(own, KITCHEN.name)).toBeDisabled();
   await expect(soundButton(own, KITCHEN.name)).toBeDisabled();
-  await closeDialog(kitchen);
 
   await callTablet(kitchen, "リビング", LIVING.name);
   await expect(outgoing(kitchen)).toBeVisible();
@@ -178,6 +174,9 @@ test("「出ない」を押すと、かけた側に、出られないと伝わ�
 
   await expectHome(tablet, "tablet");
   await expectNoteThenHome(phone, "リビングは、いまは出られないそうです。", "user");
+  // 「出ない」を押した呼び出しは、出られなかった呼び出しには数えない
+  await expect(tablet.getByRole("region", { name: "時計" })).toBeVisible();
+  await expect(missedCalls(tablet)).toHaveCount(0);
 });
 
 test("部屋に画像が入っていると、選ぶ所にも、呼び出しの画面にも、その画像が出る", async ({
@@ -191,9 +190,10 @@ test("部屋に画像が入っていると、選ぶ所にも、呼び出しの�
   const kitchen = await openTablet(browser, admin, { name: KITCHEN.name, room: kitchenRoom });
   const living = await openTablet(browser, admin, { name: LIVING.name, room: livingRoom });
 
-  // 「部屋」のタブの部屋の段には、画像を出さない（端末のタイルが並ぶ所）
-  await expect(roomSection(living, "キッチン")).toBeVisible();
-  await expect(roomPhoto(living, "キッチン")).toHaveCount(0);
+  // 部屋の面には、画像を出さない（端末のカードが並ぶ所）
+  await openRoom(living, "キッチン");
+  await expect(deviceCard(living, KITCHEN.name)).toBeVisible();
+  await expect(living.getByRole("main").locator("img")).toHaveCount(0);
 
   // まとめて呼ぶ時の、部屋を選ぶ所（画像のある部屋だけ）
   const picker = await openStartCall(living);
@@ -203,9 +203,8 @@ test("部屋に画像が入っていると、選ぶ所にも、呼び出しの�
   await picker.getByRole("button", { name: "やめる" }).click();
 
   // 呼び出しの画面: かけてきた部屋（キッチン）の皿に、画像が載る
-  await expect(tabletTile(kitchen, "リビング", LIVING.name)).toHaveAccessibleDescription(
-    "つながっています",
-  );
+  await openRoom(kitchen, "リビング");
+  await expect(deviceCard(kitchen, LIVING.name)).toHaveAccessibleDescription("呼べます");
   await callTablet(kitchen, "リビング", LIVING.name);
   await expectPhotoShown(incoming(living).locator("img"));
   // かけた側の画面の、相手（リビング）には画像が無いので、絵のまま
@@ -247,6 +246,58 @@ test("誰も出ないと、呼び出しの期限で、両方とも終わる", as
   await expect(incoming(tablet)).toHaveCount(0);
   await expectHome(phone, "user");
   await expectHome(tablet, "tablet");
+  // タブレットのホームのいちばん上に、出られなかった呼び出しが出る（かけてきた人の名前）
+  await expect(missedCalls(tablet)).toContainText(`${MEMBER} さんから 呼び出しがありました`);
+});
+
+test("出られなかった呼び出しは、ホームのいちばん上に出る。「見ました」で片付き、「呼び返す」で、かけてきた部屋を呼ぶ", async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const {
+    tablets: [kitchen, living],
+  } = await house(browser, [KITCHEN, LIVING]);
+  if (!kitchen || !living) throw new Error("タブレットが無い");
+  const missed = missedCalls(living);
+  await expect(living.getByRole("region", { name: "時計" })).toBeVisible();
+  await expect(missed).toHaveCount(0);
+
+  await test.step("誰も出ないまま、呼び出しの期限が来ると、出られなかった呼び出しとして出る", async () => {
+    await callTablet(kitchen, "リビング", LIVING.name);
+    await expect(incoming(living)).toBeVisible();
+    await expect(kitchen.getByText("リビングは、出ませんでした。")).toBeVisible(RING_OUT);
+    await expectHome(living, "tablet");
+    // かけてきた部屋（表札）と、いつか
+    await expect(missed).toBeVisible();
+    await expect(missed).toContainText("キッチンから 呼び出しがありました");
+    await expect(missed).toContainText(/きょう \d{1,2}:\d{2}/);
+    await expect(missed).not.toContainText("ほかに");
+  });
+
+  await test.step("「見ました」で消え、読み込み直しても出ない", async () => {
+    await missed.getByRole("button", { name: "見ました" }).click();
+    await expect(missed).toHaveCount(0);
+    await living.reload();
+    await expect(living.getByRole("region", { name: "時計" })).toBeVisible();
+    await expect(missed).toHaveCount(0);
+  });
+
+  await test.step("かけた側が、しばらく鳴らしてからやめた時も出る。「呼び返す」で、かけてきた部屋を呼び、知らせは片付く", async () => {
+    await callTablet(kitchen, "リビング", LIVING.name);
+    await expect(incoming(living)).toBeVisible();
+    // すぐにやめた呼び出しは数えない（3 秒より長く鳴らした物だけ）
+    await kitchen.waitForTimeout(3_500);
+    await outgoing(kitchen).getByRole("button", { name: "やめる" }).click();
+    await expectNoteThenHome(living, "呼び出しは、取り消されました。", "tablet");
+    await expect(missed).toContainText("キッチンから 呼び出しがありました");
+
+    await missed.getByRole("button", { name: "呼び返す" }).click();
+    await expect(outgoing(living)).toBeVisible();
+    await expect(incoming(kitchen)).toContainText("リビング");
+    await outgoing(living).getByRole("button", { name: "やめる" }).click();
+    await expectHome(living, "tablet");
+    await expect(missed).toHaveCount(0);
+  });
 });
 
 test("マイクとカメラを切ると、相手の画面に、言葉で出る", async ({ browser }) => {
@@ -262,7 +313,7 @@ test("マイクとカメラを切ると、相手の画面に、言葉で出る",
 
   await test.step("マイク", async () => {
     await expect(memberTile).not.toContainText("マイクは入っていません");
-    await phone.getByRole("button", { name: "マイクを切る" }).click();
+    await phone.getByRole("button", { name: "マイクを止める" }).click();
     await expect(phone.getByRole("button", { name: "マイクを入れる" })).toBeVisible();
     await expect(memberTile).toContainText("マイクは入っていません");
     await phone.getByRole("button", { name: "マイクを入れる" }).click();
@@ -270,7 +321,7 @@ test("マイクとカメラを切ると、相手の画面に、言葉で出る",
   });
 
   await test.step("カメラ", async () => {
-    await phone.getByRole("button", { name: "カメラを切る" }).click();
+    await phone.getByRole("button", { name: "映像を止める" }).click();
     await expect(memberTile).toContainText("カメラは入っていません");
     await expect(videoOf(tablet, MEMBER)).toHaveCount(0);
     await phone.getByRole("button", { name: "カメラを入れる" }).click();
@@ -278,7 +329,7 @@ test("マイクとカメラを切ると、相手の画面に、言葉で出る",
   });
 
   await test.step("タブレットの側で切ったことも、自分の画面と相手の画面に出る", async () => {
-    await tablet.getByRole("button", { name: "マイクを切る" }).click();
+    await tablet.getByRole("button", { name: "マイクを止める" }).click();
     await expect(talking(tablet)).toContainText("マイク 切");
     await expect(phone.getByRole("figure", { name: "リビング" })).toContainText(
       "マイクは入っていません",
@@ -315,25 +366,20 @@ test("同じ部屋にタブレットが 2 台あっても、タブレットを�
   const second = await openTablet(browser, admin, { name: LIVING_2.name, room });
   const phone = await openMember(browser, LIVING_2);
 
-  await test.step("部屋の段に、2 台のタイルが並ぶ", async () => {
-    await expect(tabletTiles(phone, LIVING.room)).toHaveCount(2);
-    await expect(tabletTile(phone, LIVING.room, LIVING.name)).toHaveAccessibleDescription(
-      "つながっています",
-    );
+  await test.step("部屋の面に、2 台のカードが並ぶ", async () => {
+    await expect(deviceCards(phone)).toHaveCount(2);
+    await expect(deviceCard(phone, LIVING.name)).toHaveAccessibleDescription("呼べます");
   });
 
   await test.step("2 台目を呼び出すと、2 台目だけが鳴る", async () => {
+    await openRoom(first, LIVING.room);
     await callTablet(phone, LIVING.room, LIVING_2.name);
     await expect(outgoing(phone)).toBeVisible();
     await expect(incoming(second)).toContainText(`${MEMBER} さん`);
     // 同じ部屋の、もう 1 台は鳴らない（その画面には、2 台目が呼び出し中と出るだけ）
-    await expect(tabletTile(first, LIVING.room, LIVING_2.name)).toHaveAccessibleDescription(
-      "呼び出し中",
-    );
+    await expect(deviceCard(first, LIVING_2.name)).toHaveAccessibleDescription("呼び出し中");
     await expect(first.getByRole("dialog")).toHaveCount(0);
-    await expect(tabletTile(first, LIVING.room, LIVING.name)).toHaveAccessibleDescription(
-      "つながっています",
-    );
+    await expect(deviceCard(first, LIVING.name)).toHaveAccessibleDescription("この端末");
   });
 
   await test.step("出ると、2 台目とだけ話す。1 台目は、空いたまま", async () => {
@@ -342,12 +388,8 @@ test("同じ部屋にタブレットが 2 台あっても、タブレットを�
     await expectPlaying(videoOf(second, MEMBER));
     await expect(phone.getByLabel(/の映像$/)).toHaveCount(2);
     await expect(first.getByRole("dialog")).toHaveCount(0);
-    await expect(tabletTile(first, LIVING.room, LIVING_2.name)).toHaveAccessibleDescription(
-      "通話中",
-    );
-    await expect(tabletTile(first, LIVING.room, LIVING.name)).toHaveAccessibleDescription(
-      "つながっています",
-    );
+    await expect(deviceCard(first, LIVING_2.name)).toHaveAccessibleDescription("通話中");
+    await expect(deviceCard(first, LIVING.name)).toHaveAccessibleDescription("この端末");
     await hangUpButton(phone).click();
     await expectHome(phone, "user");
     await expectNoteThenHome(second, "通話が終わりました。", "tablet");
@@ -355,6 +397,20 @@ test("同じ部屋にタブレットが 2 台あっても、タブレットを�
 
   await test.step("部屋をまとめて呼ぶと、その部屋のタブレットの全部が鳴る", async () => {
     await startTogether(phone, "通話する", [LIVING.room]);
+    await expect(incoming(first)).toContainText(`${MEMBER} さん`);
+    await expect(incoming(second)).toContainText(`${MEMBER} さん`);
+    await outgoing(phone).getByRole("button", { name: "やめる" }).click();
+    await expectHome(phone, "user");
+    await expect(incoming(first)).toHaveCount(0);
+    await expect(incoming(second)).toHaveCount(0);
+  });
+
+  await test.step("呼べるタブレットが 2 台ある部屋は、部屋の面の「〈部屋〉を呼ぶ」でも、両方が鳴る", async () => {
+    await expectHome(first, "tablet");
+    await expectHome(second, "tablet");
+    await phone
+      .getByRole("button", { name: `部屋「${LIVING.room}」を呼び出す`, exact: true })
+      .click();
     await expect(incoming(first)).toContainText(`${MEMBER} さん`);
     await expect(incoming(second)).toContainText(`${MEMBER} さん`);
     await outgoing(phone).getByRole("button", { name: "やめる" }).click();
@@ -377,11 +433,16 @@ test("同じ部屋にタブレットが 2 台ある時、タブレットの画�
     [first, LIVING, LIVING_2],
     [second, LIVING_2, LIVING],
   ] as const) {
-    const tiles = tabletTiles(page, LIVING.room);
-    await expect(tiles).toHaveCount(2);
-    await expect(tiles.first()).toHaveAccessibleName(`タブレット「${self.name}」を開く`);
-    await expect(tabletTile(page, LIVING.room, self.name)).toContainText("この端末");
-    await expect(tabletTile(page, LIVING.room, other.name)).not.toContainText("この端末");
+    await openRoom(page, LIVING.room);
+    const cards = deviceCards(page);
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toHaveAccessibleName(self.name);
+    await expect(deviceCard(page, self.name)).toHaveAccessibleDescription("この端末");
+    await expect(deviceCard(page, other.name)).toHaveAccessibleDescription("呼べます");
+    // 呼べるのは 1 台だけなので、部屋をまとめて呼ぶボタンは出ない
+    await expect(
+      page.getByRole("button", { name: `部屋「${LIVING.room}」を呼び出す` }),
+    ).toHaveCount(0);
   }
 });
 
@@ -672,27 +733,26 @@ test("つながっていないタブレット・通話中のタブレットは�
   await seedRoom(admin, "書斎");
   const phone = await openMember(browser, LIVING);
 
-  await test.step("つながっていないタブレットには、呼び出すボタンが無く、理由が出ている", async () => {
+  await test.step("つながっていないタブレットは、「呼ぶ」を押せず、理由が出ている", async () => {
     await kitchen.close();
-    await expect(tabletTile(phone, "キッチン", KITCHEN.name)).toHaveAccessibleDescription(
-      "さっきから、つながっていません",
-    );
-    const dialog = await openTabletTile(phone, "キッチン", KITCHEN.name);
-    await expect(dialog).toContainText("つながると、呼び出せます。");
-    await expect(callButton(dialog, KITCHEN.name)).toHaveCount(0);
+    await openRoom(phone, "キッチン");
+    const card = deviceCard(phone, KITCHEN.name);
+    // つながらなくなった時刻も添える
+    await expect(card).toHaveAccessibleDescription(/^つながらない\s*\d{1,2}:\d{2} から$/);
+    await expect(card).toContainText("つながると、呼べます");
+    await expect(callButton(card, KITCHEN.name)).toBeDisabled();
     // 音も鳴らせない
-    await expect(soundButton(dialog, KITCHEN.name)).toBeDisabled();
-    await closeDialog(phone);
-    // 端末の無い部屋には、開くタイルが無く、そう言う（管理者でない人には、追加の案内を出さない）
-    const study = roomSection(phone, "書斎");
-    await expect(study).toContainText("この部屋には、まだ端末がありません。");
-    await expect(study).not.toContainText("「管理」のタブ");
-    await expect(study.getByRole("button")).toHaveCount(0);
+    await expect(soundButton(card, KITCHEN.name)).toBeDisabled();
+    // 端末の無い部屋には、カードが無く、そう言う（管理者でない人には、追加の案内を出さない）
+    await openRoom(phone, "書斎");
+    const study = phone.getByRole("main");
+    await expect(study).toContainText("この部屋には、まだ端末がありません");
+    await expect(study).not.toContainText("管理で、端末を追加できます");
+    await expect(deviceCards(phone)).toHaveCount(0);
     // つながっているタブレットは、呼び出せる
-    const living = await openTabletTile(phone, "リビング", LIVING.name);
-    await expect(callButton(living, LIVING.name)).toBeVisible();
-    await expect(soundButton(living, LIVING.name)).toBeEnabled();
-    await closeDialog(phone);
+    await openRoom(phone, "リビング");
+    await expect(callButton(phone, LIVING.name)).toBeEnabled();
+    await expect(soundButton(phone, LIVING.name)).toBeEnabled();
   });
 
   await test.step("まとめて呼ぶ時も、つながらない部屋は選べず、理由が出ている", async () => {
@@ -715,13 +775,13 @@ test("つながっていないタブレット・通話中のタブレットは�
     await expectPlaying(videoOf(phone, "リビング"));
 
     await admin.reload();
-    await expect(tabletTile(admin, "リビング", LIVING.name)).toHaveAccessibleDescription("通話中");
-    const opened = await openTabletTile(admin, "リビング", LIVING.name);
-    await expect(opened).toContainText("通話が終わると、呼び出せます。");
-    await expect(callButton(opened, LIVING.name)).toHaveCount(0);
+    await openRoom(admin, "リビング");
+    const card = deviceCard(admin, LIVING.name);
+    await expect(card).toHaveAccessibleDescription("通話中");
+    await expect(card).toContainText("終わると、呼べます");
+    await expect(callButton(card, LIVING.name)).toBeDisabled();
     // 音は、通話の途中でも鳴らせる
-    await expect(soundButton(opened, LIVING.name)).toBeEnabled();
-    await closeDialog(admin);
+    await expect(soundButton(card, LIVING.name)).toBeEnabled();
     await startTogether(admin, "通話する", ["リビング"]);
     const picker = admin.getByRole("dialog", { name: "放送・まとめて呼ぶ" });
     await expect(picker.getByRole("alert")).toContainText("いま出られる端末がありません。");
@@ -739,10 +799,8 @@ test("同じ人が 2 つのタブを開いていても、通話が出るのは�
   const first = await openMember(browser, LIVING);
   const second = await first.context().newPage();
   await second.goto("/");
-  await openRooms(second);
-  await expect(tabletTile(second, "リビング", LIVING.name)).toHaveAccessibleDescription(
-    "つながっています",
-  );
+  await openRoom(second, "リビング");
+  await expect(deviceCard(second, LIVING.name)).toHaveAccessibleDescription("呼べます");
 
   await callTablet(first, "リビング", LIVING.name);
   await expect(outgoing(first)).toBeVisible();
@@ -751,13 +809,13 @@ test("同じ人が 2 つのタブを開いていても、通話が出るのは�
 
   await test.step("もう 1 つのタブには、何も出ない", async () => {
     await expect(second.getByRole("dialog")).toHaveCount(0);
-    await expect(second.getByRole("heading", { name: "部屋と端末" })).toBeVisible();
+    await expect(second.getByRole("heading", { name: "リビング", level: 1 })).toBeVisible();
   });
 
   await test.step("もう 1 つのタブを読み込み直しても、通話は切れず、そのタブには何も出ない", async () => {
     await second.reload();
-    // 読み込み直したタブにも、タブレットが通話中だと出る
-    await expect(tabletTile(second, "リビング", LIVING.name)).toHaveAccessibleDescription("通話中");
+    // 読み込み直したタブにも（同じ部屋の面のまま）、タブレットが通話中だと出る
+    await expect(deviceCard(second, LIVING.name)).toHaveAccessibleDescription("通話中");
     // 読み込み直したタブが「いまの通話」を確かめ終わるまで待ってから、続いていることを見る
     await second.waitForTimeout(1_500);
     await expect(second.getByRole("dialog")).toHaveCount(0);
@@ -766,11 +824,10 @@ test("同じ人が 2 つのタブを開いていても、通話が出るのは�
   });
 
   await test.step("通話中は、もう 1 つのタブからは、かけられない", async () => {
-    // 通話中のタブレットには、呼び出すボタンが出ない
-    const dialog = await openTabletTile(second, "リビング", LIVING.name);
-    await expect(dialog).toContainText("通話が終わると、呼び出せます。");
-    await expect(callButton(dialog, LIVING.name)).toHaveCount(0);
-    await closeDialog(second);
+    // 通話中のタブレットの「呼ぶ」は、押せない
+    const card = deviceCard(second, LIVING.name);
+    await expect(card).toContainText("終わると、呼べます");
+    await expect(callButton(card, LIVING.name)).toBeDisabled();
     // まとめて呼ぼうとしても、断られる
     await startTogether(second, "通話する", ["リビング"]);
     const picker = second.getByRole("dialog", { name: "放送・まとめて呼ぶ" });

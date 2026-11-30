@@ -383,7 +383,7 @@ export function QuakeSettingsDialog({ home, onClose }: { home: Home; onClose: ()
 
 const CUSTOM_NAME = "自分で入れた音";
 const CHOICE = "flex flex-col rounded-md border-[0.12rem] bg-surface py-1.5 pr-2 pl-3";
-const CHOSEN = "border-blue";
+const CHOSEN = "border-frame";
 const NOT_CHOSEN = "border-line";
 
 /** 音を 1 つ選ぶ所（名前を押しても、選べる）。 */
@@ -405,7 +405,7 @@ function SoundRadio({
         type="radio"
         name="quake-alarm-sound"
         aria-label={name}
-        className="size-5 shrink-0 cursor-pointer accent-blue"
+        className="size-5 shrink-0 cursor-pointer accent-frame"
         checked={checked}
         onChange={onChange}
       />

@@ -21,8 +21,8 @@ export type FakeCameraEntity = {
   webrtc?: boolean;
   /**
    * 首振り（ONVIF の PTZ）。ある物は ONVIF の連携のカメラになる（エンティティの登録簿の platform が onvif。
-   * 設定の診断に、プロファイルの PTZ が出る）。"relative" は RelativeMove も ContinuousMove もできる（多くのカメラ）、
-   * "continuous" は ContinuousMove だけ。省けば、首振りできない（ONVIF でもない）
+   * 設定の診断に、プロファイルの PTZ が出る）。"relative" は RelativeMove も ContinuousMove も AbsoluteMove もできる
+   * （多くのカメラ。元の向きへ戻せる）、"continuous" は ContinuousMove だけ。省けば、首振りできない（ONVIF でもない）
    */
   ptz?: "relative" | "continuous";
 };
@@ -524,7 +524,7 @@ export async function startFakeHomeAssistant(
               ptz: {
                 continuous: true,
                 relative: ptz === "relative",
-                absolute: false,
+                absolute: ptz === "relative",
                 presets: [],
               },
               video_source_token: "vs_1",

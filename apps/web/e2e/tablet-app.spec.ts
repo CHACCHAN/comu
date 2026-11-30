@@ -7,6 +7,9 @@ import { MEDIA_BROWSER_ARGS, ORIGIN } from "./stack/env";
 import {
   addRoom,
   callTablet,
+  closeDialog,
+  deviceCard,
+  deviceRow,
   drawPng,
   expect,
   expectPhotoShown,
@@ -14,16 +17,17 @@ import {
   expectTablet,
   login,
   openManage,
+  openMore,
   openPage,
-  openRooms,
+  openRoom,
   openStartCall,
+  places,
   readCode,
   roomPhoto,
   seedDevice,
   seedRoom,
   seedRoomImage,
   submitAddDevice,
-  tabletTile,
   test,
   videoOf,
 } from "./support";
@@ -74,13 +78,27 @@ async function installAndRegister(browser: Browser, prepare?: (app: Page) => Pro
   await submitAddDevice(admin, { code, ...TABLET });
   await expect(admin.getByText(`端末「${TABLET.name}」を登録しました`)).toBeVisible();
   await expectTabletHome(app);
-  // アプリを開くと「ホーム」から始まる。部屋のタイルは、「部屋」のタブ
-  await openRooms(app);
   return { admin, app, device };
 }
 
+/** アプリに、この端末の画面が出ている（「その他」に、この端末の名前）。 */
 async function expectTabletHome(app: Page): Promise<void> {
   await expectTablet(app, TABLET.name);
+}
+
+/** どの APK が入っているかが、画面（「その他」）で分かる（アプリが、名乗りに入れている版）。 */
+async function expectAppBuild(app: Page): Promise<void> {
+  await expect(await openMore(app)).toContainText(`アプリ ${APP_BUILD}`);
+  await closeDialog(app);
+}
+
+/** 家族として、スマホでログインし、アプリの部屋を開いて、呼べると出るまで待つ。 */
+async function openMember(browser: Browser): Promise<Page> {
+  const phone = await openPage(browser, "phone");
+  await login(phone, "member");
+  await openRoom(phone, TABLET.room);
+  await expect(deviceCard(phone, TABLET.name)).toHaveAccessibleDescription("呼べます");
+  return phone;
 }
 
 test("アプリを初めて開くと、登録の番号から始まる。人のログインや、やめる先は出ない", async ({
@@ -105,10 +123,9 @@ test("アプリで登録すると、ホームになり、つながっている�
   const { admin, app, device } = await installAndRegister(browser);
 
   // 合図（WebSocket）がつながり、在席が付く
-  await openRooms(admin);
-  await expect(tabletTile(admin, TABLET.room, TABLET.name)).toHaveAccessibleDescription(
-    "つながっています",
-  );
+  await expect(deviceRow(admin, TABLET.room, TABLET.name)).toContainText("つながっています");
+  await openRoom(admin, TABLET.room);
+  await expect(deviceCard(admin, TABLET.name)).toHaveAccessibleDescription("呼べます");
 
   expect(device.storage.get(TOKEN_KEY)).toEqual(expect.any(String));
   // WebView のデータ（消されることがある）には置かない
@@ -119,8 +136,8 @@ test("アプリで登録すると、ホームになり、つながっている�
     getComputedStyle(document.querySelector("main") as Element).scrollbarWidth,
   ]);
   expect(scrollbars).toEqual(["none", "none"]);
-  // どの APK が入っているかが、画面で分かる（アプリが、名乗りに入れている版）
-  await expect(app.getByText(`アプリ ${APP_BUILD}`)).toBeVisible();
+  // どの APK が入っているかが、画面（「その他」）で分かる（アプリが、名乗りに入れている版）
+  await expectAppBuild(app);
 });
 
 test("アプリを起動し直しても、登録は残る。管理者が端末を削除すると、登録の番号に戻る", async ({
@@ -169,7 +186,6 @@ test("管理者が部屋に画像を入れると、アプリの、部屋を選�
   const again = await openTabletApp(browser, device);
   await again.goto("/");
   await expectTabletHome(again);
-  await openRooms(again);
   await openStartCall(again);
   await expectPhotoShown(roomPhoto(again, TABLET.room));
 });
@@ -178,11 +194,7 @@ test("スマホからの呼び出しに、アプリで出ると、おたがい�
   browser,
 }) => {
   const { app, device } = await installAndRegister(browser);
-  const phone = await openPage(browser, "phone");
-  await login(phone, "member");
-  await expect(tabletTile(phone, TABLET.room, TABLET.name)).toHaveAccessibleDescription(
-    "つながっています",
-  );
+  const phone = await openMember(browser);
 
   await callTablet(phone, TABLET.room, TABLET.name);
   const incoming = app.getByRole("dialog", { name: /から、呼び出しです/ });
@@ -231,9 +243,13 @@ test("アプリは、しばらく誰も触らないと、ディスプレイを�
   browser,
 }) => {
   const { app, device } = await installAndRegister(browser, (page) => page.clock.install());
-  const large = app.getByRole("radio", { name: "大" });
-  const box = await large.boundingBox();
-  if (!box) throw new Error("「大」の場所が分からない");
+  // 部屋の面を開いておく（暗くなると、ホームに戻る）
+  await openRoom(app, TABLET.room);
+  // 暗い画面を触る所: 下にあるのは、レールの「人」
+  const people = places(app).getByRole("button", { name: /^人/ });
+  const home = places(app).getByRole("button", { name: "ホーム", exact: true });
+  const box = await people.boundingBox();
+  if (!box) throw new Error("「人」の場所が分からない");
 
   await test.step("時間が来るまでは、端末の設定の明るさのまま", async () => {
     await app.clock.fastForward(DIM_AFTER_MS - 5_000);
@@ -258,15 +274,16 @@ test("アプリは、しばらく誰も触らないと、ディスプレイを�
     expect(at.y + at.height).toBeLessThan(screen.height / 4);
   });
 
-  await test.step("触ると、すぐに戻る。その 1 回では、下にあるボタン（文字サイズの「大」）は押されない", async () => {
+  await test.step("触ると、すぐに戻る。その 1 回では、下にあるボタン（レールの「人」）は押されない", async () => {
     await app.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     await expect(darkScreen(app)).toHaveCount(0);
     await expect.poll(() => device.brightness).toBe(SYSTEM_BRIGHTNESS);
     await app.waitForTimeout(400);
-    await expect(app.getByRole("radio", { name: "標準" })).toBeChecked();
-    await expectTabletHome(app);
+    await expect(people).not.toHaveAttribute("aria-current", "page");
     // 暗くなった時に、「ホーム」へ戻してある（次に来た人が、家の入口の画面から始められる）
-    await expect(app.getByRole("tab", { name: "ホーム" })).toHaveAttribute("aria-selected", "true");
+    await expect(home).toHaveAttribute("aria-current", "page");
+    await expect(app.getByRole("heading", { name: "ホーム", level: 1 })).toBeAttached();
+    await expectTabletHome(app);
   });
 
   await test.step("触ってから、また同じ長さだけ待つと、暗くなる", async () => {
@@ -293,11 +310,7 @@ test("暗い間に呼び出されると、ひとりでに明るくなる。通�
   browser,
 }) => {
   const { app, device } = await installAndRegister(browser, (page) => page.clock.install());
-  const phone = await openPage(browser, "phone");
-  await login(phone, "member");
-  await expect(tabletTile(phone, TABLET.room, TABLET.name)).toHaveAccessibleDescription(
-    "つながっています",
-  );
+  const phone = await openMember(browser);
 
   await app.clock.fastForward(DIM_AFTER_MS);
   await expect.poll(() => device.brightness).toBe(DIMMEST);
@@ -519,8 +532,8 @@ test("タブレットの画面の「つなぐ先を変える」から、つな�
   const { app, device } = await installAndRegister(browser);
   await otherServer(app, OTHER_SERVER, { up: true });
 
-  await test.step("「もどる」で、元の画面（ホーム）に戻る", async () => {
-    await app.getByRole("button", { name: "つなぐ先を変える" }).click();
+  await test.step("「その他」の「つなぐ先を変える」から行ける。「もどる」で、元の画面（ホーム）に戻る", async () => {
+    await (await openMore(app)).getByRole("button", { name: "つなぐ先を変える" }).click();
     await expect(app.getByRole("heading", { name: "つなぐ先を変える" })).toBeVisible();
     expect(app.url()).toBe(SHELL_URL);
     await expect(app.getByLabel("サーバーの URL")).toHaveValue(ORIGIN);
@@ -530,7 +543,7 @@ test("タブレットの画面の「つなぐ先を変える」から、つな�
   });
 
   await test.step("新しい先を入れると、そのサーバーの画面を開く。前のサーバーの登録は、消さずに取っておく", async () => {
-    await app.getByRole("button", { name: "つなぐ先を変える" }).click();
+    await (await openMore(app)).getByRole("button", { name: "つなぐ先を変える" }).click();
     await app.getByLabel("サーバーの URL").fill(OTHER_SERVER);
     await app.getByRole("button", { name: "この先につなぐ" }).click();
     await expect(app).toHaveTitle("もう 1 つの comu");
@@ -620,7 +633,7 @@ test("サーバーに新しい画面が出ると、タブレットは、ひと�
     stack.deploy();
     await expect.poll(() => isMarkedPage(app)).toBe(false);
     await expectTabletHome(app);
-    await expect(app.getByText(`アプリ ${APP_BUILD}`)).toBeVisible();
+    await expectAppBuild(app);
   });
 
   await test.step("読み込み直すのは、1 度だけ", async () => {
@@ -637,11 +650,7 @@ test("通話の間に新しい画面が出ても、通話は切らない。終�
   const { app } = await installAndRegister(browser, async (page) => {
     stack = await withBuilds(page, served);
   });
-  const phone = await openPage(browser, "phone");
-  await login(phone, "member");
-  await expect(tabletTile(phone, TABLET.room, TABLET.name)).toHaveAccessibleDescription(
-    "つながっています",
-  );
+  const phone = await openMember(browser);
 
   await callTablet(phone, TABLET.room, TABLET.name);
   await app

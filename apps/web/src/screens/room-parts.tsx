@@ -1,6 +1,6 @@
-// 部屋の面の中身。「部屋」のタブ（RoomList）と、管理の面（Manage）で、同じ言葉・同じ印を使う。
+// 部屋の面の中身。部屋の面（room/RoomScreen）と、管理の面（Manage）で、同じ言葉・同じ印を使う。
 import type { Camera, Device, Room } from "@comu/shared";
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { ACTIVITY_WORDS } from "../calls/ongoing";
 import { type CallReach, callReachOf } from "../calls/reach";
 import { useRoomImage } from "../queries";
@@ -91,6 +91,8 @@ export function RoomWell({
 
 /**
  * 端末（タブレット・カメラ）の絵のくぼみ。つながっている（映せる）間は、部屋の絵と同じく、あたたかい色になり、絵の灯りが点く。
+ * 点いた時に、絵が 1 度だけ跳ねる（最初から点いている時は、動かさない）。
+ * `picture` を渡すと、決まった絵の代わりに、それを描く（部屋の面の、大きなカードの絵）。`children` は、絵の上に重ねる物。
  * 大きさは、置く側が決める（`className` はくぼみ、`pictureClassName` は絵）。
  */
 export function DeviceWell({
@@ -98,12 +100,18 @@ export function DeviceWell({
   lit,
   className,
   pictureClassName,
+  picture,
+  children,
 }: {
   kind: "tablet" | "camera";
   lit: boolean;
   className?: string;
   pictureClassName?: string;
+  picture?: ReactNode;
+  children?: ReactNode;
 }) {
+  const seen = useRef({ lit, changed: false });
+  if (seen.current.lit !== lit) seen.current = { lit, changed: true };
   return (
     <span
       aria-hidden="true"
@@ -118,7 +126,17 @@ export function DeviceWell({
           lit ? "opacity-100" : "opacity-0",
         )}
       />
-      <Picture kind={kind} lit={lit} className={cx("relative", pictureClassName)} />
+      <span
+        // 点くたびに、跳ね直す
+        key={lit ? "lit" : "unlit"}
+        className={cx(
+          "relative flex items-center justify-center",
+          lit && seen.current.changed && "animate-hop",
+        )}
+      >
+        {picture ?? <Picture kind={kind} lit={lit} className={pictureClassName} />}
+      </span>
+      {children}
     </span>
   );
 }
@@ -193,7 +211,7 @@ export function DeviceRows({
             badge={
               <>
                 {device.id === selfDeviceId && (
-                  <span className="rounded-full bg-blue px-2.5 py-0.5 font-display text-sm font-extrabold text-on-blue">
+                  <span className="rounded-full bg-frame px-2.5 py-0.5 font-display text-sm font-extrabold text-on-frame">
                     この端末
                   </span>
                 )}

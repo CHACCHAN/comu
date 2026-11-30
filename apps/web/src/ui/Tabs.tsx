@@ -77,16 +77,16 @@ export function Tabs<T extends string>({
               "max-sm:min-w-14 max-sm:flex-col max-sm:justify-center max-sm:gap-0 max-sm:px-2 max-sm:py-1 max-sm:text-sm",
               "transition-[color,transform] duration-200",
               // 青い札は、選んだタブの中に描いてある。滑っている間、前のタブの字を覆わないように、選んでいないタブを手前にする
-              selected ? "z-0 text-on-blue" : "z-1",
+              selected ? "z-0 text-on-frame" : "z-1",
             )}
           >
             {selected && (
               <SlidingPill
                 group={group}
-                className="absolute inset-0 -z-1 rounded-md bg-blue shadow-ledge-blue"
+                className="absolute inset-0 -z-1 rounded-md bg-frame shadow-ledge-frame"
               >
                 {/* 選んであるタブの下の、小さな三角 */}
-                <span className="absolute top-full left-1/2 mt-[0.28rem] -ml-[0.45rem] border-x-[0.45rem] border-x-transparent border-t-[0.42rem] border-t-blue-deep" />
+                <span className="absolute top-full left-1/2 mt-[0.28rem] -ml-[0.45rem] border-x-[0.45rem] border-x-transparent border-t-[0.42rem] border-t-frame-deep" />
               </SlidingPill>
             )}
             {tab.icon && (

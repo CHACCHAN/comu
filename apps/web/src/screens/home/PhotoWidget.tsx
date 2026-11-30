@@ -7,7 +7,8 @@ import { ChevronLeftIcon, ChevronRightIcon, ImageIcon } from "../../ui/icons";
 import { TILE, TileNote } from "./widgets";
 
 /**
- * 写真立て。管理者が入れた写真を、決めた秒数ごとに、順に出す。次の写真は、前の写真の上に、ゆっくり現れる。
+ * 写真立て。管理者が入れた写真を、決めた秒数ごとに、順に出す。次の写真は、前の写真の上に、少し寄った所から
+ * ゆっくり現れる（現像。`animate-photo-in`）。
  * 写真が無い間は、入れ方を案内する。
  */
 export function PhotoWidget({
@@ -48,7 +49,7 @@ export function PhotoWidget({
   if (count === 0 && layers.over !== undefined) setLayers({});
 
   return (
-    <section aria-label="写真" className={TILE}>
+    <section aria-label="写真" className={cx(TILE, count > 0 && "p-3")}>
       {count === 0 ? (
         <TileNote icon={<ImageIcon />} title="写真は、まだありません">
           {canManage
@@ -56,7 +57,8 @@ export function PhotoWidget({
             : "管理者が写真を入れると、ここに順に出ます。"}
         </TileNote>
       ) : (
-        <div className="relative min-h-0 flex-1 bg-well">
+        // 写真は、面の中の、角の丸い窓に入れる（やわらかく見せる）
+        <div className="relative isolate min-h-0 flex-1 overflow-hidden rounded-md bg-well">
           {layers.under !== undefined && (
             <img
               key={layers.under}
@@ -71,21 +73,23 @@ export function PhotoWidget({
               src={layers.over}
               alt={`写真（${count} 枚のうち ${(turn % count) + 1} 枚目）`}
               className={cx(
-                "absolute inset-0 size-full animate-develop",
+                "absolute inset-0 size-full animate-photo-in",
                 // 広げた時は、切り取らずに全体を出す（下の写真が透けないように、地を敷く）
                 full ? "bg-well object-contain" : "object-cover",
               )}
             />
           )}
           {full && count > 1 && (
-            <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-3 p-4">
-              <Button aria-label="前の写真" className="px-4!" onClick={() => step(-1)}>
+            <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-4 p-4">
+              <Button aria-label="前の写真" size="lg" className="pl-4!" onClick={() => step(-1)}>
                 <ChevronLeftIcon />
+                前へ
               </Button>
-              <p className="rounded-full bg-surface px-4 py-1.5 font-display font-extrabold tabular-nums">
+              <p className="rounded-full bg-surface px-5 py-2 font-display text-xl font-extrabold tabular-nums">
                 {(turn % count) + 1} / {count}
               </p>
-              <Button aria-label="次の写真" className="px-4!" onClick={() => step(1)}>
+              <Button aria-label="次の写真" size="lg" className="pr-4!" onClick={() => step(1)}>
+                次へ
                 <ChevronRightIcon />
               </Button>
             </div>

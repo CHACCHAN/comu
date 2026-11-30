@@ -4,8 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#e3eefb" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0a1430" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fff8ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1e1914" media="(prefers-color-scheme: dark)" />
+    <script>
+      // 画面の色（自動・明・暗）を、最初に描く前に当てる（明るい地が一瞬見えないように）。src/ui/Theme.tsx と同じ決まり
+      (() => {
+        var choice = null;
+        try {
+          choice = localStorage.getItem("comu.theme");
+        } catch {}
+        var dark =
+          choice === "dark" ||
+          (choice !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      })();
+    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <!-- PWA: ホーム画面・アプリの一覧に入れられる（public/manifest.webmanifest。アイコンは scripts/pwa-icons.ts） -->
     <link rel="manifest" href="/manifest.webmanifest" />

@@ -22,6 +22,7 @@ import type {
   Call,
   CallMedia,
   CallParticipantState,
+  MissedCall,
   Principal,
   StartCallRequest,
 } from "@comu/shared";
@@ -574,6 +575,71 @@ export function createCallService(
     return rows.map(toCall);
   }
 
+  // --- 出られなかった呼び出し（不在着信） ---
+
+  /**
+   * 自分への不在着信のうち、まだ片付けていない物（新しい順）。誰も出ないまま終わった通話だけ
+   * （同じ部屋のもう 1 台や、まとめて呼ばれたほかの部屋が出た通話は、家として出られているので入れない）。
+   */
+  async function missed(principal: Principal): Promise<MissedCall[]> {
+    const rows = await db.callParticipant.findMany({
+      where: {
+        ...whoOf(principal),
+        role: "callee",
+        state: "missed",
+        dismissedAt: null,
+        call: {
+          kind: "call",
+          answeredAt: null,
+          endReason: { in: ["no_answer", "cancelled"] },
+          createdAt: { gte: new Date(Date.now() - MISSED_KEEP_MS) },
+        },
+      },
+      include: { call: { include: { participants: { where: { role: "caller" } } } } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: MISSED_LIMIT * 3,
+    });
+    const seen = new Set<string>();
+    const result: MissedCall[] = [];
+    for (const { call } of rows) {
+      const caller = call.participants[0];
+      if (caller === undefined || seen.has(call.id)) continue;
+      seen.add(call.id);
+      // すぐにやめた呼び出しは、押し間違いとして数えない
+      const rang = (call.endedAt?.getTime() ?? 0) - call.createdAt.getTime();
+      if (call.endReason === "cancelled" && rang < MISSED_MIN_RING_MS) continue;
+      result.push({
+        callId: call.id,
+        from: {
+          deviceId: caller.deviceId,
+          userId: caller.userId,
+          name: caller.name,
+          roomId: caller.roomId,
+          roomName: caller.roomName,
+        },
+        at: call.createdAt.toISOString(),
+      });
+      if (result.length === MISSED_LIMIT) break;
+    }
+    return result;
+  }
+
+  /** `until` までに始まった、自分への不在着信を「見た」として片付ける。片付けた物があれば、画面に知らせる。 */
+  async function dismissMissed(principal: Principal, until: Date): Promise<void> {
+    const { count } = await db.callParticipant.updateMany({
+      where: {
+        ...whoOf(principal),
+        role: "callee",
+        state: "missed",
+        dismissedAt: null,
+        call: { createdAt: { lte: until } },
+      },
+      data: { dismissedAt: new Date() },
+    });
+    // 同じ人のほかの画面も、片付いたのを取り直す
+    if (count > 0) await onChanged();
+  }
+
   // --- 人の操作でない変更 ---
 
   /** 端末が消された。その端末は、終わっていない通話から出た（出なかった）ものとして扱う。 */
@@ -702,12 +768,20 @@ export function createCallService(
     leave,
     current,
     ongoing,
+    missed,
+    dismissMissed,
     deviceDeleted,
     participantGone,
     expireRings,
     reconcile,
   };
 }
+
+/** 不在着信を見せる長さ（これより前の物は、片付けていなくても出さない）と、1 度に返す数。 */
+const MISSED_KEEP_MS = 7 * 24 * 60 * 60_000;
+const MISSED_LIMIT = 20;
+/** かけた側がこれより早くやめた呼び出しは、押し間違いとして、不在着信にしない。 */
+const MISSED_MIN_RING_MS = 3_000;
 
 /** 誰も入らないまま部屋を残す長さは、呼び出す長さに、これだけ足す。 */
 const EMPTY_ROOM_MARGIN_SECONDS = 60;

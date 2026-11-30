@@ -126,126 +126,200 @@ export async function openPage(
   return context.newPage();
 }
 
-/** 開いた直後に出しておくタブ。通話や管理の試験は「部屋」から、ホームの画面の試験は「ホーム」から始める。 */
-type StartTab = "home" | "rooms";
+// --- 行き先（広い画面は左のレール、スマホは下のタブ） ---
+
+/** スマホの幅か（48rem より狭い）。スマホでは、行き先は下のタブで、部屋は「部屋」のタブの一覧から開く。 */
+export function isPhone(page: Page): boolean {
+  return (page.viewportSize()?.width ?? VIEWPORT.desktop.width) < 768;
+}
+
+/** 行き先の並び（広い画面は左のレール、スマホは下のタブ）。どちらも名前は「行き先」。 */
+export function places(page: Page): Locator {
+  return page.getByRole("navigation", { name: "行き先" });
+}
+
+/** 正規表現の中に、そのままの字として入れる。 */
+function literal(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 /**
- * 入口の画面から、試験用の IdP の利用者を選んでログインする。
- * ログインすると「ホーム」が出る。`tab` が "rooms"（既定）の時は、続けて「部屋」のタブを開く。
+ * 部屋を開くボタン。広い画面ではレールの項目（名前は、部屋の名前に、いまの様子「呼べる」「通話中」などが続く）、
+ * スマホでは「部屋」のタブの一覧の行（名前は部屋の名前、説明がいまの様子）。
  */
-export async function login(
-  page: Page,
-  who: keyof typeof USERS,
-  tab: StartTab = "rooms",
-): Promise<void> {
+export function roomPlace(page: Page, room: string): Locator {
+  if (isPhone(page)) {
+    return page
+      .getByRole("list", { name: "部屋" })
+      .getByRole("button", { name: room, exact: true });
+  }
+  return places(page).getByRole("button", { name: new RegExp(`^${literal(room)}`) });
+}
+
+/**
+ * 入口の画面から、試験用の IdP の利用者を選んでログインする。ログインすると「ホーム」が出る（そこで終わる）。
+ * 部屋・人・管理は、`openRoom`・`openPeople`・`openManage` で開く。
+ */
+export async function login(page: Page, who: keyof typeof USERS): Promise<void> {
   await page.goto("/");
   await page.getByRole("link", { name: /^ログイン/ }).click();
   await page.getByRole("link", { name: USERS[who] }).click();
   await expect(page.getByRole("heading", { name: "ホーム", level: 1 })).toBeAttached();
-  if (tab === "rooms") await openRooms(page);
+  await expect(places(page)).toBeVisible();
 }
 
-/** 「部屋」のタブ（部屋ごとの段に並ぶ端末のタイルと、「放送・まとめて呼ぶ」）を開く。 */
-export async function openRooms(page: Page): Promise<void> {
-  await page.getByRole("tab", { name: "部屋" }).click();
-  await expect(page.getByRole("heading", { name: "部屋と端末", exact: true })).toBeVisible();
-}
-
-/** 「人」のタブ（いま comu を開いている人）を開く。タブの名前には、人数が付くことがある。 */
-export async function openPeople(page: Page): Promise<void> {
-  await page.getByRole("tab", { name: /^人/ }).click();
-  await expect(page.getByRole("heading", { name: "つながっている人" })).toBeVisible();
-}
-
-/** 「ホーム」のタブ（時計・天気予報・ニュース・写真・いまの様子）を開く。 */
+/** 「ホーム」（時計・天気予報・ニュース・写真・いまの様子）を開く。 */
 export async function openHome(page: Page): Promise<void> {
-  await page.getByRole("tab", { name: "ホーム" }).click();
+  await places(page).getByRole("button", { name: "ホーム", exact: true }).click();
   await expect(page.getByRole("heading", { name: "ホーム", level: 1 })).toBeAttached();
 }
 
-/** タブレットの画面が出ている: 上の帯に、その端末の名前がある。 */
-export async function expectTablet(tablet: Page, deviceName: string | RegExp): Promise<void> {
-  await expect(tablet.getByRole("banner")).toContainText(deviceName);
+/**
+ * スマホの「部屋」のタブ（部屋の一覧と「放送・まとめて呼ぶ」）を開く。
+ * 広い画面には、部屋の一覧は無い（部屋は、左のレールに並ぶ）。
+ */
+export async function openRooms(page: Page): Promise<void> {
+  if (!isPhone(page))
+    throw new Error("部屋の一覧は、スマホの幅にだけある（広い画面では openRoom）");
+  await places(page).getByRole("button", { name: "部屋", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "部屋", exact: true, level: 1 })).toBeVisible();
+}
+
+/** 部屋の面の見出し（部屋の表札）。 */
+export function roomHeading(page: Page, room: string): Locator {
+  return page.getByRole("heading", { name: room, exact: true, level: 1 });
 }
 
 /**
- * 「管理」のタブの、部屋の面（名札の付いた 1 枚。その部屋の端末と「変更」）。
- * 「部屋」のタブの部屋の段（`roomSection`）と、役割も名前も同じ。どちらが見つかるかは、開いているタブで決まる。
+ * 1 つの部屋の面を開く（その部屋の端末の大きなカードと、「放送・まとめて呼ぶ」）。
+ * 広い画面ではレールの部屋を、スマホでは「部屋」のタブの一覧の行を押す。
+ */
+export async function openRoom(page: Page, room: string): Promise<void> {
+  if (isPhone(page)) await openRooms(page);
+  await roomPlace(page, room).click();
+  await expect(roomHeading(page, room)).toBeVisible();
+}
+
+/** 「人」（いま comu を開いている人）を開く。行き先の名前には、人数が付くことがある。 */
+export async function openPeople(page: Page): Promise<void> {
+  await places(page).getByRole("button", { name: /^人/ }).click();
+  await expect(page.getByRole("heading", { name: "つながっている人", level: 1 })).toBeVisible();
+}
+
+/** 管理者の画面で、「管理」（部屋と端末を、追加する・変える）を開く。 */
+export async function openManage(page: Page): Promise<void> {
+  await places(page).getByRole("button", { name: "管理", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "部屋と端末の管理" })).toBeVisible();
+}
+
+/** 「その他」のダイアログ（文字サイズ・画面の色・ログアウト・この端末）。 */
+export function moreDialog(page: Page): Locator {
+  return page.getByRole("dialog", { name: "その他" });
+}
+
+/** 「その他」を開く（レールのいちばん下・スマホの下のタブ）。 */
+export async function openMore(page: Page): Promise<Locator> {
+  await places(page).getByRole("button", { name: "その他", exact: true }).click();
+  const dialog = moreDialog(page);
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/** 「その他」を開いて、「ログアウト」を押す。 */
+export async function logout(page: Page): Promise<void> {
+  const more = await openMore(page);
+  await more.getByRole("button", { name: "ログアウト" }).click();
+}
+
+/**
+ * タブレットの画面が出ている: 行き先があり、「その他」に、この端末の部屋と名前が出る（開いて確かめ、閉じる）。
+ */
+export async function expectTablet(tablet: Page, deviceName: string | RegExp): Promise<void> {
+  await expect(places(tablet)).toBeVisible();
+  const more = await openMore(tablet);
+  await expect(more).toContainText("この端末");
+  await expect(more).toContainText(deviceName);
+  await closeDialog(tablet);
+}
+
+/**
+ * 「管理」の、部屋の面（名札の付いた 1 枚。その部屋の端末と「変更」）。
  */
 export function roomPanel(page: Page, name: string) {
   return page.getByRole("region", { name, exact: true });
 }
 
-/**
- * 「部屋」のタブの、1 つの部屋の段。見出しは部屋の表札で、その下に、その部屋の端末（タブレット・カメラ）のタイルが並ぶ。
- * 端末の無い部屋は、そのことを言う 1 行だけ。
- */
-export function roomSection(page: Page, room: string): Locator {
-  return page.getByRole("region", { name: room, exact: true });
-}
+// --- 部屋の面（端末の大きなカード） ---
 
 /**
- * 部屋の段の中の、タブレットのタイル（押すと開く）。いまの様子（「つながっています」「通話中」
- * 「さっきから、つながっていません」など）は、タイルの説明（accessible description）として読む。
+ * 部屋の面の、端末（タブレット・カメラ）の大きなカード。名前は端末の名前。いまの様子（「呼べます」「通話中」
+ * 「この端末」「つながらない」「映せます」など）は、カードの説明（accessible description）として読む。
  */
-export function tabletTile(page: Page, room: string, device: string): Locator {
-  return roomSection(page, room).getByRole("button", {
-    name: `タブレット「${device}」を開く`,
-    exact: true,
-  });
+export function deviceCard(page: Page | Locator, name: string): Locator {
+  return page.getByRole("article", { name, exact: true });
 }
 
-/** 部屋の段の中の、カメラのタイル（押すと開く）。いまの様子（「映せます」「いまは映せません」）は、タイルの説明として読む。 */
-export function cameraTile(page: Page, room: string, camera: string): Locator {
-  return roomSection(page, room).getByRole("button", {
-    name: `カメラ「${camera}」を開く`,
-    exact: true,
-  });
+/** 部屋の面の、端末のカードの全部（並んでいる順）。 */
+export function deviceCards(page: Page): Locator {
+  return page.getByRole("list", { name: "端末" }).getByRole("article");
 }
 
-/** 開いたタブレット（置いてある部屋・いまの様子と、「呼び出す」「音を鳴らす」）。名前は、端末の名前。 */
-export function tabletDialog(page: Page, device: string): Locator {
-  return page.getByRole("dialog", { name: device, exact: true });
-}
-
-/** 開いたカメラ（置いてある部屋・いまの様子と、映像）。名前は、カメラの名前。 */
-export function cameraDialog(page: Page, camera: string): Locator {
-  return page.getByRole("dialog", { name: camera, exact: true });
-}
-
-/** 「部屋」のタブで、タブレットのタイルを押して開く。 */
-export async function openTabletTile(page: Page, room: string, device: string): Promise<Locator> {
-  await tabletTile(page, room, device).click();
-  const dialog = tabletDialog(page, device);
-  await expect(dialog).toBeVisible();
-  return dialog;
-}
-
-/** 「部屋」のタブで、カメラのタイルを押して開く（開いている間だけ、映像を受ける）。 */
-export async function openCameraTile(page: Page, room: string, camera: string): Promise<Locator> {
-  await cameraTile(page, room, camera).click();
-  const dialog = cameraDialog(page, camera);
-  await expect(dialog).toBeVisible();
-  return dialog;
-}
-
-/** 開いたタブレットの「呼び出す」。呼び出せない時は出ず、代わりに理由が出る。 */
+/** タブレットのカードの「呼ぶ」（そのタブレット 1 台だけを呼び出す）。呼べない時は押せず、カードに理由が出る。 */
 export function callButton(scope: Page | Locator, device: string): Locator {
   return scope.getByRole("button", { name: `「${device}」を呼び出す`, exact: true });
 }
 
-/** 開いたタブレットの「音を鳴らす」（押すと、同じ所がサウンドパネルになる）。 */
+/** タブレットのカードの「音」（そのタブレットで効果音を鳴らす。押すと「音を鳴らす」が開く）。 */
 export function soundButton(scope: Page | Locator, device: string): Locator {
   return scope.getByRole("button", { name: `「${device}」で音を鳴らす`, exact: true });
 }
 
+/** カメラのカードの「映す」（押すと、部屋の面が、そのカメラの映像の面に替わる）。 */
+export function watchButton(scope: Page | Locator, camera: string): Locator {
+  return scope.getByRole("button", { name: `カメラ「${camera}」を映す`, exact: true });
+}
+
 /**
- * タブレットを開いて、「呼び出す」を押す。鳴るのは、そのタブレット 1 台だけ
- * （呼び出しが始まると、開いたタブレットは閉じ、通話の画面になる）。
+ * 部屋を開いて、タブレットのカードの「呼ぶ」を押す。鳴るのは、そのタブレット 1 台だけ
+ * （呼び出しが始まると、通話の画面になる）。
  */
 export async function callTablet(page: Page, room: string, device: string): Promise<void> {
-  const dialog = await openTabletTile(page, room, device);
-  await callButton(dialog, device).click();
+  await openRoom(page, room);
+  await callButton(page, device).click();
+}
+
+/**
+ * 部屋を開いて、カメラのカードの「映す」を押す（映している間だけ、映像を受ける）。
+ * 返すのは、カメラの面（`main`）。「閉じる」で、部屋の面に戻る（`closeCamera`）。
+ */
+export async function openCamera(page: Page, room: string, camera: string): Promise<Locator> {
+  await openRoom(page, room);
+  await watchButton(page, camera).click();
+  await expect(page.getByRole("heading", { name: camera, exact: true, level: 1 })).toBeVisible();
+  return page.getByRole("main");
+}
+
+/** カメラの面を「閉じる」で閉じて、部屋の面に戻る。 */
+export async function closeCamera(page: Page, room: string): Promise<void> {
+  await page.getByRole("main").getByRole("button", { name: "閉じる", exact: true }).click();
+  await expect(roomHeading(page, room)).toBeVisible();
+}
+
+/** 「音を鳴らす」のダイアログ（サウンドパネル）。 */
+export function soundDialog(page: Page): Locator {
+  return page.getByRole("dialog", { name: "音を鳴らす" });
+}
+
+/** 部屋を開いて、タブレットのカードの「音」を押し、「音を鳴らす」（サウンドパネル）を開く。 */
+export async function openSoundDialog(
+  page: Page,
+  tablet: { name: string; room: string },
+): Promise<Locator> {
+  await openRoom(page, tablet.room);
+  await soundButton(page, tablet.name).click();
+  const dialog = soundDialog(page);
+  await expect(dialog.getByRole("region", { name: "サウンドパネル" })).toBeVisible();
+  return dialog;
 }
 
 /** 開いているダイアログを、見出しの「閉じる」で閉じる。 */
@@ -254,22 +328,49 @@ export async function closeDialog(page: Page): Promise<void> {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
+// --- いまの様子 ---
+
+/** 「いまの様子」の札（スマホのホームの上・部屋の面の下の帯）。押すと、ダイアログ「いまの様子」が開く。 */
+export function nowPill(page: Page): Locator {
+  return page.getByRole("button", { name: /^いまの様子：/ });
+}
+
+/** 「いまの様子」の札を押して、ダイアログ（続いている通話と「参加する」・端末の様子）を開く。 */
+export async function openNow(page: Page): Promise<Locator> {
+  await nowPill(page).click();
+  const dialog = page.getByRole("dialog", { name: "いまの様子" });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+// --- 放送・まとめて呼ぶ ---
+
 /** 「放送・まとめて呼ぶ」（部屋を選んで、放送するか、まとめて呼び出す）のダイアログ。 */
 export function startCallDialog(page: Page): Locator {
   return page.getByRole("dialog", { name: "放送・まとめて呼ぶ" });
 }
 
-/** 「部屋」のタブの「放送・まとめて呼ぶ」を開く。 */
-export async function openStartCall(page: Page): Promise<Locator> {
-  await page.getByRole("button", { name: "放送・まとめて呼ぶ" }).click();
+/**
+ * 「放送・まとめて呼ぶ」を開く。ボタンがあるのは、部屋の面の下の帯と、スマホの「部屋」のタブ。
+ * `from` を渡すと、その部屋の面から開く。渡さず、いま出ていなければ、スマホでは「部屋」のタブ、
+ * 広い画面ではレールのいちばん上の部屋を開いてから押す。
+ */
+export async function openStartCall(page: Page, from?: string): Promise<Locator> {
+  const button = page.getByRole("button", { name: "放送・まとめて呼ぶ" });
+  if (from !== undefined) await openRoom(page, from);
+  else if (!(await button.isVisible())) {
+    if (isPhone(page)) await openRooms(page);
+    // レールの並び: ホーム・部屋…・人・管理。2 つ目が、いちばん上の部屋
+    else await places(page).getByRole("button").nth(1).click();
+  }
+  await button.click();
   const dialog = startCallDialog(page);
   await expect(dialog).toBeVisible();
   return dialog;
 }
 
 /**
- * 「放送・まとめて呼ぶ」を開き、することと部屋を選んで、始める。部屋を選ぶと、その部屋のタブレットの全部が鳴る
- * （部屋をまとめて呼ぶのは、ここからだけ）。
+ * 「放送・まとめて呼ぶ」を開き、することと部屋を選んで、始める。部屋を選ぶと、その部屋のタブレットの全部が鳴る。
  */
 export async function startTogether(
   page: Page,
@@ -287,8 +388,7 @@ export async function startTogether(
 
 /**
  * 管理者が部屋に入れた画像（無い時は、名前から選んだ絵が出ていて、これは 0 個）。
- * 出るのは、「管理」のタブの部屋の面と、「放送・まとめて呼ぶ」の部屋の札（開いている時）。
- * 「部屋」のタブの部屋の段には、出ない。
+ * 出るのは、「管理」の部屋の面と、「放送・まとめて呼ぶ」の部屋の札（開いている時）。
  */
 export function roomPhoto(page: Page, name: string): Locator {
   const choice = startCallDialog(page)
@@ -352,25 +452,19 @@ export function makeWav(seconds: number, hz = 660): Buffer {
   return wav;
 }
 
-/** 端末の 1 行（「管理」のタブの部屋の面の中）。「部屋」のタブでは、`tabletTile` を使う。 */
+/** 端末の 1 行（「管理」の部屋の面の中）。部屋の面（端末の大きなカード）では、`deviceCard` を使う。 */
 export function deviceRow(page: Page, room: string, device: string) {
   return roomPanel(page, room).getByRole("listitem").filter({ hasText: device });
 }
 
-/** 管理者の画面で、「管理」のタブ（部屋と端末を、追加する・変える）を開く。 */
-export async function openManage(page: Page): Promise<void> {
-  await page.getByRole("tab", { name: "管理" }).click();
-  await expect(page.getByRole("heading", { name: "部屋と端末の管理" })).toBeVisible();
-}
-
 /**
- * 管理者の画面で、部屋を追加する。入口は「管理」のタブ。
- * `from` が "home" の時は、いま出ている画面のボタンから（部屋がまだ無い時の、「部屋」のタブの案内）。
+ * 管理者の画面で、部屋を追加する。入口は「管理」。
+ * `from` が "here" の時は、いま出ている画面のボタンから（部屋がまだ無い時の、スマホの「部屋」のタブの案内）。
  */
 export async function addRoom(
   page: Page,
   name: string,
-  from: "manage" | "home" = "manage",
+  from: "manage" | "here" = "manage",
 ): Promise<void> {
   if (from === "manage") await openManage(page);
   await page.getByRole("button", { name: "部屋を追加" }).click();
@@ -378,8 +472,8 @@ export async function addRoom(
   await dialog.getByLabel("部屋の名前").fill(name);
   await dialog.getByRole("button", { name: "追加する" }).click();
   await expect(page.getByText(`部屋「${name}」を追加しました`)).toBeVisible();
-  // 「管理」のタブでは部屋の面、「部屋」のタブでは部屋の段に出る
-  await expect(from === "manage" ? roomPanel(page, name) : roomSection(page, name)).toBeVisible();
+  // 「管理」では部屋の面、スマホの「部屋」のタブでは一覧の行に出る
+  await expect(from === "manage" ? roomPanel(page, name) : roomPlace(page, name)).toBeVisible();
 }
 
 /**
@@ -399,7 +493,7 @@ export async function openAddDevice(page: Page, kind: "タブレット" | "Home 
   return target;
 }
 
-/** 管理者の画面で、「管理」のタブの「端末を追加」→「タブレット」を開き、番号・名前・部屋を入れて「登録する」を押す。 */
+/** 管理者の画面で、「管理」の「端末を追加」→「タブレット」を開き、番号・名前・部屋を入れて「登録する」を押す。 */
 export async function submitAddDevice(
   page: Page,
   device: { code: string; name: string; room: string },
@@ -427,7 +521,7 @@ export async function readCode(tablet: Page): Promise<string> {
   return code;
 }
 
-/** タブレットで番号を出し、管理者の画面でその番号を入れて、登録を済ませる。タブレットは「部屋」のタブまで進める。 */
+/** タブレットで番号を出し、管理者の画面でその番号を入れて、登録を済ませる。タブレットは、ホームが出た所で終わる。 */
 export async function registerTablet(
   admin: Page,
   tablet: Page,
@@ -437,7 +531,6 @@ export async function registerTablet(
   await submitAddDevice(admin, { code, ...device });
   await expect(admin.getByText(`端末「${device.name}」を登録しました`)).toBeVisible();
   await expectTablet(tablet, device.name);
-  await openRooms(tablet);
 }
 
 // --- 下ごしらえ（確かめたい操作の前に要るものを、api で直接作る） ---
@@ -491,6 +584,7 @@ export async function seedDevice(
 /**
  * 登録済みのタブレットとして、新しいブラウザでホームを開く（登録の手順は api で済ませる）。
  * 登録の画面そのものは acceptance.spec.ts が確かめているので、通話の試験では手順を省く。
+ * ホームが出て、レールの、この端末の部屋に「ここ」と出た所で終わる。
  */
 export async function openTablet(
   browser: Browser,
@@ -499,8 +593,6 @@ export async function openTablet(
   options: {
     colorScheme?: "light" | "dark";
     prepare?: (page: Page) => Promise<unknown>;
-    /** 開いた直後に出しておくタブ（既定は「部屋」）。 */
-    tab?: StartTab;
   } = {},
 ): Promise<Page> {
   const { deviceToken } = await seedDevice(admin, device);
@@ -510,8 +602,8 @@ export async function openTablet(
   await tablet.goto("/");
   await tablet.evaluate((token) => localStorage.setItem("comu.deviceToken", token), deviceToken);
   await tablet.goto("/");
-  await expectTablet(tablet, device.name);
-  if ((options.tab ?? "rooms") === "rooms") await openRooms(tablet);
+  await expect(tablet.getByRole("heading", { name: "ホーム", level: 1 })).toBeAttached();
+  await expect(roomPlace(tablet, device.room.name)).toContainText("ここ");
   return tablet;
 }
 

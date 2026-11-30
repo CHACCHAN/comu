@@ -8,9 +8,10 @@ import { isTabletApp } from "../tablet-app";
 import { remainingText } from "../time";
 import { AppBuild } from "../ui/AppBuild";
 import { Button, buttonClass } from "../ui/Button";
-import { CARD, Panel } from "../ui/Card";
+import { CARD, Panel, WARM_WELL } from "../ui/Card";
 import { cx } from "../ui/cx";
-import { ClockIcon } from "../ui/icons";
+import { ClockIcon, HomeIcon, RetryIcon } from "../ui/icons";
+import { Item, Stagger } from "../ui/motion";
 import { Notice } from "../ui/Notice";
 import { Picture, type PictureKind } from "../ui/Picture";
 import { Shell } from "../ui/Shell";
@@ -114,7 +115,7 @@ export function Pair() {
         </Stopped>
       ) : (
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 lg:gap-5">
-          <h1 className="font-display text-2xl font-extrabold lg:text-3xl">
+          <h1 className="font-display text-2xl font-extrabold leading-snug md:text-[2.375rem] md:leading-snug">
             {current === undefined ? (
               "番号を用意しています"
             ) : (
@@ -126,15 +127,17 @@ export function Pair() {
           </h1>
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:gap-6">
             <div className="flex flex-col gap-4">
-              <section className={cx(CARD, "@container flex flex-col gap-4 p-4 sm:gap-5 sm:p-6")}>
+              <section
+                className={cx(CARD, "@container flex flex-col gap-4 p-4 sm:gap-5 sm:p-6 md:p-7")}
+              >
                 {current === undefined ? (
                   <BlankCode />
                 ) : (
                   <>
                     <Code code={current.code} />
                     <TimeLeft remainingMs={remainingMs} />
-                    <p className="flex items-center gap-3 border-line border-t-[0.09rem] pt-4 font-display font-extrabold text-ink-soft">
-                      <WaitingDots />
+                    <p className="flex items-center gap-3 border-line border-t-[0.09rem] pt-4 font-display font-extrabold text-ink-soft md:text-xl">
+                      <WaitingDots className="size-3" />
                       登録されるのを待っています
                     </p>
                   </>
@@ -148,17 +151,17 @@ export function Pair() {
             </div>
 
             <Panel title="登録のしかた">
-              <ol className="flex flex-col gap-3 p-3 sm:p-4">
-                <Step n={1} picture="person">
-                  スマホかパソコンで comu を開き、管理者がログインします。
+              <Stagger as="ul" className="flex flex-col gap-3 p-3 sm:p-4">
+                <Step key={1} n={1} picture="person">
+                  管理者が、スマホかパソコンで comu を開く
                 </Step>
-                <Step n={2} picture="phone-code">
-                  「端末を追加」を押して、この番号と、置く部屋を入れます。
+                <Step key={2} n={2} picture="phone-code">
+                  「端末を追加」で、この番号と部屋を入れる
                 </Step>
-                <Step n={3} picture="tablet-done">
-                  登録が済むと、この画面が自動で切り替わります。
+                <Step key={3} n={3} picture="tablet-done">
+                  済むと、この画面が自動で切り替わる
                 </Step>
-              </ol>
+              </Stagger>
             </Panel>
           </div>
         </div>
@@ -265,8 +268,8 @@ function TimeLeft({ remainingMs }: { remainingMs: number }) {
           </span>
         ))}
       </div>
-      <p className="flex items-center gap-2 text-ink-soft sm:text-lg">
-        <ClockIcon className={cx("size-6 shrink-0", last && "animate-blink text-ink")} />
+      <p className="flex items-center gap-2 text-ink-soft sm:text-lg md:text-xl">
+        <ClockIcon className={cx("size-6 shrink-0 md:size-7", last && "animate-blink text-ink")} />
         <span>
           この番号は、あと{" "}
           <span className="whitespace-nowrap font-display font-extrabold text-ink tabular-nums">
@@ -279,21 +282,21 @@ function TimeLeft({ remainingMs }: { remainingMs: number }) {
   );
 }
 
-/** 登録の手順の 1 つ。順番の数字・小さな絵・言葉。 */
+/** 登録の手順の 1 つ。順番の数字・小さな絵・短い言葉。順に、ばねで出る。 */
 function Step({ n, picture, children }: { n: number; picture: PictureKind; children: ReactNode }) {
   return (
-    <li className="flex items-center gap-3 rounded-md bg-well p-2.5 pr-4">
+    <Item as="li" className="flex items-center gap-3.5 rounded-md bg-well p-2.5 pr-4 md:gap-4">
       <span className="relative flex shrink-0 items-center justify-center rounded-sm bg-surface p-1.5">
         <Picture kind={picture} className="h-12 w-auto sm:h-14" />
         <span
           aria-hidden="true"
-          className="absolute -top-1.5 -left-1.5 flex size-7 items-center justify-center rounded-full bg-blue font-display text-sm font-extrabold text-on-blue"
+          className="absolute -top-2 -left-2 flex size-8 items-center justify-center rounded-full bg-frame font-display text-base font-extrabold text-on-frame"
         >
           {n}
         </span>
       </span>
-      <span className="min-w-0 leading-normal lg:text-lg lg:leading-normal">{children}</span>
-    </li>
+      <span className="min-w-0 font-bold leading-snug md:text-xl md:leading-snug">{children}</span>
+    </Item>
   );
 }
 
@@ -318,12 +321,19 @@ function Stopped({
         "mx-auto flex w-full max-w-2xl animate-pop flex-col items-center gap-5 px-5 py-8 text-center sm:px-10 sm:py-10",
       )}
     >
-      <span className="flex items-center justify-center rounded-md bg-well px-7 py-5">
-        <Picture kind={picture} lit={false} className="h-24 w-auto" />
+      <span className="flex items-center justify-center rounded-lg bg-well px-9 py-6">
+        <Picture kind={picture} lit={false} className="h-24 w-auto md:h-28" />
       </span>
-      <h1 className="font-display text-2xl font-extrabold lg:text-3xl">{title}</h1>
-      <p className="max-w-[30em] text-lg text-ink-soft">{children}</p>
-      <Button variant="primary" size="lg" onClick={onAction}>
+      <h1 className="font-display text-2xl font-extrabold md:text-4xl">{title}</h1>
+      <p className="max-w-[30em] text-lg text-ink-soft md:text-xl">{children}</p>
+      <Button
+        variant="primary"
+        size="xl"
+        shine
+        onClick={onAction}
+        className="max-md:min-h-touch-lg max-md:text-xl"
+      >
+        <RetryIcon className="size-8 shrink-0" />
         {action}
       </Button>
     </div>
@@ -333,17 +343,17 @@ function Stopped({
 /** 紙ふぶきの 1 枚ずつ: 飛ぶ先（rem）・回る角度・色・形。 */
 const CONFETTI: Array<{ dx: number; dy: number; turn: number; color: string; round?: boolean }> = [
   { dx: -15, dy: -8, turn: -220, color: "bg-sun" },
-  { dx: -11, dy: -12, turn: 160, color: "bg-blue", round: true },
+  { dx: -11, dy: -12, turn: 160, color: "bg-frame", round: true },
   { dx: -7, dy: -15, turn: -140, color: "bg-lamp" },
-  { dx: -3, dy: -11, turn: 260, color: "bg-blue" },
+  { dx: -3, dy: -11, turn: 260, color: "bg-frame" },
   { dx: 2, dy: -16, turn: -200, color: "bg-sun", round: true },
   { dx: 6, dy: -12, turn: 180, color: "bg-lamp" },
-  { dx: 10, dy: -14, turn: -160, color: "bg-blue" },
+  { dx: 10, dy: -14, turn: -160, color: "bg-frame" },
   { dx: 14, dy: -9, turn: 240, color: "bg-sun" },
   { dx: -17, dy: 1, turn: 150, color: "bg-lamp", round: true },
-  { dx: -13, dy: 6, turn: -240, color: "bg-blue" },
+  { dx: -13, dy: 6, turn: -240, color: "bg-frame" },
   { dx: 13, dy: 5, turn: 200, color: "bg-lamp" },
-  { dx: 17, dy: 0, turn: -180, color: "bg-blue", round: true },
+  { dx: 17, dy: 0, turn: -180, color: "bg-frame", round: true },
   { dx: -8, dy: 9, turn: 220, color: "bg-sun" },
   { dx: 8, dy: 10, turn: -150, color: "bg-sun", round: true },
 ];
@@ -392,24 +402,35 @@ function Paired({ name, onDone }: { name?: string; onDone: () => void }) {
     <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-5 py-4 text-center">
       <span className="relative flex">
         <Confetti />
-        <span className="relative flex animate-pop items-center justify-center rounded-lg bg-sun-wash px-9 py-7">
+        <span
+          className={cx(
+            "relative flex animate-pop items-center justify-center rounded-lg px-10 py-8 md:px-14 md:py-10",
+            WARM_WELL,
+          )}
+        >
           <span className="flex animate-hop [animation-delay:260ms]">
-            <Picture kind="tablet-done" className="h-28 w-auto sm:h-32" />
+            <Picture kind="tablet-done" className="h-28 w-auto sm:h-32 md:h-40" />
           </span>
         </span>
       </span>
-      <h1 className="font-display text-3xl font-extrabold lg:text-4xl">登録できました</h1>
-      <p className="max-w-[26em] text-lg text-ink-soft">
+      <h1 className="font-display text-3xl font-extrabold md:text-5xl">登録できました</h1>
+      <p className="max-w-[26em] text-lg text-ink-soft md:text-2xl">
         {name ? `この端末は「${name}」として使えます。` : "この端末を、タブレットとして使えます。"}
       </p>
       <div className="flex flex-col items-center gap-3">
-        <Button variant="primary" size="lg" onClick={onDone}>
+        <Button
+          variant="primary"
+          size="xl"
+          onClick={onDone}
+          className="max-md:min-h-touch-lg max-md:text-xl"
+        >
+          <HomeIcon className="size-8 shrink-0" />
           ホームへ進む
         </Button>
         <span aria-hidden="true" className="h-1.5 w-40 overflow-hidden rounded-full bg-line">
           <span
             style={{ animationDuration: `${CELEBRATE_MS}ms` }}
-            className="block size-full origin-left animate-countdown bg-blue"
+            className="block size-full origin-left animate-countdown bg-frame"
           />
         </span>
       </div>

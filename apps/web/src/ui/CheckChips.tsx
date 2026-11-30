@@ -38,7 +38,7 @@ export function CheckChips<T extends string>({
                 "pressable relative inline-flex min-h-touch cursor-pointer select-none items-center gap-1.5 rounded-full border-[0.12rem] pr-4 pl-3 font-display font-extrabold transition-colors duration-150",
                 "has-focus-visible:outline-3 has-focus-visible:outline-focus has-focus-visible:outline-offset-2",
                 checked
-                  ? "border-blue-deep bg-blue text-on-blue"
+                  ? "border-frame-deep bg-frame text-on-frame"
                   : "border-line-strong bg-surface text-ink",
               )}
             >
@@ -58,7 +58,7 @@ export function CheckChips<T extends string>({
                 aria-hidden="true"
                 className={cx(
                   "flex size-6 shrink-0 items-center justify-center rounded-full border-[0.12rem]",
-                  checked ? "border-on-blue bg-on-blue text-blue" : "border-line-strong",
+                  checked ? "border-on-frame bg-on-frame text-frame" : "border-line-strong",
                 )}
               >
                 {checked && <CheckIcon className="size-4 animate-pop" />}

@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { cx } from "./cx";
-import { type RoomPictureKind, roomPictureKind } from "./room-picture";
+import { PICTURE_FILL, type RoomPictureKind, roomPictureKind } from "./room-picture";
 
-/** 絵の中の塗り。青い所・白い所・「灯り」の所（部屋がつながると、黄に点く）。 */
-const B = "fill-blue";
-const W = "fill-surface";
+/** 絵の中の塗り。テラコッタの所・クリームの所・「灯り」の所（部屋がつながると、はちみつ色に点く）。 */
+const B = PICTURE_FILL.clay;
+const W = PICTURE_FILL.cream;
 
 /** 絵の中身（80×64）。線は墨の色、`G` は灯りの所に付ける class。 */
 const PICTURES: Record<RoomPictureKind, (G: string) => ReactNode> = {
@@ -118,7 +118,8 @@ const PICTURES: Record<RoomPictureKind, (G: string) => ReactNode> = {
 
 /**
  * 部屋の絵。名前に入っている言葉（リビング・キッチン・寝室…）から選ぶ。自分で描いた線画で、外の画像は使わない。
- * `lit`（その部屋がいまつながる）の時は、絵の中の灯り（窓・電気スタンドなど）が黄に点く。
+ * `lit`（その部屋がいまつながる）の時は、絵の中の灯り（窓・電気スタンドなど）が、はちみつ色に点く。
+ * 塗りは、明るい時も暗い時も同じ色（テラコッタ・クリーム・はちみつ）。線だけが、地に合わせて変わる。
  * 飾りなので読み上げない。大きさは、置く側が `className` で決める（縦横の比は 5:4）。
  */
 export function RoomPicture({

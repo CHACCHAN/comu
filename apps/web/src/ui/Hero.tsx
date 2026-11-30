@@ -68,7 +68,7 @@ export function Clock({ className }: { className?: string }) {
       <span className="sr-only">{`${now.getHours()} 時 ${now.getMinutes()} 分`}</span>
       <span aria-hidden="true" className="flex items-center text-4xl leading-none tabular-nums">
         <Roll value={hours} />
-        <span className="animate-blink px-[0.06em] pb-[0.12em] text-blue">:</span>
+        <span className="animate-blink px-[0.06em] pb-[0.12em] text-frame">:</span>
         <Roll value={minutes} />
       </span>
       <span className="pt-1.5 text-base text-ink-soft">

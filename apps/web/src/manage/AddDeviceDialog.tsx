@@ -7,6 +7,7 @@ import { Button } from "../ui/Button";
 import { Dialog, DialogActions, DialogLead } from "../ui/Dialog";
 import { CodeField, SelectField, TextField } from "../ui/Field";
 import { ChevronRightIcon } from "../ui/icons";
+import { Item, Stagger } from "../ui/motion";
 import { Notice } from "../ui/Notice";
 import { Picture, type PictureKind } from "../ui/Picture";
 import { useToast } from "../ui/Toast";
@@ -49,25 +50,31 @@ export function AddDeviceDialog({ rooms, onClose }: { rooms: Room[]; onClose: ()
   );
 }
 
-/** 何を足すかを選ぶ。 */
+/** 何を足すかを選ぶ。大きな 2 枚の札（絵・名前・一言・進む印）。 */
 function Choose({ onChoose, onClose }: { onChoose: (kind: Kind) => void; onClose: () => void }) {
   return (
     <>
-      <p className="text-ink-soft">何を足しますか？</p>
-      <div className="flex flex-col gap-3">
-        <KindButton
-          picture="tablet-code"
-          label="タブレット"
-          detail="タブレットに出ている、6 桁の番号を入れます"
-          onClick={() => onChoose("tablet")}
-        />
-        <KindButton
-          picture="home-devices"
-          label="Home Assistant の機器"
-          detail="Home Assistant にある機器を、部屋に置きます。いまは、カメラを置けます"
-          onClick={() => onChoose("home-assistant")}
-        />
-      </div>
+      <p className="font-display text-lg font-extrabold text-ink-soft md:text-xl">
+        何を足しますか？
+      </p>
+      <Stagger className="flex flex-col gap-4">
+        <Item key="tablet">
+          <KindButton
+            picture="tablet-code"
+            label="タブレット"
+            detail="タブレットに出ている 6 桁の番号を入れます"
+            onClick={() => onChoose("tablet")}
+          />
+        </Item>
+        <Item key="home-assistant">
+          <KindButton
+            picture="home-devices"
+            label="Home Assistant の機器"
+            detail="Home Assistant にある機器を、部屋に置きます。いまは、カメラを置けます"
+            onClick={() => onChoose("home-assistant")}
+          />
+        </Item>
+      </Stagger>
       <DialogActions>
         <Button onClick={onClose}>やめる</Button>
       </DialogActions>
@@ -75,7 +82,7 @@ function Choose({ onChoose, onClose }: { onChoose: (kind: Kind) => void; onClose
   );
 }
 
-/** 足す物を選ぶ札。左に絵、右に名前と一言。 */
+/** 足す物を選ぶ札。左に絵の窓、中に名前と一言、右に進む印。押すと、台へ沈む。 */
 function KindButton({
   picture,
   label,
@@ -94,21 +101,28 @@ function KindButton({
       aria-label={label}
       aria-describedby={detailId}
       onClick={onClick}
-      className="chunky tone-surface flex min-h-touch-lg w-full items-center gap-3.5 rounded-lg p-2.5 pr-4 text-left [--depth:0.3rem]"
+      className="chunky tone-surface group flex min-h-touch-xl w-full items-center gap-4 rounded-lg p-3 pr-4 text-left [--depth:0.36rem] md:gap-5 md:pr-5"
     >
       <span
         aria-hidden="true"
-        className="flex shrink-0 items-center justify-center rounded-md bg-well px-3 py-2"
+        className="flex shrink-0 items-center justify-center rounded-md bg-well px-3 py-2.5 md:px-4 md:py-3"
       >
-        <Picture kind={picture} className="h-11 w-auto sm:h-12" />
+        <Picture kind={picture} className="h-11 w-auto md:h-14" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="font-display text-lg font-extrabold leading-snug">{label}</span>
-        <span id={detailId} className="text-sm leading-snug opacity-75">
+        <span className="font-display text-xl font-extrabold leading-snug md:text-2xl">
+          {label}
+        </span>
+        <span id={detailId} className="text-sm leading-snug text-ink-soft md:text-base">
           {detail}
         </span>
       </span>
-      <ChevronRightIcon className="size-6 shrink-0 text-ink-soft" />
+      <span
+        aria-hidden="true"
+        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-frame text-on-frame transition-transform duration-300 ease-spring group-active:translate-x-1 md:size-13"
+      >
+        <ChevronRightIcon className="size-6 md:size-7" />
+      </span>
     </button>
   );
 }

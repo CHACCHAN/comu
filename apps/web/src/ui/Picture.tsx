@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cx } from "./cx";
+import { PICTURE_FILL } from "./room-picture";
 
 /** 絵の種類。部屋の絵（RoomPicture）と同じ描き方で、部屋ではない物を描く。 */
 export type PictureKind =
@@ -22,10 +23,14 @@ export type PictureKind =
   | "quake"
   | "bin";
 
-const B = "fill-blue";
+/** 機器の体（明るい時はココア、暗い時はクリーム）と、画面・紙の白い所。 */
+const B = "fill-frame";
 const W = "fill-surface";
-/** 青い面の上に引く、白い線。 */
-const ON_B = "stroke-on-blue";
+/** 機器の体の上に引く線。 */
+const ON_B = "stroke-on-frame";
+/** 人や物の、あたたかい色の面（部屋の絵と同じ）。 */
+const CLAY = PICTURE_FILL.clay;
+const CREAM = PICTURE_FILL.cream;
 
 /** 横に置いたタブレット。画面の中身は、絵ごとに変える。 */
 function tablet(screen: string, inside?: ReactNode) {
@@ -114,8 +119,8 @@ const PICTURES: Record<PictureKind, (G: string) => ReactNode> = {
   "home-devices": (G) => (
     <>
       <path d="M43 36.5 56 27M43 45.5h11" />
-      <rect x="9" y="31" width="34" height="25" rx="4" className={W} />
-      <path d="M4 34 26 14.5 48 34Z" className={B} />
+      <rect x="9" y="31" width="34" height="25" rx="4" className={CREAM} />
+      <path d="M4 34 26 14.5 48 34Z" className={CLAY} />
       <rect x="20" y="41" width="12" height="15" rx="2.5" className={B} />
       <circle cx="63" cy="21" r="8" className={G} />
       <rect x="54" y="38" width="20" height="16" rx="4.5" className={B} />
@@ -139,8 +144,8 @@ const PICTURES: Record<PictureKind, (G: string) => ReactNode> = {
   // 人（ログインした管理者）
   person: (G) => (
     <>
-      <path d="M17 58c0-13 10-21.5 23-21.5S63 45 63 58Z" className={B} />
-      <circle cx="40" cy="20.5" r="12" className={W} />
+      <path d="M17 58c0-13 10-21.5 23-21.5S63 45 63 58Z" className={CLAY} />
+      <circle cx="40" cy="20.5" r="12" className={CREAM} />
       <circle cx="61" cy="43" r="11" className={G} />
       <path d="m55.8 43.2 3.6 3.6 6.4-7" />
     </>
@@ -148,8 +153,8 @@ const PICTURES: Record<PictureKind, (G: string) => ReactNode> = {
   // 部屋を足す
   "room-add": (G) => (
     <>
-      <rect x="11" y="27" width="42" height="29" rx="4.5" className={W} />
-      <path d="M4 31 32 8l28 23Z" className={B} />
+      <rect x="11" y="27" width="42" height="29" rx="4.5" className={CREAM} />
+      <path d="M4 31 32 8l28 23Z" className={CLAY} />
       <rect x="26" y="39" width="12" height="17" rx="2.8" className={B} />
       <circle cx="61" cy="45" r="13" className={G} />
       <path d="M61 38.5v13M54.5 45h13" />
@@ -158,7 +163,7 @@ const PICTURES: Record<PictureKind, (G: string) => ReactNode> = {
   // 鳴っている鐘（家の音）
   bell: (G) => (
     <>
-      <path d="M40 11c-10 0-17 8-17 18v9l-6.5 9.5h47L57 38v-9c0-10-7-18-17-18Z" className={B} />
+      <path d="M40 11c-10 0-17 8-17 18v9l-6.5 9.5h47L57 38v-9c0-10-7-18-17-18Z" className={CLAY} />
       <path d="M40 6v5" />
       <circle cx="40" cy="52.5" r="5.5" className={G} />
       <path d="M11 22c-3.2 5.2-3.2 11.8 0 17M69 22c3.2 5.2 3.2 11.8 0 17" />
@@ -189,7 +194,7 @@ const PICTURES: Record<PictureKind, (G: string) => ReactNode> = {
       <path d="M29 5.5v3M10.5 24h3M15.5 10.5l2.2 2.2M42.5 10.5l-2.2 2.2" />
       <path
         d="M31 55h29a10.5 10.5 0 0 0 1.5-20.9 14.5 14.5 0 0 0-27.8 2.4A9.5 9.5 0 0 0 31 55Z"
-        className={W}
+        className={CREAM}
       />
     </>
   ),
@@ -223,7 +228,8 @@ const PICTURES: Record<PictureKind, (G: string) => ReactNode> = {
 
 /**
  * 部屋ではない物の絵（端末・人・足す・削除）。自分で描いた線画で、外の画像は使わない。
- * `lit` の時は、絵の中の灯りの所（画面・印）が黄に点く。
+ * `lit` の時は、絵の中の灯りの所（画面・印）が、はちみつ色に点く。
+ * 機器の体は骨組みの色（明るい時はココア、暗い時はクリーム）、人・家・鐘は、部屋の絵と同じテラコッタとクリーム。
  * 飾りなので読み上げない。大きさは、置く側が `className` で決める（縦横の比は 5:4）。
  */
 export function Picture({

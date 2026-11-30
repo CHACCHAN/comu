@@ -23,7 +23,7 @@ export function Tile({
   title: ReactNode;
   /** いまの様子（つながるか）。 */
   status: ReactNode;
-  /** この画面の物（タブレットが置いてある部屋）。縁を青くする。 */
+  /** この画面の物（タブレットが置いてある部屋）。縁を骨組みの色にする。 */
   current?: boolean;
   onOpen: () => void;
 }) {
@@ -35,13 +35,13 @@ export function Tile({
       aria-describedby={statusId}
       onClick={onOpen}
       className={cx(
-        "chunky tone-surface flex w-full flex-col items-start gap-2 rounded-lg p-3 text-left sm:p-3.5",
-        current && "[--edge:var(--color-blue)] [--ledge:var(--color-blue)]",
+        "chunky tone-surface flex w-full flex-col items-start gap-2.5 rounded-lg p-3.5 text-left [--depth:0.36rem] sm:p-4 md:gap-3",
+        current && "[--edge:var(--color-frame)] [--ledge:var(--color-frame)]",
       )}
     >
       <span className="flex w-full items-start justify-between gap-2">
         {picture}
-        <ChevronRightIcon className="mt-1 size-6 shrink-0 text-ink-soft" />
+        <ChevronRightIcon className="mt-1 size-7 shrink-0 text-ink-soft" />
       </span>
       <span className="max-w-full">{title}</span>
       <span id={statusId} className="w-full">

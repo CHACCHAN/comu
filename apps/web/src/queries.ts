@@ -2,7 +2,7 @@ import {
   type ApprovePairingRequest,
   approvePairingResponseSchema,
   type Camera,
-  type CameraPanTiltDirection,
+  type CameraPanTiltMove,
   type ClaimPairingResponse,
   type CreateCameraRequest,
   cameraListResponseSchema,
@@ -16,7 +16,9 @@ import {
   type HomeLayout,
   homeResponseSchema,
   listPeopleResponseSchema,
+  type MissedCall,
   meResponseSchema,
+  missedCallsResponseSchema,
   newsResponseSchema,
   ongoingCallsResponseSchema,
   type Principal,
@@ -62,6 +64,7 @@ const keys = {
   cameraSources: ["cameras", "sources"],
   people: ["people"],
   ongoingCalls: ["ongoing-calls"],
+  missedCalls: ["missed-calls"],
   roomImage: (roomId: string, version: string) => [ROOM_IMAGE, roomId, version],
   sounds: ["sounds"],
   soundEffects: ["sound-effects"],
@@ -135,6 +138,7 @@ export function useLogout() {
       client.removeQueries({ queryKey: keys.devices });
       client.removeQueries({ queryKey: keys.people });
       client.removeQueries({ queryKey: keys.ongoingCalls });
+      client.removeQueries({ queryKey: keys.missedCalls });
       client.removeQueries({ queryKey: keys.home });
       client.removeQueries({ queryKey: keys.weather });
       client.removeQueries({ queryKey: keys.news });
@@ -176,16 +180,10 @@ export function useCameras() {
   });
 }
 
-/** カメラの首振り。1 回で、その向きへ 1 歩動く（動き終わるのは待たない）。 */
+/** カメラの首振り。1 回で、その向きへ 1 歩動く。`home` は、元の向き（真ん中）へ戻す（動き終わるのは待たない）。 */
 export function usePanTiltCamera() {
   return useMutation({
-    mutationFn: ({
-      cameraId,
-      direction,
-    }: {
-      cameraId: string;
-      direction: CameraPanTiltDirection;
-    }) =>
+    mutationFn: ({ cameraId, direction }: { cameraId: string; direction: CameraPanTiltMove }) =>
       call(api.cameras[":id"]["pan-tilt"].$post({ param: { id: cameraId }, json: { direction } })),
   });
 }
@@ -268,6 +266,35 @@ export function useOngoingCalls() {
     queryFn: async () => (await call(api.calls.ongoing.$get(), ongoingCallsResponseSchema)).calls,
     refetchInterval: LIST_REFRESH_MS,
     retry: false,
+  });
+}
+
+/**
+ * 自分（この端末・この人）への不在着信（出られなかった呼び出し。新しい順）。
+ * 通話が変わるたびと、ほかの画面で片付けた時に、合図（`changed` の `calls`）で取り直す。古い api には無いので、その時は、空のまま。
+ */
+export function useMissedCalls(enabled = true) {
+  return useQuery({
+    queryKey: keys.missedCalls,
+    queryFn: async () => (await call(api.calls.missed.$get(), missedCallsResponseSchema)).calls,
+    enabled,
+    refetchInterval: LIST_REFRESH_MS,
+    retry: false,
+  });
+}
+
+/** 不在着信を「見た」として片付ける。`until` までに始まった物（見えていた物）だけ。 */
+export function useDismissMissedCalls() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (until: string) => call(api.calls.missed.dismiss.$post({ json: { until } })),
+    // 待たずに消す（届かなければ、取り直した時に戻る）
+    onMutate: (until) => {
+      client.setQueryData<MissedCall[]>(keys.missedCalls, (current) =>
+        current?.filter((each) => Date.parse(each.at) > Date.parse(until)),
+      );
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: keys.missedCalls }),
   });
 }
 
@@ -626,9 +653,10 @@ export function refreshPeople(client: QueryClient): void {
   client.invalidateQueries({ queryKey: keys.people });
 }
 
-/** 続いている通話を取り直す（通話が変わった・合図がつながり直した）。 */
+/** 続いている通話と、不在着信を取り直す（通話が変わった・不在着信を片付けた・合図がつながり直した）。 */
 export function refreshOngoingCalls(client: QueryClient): void {
   client.invalidateQueries({ queryKey: keys.ongoingCalls });
+  client.invalidateQueries({ queryKey: keys.missedCalls });
 }
 
 /** カメラの一覧を取り直す（カメラが変わった・合図がつながり直した）。 */

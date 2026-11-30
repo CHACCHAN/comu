@@ -27,14 +27,16 @@ export function Welcome() {
 
   return (
     <Shell bottom={<TextSizeSwitch />} className="flex flex-col justify-center">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 lg:gap-7">
-        <div className="flex flex-col items-start gap-3 sm:items-center sm:text-center lg:gap-4">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 md:gap-7">
+        <div className="flex flex-col items-start gap-3 sm:items-center sm:text-center md:gap-4">
           <RoomsTalking />
-          <h1 className="font-display text-2xl font-extrabold lg:text-3xl">
+          <h1 className="font-display text-2xl font-extrabold leading-snug md:text-[2.375rem] md:leading-snug">
             <span className="inline-block">部屋と部屋を、</span>
             <span className="inline-block">声とカメラでつなぎます</span>
           </h1>
-          <p className="text-lg text-ink-soft">使い方を選んでください。</p>
+          <p className="font-display text-lg font-extrabold text-ink-soft md:text-xl">
+            使い方を選んでください
+          </p>
         </div>
 
         {loginFailed && (
@@ -43,7 +45,7 @@ export function Welcome() {
           </div>
         )}
 
-        <Stagger className="grid gap-4 sm:grid-cols-2 lg:gap-6">
+        <Stagger className="grid gap-4 sm:grid-cols-2 md:gap-6">
           <Item key="login" className="flex">
             <Choice
               primary
@@ -103,34 +105,31 @@ function Choice({
   render: (className: string, children: ReactNode) => ReactNode;
 }) {
   return render(
-    "chunky tone-surface group flex w-full flex-col gap-3 rounded-lg p-3.5 [--depth:0.45rem] sm:gap-4 sm:p-5",
+    "chunky tone-surface group flex w-full flex-col gap-3 rounded-lg p-3.5 [--depth:0.45rem] sm:gap-4 sm:p-5 md:p-6",
     <>
       <span
         aria-hidden="true"
-        className={cx(
-          "relative flex flex-1 items-center justify-center overflow-hidden rounded-md py-3 sm:py-[2.5vh]",
-          primary ? "bg-sun-wash" : "bg-blue-wash",
-        )}
+        className="relative flex flex-1 items-center justify-center overflow-hidden rounded-md bg-well py-3 sm:py-[2.5vh]"
       >
         {scene}
       </span>
-      <span className="flex min-w-0 items-end gap-3">
+      <span className="flex min-w-0 items-end gap-3 px-1">
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="break-keep font-display text-lg font-extrabold leading-snug sm:text-xl lg:text-2xl">
+          <span className="break-keep font-display text-xl font-extrabold leading-snug sm:text-2xl md:text-[2.125rem] md:leading-snug">
             {title}
           </span>
-          <span className="text-sm text-ink-soft leading-snug sm:text-base">{detail}</span>
+          <span className="text-base text-ink-soft leading-snug md:text-xl">{detail}</span>
         </span>
         <span
           aria-hidden="true"
           className={cx(
-            "flex size-11 shrink-0 items-center justify-center rounded-full transition-transform duration-300 ease-spring group-active:translate-x-1 sm:size-13",
+            "flex size-12 shrink-0 items-center justify-center rounded-full transition-transform duration-300 ease-spring group-active:translate-x-1 sm:size-14 md:size-18",
             primary
               ? "bg-sun text-on-sun shadow-ledge-sun"
-              : "bg-blue text-on-blue shadow-ledge-blue",
+              : "bg-frame text-on-frame shadow-ledge-frame",
           )}
         >
-          <ChevronRightIcon className="size-6 sm:size-7" />
+          <ChevronRightIcon className="size-7 md:size-10" />
         </span>
       </span>
     </>,

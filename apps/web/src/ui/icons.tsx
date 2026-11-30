@@ -387,3 +387,64 @@ export function ResizeIcon(props: Props) {
     </Icon>
   );
 }
+
+/** 3 つの点（その他）。点は塗る。 */
+export function MoreIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <circle cx="5" cy="12" r="1.6" fill="currentColor" />
+      <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+      <circle cx="19" cy="12" r="1.6" fill="currentColor" />
+    </Icon>
+  );
+}
+
+/** 地図の印（ここ。この端末のある部屋）。 */
+export function PinIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M12 21s-6.5-5.4-6.5-11a6.5 6.5 0 0 1 13 0c0 5.6-6.5 11-6.5 11z" />
+      <circle cx="12" cy="10" r="2.2" />
+    </Icon>
+  );
+}
+
+/** 音が出ない（スピーカーに ×）。カメラの映像は、音を受けていない。 */
+export function SpeakerOffIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M3.5 9.5v5H7l5 4v-13l-5 4H3.5Z" />
+      <path d="m16 9.5 5 5M21 9.5l-5 5" />
+    </Icon>
+  );
+}
+
+/** 首振り（上下左右へ向かう矢印）。首振りできるカメラの印。 */
+export function PanTiltIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3.5v17M3.5 12h17M9 6.5l3-3 3 3M9 17.5l3 3 3-3M6.5 9l-3 3 3 3M17.5 9l3 3-3 3" />
+    </Icon>
+  );
+}
+
+/** もう一度（回る矢印）。 */
+export function RetryIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
+      <path d="M19.5 4.5v4h-4" />
+    </Icon>
+  );
+}
+
+/** 元の向き（真ん中に印のある照準）。首振りのカメラを、真ん中へ戻す。 */
+export function RecenterIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="6.5" />
+      <circle cx="12" cy="12" r="1.6" />
+      <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+    </Icon>
+  );
+}

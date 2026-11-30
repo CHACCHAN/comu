@@ -36,6 +36,25 @@ export function tsunamiText(tsunami: QuakeAlert["tsunami"]): string | null {
   return TSUNAMI[tsunami];
 }
 
+/**
+ * 津波の 1 行の、出し方: `safe` は安心してよい（丸の印）、`check` は調べている所、`warn` は海から離れる（赤）。
+ * 分からない時は null（1 行そのものを出さない）。
+ */
+export function tsunamiTone(tsunami: QuakeAlert["tsunami"]): "safe" | "check" | "warn" | null {
+  switch (tsunami) {
+    case "none":
+    case "slight":
+      return "safe";
+    case "checking":
+      return "check";
+    case "watch":
+    case "warning":
+      return "warn";
+    case "unknown":
+      return null;
+  }
+}
+
 /** 地震情報の 1 行目: いつ・どこで（「21 時 28 分ごろ、和歌山県北部で地震がありました」）。 */
 export function quakeHeadline(alert: QuakeAlert): string {
   const at = new Date(alert.occurredAt);

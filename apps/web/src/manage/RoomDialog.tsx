@@ -4,6 +4,7 @@ import { isApiError } from "../api";
 import { errorMessage } from "../messages";
 import { useDeleteRoom, useRoomImage, useRooms, useSaveRoom, useSaveRoomImage } from "../queries";
 import { Button } from "../ui/Button";
+import { WARM_WELL } from "../ui/Card";
 import { cx } from "../ui/cx";
 import { Dialog, DialogActions, DialogLead } from "../ui/Dialog";
 import { TextField } from "../ui/Field";
@@ -193,8 +194,8 @@ export function RoomDialog({ room, deviceCount, onClose }: Props) {
                   className={cx(
                     "pressable inline-flex min-h-touch items-center rounded-full border-[0.09rem] px-4 font-display font-extrabold",
                     name === common
-                      ? "border-blue-deep bg-blue text-on-blue"
-                      : "border-line-strong bg-surface text-ink hover:bg-blue-wash active:bg-blue-wash",
+                      ? "border-frame-deep bg-frame text-on-frame"
+                      : "border-line-strong bg-surface text-ink hover:bg-frame-wash active:bg-frame-wash",
                   )}
                 >
                   {common}
@@ -276,7 +277,7 @@ function RoomPreview({ name, image }: { name: string; image: string | undefined 
       aria-hidden="true"
       className={cx(
         "flex items-center gap-4 rounded-md p-3 transition-colors duration-300",
-        shown ? "bg-sun-wash" : "bg-well",
+        shown ? WARM_WELL : "bg-well",
       )}
     >
       <span className="relative flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface">

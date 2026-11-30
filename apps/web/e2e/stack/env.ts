@@ -11,7 +11,8 @@ export const SUPPORT_PORT = 3102;
 /**
  * 作り物の Home Assistant（e2e/stack/support.ts が起こす。@comu/fake-home-assistant）。e2e の api は、ここへつなぐ。
  * 映像は、試験のブラウザで開く「作り物のカメラ」のページ（`/peer`）が、WebRTC で送る。
- * `hlsOnly` は、WebRTC で映せないカメラ（HA が断る）。`living` は、首振りできる（e2e/stack/support.ts で、ONVIF の PTZ を付ける）。
+ * `hlsOnly` は、WebRTC で映せないカメラ（HA が断る）。`living` は、首振りできて、元の向きへも戻せる。`hlsOnly` も首振りできるが、
+ * 押している間だけ動く物（ContinuousMove だけ）で、元の向きへは戻せない（どちらも、e2e/stack/support.ts で、ONVIF の PTZ を付ける）。
  * `devices` は、HA の機器（デバイスの登録簿）。カメラの無い機器（`otherDevices`）は、管理の一覧に、置けない物として出る。
  * サービス（天気予報）と、止めてある機器は、出ない。
  */
