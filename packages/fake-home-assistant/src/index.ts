@@ -3,7 +3,9 @@
 // 認証・エンティティの購読（subscribe_entities）・カメラの WebRTC（camera/webrtc/offer など）・
 // 機器とエンティティの登録簿（config/device_registry/list・config/entity_registry/list）と、その変わりの知らせ
 // （subscribe_events の device_registry_updated・entity_registry_updated）・サービスを呼ぶ（call_service。onvif.ptz と、
-// 天気の予報 weather.get_forecasts）・HA の設定（get_config。時計の名前を読むため）。
+// 天気の予報 weather.get_forecasts と、照明とスイッチの turn_on・turn_off・toggle）・HA の設定（get_config。時計の名前を読むため）。
+// 照明とスイッチ（light.*・switch.*）は、渡した物がエンティティに出る（省けば light.fake_lamp だけ）。点ける・消すと、
+// 本物の HA と同じく、状態が変わった知らせを送ってから、結果を返す。
 // 天気（weather.*）と、日の出・日の入り（sun.sun）と、ニュースのフィード（feedreader の event.*）は、渡した時だけ、エンティティに出る。
 // フィードの新しい記事は、試験が publishFeed で届ける（本物と同じく、subscribe_events の feedreader の知らせで）。
 // REST は、設定（config entry）の診断（/api/diagnostics/config_entry/<id>）だけ。首振りできるカメラ（ptz がある物）は、
@@ -28,6 +30,16 @@ export type FakeCameraEntity = {
    * （多くのカメラ。元の向きへ戻せる）、"continuous" は ContinuousMove だけ。省けば、首振りできない（ONVIF でもない）
    */
   ptz?: "relative" | "continuous";
+};
+
+/** HA の照明かスイッチ（light.*・switch.* のエンティティ）。 */
+export type FakeSwitchEntity = {
+  /** `light.living_room`・`switch.fan` など（ドメインで、照明かスイッチかが決まる） */
+  entityId: string;
+  /** HA での名前（friendly_name） */
+  name: string;
+  /** HA での状態（on・off・unavailable など）。省けば off */
+  state?: string;
 };
 
 /**
@@ -119,7 +131,7 @@ export type FakeDevice = {
   entryType?: "service";
   /** 止めてある機器（disabled_by: "user"）。省けば false。この機器のエンティティも、止めてある物になる（disabled_by: "device"） */
   disabled?: boolean;
-  /** この機器のエンティティ。カメラ・いつもあるエンティティ（light.fake_lamp など）・状態の無い物（登録簿にだけある）のどれでもよい */
+  /** この機器のエンティティ。カメラ・照明とスイッチ・いつもあるエンティティ（sensor.fake_temperature）・状態の無い物（登録簿にだけある）のどれでもよい */
   entityIds: string[];
   /** この機器の、止めてあるエンティティ（disabled_by: "user"。entityIds とは別に書く）。省けば無し */
   disabledEntityIds?: string[];
@@ -164,6 +176,8 @@ export type FakeHomeAssistantOptions = {
   /** auth_ok で名乗る HA の版。省けば FAKE_HA_VERSION */
   haVersion?: string;
   cameras?: FakeCameraEntity[];
+  /** 照明とスイッチ（light.*・switch.*）。省けば DEFAULT_SWITCHES（light.fake_lamp だけ）。空なら、無い */
+  switches?: FakeSwitchEntity[];
   /** 天気（weather.*）。省けば、無い */
   weathers?: FakeWeatherEntity[];
   /** 日の出・日の入り（sun.sun）。省けば、無い */
@@ -194,6 +208,13 @@ export type FakeHomeAssistant = {
   /** カメラを入れ替える。購読している相手には、違いだけを送る（足した・変わった・消えた） */
   setCameras: (cameras: FakeCameraEntity[]) => void;
   /**
+   * 照明とスイッチを入れ替える（状態も、渡した物にする。省いた物は off）。購読している相手には、違いだけを送る
+   * （登録簿の知らせも送る）
+   */
+  setSwitches: (switches: FakeSwitchEntity[]) => void;
+  /** いまの照明とスイッチ（状態つきの写し。入れた順） */
+  switches: () => Required<FakeSwitchEntity>[];
+  /**
    * 機器を入れ替える。登録簿の知らせ（device_registry_updated・entity_registry_updated）を購読している相手には、
    * 本物の HA のように、変わった 1 つごとに知らせる（足した・変わった・消えた）
    */
@@ -209,7 +230,7 @@ export type FakeHomeAssistant = {
    * 知らせ（feedreader。中身に feed_url）を送り、エンティティを、いちばん新しい記事にする。
    */
   publishFeed: (entityId: string, entries: FakeFeedEntry[]) => void;
-  /** カメラ・天気・フィードの状態を変える（unavailable・streaming・rainy など） */
+  /** カメラ・照明とスイッチ・天気・フィードの状態を変える（unavailable・streaming・on・rainy など） */
   setState: (entityId: string, state: string) => void;
   /** カメラのアクセストークンを新しくする（本物の HA は、5 分ごとにする。属性だけが変わる） */
   rotateAccessTokens: () => void;
@@ -217,7 +238,10 @@ export type FakeHomeAssistant = {
   serviceCalls: () => FakeServiceCall[];
   /** 呼ばれたサービスの記録を、空にする */
   clearServiceCalls: () => void;
-  /** true の間は、サービス（onvif.ptz・weather.get_forecasts）を呼ばれると、本物の HA が失敗した時のように home_assistant_error で断る */
+  /**
+   * true の間は、サービス（onvif.ptz・weather.get_forecasts・照明とスイッチの turn_on など）を呼ばれると、
+   * 本物の HA が失敗した時のように home_assistant_error で断る（照明とスイッチの状態は、変えない）
+   */
   failServices: (on: boolean) => void;
   /** これまでの WebRTC のつなぎ（閉じた物も） */
   sessions: () => FakeWebRtcSession[];
@@ -296,9 +320,44 @@ function defaultForecast(kind: "daily" | "hourly"): FakeForecast[] {
   }));
 }
 
+/**
+ * 照明とスイッチを省いた時の物（カメラ・天気などだけを選び出しているかを確かめるため。前は、いつもあった）。
+ * 点いている照明が 1 つ。
+ */
+export const DEFAULT_SWITCHES: readonly FakeSwitchEntity[] = [
+  { entityId: "light.fake_lamp", name: "照明（作り物）", state: "on" },
+];
+
+/** 照明とスイッチの、点ける・消す（どちらのドメインにもある）。 */
+const SWITCH_SERVICES = ["turn_on", "turn_off", "toggle"] as const;
+
+/**
+ * 照明とスイッチのサービスで、service_data に書ける所（本物の HA の決まりの、鍵だけ。値は確かめない）。
+ * target の代わりに書ける所は、どのサービスにもある。
+ */
+const TARGET_FIELDS = ["entity_id", "device_id", "area_id", "floor_id", "label_id"];
+const LIGHT_TURN_ON_FIELDS = [
+  "transition",
+  "brightness",
+  "brightness_pct",
+  "brightness_step",
+  "brightness_step_pct",
+  "color_temp_kelvin",
+  "rgb_color",
+  "rgbw_color",
+  "rgbww_color",
+  "hs_color",
+  "xy_color",
+  "color_name",
+  "white",
+  "effect",
+  "flash",
+  "profile",
+];
+const LIGHT_TURN_OFF_FIELDS = ["transition", "flash"];
+
 /** カメラのほかに、いつもあるエンティティ（カメラだけを選び出しているかを確かめるため）。 */
 const OTHER_ENTITIES = {
-  "light.fake_lamp": { s: "on", a: { friendly_name: "照明（作り物）", supported_features: 0 } },
   "sensor.fake_temperature": {
     s: "21.5",
     a: { friendly_name: "温度（作り物）", unit_of_measurement: "°C" },
@@ -349,6 +408,8 @@ export async function startFakeHomeAssistant(
   }
   const others = new Map<string, OtherState>();
   const weathers = new Map<string, FakeWeatherEntity>();
+  /** 照明とスイッチ（名前だけ。状態は others に持つ） */
+  const switches = new Map<string, FakeSwitchEntity>();
   const feeds = new Map<string, FakeFeed>();
   let devices = [...(options.devices ?? [])];
   /** エンティティの登録簿の id（エンティティごとに 1 つ。変わらない） */
@@ -359,6 +420,7 @@ export async function startFakeHomeAssistant(
   const serviceCalls: FakeServiceCall[] = [];
   let failingServices = false;
   const startedAt = Date.now() / 1000;
+  setSwitches(options.switches ?? DEFAULT_SWITCHES);
   setWeathers(options.weathers ?? []);
   setSun(options.sun ?? null);
   setFeeds(options.feeds ?? []);
@@ -595,8 +657,9 @@ export async function startFakeHomeAssistant(
   }
 
   /**
-   * サービスを呼ぶ（本物の HA と同じ答え）。あるのは onvif.ptz と weather.get_forecasts だけ。本物の HA と同じく、
-   * カメラが首振りできなくても（ONVIF でない・PTZ が無い）、成功を返す（本物は、ログに書くだけ）。
+   * サービスを呼ぶ（本物の HA と同じ答え）。あるのは onvif.ptz と weather.get_forecasts と、照明とスイッチ
+   * （light・switch の turn_on・turn_off・toggle）だけ。本物の HA と同じく、カメラが首振りできなくても
+   * （ONVIF でない・PTZ が無い）、成功を返す（本物は、ログに書くだけ）。
    */
   function callService(ws: Socket, command: Command) {
     const { id } = command;
@@ -609,6 +672,12 @@ export async function startFakeHomeAssistant(
     serviceCalls.push(call);
     if (call.domain === "weather" && call.service === "get_forecasts") {
       return getForecasts(ws, command, call);
+    }
+    if (
+      (call.domain === "light" || call.domain === "switch") &&
+      (SWITCH_SERVICES as readonly string[]).includes(call.service)
+    ) {
+      return turnSwitches(ws, command, call);
     }
     if (call.domain !== "onvif" || call.service !== "ptz") {
       return send(ws, {
@@ -701,6 +770,37 @@ export async function startFakeHomeAssistant(
       context: { id: ulid(), parent_id: null, user_id: null },
       response,
     });
+  }
+
+  /**
+   * 照明とスイッチを、点ける・消す・入れ替える（HA 2026.11 の light・switch と同じ振る舞い）:
+   * - 本物の HA と同じく、ほかのドメインの物・無い物・使えない（unavailable）物は、黙って飛ばし、成功を返す
+   * - 状態が変わった知らせ（エンティティの購読）を送ってから、結果を返す（本物も、この順で届く）
+   */
+  function turnSwitches(ws: Socket, command: Command, call: FakeServiceCall) {
+    const { id } = command;
+    const invalid = invalidSwitchData(call.domain, call.service, call.serviceData);
+    if (invalid !== null) return failure(ws, id, "invalid_format", invalid);
+    if (failingServices) {
+      return failure(
+        ws,
+        id,
+        "home_assistant_error",
+        `Error calling ${call.domain}.${call.service} (fake)`,
+      );
+    }
+    const target = call.target?.entity_id ?? call.serviceData.entity_id;
+    const entityIds = (Array.isArray(target) ? target : [target]).filter(
+      (entityId): entityId is string => typeof entityId === "string",
+    );
+    for (const entityId of entityIds) {
+      if (!entityId.startsWith(`${call.domain}.`) || !switches.has(entityId)) continue;
+      const current = others.get(entityId)?.state;
+      if (current === undefined || current === "unavailable") continue;
+      const on = call.service === "toggle" ? current !== "on" : call.service === "turn_on";
+      putSwitch(entityId, on ? "on" : "off");
+    }
+    return result(ws, id, { context: { id: ulid(), parent_id: null, user_id: null } });
   }
 
   // --- 設定の診断（REST） ---
@@ -898,6 +998,38 @@ export async function startFakeHomeAssistant(
 
   function removeOther(entityId: string): void {
     if (others.delete(entityId)) publish({ r: [entityId] });
+  }
+
+  /** 本物の HA の照明とスイッチと同じ属性（照明は、点ける・消すだけの物＝onoff）。 */
+  function switchAttributesOf(entityId: string, state: string): Record<string, unknown> {
+    const name = switches.get(entityId)?.name ?? entityId;
+    if (!entityId.startsWith("light.")) return { friendly_name: name };
+    return {
+      supported_color_modes: ["onoff"],
+      color_mode: state === "on" ? "onoff" : null,
+      friendly_name: name,
+      supported_features: 0,
+    };
+  }
+
+  /** 照明かスイッチの状態を変える（属性も、状態に合わせる）。 */
+  function putSwitch(entityId: string, state: string): void {
+    putOther(entityId, state, switchAttributesOf(entityId, state));
+  }
+
+  function setSwitches(next: readonly FakeSwitchEntity[]): void {
+    const before = registries();
+    const nextIds = new Set(next.map((item) => item.entityId));
+    for (const entityId of [...switches.keys()]) {
+      if (nextIds.has(entityId)) continue;
+      switches.delete(entityId);
+      removeOther(entityId);
+    }
+    for (const item of next) {
+      switches.set(item.entityId, { entityId: item.entityId, name: item.name });
+      putSwitch(item.entityId, item.state ?? "off");
+    }
+    registriesChanged(before);
   }
 
   /** その天気が出す予報（省いた物は、決まった予報。null は、出せない）。 */
@@ -1131,6 +1263,7 @@ export async function startFakeHomeAssistant(
     for (const entityId of feeds.keys()) addEntity(entityId, feedDeviceIdOf(entityId), null);
     for (const entityId of [
       ...cameras.keys(),
+      ...switches.keys(),
       ...Object.keys(OTHER_ENTITIES),
       ...weathers.keys(),
     ]) {
@@ -1236,6 +1369,10 @@ export async function startFakeHomeAssistant(
   function setState(entityId: string, state: string): void {
     const camera = cameras.get(entityId);
     const other = others.get(entityId);
+    if (switches.has(entityId)) {
+      putSwitch(entityId, state);
+      return;
+    }
     if (camera === undefined && other !== undefined) {
       putOther(entityId, state, other.attributes);
       return;
@@ -1262,6 +1399,13 @@ export async function startFakeHomeAssistant(
     port,
     peerUrl: `${url}/peer`,
     setCameras,
+    setSwitches,
+    switches: () =>
+      [...switches.values()].map((item) => ({
+        entityId: item.entityId,
+        name: item.name,
+        state: others.get(item.entityId)?.state ?? "off",
+      })),
     setDevices,
     setWeathers,
     setSun,
@@ -1357,6 +1501,25 @@ function invalidPtzData(data: Record<string, unknown>): string | null {
     }
   }
   return null;
+}
+
+/**
+ * 照明とスイッチのサービスの service_data を、本物の HA の決まり（書ける鍵）で確かめる。違えば、その訳（合っていれば null）。
+ * スイッチは、どのサービスも target のほかに何も取らない。
+ */
+function invalidSwitchData(
+  domain: string,
+  service: string,
+  data: Record<string, unknown>,
+): string | null {
+  const allowed =
+    domain !== "light"
+      ? TARGET_FIELDS
+      : service === "turn_off"
+        ? [...TARGET_FIELDS, ...LIGHT_TURN_OFF_FIELDS]
+        : [...TARGET_FIELDS, ...LIGHT_TURN_ON_FIELDS];
+  const extra = Object.keys(data).find((field) => !allowed.includes(field));
+  return extra === undefined ? null : `extra keys not allowed @ data['${extra}']`;
 }
 
 /** カメラごとに決まった、作り物の MAC（エンティティから作る）。 */

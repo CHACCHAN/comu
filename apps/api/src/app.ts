@@ -28,6 +28,7 @@ import {
 } from "./modules/realtime";
 import { listRooms, roomRoutes } from "./modules/rooms";
 import { createSoundEffects, soundRoutes } from "./modules/sounds";
+import { createSwitches } from "./modules/switches";
 import { isDbReachable } from "./platform/db";
 import { env } from "./platform/env";
 import { events } from "./platform/events";
@@ -82,7 +83,7 @@ const soundEffects = createSoundEffects({
   notify: sendRealtime,
 });
 
-// Home Assistant とのつながり（必ず要る。天気・ニュース・カメラの窓口。届かない間は、つなぎ直し続ける）
+// Home Assistant とのつながり（必ず要る。天気・ニュース・カメラ・照明とスイッチの窓口。届かない間は、つなぎ直し続ける）
 const homeAssistant = createHomeAssistant({
   url: env.HOME_ASSISTANT_URL,
   token: env.HOME_ASSISTANT_TOKEN,
@@ -90,6 +91,19 @@ const homeAssistant = createHomeAssistant({
 
 // 部屋に置いたカメラ（HA のカメラ）と、映像のつなぎの取り次ぎ。HA とは、homeassistant を通して話す
 const cameras = createCameras({ homeAssistant });
+
+// 部屋に置いた照明とスイッチ（HA の light.*・switch.*）と、点ける・消すの取り次ぎ。
+// 知らせは、照明とスイッチだけの物（onSwitchesChange）を渡す（点ける・消すたびに、カメラやホームを取り直させない）
+const switches = createSwitches({
+  homeAssistant: {
+    get status() {
+      return homeAssistant.status;
+    },
+    switches: () => homeAssistant.switches(),
+    onChange: (listener) => homeAssistant.onSwitchesChange(listener),
+    turn: (entityId, on) => homeAssistant.turn(entityId, on),
+  },
+});
 
 // ホームの画面（配置・天気・ニュース・写真）と、地震の知らせ。知らせは、platform/events を通って realtime が画面へ送る
 const home = createHome({ quakeUrl: env.QUAKE_WS_URL, homeAssistant });
@@ -102,8 +116,14 @@ const llm = createLlm({
   effort: env.LLM_EFFORT,
 });
 
-/** 裏で動く仕事（合図・在席・通話の期限・地震の知らせ）を始める。サーバーを立てる時に 1 度呼ぶ。 */
+/**
+ * 裏で動く仕事（合図・在席・通話の期限・地震の知らせ）を始める。サーバーを立てる時に 1 度呼ぶ。
+ * HA とのつながりと、照明とスイッチの見張りは、作った時に始まっている。ここで始めるのは、stopApp の後に、
+ * また始める時だけ（試験）。つなぎ直した知らせが、画面とつながった後に届かないように、合図（realtime）より先に待つ。
+ */
 export async function startApp(): Promise<void> {
+  await homeAssistant.start();
+  switches.start();
   await startRealtime();
   await calls.start();
   await home.start();
@@ -112,6 +132,7 @@ export async function startApp(): Promise<void> {
 /** 裏で動く仕事を止める。つながっている端末は、在席から外れる。 */
 export async function stopApp(): Promise<void> {
   cameras.stop();
+  switches.stop();
   homeAssistant.stop();
   await home.stop();
   await calls.stop();
@@ -141,6 +162,7 @@ const api = new Hono<AppEnv>()
   .route("/home", home.routes)
   .route("/devices", deviceRoutes)
   .route("/cameras", cameras.routes)
+  .route("/switches", switches.routes)
   .route("/llm", llm.routes)
   .route("/pairing", pairingRoutes)
   .route("/realtime", realtimeRoutes)

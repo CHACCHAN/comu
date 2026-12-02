@@ -3,12 +3,13 @@
 //   2. 試験用の IdP を起動する
 //   3. 試験の前の片付け（DB と Redis を空にする）を受ける口を開く
 //   4. 作り物の、地震の配信（WebSocket）。試験が頼んだ知らせを、つないで来た api へ流す
-//   5. 作り物の Home Assistant（カメラ・天気・ニュースのフィード。映像は、試験のブラウザで開く「作り物のカメラ」のページが送る）
+//   5. 作り物の Home Assistant（カメラ・照明とスイッチ・天気・ニュースのフィード。映像は、試験のブラウザで開く「作り物のカメラ」のページが送る）
 //   6. 作り物の LLM の口（部屋の絵の候補。決まった絵を返す）
 // api の試験の道具（apps/api/test）は使わない。api の中身には、DB と Redis の外からだけ触る。
 import {
   type FakeCameraEntity,
   type FakeFeedEntry,
+  type FakeSwitchEntity,
   startFakeHomeAssistant,
 } from "@comu/fake-home-assistant";
 import { type FakeLlmReply, startFakeLlm } from "@comu/fake-llm";
@@ -59,6 +60,7 @@ async function resetOnce(): Promise<void> {
   }
   await redis.send("FLUSHDB", []);
   homeAssistant.setCameras(HA_CAMERAS);
+  homeAssistant.setSwitches(HA_SWITCHES);
   homeAssistant.setDevices(FAKE_HOME_ASSISTANT.devices);
   homeAssistant.setWeathers(FAKE_HOME_ASSISTANT.weathers);
   homeAssistant.setFeeds(FAKE_HOME_ASSISTANT.feeds);
@@ -114,10 +116,13 @@ const HA_CAMERAS: FakeCameraEntity[] = [
   // 古いカメラは、WebRTC で映せず、首振りは、押している間だけ動く物（ContinuousMove だけ。元の向きへは戻せない）
   { ...FAKE_HOME_ASSISTANT.cameras.hlsOnly, webrtc: false, ptz: "continuous" },
 ];
+// 照明とスイッチは、どちらも消えている形から始める（片付けのたびに、この形に戻す）
+const HA_SWITCHES: FakeSwitchEntity[] = Object.values(FAKE_HOME_ASSISTANT.switches);
 const homeAssistant = await startFakeHomeAssistant({
   port: FAKE_HOME_ASSISTANT.port,
   token: FAKE_HOME_ASSISTANT.token,
   cameras: HA_CAMERAS,
+  switches: HA_SWITCHES,
   devices: FAKE_HOME_ASSISTANT.devices,
   weathers: FAKE_HOME_ASSISTANT.weathers,
   feeds: FAKE_HOME_ASSISTANT.feeds,
@@ -177,13 +182,15 @@ const server = Bun.serve({
       },
     },
     "/expire-pairings": { POST: () => reply(expirePairings) },
-    // HA の様子（開いている WebRTC のつなぎの数）と、HA を変える（カメラが使えなくなる・つなぎが切れる）
+    // HA の様子（開いている WebRTC のつなぎの数）と、HA を変える（カメラ・照明・スイッチの状態を変える・つなぎが切れる）
     "/home-assistant": () =>
       Response.json({
         openSessions: homeAssistant.openSessions,
         sessions: homeAssistant.sessions().length,
         connections: homeAssistant.connections,
       }),
+    // HA の照明とスイッチの、いまの状態（`[{ entityId, name, state }]`。state は on・off・unavailable）
+    "/home-assistant/switches": () => Response.json(homeAssistant.switches()),
     "/home-assistant/state": {
       POST: async (request) => {
         const { entityId, state } = (await request.json()) as { entityId: string; state: string };
@@ -200,7 +207,7 @@ const server = Bun.serve({
         return reply(async () => homeAssistant.publishFeed(entityId, entries));
       },
     },
-    // HA が受けたサービスの呼び出し（首振り）と、呼び出しを全部しくじらせる
+    // HA が受けたサービスの呼び出し（首振り・点ける・消す）と、呼び出しを全部しくじらせる
     "/home-assistant/service-calls": () => Response.json(homeAssistant.serviceCalls()),
     "/home-assistant/fail-services": {
       POST: async (request) => {

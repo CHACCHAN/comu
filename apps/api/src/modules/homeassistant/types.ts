@@ -35,6 +35,19 @@ export type HomeAssistantDevice = {
   model: string | null;
   /** この機器にある camera.* のエンティティ（エンティティの登録簿から。止めてある物は入れない） */
   cameraEntityIds: string[];
+  /** この機器にある light.*・switch.* のエンティティ（エンティティの登録簿から。止めてある物は入れない） */
+  switchEntityIds: string[];
+};
+
+/** HA にある照明かスイッチ（light.*・switch.* のエンティティ）。 */
+export type HomeAssistantSwitch = {
+  entityId: string;
+  /** friendly_name（無ければ、エンティティ） */
+  name: string;
+  /** HA で、いま使えるか（状態が unavailable・unknown でない） */
+  available: boolean;
+  /** 点いているか（状態が on） */
+  on: boolean;
 };
 
 /** HA にある天気（weather.* のエンティティ）。 */
@@ -131,7 +144,7 @@ export type WebRtcSession = {
   close: () => Promise<void>;
 };
 
-/** WebRTC のつなぎを始められない時の訳。 */
+/** HA に頼んだ事（WebRTC のつなぎ・首振り・予報・点ける・消す）を断る時の訳。 */
 export type HomeAssistantErrorCode =
   /** HA につながっていない（入っていない・届かない・トークンが断られた） */
   | "home_assistant_unavailable"
@@ -146,7 +159,11 @@ export type HomeAssistantErrorCode =
   /** HA に、その天気が無い */
   | "weather_not_in_home_assistant"
   /** HA が、その天気の予報を出せなかった（断った・答えない・予報が無い） */
-  | "weather_forecast_failed";
+  | "weather_forecast_failed"
+  /** HA に、その照明・スイッチが無い */
+  | "switch_not_in_home_assistant"
+  /** HA が、点ける・消すを断った・しくじった・答えない。HA で使えない（unavailable）物も */
+  | "switch_failed";
 
 export type HomeAssistant = {
   /** いまのつながり */
@@ -158,6 +175,18 @@ export type HomeAssistant = {
    * HA のトークンが登録簿を読めない（断られた）時は、空のまま（カメラは、それでも使える）。
    */
   devices: () => HomeAssistantDevice[];
+  /** HA にある照明とスイッチ（名前の順。つながっていない間は、最後に知っていた物。初めは空） */
+  switches: () => HomeAssistantSwitch[];
+  /**
+   * つながり（status）か、照明とスイッチの一覧（entityId・name・available・on）が変わった時に呼ぶ。
+   * onChange とは別（点ける・消すたびに、カメラやホームの画面を取り直させないため）。返る関数で、やめる。
+   */
+  onSwitchesChange: (listener: () => void) => () => void;
+  /**
+   * 点ける（true）・消す（false）。HA の `light.turn_on`・`switch.turn_off` などを呼び、HA が受け取るのを待つ。
+   * 断る時は `HomeAssistantError`（home_assistant_unavailable・switch_not_in_home_assistant・switch_failed）。
+   */
+  turn: (entityId: string, on: boolean) => Promise<void>;
   /** HA にある天気（つながっていない間は、最後に知っていた物。初めは空） */
   weatherSources: () => HomeAssistantWeatherSource[];
   /**
@@ -176,7 +205,8 @@ export type HomeAssistant = {
   /**
    * つながり（status）か、カメラの一覧（entityId・name・available・panTilt）か、機器の一覧（devices の中身）か、
    * 天気の一覧・ニュースのフィードの一覧（entityId・name・available）が変わった時に呼ぶ。
-   * カメラの状態（idle・streaming など）や、天気（晴れ・気温）が変わっただけでは呼ばない。返る関数で、やめる。
+   * カメラの状態（idle・streaming など）や、天気（晴れ・気温）が変わっただけでは呼ばない。
+   * 照明とスイッチの一覧（点いているか）は、ここでは知らせない（onSwitchesChange）。返る関数で、やめる。
    */
   onChange: (listener: () => void) => () => void;
   /**
@@ -194,6 +224,11 @@ export type HomeAssistant = {
    * camera_cannot_pan_tilt・camera_pan_tilt_failed）で断る。
    */
   panTilt: (entityId: string, direction: CameraPanTiltMove) => Promise<void>;
-  /** つながりを閉じ、つなぎ直しもやめる（開いている WebRTC のつなぎは、error で終わる） */
+  /**
+   * stop() の後に、また、つなぎ始める（api を止めて、また始める時。試験）。初めのつなぎを試し終えるまで待つ
+   * （つながらなければ、つなぎ直し続ける）。止めていなければ、何もしない。作った時は、もう、つなぎ始めているので、呼ばなくてよい
+   */
+  start: () => Promise<void>;
+  /** つながりを閉じ、つなぎ直しもやめる（開いている WebRTC のつなぎは、error で終わる。start() で、また始められる） */
   stop: () => void;
 };

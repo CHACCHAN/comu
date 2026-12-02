@@ -151,8 +151,9 @@ LiveKit は、e2e のためには立てない。e2e の api は、コンテナ�
       | `GET /quake-listeners`・`POST /quake-limit` | いまつないでいる数・これから受ける数の上限（本文は数。空は、限らない。`/reset` で戻る） |
       | `GET /quake-listeners` | つないでいる api の数 |
       | `GET /home-assistant` | 作り物の HA の様子（開いている WebRTC のつなぎの数など） |
-      | `POST /home-assistant/state` | カメラの状態を変える（`unavailable` で、使えなくなる） |
-      | `GET /home-assistant/service-calls` | HA が受けたサービスの呼び出し（首振りの `onvif.ptz`） |
+      | `GET /home-assistant/switches` | 作り物の HA の照明とスイッチの、いまの状態（`[{ entityId, name, state }]`。`state` は `on`・`off`・`unavailable`） |
+      | `POST /home-assistant/state` | カメラ・照明・スイッチの状態を変える（`{ entityId, state }`。`unavailable` で、使えなくなる。照明とスイッチは `on`・`off` も） |
+      | `GET /home-assistant/service-calls` | HA が受けたサービスの呼び出し（首振りの `onvif.ptz`・点ける・消すの `light.turn_on`・`switch.turn_off` など） |
       | `POST /home-assistant/fail-services` | 呼び出しを、全部しくじらせる |
       | `POST /home-assistant/fail-sessions` | 開いている WebRTC のつなぎを、全部「失敗」で終える |
       | `GET /llm/requests` | 作り物の LLM が受けた頼み（鍵・モデルの名前・言葉） |
@@ -164,7 +165,7 @@ LiveKit は、e2e のためには立てない。e2e の api は、コンテナ�
 ### 試験の 1 本ごと
 
 - `support.ts` の `test` には、自動の fixture `cleanStack` が付いている。**試験の前に `POST /reset`、後に、開いた画面を全部閉じる。**
-- `/reset` は、全部の表（`_prisma_migrations` のほか）を `TRUNCATE … RESTART IDENTITY CASCADE` し、Redis を `FLUSHDB` し、作り物の HA を初めの形に戻し、作り物の LLM を初めの形（返事は「絵」・受けた頼みは無し）に戻す。
+- `/reset` は、全部の表（`_prisma_migrations` のほか）を `TRUNCATE … RESTART IDENTITY CASCADE` し、Redis を `FLUSHDB` し、作り物の HA を初めの形（カメラ・照明とスイッチは消えている形・機器・天気・フィード。サービスの記録は空・しくじらせない）に戻し、作り物の LLM を初めの形（返事は「絵」・受けた頼みは無し）に戻す。
   失敗したら、間を空けて、5 回までやり直す（前の試験の後始末と重なると、PostgreSQL がデッドロックとして止めることがある。CI で 1 度起きた）。
 - 全部の試験が、1 つの DB を使う。だから、**並べて走らせない**（`workers: 1`・`fullyParallel: false`）。
 - 1 本の期限は 45 秒（長い試験は、`test.setTimeout` で 90 秒・120 秒に延ばしている）。`expect` は 10 秒。
@@ -298,7 +299,8 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
 - **カメラ**: 作り物の HA は、映像を持たない。試験が `openCameraPeer` で開いたページが、HA に来た WebRTC のつなぎに答えて、動く絵を送る
   （開いていないと、HA は、映像の無い、決まった answer を返す）。api は、取り次ぐだけ。
   作り物のカメラは 3 台（`FAKE_HOME_ASSISTANT.cameras`）: `living`（首振りでき、元の向きへも戻せる）・`entrance`・`hlsOnly`（WebRTC で映せない。首振りは、ONVIF の ContinuousMove だけの物で、元の向きへは戻せない）。
-  カメラの無い機器（照明・温度計）と、一覧に出ない機器（サービス・止めてある機器）も入れてある。
+  カメラも照明もスイッチも無い機器（`FAKE_HOME_ASSISTANT.otherDevices`: 温度計・玄関のセンサー）と、一覧に出ない機器（サービス・止めてある機器）も入れてある。
+- **照明とスイッチ**: 作り物の HA に、照明 `light.living_room`（「リビングの照明」）とスイッチ `switch.fan`（「扇風機」）がある（`FAKE_HOME_ASSISTANT.switches`。どちらも、同じ名前の HA の機器にあり、初めは消えている）。管理者が部屋に置き（`POST /api/switches`）、点ける・消す（`POST /api/switches/:id/state`）と、作り物の HA が、本物と同じく状態を変えて知らせる。HA の側の様子は `GET /home-assistant/switches`、受けた呼び出しは `/home-assistant/service-calls`、HA の側で変える時は `/home-assistant/state`。画面と、それを確かめる試験（spec）は、まだ無い（[switches](../api/modules/switches.md) の「まだの事」）。
 
 ### 写真と検査の道具（`design-preview/`）
 

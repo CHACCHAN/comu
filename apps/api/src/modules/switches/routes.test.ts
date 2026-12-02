@@ -253,18 +253,18 @@ test("HA につながっていない・HA が使えないと言う物は、操�
   expect((await list()).every((item) => !item.available)).toBe(true);
 });
 
-test("HA の様子が変わると、画面に取り直してもらう", async () => {
-  const emitted = await eventsDuring(async () => {
-    ha.change();
-    await Bun.sleep(0);
-  });
-  expect(emitted).toEqual([{ name: "switches.changed", payload: {} }]);
+test("HA の様子が変わると、画面に取り直してもらう。止めた後は知らせず、また始めると知らせる", async () => {
+  const changed = () =>
+    eventsDuring(async () => {
+      ha.change();
+      await Bun.sleep(0);
+    });
+  expect(await changed()).toEqual([{ name: "switches.changed", payload: {} }]);
   switches.stop();
-  const after = await eventsDuring(async () => {
-    ha.change();
-    await Bun.sleep(0);
-  });
-  expect(after).toEqual([]);
+  expect(await changed()).toEqual([]);
+  switches.start();
+  switches.start();
+  expect(await changed()).toEqual([{ name: "switches.changed", payload: {} }]);
 });
 
 test("HA にある照明とスイッチの一覧（管理者だけ）。置いてある物には、その id が付く", async () => {
