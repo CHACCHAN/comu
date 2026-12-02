@@ -425,6 +425,16 @@ APK の側は [タブレットのアプリ](../tablet/README.md)。
 - 「もう一度呼ぶ」の宛先（`againOf`）: 通話（放送でない）の時だけ。受けた側なら、かけてきた端末か人。かけた側なら、相手が 1 つならその端末・人、
   いくつもあれば、その部屋の全部（`rooms`）。
 
+**クライアント（スマホ・パソコン。`html[data-side="client"]`）の形**（2026-12-02。場面・言葉・押す所・働きは、キオスクと同じ。形だけを、部品の中の `client:` の class と、`call.css` の `:root[data-side="client"]` で変える。キオスクの形は、変えていない）:
+
+- 呼ばれた時（`incoming`・`joining`）: のれんの布・揺れ・下りてくる動きは出さない。地の上に、かけてきた部屋の皿（小さめ）と、名前（表札にせず、ふつうの太い字＝`RoomName`）。字は地の字。布が無いので、中身（皿・名前・「から、呼び出しです」・押す所）は、まとめて、画面の高さのまん中に置く。
+- 皿（`Dish`）: 白い太い縁と影を付けず、細い線の四角。後ろの輪（`.call-wave`）は出さない。
+- 「出る」（緑）・「出ない」（赤）: ふつうの大きさの、平らな四角（高さ 4rem。並べる幅は 36rem まで）。後ろの光（`.call-halo`）は出さない。残り時間の棒は、細い線。
+- 舞台（呼び出している・通話中・放送）: 暗い地のまま（映像が見やすい）。上の段と下の段は、細い線で区切る。相手の名前は、ふつうの字。話した長さは、札にせず、字だけ。映像の窓は角を立てる。相手の様子（`Party`）は、1 つの細い線の表。
+- マイク・映像のキーと「切る」: 高さ 3.5rem の四角（キーの下の言葉は、そのまま）。
+- 終わった知らせ・呼び出せなかった: 細い線の箱（幅 36rem まで）に、小さめの印。相手の名前は、広い画面でも `text-3xl` まで。
+- くり返す動きは、灯りの息・つやと同じく止まる（`src/client.css`）。残るのは、声の棒と、話している縁。
+
 ### 「放送・まとめて呼ぶ」（`StartCallDialog.tsx`）
 
 props は `rooms`・`devices`・`selfDeviceId?`（この画面のタブレット自身）・`calling`（`useStartCall()` の返り値）・`onClose`。
@@ -503,6 +513,7 @@ bun run --filter '@comu/web' test        # web の src/**/*.test.ts
 ```
 
 画面の見た目は、`apps/web/e2e/design-preview/shoot.ts` の `call-*` の場面で撮る（[画面を通した試験](e2e.md) の「写真と検査の道具」）。
+クライアントの形は、人（`member`）の場面: `call-incoming-to-user`・`call-talking-user`・`call-outgoing`・`call-outgoing-group`・`call-talking`・`call-talking-group`・`call-broadcasting`・`call-ended-talked`・`dialog-start-call`。キオスクの形は、タブレット（`tablet`）の場面: `call-incoming`・`call-talking-tablet`・`call-listening`・`call-auto-answered`・`call-ended`・`dialog-start-call-tablet` など。
 
 ## つながり
 
@@ -525,6 +536,8 @@ bun run --filter '@comu/web' test        # web の src/**/*.test.ts
 - スマホのブラウザは、画面から通話の音量を変えられない（`setCallVolume` は、タブレットのアプリの中だけ）。
 - 通話の画面の部品（`CallLayer.tsx`・`call-parts.tsx`）には、見た目の class が、まだ多く書いてある。
   スキル `comu-screen` の決まり（見た目は `ui/` に、画面は並べるだけ）から見ると、借り。触る時は、増やさず、減らす（[エージェントの道具](../operations/agents.md)）。
+  2026-12-02 に、クライアントの形（`client:` の class）を足したので、増えた（2 つのファイルで 183 → 210）。通話の部品を `ui/` へ移す時に、まとめて減らす。
+- クライアントの通話の画面は、写真（`shoot.ts`）と e2e で確かめた。本物のスマホでは、まだ見ていない。
 - **キオスクとクライアントを分ける**（2026-12-01 に、利用者が決めた。分けるのは、幅ではなく、道＝`/kiosk` と `/ui`。作る順は 4 つ）。
   1 つ目は済んだ（2026-12-01）: 側だけのファイルを、`apps/web/src/entry/`・`kiosk/`・`client/` へ移した。両方が使う面は、まだ `screens/` にある。見た目と動きは、変えていない。
   道も分けた（2026-12-01）: キオスクは `/kiosk`、クライアントは `/ui`、`/` は振り分けるだけ。タブレットの登録は `kiosk/`、ログインの画面は `client/` へ移し、`entry/` に残るのは `Status.tsx`（確かめている間・届かない時）だけ。

@@ -525,6 +525,12 @@ const memberCallsTwo = callOf({
   callees: [{ who: "living" }, { who: "kids" }],
 });
 const kitchenCallsLiving = callOf({ caller: { who: "kitchen" }, callees: [{ who: "living" }] });
+/** 人（スマホ・パソコンの画面）への呼び出し。 */
+const kitchenCallsMember = callOf({ caller: { who: "kitchen" }, callees: [{ who: "member" }] });
+const kitchenTalksToMember = callOf({
+  caller: { who: "kitchen" },
+  callees: [{ who: "member", state: "joined" }],
+});
 const kitchenTalksToLiving = callOf({
   caller: { who: "kitchen" },
   callees: [{ who: "living", state: "joined" }],
@@ -725,6 +731,21 @@ const missedCalls = [
     at: iso(40 * MIN),
   },
 ];
+
+/** Home Assistant にあるカメラと機器（管理の「端末を追加」「カメラの変更」）。 */
+const cameraSources = {
+  status: "connected",
+  sources: [
+    { entityId: "camera.entrance", name: "玄関のカメラ", available: true, cameraId: null },
+    {
+      entityId: "camera.living_room",
+      name: "リビングのカメラ",
+      available: true,
+      cameraId: CAMERA.living,
+    },
+  ],
+  otherDevices: [{ id: "ha-light-1", name: "リビングの電球", detail: "Philips Hue" }],
+};
 
 const SCENES: Scene[] = [
   { name: "login", path: "/ui", api: apiFor(null) },
@@ -1126,6 +1147,15 @@ const SCENES: Scene[] = [
     },
   },
   {
+    // キオスクの「放送・まとめて呼ぶ」（部屋の絵と表札の札）
+    name: "dialog-start-call-tablet",
+    path: "/",
+    api: apiFor(tablet),
+    deviceToken: true,
+    online: ONLINE_MORE,
+    act: startTogether,
+  },
+  {
     name: "home-call-refused",
     path: "/",
     api: apiFor(member, { "POST /api/calls": error(409, "nobody_reachable") }),
@@ -1150,6 +1180,29 @@ const SCENES: Scene[] = [
     deviceToken: true,
     push: [callMessage(memberCallsTwo)],
     act: (page) => page.getByRole("button", { name: "出る" }).waitFor(),
+  },
+  {
+    // 人（クライアント）が呼ばれた。のれんは出さず、ふつうの Web の形
+    name: "call-incoming-to-user",
+    path: "/",
+    api: apiFor(member, { "GET /api/calls/current": { body: { call: kitchenCallsMember } } }),
+    push: [callMessage(kitchenCallsMember)],
+    act: (page) => page.getByRole("button", { name: "出る" }).waitFor(),
+  },
+  {
+    name: "call-talking-user",
+    path: "/",
+    api: apiFor(member, {
+      "GET /api/calls/current": { body: { call: kitchenCallsMember } },
+      [ANSWER]: joined(kitchenTalksToMember, {
+        remotes: [{ id: PARTY.kitchen, speaking: true }],
+      }),
+    }),
+    push: [callMessage(kitchenCallsMember)],
+    act: async (page) => {
+      await open("出る")(page);
+      await page.getByRole("button", { name: "切る", exact: true }).waitFor();
+    },
   },
   {
     name: "call-incoming-large",
@@ -1489,21 +1542,7 @@ const SCENES: Scene[] = [
     name: "dialog-add-ha",
     path: "/",
     api: apiFor(admin, {
-      "GET /api/cameras/sources": {
-        body: {
-          status: "connected",
-          sources: [
-            { entityId: "camera.entrance", name: "玄関のカメラ", available: true, cameraId: null },
-            {
-              entityId: "camera.living_room",
-              name: "リビングのカメラ",
-              available: true,
-              cameraId: CAMERA.living,
-            },
-          ],
-          otherDevices: [{ id: "ha-light-1", name: "リビングの電球", detail: "Philips Hue" }],
-        },
-      },
+      "GET /api/cameras/sources": { body: cameraSources },
     }),
     act: async (page) => {
       await manageThen("端末を追加")(page);
@@ -1577,6 +1616,48 @@ const SCENES: Scene[] = [
     path: "/",
     api: apiFor(admin),
     act: manageThen("地震の知らせを決める"),
+  },
+  {
+    // 管理のダイアログ（クライアントは、細い線の形）
+    name: "dialog-home-layout",
+    path: "/",
+    api: apiFor(admin),
+    act: manageThen("ホームの配置を変える"),
+  },
+  {
+    name: "dialog-home-photos",
+    path: "/",
+    api: apiFor(admin),
+    act: manageThen("写真を入れる"),
+  },
+  {
+    // 「選んで削除」で、1 枚を選んだ所
+    name: "dialog-home-photos-selecting",
+    path: "/",
+    api: apiFor(admin),
+    act: async (page) => {
+      await manageThen("写真を入れる")(page);
+      await open("選んで削除")(page);
+      await open("写真 1")(page);
+    },
+  },
+  {
+    name: "dialog-sounds",
+    path: "/",
+    api: apiFor(admin),
+    act: manageThen("音を変える"),
+  },
+  {
+    name: "dialog-sound-effects",
+    path: "/",
+    api: apiFor(admin),
+    act: manageThen("効果音を入れる"),
+  },
+  {
+    name: "dialog-edit-camera",
+    path: "/",
+    api: apiFor(admin, { "GET /api/cameras/sources": { body: cameraSources } }),
+    act: manageThen("カメラ「リビングのカメラ」を変更"),
   },
   {
     // 地震情報（タブレットに届いた本物）。中身を押し下げて、上に出る

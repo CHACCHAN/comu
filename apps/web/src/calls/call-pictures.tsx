@@ -40,9 +40,9 @@ const DISH_SIZE = {
   /**
    * のれんの上の、かけてきた部屋。画面の高さと幅に合わせて縮む（文字サイズ「大」でも、のれんがはみ出さない）。
    */
-  noren: "size-[min(10rem,18dvh,34vw)] border-[0.4rem]",
+  noren: "size-[min(10rem,18dvh,34vw)] border-[0.4rem] client:size-[min(6rem,14dvh)]",
   /** 呼び出している相手（1 部屋）。画面の高さから、上と下の段の分（rem）を引いた残りに合わせて縮む。 */
-  lg: "size-[clamp(6rem,calc(100dvh-34rem),12rem)] border-[0.4rem]",
+  lg: "size-[clamp(6rem,calc(100dvh-34rem),12rem)] border-[0.4rem] client:size-[clamp(5rem,calc(100dvh-32rem),7rem)]",
   md: "size-24 border-[0.3rem] md:size-28",
   sm: "size-13 border-[0.2rem]",
   /** 相手の様子の並び。スマホでは行の左の小さな皿（`sm`）、広い画面では大きな皿（`md`）。 */
@@ -100,6 +100,8 @@ export function Dish({
       <span
         className={cx(
           "relative flex items-center justify-center overflow-hidden rounded-full border-surface bg-well shadow-ledge ring-[0.09rem] ring-line-strong",
+          // クライアント（ふつうの Web の形）: 白い縁を付けず、細い線の四角
+          "client:border-0 client:shadow-none client:ring-1",
           DISH_SIZE[size],
         )}
       >

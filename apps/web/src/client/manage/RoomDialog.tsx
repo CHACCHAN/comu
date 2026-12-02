@@ -12,18 +12,13 @@ import {
   useSaveRoomImage,
 } from "../../queries";
 import { Button } from "../../ui/Button";
-import { WARM_WELL } from "../../ui/Card";
-import { cx } from "../../ui/cx";
 import { Dialog, DialogActions, DialogLead } from "../../ui/Dialog";
 import { TextField } from "../../ui/Field";
 import { FieldGroup } from "../../ui/FieldGroup";
 import { ImageIcon, PencilIcon, TrashIcon } from "../../ui/icons";
 import { Notice } from "../../ui/Notice";
 import { Picture } from "../../ui/Picture";
-import { Plate } from "../../ui/Plate";
-import { RoomPhoto } from "../../ui/RoomPhoto";
-import { RoomPicture } from "../../ui/RoomPicture";
-import { roomPictureKind } from "../../ui/room-picture";
+import { RoomPreview } from "../../ui/RoomPreview";
 import { useToast } from "../../ui/Toast";
 import { RoomPictureStep } from "./RoomPictureStep";
 import { prepareRoomImage } from "./room-image";
@@ -309,38 +304,5 @@ export function RoomDialog({ room, deviceCount, onClose }: Props) {
           </Button>
         ))}
     </Dialog>
-  );
-}
-
-/**
- * 入れている名前と画像で、部屋がどう出るかを、その場で見せる（絵か画像と、名札）。
- * 名前に入っている言葉で絵が変わる（リビングならソファ、キッチンならなべ）。変わる時は、跳ねて入れ替わる。
- */
-function RoomPreview({ name, image }: { name: string; image: string | undefined }) {
-  const shown = name.trim();
-  return (
-    <div
-      aria-hidden="true"
-      className={cx(
-        "flex items-center gap-4 rounded-md p-3 transition-colors duration-300",
-        shown ? WARM_WELL : "bg-well",
-      )}
-    >
-      <span className="relative flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface">
-        {image === undefined ? (
-          <span key={roomPictureKind(shown)} className="flex animate-pop">
-            <RoomPicture name={shown} lit={shown !== ""} className="h-12 w-auto" />
-          </span>
-        ) : (
-          <RoomPhoto key={image} src={image} />
-        )}
-      </span>
-      {shown ? (
-        <Plate size="lg" className="min-w-0">
-          {shown}
-        </Plate>
-      ) : // まだ名前が無い間は、表札の所を空けておく（絵だけ）
-      null}
-    </div>
   );
 }

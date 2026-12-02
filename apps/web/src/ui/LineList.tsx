@@ -36,7 +36,8 @@ export function LineList({
  * `hint` は、様子の下に添える短い 1 行（押せない訳）。`off` は、いま使えない物（様子の字を、薄くする）。
  * `note` は、行のすぐ下に出す知らせ（失敗の訳など）。
  * `stack` は、操作が 2 つある行。狭い画面では、操作を、名前の下の段に回して、幅いっぱいに並べる
- * （名前の欄が、狭くなりすぎないように）。広い画面では、右の端に並ぶ。
+ * （名前の欄が、狭くなりすぎないように）。広い画面では、右の端に並ぶ。`"always"` は、広い画面でも、下の段のまま
+ * （操作が 3 つある行・幅の決まったダイアログの中の行）。
  * 読み上げでは、名前が行の名前、いまの様子が行の説明になる（キオスクの `ObjectCard` と同じ）。
  * `onOpen` を渡すと、行の全部が 1 つのボタンになり、右に「進む」の印が出る（部屋の一覧・設定の項目）。
  * 読み上げる名前は `label`（無ければ、行の中身）、いまの様子が、その説明。`action`・`stack`・`note` は、使わない。
@@ -58,7 +59,7 @@ export function LineRow({
   detail?: ReactNode;
   hint?: ReactNode;
   action?: ReactNode;
-  stack?: boolean;
+  stack?: boolean | "always";
   off?: boolean;
   note?: ReactNode;
   onOpen?: () => void;
@@ -72,7 +73,8 @@ export function LineRow({
     <span
       className={cx(
         "flex min-w-0 flex-1 flex-col items-start gap-0.5",
-        stack && "basis-full md:basis-0",
+        stack === true && "basis-full md:basis-0",
+        stack === "always" && "basis-full",
       )}
     >
       <span
@@ -122,12 +124,21 @@ export function LineRow({
         <div
           className={cx(
             "flex min-h-16 items-center gap-x-3 gap-y-3 pr-3 pl-4 md:pr-4 md:pl-5",
-            stack ? "flex-wrap py-3.5 md:flex-nowrap md:py-2.5" : "py-2.5",
+            stack === true && "flex-wrap py-3.5 md:flex-nowrap md:py-2.5",
+            stack === "always" && "flex-wrap py-3.5",
+            !stack && "py-2.5",
           )}
         >
           {words}
           {stack ? (
-            <span className="flex w-full gap-2 md:w-auto md:shrink-0 [&>*]:flex-1 md:[&>*]:flex-none">
+            <span
+              className={cx(
+                "flex w-full flex-wrap gap-2 [&>*]:flex-1",
+                stack === "always"
+                  ? "sm:[&>*]:flex-none"
+                  : "md:w-auto md:shrink-0 md:flex-nowrap md:[&>*]:flex-none",
+              )}
+            >
               {action}
             </span>
           ) : (

@@ -25,7 +25,7 @@ export function ClientNav({
   return (
     <TopBar<TabId>
       label="行き先"
-      brand={<Wordmark className="text-xl md:text-2xl" />}
+      brand={<Wordmark />}
       value={tabOf(place)}
       onChange={(id) => onChoose({ kind: id })}
       items={[

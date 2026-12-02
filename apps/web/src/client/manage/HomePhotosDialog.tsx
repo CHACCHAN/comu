@@ -9,11 +9,12 @@ import {
   useUpdateHomeSettings,
 } from "../../queries";
 import { Button } from "../../ui/Button";
-import { cx } from "../../ui/cx";
-import { Dialog, DialogActions, DialogLead } from "../../ui/Dialog";
+import { Dialog, DialogActions, DialogBar, DialogLead, DialogNote } from "../../ui/Dialog";
 import { SelectField } from "../../ui/Field";
-import { CheckIcon, ImageIcon, PlusIcon, TrashIcon } from "../../ui/icons";
+import { FieldGroup } from "../../ui/FieldGroup";
+import { ImageIcon, PlusIcon, TrashIcon } from "../../ui/icons";
 import { Notice } from "../../ui/Notice";
+import { PhotoGrid, PhotoTile } from "../../ui/PhotoGrid";
 import { Picture } from "../../ui/Picture";
 import { useToast } from "../../ui/Toast";
 import { prepareHomePhoto, UnreadableImageError } from "./room-image";
@@ -136,79 +137,65 @@ export function HomePhotosDialog({ home: first, onClose }: { home: Home; onClose
         onChange={picked}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        {selecting ? (
-          <p className="font-display font-extrabold" aria-live="polite">
-            {selected.size === 0
+      {selecting ? (
+        <DialogBar
+          live
+          lead={
+            selected.size === 0
               ? "削除する写真を、押して選んでください"
-              : `${selected.size} 枚を選んでいます`}
-          </p>
-        ) : (
-          <p className="font-display font-extrabold">
-            いま {home.photos.length} 枚
-            <span className="pl-2 text-sm font-normal text-ink-soft">
-              （{HOME_PHOTO_MAX_COUNT} 枚まで）
-            </span>
-          </p>
-        )}
-        <div className="flex flex-wrap items-center gap-2">
-          {selecting ? (
-            <>
-              <Button
-                variant="danger"
-                className="gap-1.5"
-                busy={deleting}
-                disabled={selected.size === 0}
-                onClick={() => void deleteSelected()}
-              >
-                {!deleting && <TrashIcon className="size-5 shrink-0" />}
-                {selected.size === 0 ? "削除" : `${selected.size} 枚を削除`}
-              </Button>
-              <Button disabled={deleting} onClick={() => setSelected(null)}>
-                やめる
-              </Button>
-            </>
-          ) : (
-            <>
-              {home.photos.length > 0 && (
-                <Button
-                  variant="quiet"
-                  className="gap-1.5"
-                  disabled={busy}
-                  onClick={() => {
-                    setFailure(undefined);
-                    setSelected(new Set());
-                  }}
-                >
-                  <TrashIcon className="size-5 shrink-0" />
-                  選んで削除
-                </Button>
-              )}
-              <Button
-                variant="primary"
-                busy={busy}
-                disabled={room <= 0}
-                onClick={() => fileInput.current?.click()}
-              >
-                {!busy && <PlusIcon />}
-                写真を追加
-              </Button>
-            </>
+              : `${selected.size} 枚を選んでいます`
+          }
+        >
+          <Button
+            variant="danger"
+            busy={deleting}
+            disabled={selected.size === 0}
+            onClick={() => void deleteSelected()}
+          >
+            {!deleting && <TrashIcon className="size-5 shrink-0" />}
+            {selected.size === 0 ? "削除" : `${selected.size} 枚を削除`}
+          </Button>
+          <Button disabled={deleting} onClick={() => setSelected(null)}>
+            やめる
+          </Button>
+        </DialogBar>
+      ) : (
+        <DialogBar
+          lead={`いま ${home.photos.length} 枚`}
+          note={`（${HOME_PHOTO_MAX_COUNT} 枚まで）`}
+        >
+          {home.photos.length > 0 && (
+            <Button
+              variant="quiet"
+              disabled={busy}
+              onClick={() => {
+                setFailure(undefined);
+                setSelected(new Set());
+              }}
+            >
+              <TrashIcon className="size-5 shrink-0" />
+              選んで削除
+            </Button>
           )}
-        </div>
-      </div>
+          <Button
+            variant="primary"
+            busy={busy}
+            disabled={room <= 0}
+            onClick={() => fileInput.current?.click()}
+          >
+            {!busy && <PlusIcon />}
+            写真を追加
+          </Button>
+        </DialogBar>
+      )}
       {failure !== undefined && <Notice tone="danger">{failure}</Notice>}
 
       {home.photos.length === 0 ? (
-        <p className="flex items-center gap-3 rounded-md border-[0.12rem] border-line border-dashed px-4 py-6 text-ink-soft">
-          <ImageIcon className="size-7 shrink-0" />
+        <DialogNote boxed icon={<ImageIcon className="size-7 shrink-0" />}>
           まだ写真がありません。「写真を追加」から、いくつでも選べます。
-        </p>
+        </DialogNote>
       ) : (
-        <ul
-          aria-label="入っている写真"
-          className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6"
-        >
+        <PhotoGrid aria-label="入っている写真">
           {home.photos.map((photo, index) => (
             <PhotoCell
               key={photo.id}
@@ -220,10 +207,10 @@ export function HomePhotosDialog({ home: first, onClose }: { home: Home; onClose
               onToggle={() => toggle(photo.id)}
             />
           ))}
-        </ul>
+        </PhotoGrid>
       )}
 
-      <div className="rounded-md bg-well px-4 py-3">
+      <FieldGroup legend="写真の替わり方">
         <SelectField
           label="写真を替える間隔"
           value={String(seconds)}
@@ -234,7 +221,6 @@ export function HomePhotosDialog({ home: first, onClose }: { home: Home; onClose
               { onSuccess: () => toast("写真を替える間隔を変えました") },
             )
           }
-          className="bg-surface"
         >
           {(SECONDS_CHOICES.some(([value]) => value === seconds)
             ? SECONDS_CHOICES
@@ -247,12 +233,8 @@ export function HomePhotosDialog({ home: first, onClose }: { home: Home; onClose
             </option>
           ))}
         </SelectField>
-        {update.isError && (
-          <div className="pt-3">
-            <Notice tone="danger">{errorMessage(update.error)}</Notice>
-          </div>
-        )}
-      </div>
+        {update.isError && <Notice tone="danger">{errorMessage(update.error)}</Notice>}
+      </FieldGroup>
 
       <DialogActions>
         <Button onClick={onClose}>閉じる</Button>
@@ -261,10 +243,7 @@ export function HomePhotosDialog({ home: first, onClose }: { home: Home; onClose
   );
 }
 
-/**
- * 入っている写真の 1 枚（小さく出す）。「選んで削除」の間は、押すと選ぶ・外すボタンになり、
- * 選んだ写真は、青い枠と印で見せる（色だけでなく、印でも分かるように）。
- */
+/** 入っている写真の 1 枚（小さく出す）。「選んで削除」の間は、押すと選ぶ・外すボタンになる。 */
 function PhotoCell({
   photoId,
   number,
@@ -280,41 +259,13 @@ function PhotoCell({
   disabled: boolean;
   onToggle: () => void;
 }) {
-  const url = useHomePhoto(photoId);
-  const picture = (
-    <span className="flex aspect-4/3 w-full items-center justify-center overflow-hidden rounded-sm bg-well">
-      {url === undefined ? (
-        <ImageIcon className="size-7 text-ink-soft" />
-      ) : (
-        <img src={url} alt={`写真 ${number}`} className="size-full animate-fade object-cover" />
-      )}
-    </span>
-  );
-  if (!selecting) return <li className="flex">{picture}</li>;
   return (
-    <li className="flex">
-      <button
-        type="button"
-        aria-pressed={selected}
-        aria-label={`写真 ${number}`}
-        disabled={disabled}
-        onClick={onToggle}
-        className={cx(
-          "pressable relative flex w-full rounded-md p-1 outline-offset-2 transition-transform duration-200",
-          selected ? "scale-[0.94] bg-frame" : "bg-transparent",
-        )}
-      >
-        {picture}
-        <span
-          aria-hidden="true"
-          className={cx(
-            "absolute top-2 right-2 flex size-8 items-center justify-center rounded-full border-[0.14rem] border-surface shadow-[var(--shadow-raised)]",
-            selected ? "animate-pop bg-frame text-on-frame" : "bg-surface/80",
-          )}
-        >
-          {selected && <CheckIcon className="size-5" />}
-        </span>
-      </button>
-    </li>
+    <PhotoTile
+      src={useHomePhoto(photoId)}
+      alt={`写真 ${number}`}
+      selected={selected}
+      disabled={disabled}
+      onToggle={selecting ? onToggle : undefined}
+    />
   );
 }

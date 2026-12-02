@@ -137,6 +137,13 @@ api の失敗は `ApiError` の `code` で届き、`apps/web/src/messages.ts` �
 - **削除は、確かめる。** 部屋・端末・カメラは、下の「この…を削除する」（`danger-quiet`）で、赤い見出しのダイアログ
   （`Dialog tone="danger"`）に入れ替わり、「削除する」で消える。「やめる」で、変える形に戻る。
 - **待っている間**は、押したボタンが `busy` になる。
+- **見た目は、クライアントの「ふつうの Web」の形**（2026-12-02 に、そろえた。このダイアログは、クライアントの「設定」からだけ開く）。
+  組むのは `ui/` の部品だけで、ダイアログのファイルには、見た目の class を書かない（`HomeSettingsDialog.tsx` の 1 つを除く）:
+  - 頭は `DialogLead`（細い線の枠に、絵の升と言葉の升）。見出しは帯にしない（削除の確かめだけ、赤い帯）。
+  - 選ぶ並びは `ChoiceList`（`ChoiceRow` が、1 つの細い線の表になる）。一覧は `LineList`・`LineRow`（「端末を追加」の初めの面・音・効果音）。
+  - 欄は `Field.tsx`（細い線の四角）、組は `FieldGroup`（塗らない、細い線の枠）。
+  - 中の道具の段は `DialogBar`、添え書きは `DialogNote`、横の並びは `DialogRow`（[部品](ui.md) の「ダイアログ」）。
+  - 部屋の名前は `RoomName`（クライアントでは、表札にせず、ふつうの太い字）。
 
 ### 「端末を追加」（`AddDeviceDialog.tsx`）
 
@@ -160,7 +167,7 @@ flowchart TD
   I -->|できた| J["知らせ: カメラ「…」を登録しました"] --> X
 ```
 
-- 初めの面は、`ListRow` が 2 行（「タブレット」「Home Assistant の機器」）。行を押すと、見出しが変わり、中身が入れ替わる。
+- 初めの面は、`LineList`（名前は「追加する物」）に、押して進む `LineRow` が 2 行（「タブレット」「Home Assistant の機器」）。行を押すと、見出しが変わり、中身が入れ替わる。
 - 「もどる」で選ぶ所に戻ると、入れかけの値は消える（中の部品ごと外れるため）。
 
 **タブレット（`AddTablet`）**
@@ -233,7 +240,7 @@ flowchart TD
 
 ### 「部屋を追加」「部屋の変更」（`RoomDialog.tsx`）
 
-- いちばん上に、いまの入れ方でどう出るかの見本（`RoomPreview`。絵か画像と、表札 `Plate`）。名前に入っている言葉で、絵が変わる（`ui/room-picture.ts` の `roomPictureKind`）。読み上げには出さない（`aria-hidden`）。
+- いちばん上に、いまの入れ方でどう出るかの見本（`ui/RoomPreview.tsx`。絵か画像と、部屋の名前 `RoomName`。クライアントでは、細い線の枠に、絵の升と名前の字）。名前に入っている言葉で、絵が変わる（`ui/room-picture.ts` の `roomPictureKind`）。読み上げには出さない（`aria-hidden`）。
 - 「部屋の名前」（`TextField`。`maxLength` 40。足す時は、ここから始まる）。確かめは `saveRoomRequestSchema`（1〜40 字）。合わなければ「部屋の名前を、40 文字までで入れてください。」
 - 足す時だけ、「名前の候補」が出る: `COMMON_NAMES`（リビング・キッチン・ダイニング・寝室・こども部屋・書斎・玄関）のうち、まだ無い名前。押すと、名前の欄に入る。
 - 「部屋の画像」: 「画像を選ぶ」（画像がある時は「ほかの画像にする」）で、ファイルを選ぶ（`accept="image/*"`）。選んだ画像は、その場で `prepareRoomImage` が縮め、見本に出る。
@@ -270,6 +277,7 @@ flowchart TD
 ### 「ホームの配置を変える」（`HomeLayoutDialog.tsx`）
 
 - 幅の広いダイアログ（`size="wide"`）。中に、ホームと同じ形の盤（横 12・縦 8 のます目。`HOME_GRID`）。
+  盤の形（ます目・置いた物・つまみ・点線の枠）は `ui/Board.tsx`（`Board`・`BoardPiece`・`BoardGhost`・`BoardLabel` など）。働き（つかむ・動かす・キー）は、このファイル。盤の下の 1 行は `DialogNote status`。
   初めの配置は、`knownHomeWidgets(home.layout)`（この画面が知っている物だけ）。
 - 置いてある物 1 つに、押す所が 3 つ:
   - 面の全部 … つかんで動かす。読み上げの名前は「時計（左から 1・上から 1、幅 4・高さ 3）。矢印のキーで動かせます」。
@@ -325,7 +333,7 @@ flowchart TD
 
 - 幅の広いダイアログ。「保存する」は無い。入れた時・削除した時に、すぐ家じゅうの写真立てが変わる。
 - 一覧は、渡された `home` ではなく、`useHome()` の新しい答えを使う（入れる・削除するたびに変わるため）。
-- ふつうの時: 「いま N 枚（30 枚まで）」と、「選んで削除」（写真が 1 枚以上ある時）・「写真を追加」（その面の主役。30 枚に届くと押せない）。
+- ふつうの時: 「いま N 枚（30 枚まで）」と、「選んで削除」（写真が 1 枚以上ある時）・「写真を追加」（その面の主役。30 枚に届くと押せない）。この段は `DialogBar`。
 - 「写真を追加」: ファイルをいくつでも選べる（`accept="image/*"`・`multiple`）。空きの数までを、1 枚ずつ、`prepareHomePhoto` で縮めてから送る。
   - 開けない写真は、飛ばして数える →「開けない写真が N 枚ありました。」
   - 空きより多く選んだ →「入れられるのは 30 枚までです。」
@@ -334,10 +342,10 @@ flowchart TD
 - 「選んで削除」: 写真が、押して選ぶボタンになる（`aria-pressed`。選んだ写真は、枠と印が付く）。「追加」は引っ込み、する事が 1 つになる。
   上の 1 行は「削除する写真を、押して選んでください」→「N 枚を選んでいます」。ボタンは「削除」（選ぶまで押せない）→「N 枚を削除」と「やめる」。
   削除は 1 枚ずつ呼ぶ。途中で失敗したら、残りは選んだままにして、訳を出す。消えた分は「写真を N 枚、削除しました」。
-- 写真が無い時:「まだ写真がありません。「写真を追加」から、いくつでも選べます。」
-- 「写真を替える間隔」（`SelectField`）: 10 秒・20 秒・30 秒・1 分・5 分・10 分・1 時間。選ぶと、すぐ `PATCH /api/home/settings`（`photoSeconds`）を呼び、「写真を替える間隔を変えました」。
+- 写真が無い時:「まだ写真がありません。「写真を追加」から、いくつでも選べます。」（`DialogNote boxed`。点線の枠）
+- 「写真を替える間隔」（`SelectField`。組 `FieldGroup`「写真の替わり方」の中）: 10 秒・20 秒・30 秒・1 分・5 分・10 分・1 時間。選ぶと、すぐ `PATCH /api/home/settings`（`photoSeconds`）を呼び、「写真を替える間隔を変えました」。
   api の約束は 5〜3600 秒（`homePhotoSecondsSchema`）。選択肢に無い値が入っている時は、その値も選択肢に足す。
-- 写真は、小さく、すき間なく並べる（3 列。広くなると 4 列・6 列）。1 枚ごとの削除のボタンは置かない（置くと、送る量が増えるため）。
+- 写真は、小さく、すき間なく並べる（3 列。広くなると 4 列・6 列。`ui/PhotoGrid.tsx` の `PhotoGrid`・`PhotoTile`）。1 枚ごとの削除のボタンは置かない（置くと、送る量が増えるため）。
 
 ### `room-image.ts`（送る前に、画像を縮める）
 
@@ -399,7 +407,8 @@ flowchart TD
 | `auto-answer` | 自動で出た時の音 | 自動応答のタブレットが、呼び出しに出た時に、1 度鳴ります。 |
 | `end` | 終わりの音 | 通話や放送が終わった時に、1 度鳴ります。 |
 
-- 行には、いまどの音か（「入れた音」の札か、「初めの音」）と、ボタン:「聞く」／「止める」・「音を選ぶ」（入れてあれば「ほかの音にする」）・「初めの音に戻す」（入れてある時だけ）。
+- 行は `LineList`（名前は「家の音」）の `LineRow`（`stack="always"`。名前が行の名前、添える 1 行は `hint`。ボタンは、どの幅でも、下の段）。
+  行には、いまどの音か（「入れた音」の札か、「初めの音」）と、ボタン:「聞く」／「止める」・「音を選ぶ」（入れてあれば「ほかの音にする」）・「初めの音に戻す」（入れてある時だけ）。
   読み上げの名前は、行ごとに違う（「「呼び出し音」を聞く」「「呼び出し音」の音を選ぶ」「「呼び出し音」を初めの音に戻す」）。
 - 「保存する」は無い。選んだ時・戻した時に、すぐ家じゅうで変わる（1 つずつ、聞いて確かめながら変えるため）。
 - ファイルを選んだ時の確かめは、地震の音と同じ（2 MB まで・このブラウザで開けること）。失敗は、その行の下に出る。
@@ -409,7 +418,7 @@ flowchart TD
 
 ### 「効果音」（`SoundEffectsDialog.tsx`）
 
-- 上に、いまの効果音の一覧（`useSoundEffects`。読めるまでは `Spinner`、読めなければ失敗の `Notice`）。
+- 上に、いまの効果音の一覧（`useSoundEffects`。読めるまでは `Spinner`、読めなければ失敗の `Notice`）。行は `LineRow`（入れた音は `stack`。初めからの音は、薄い字＝`off`）。
   初めから入っている音（「初めからの音」）と、入れた音（「入れた音」の札）。どの行にも「聞く」／「止める」。入れた音にだけ「外す」。
 - 下に「効果音を足す」: 「足す音の名前」（`TextField`。`SOUND_EFFECT_NAME_MAX` = 20 字まで）と「音のファイルを選んで足す」。
   1. 押すと、先に名前を確かめる（`soundEffectNameSchema`。1〜20 字）。合わなければ「音の名前を、20 文字までで入れてください。」で、ファイルを選ぶ画面は開かない。
@@ -503,7 +512,12 @@ e2e の道具（`apps/web/e2e/support.ts`）: `openManage`・`openAddDevice(page
 | `AddDeviceDialog` | `dialog-add-device`（選ぶ所）・`dialog-add-tablet`・`dialog-add-device-wrong-code`・`dialog-add-device-invalid`・`dialog-add-ha` |
 | `DeviceDialog` | `dialog-edit-device`・`dialog-delete-device` |
 | `QuakeSettingsDialog` | `dialog-edit-quake` |
-| `CameraDialog`・`HomeLayoutDialog`・`HomeSettingsDialog`・`HomePhotosDialog`・`SoundsDialog`・`SoundEffectsDialog` | 場面が無い |
+| `CameraDialog` | `dialog-edit-camera` |
+| `HomeLayoutDialog` | `dialog-home-layout` |
+| `HomePhotosDialog` | `dialog-home-photos`・`dialog-home-photos-selecting`（「選んで削除」で 1 枚を選んだ所） |
+| `SoundsDialog` | `dialog-sounds` |
+| `SoundEffectsDialog` | `dialog-sound-effects` |
+| `HomeSettingsDialog` | 場面が無い |
 
 本物の api での写真（`apps/web/e2e/shots.spec.ts`。`e2e/real-shots/` に置く）には、ホームの 4 つ（`home-layout-dialog`・`home-settings-dialog`・`quake-settings-dialog`・`home-photos-dialog`。広い画面・明るい時）と、HA の機器を選ぶ所がある。
 
@@ -513,7 +527,7 @@ e2e の道具（`apps/web/e2e/support.ts`）: `openManage`・`openAddDevice(page
 - [両方が使う面](screens.md) … ホームの面（`HomeBoard`・`home/widgets.tsx` の `WIDGETS`）。
 - [キオスク](kiosk.md) … 登録の、タブレットの側（`kiosk/Pair.tsx`）。
 - [キオスク](kiosk.md) … 端末ごとの設定（暗くする・押した時の音・通話の音量）を読んで従う側。
-- [部品](ui.md) … `Dialog`・`DialogLead`・`DialogActions`・`Field.tsx`・`FieldGroup`・`ChoiceRow`・`CheckChips`・`ListRow`・`Button`・`Notice`・`Toast`・`Picture`・`Plate`・`motion.tsx`（`Stagger`・`Glide`）。
+- [部品](ui.md) … `Dialog`・`DialogLead`・`DialogActions`・`DialogBar`・`DialogNote`・`DialogRow`・`Field.tsx`・`FieldGroup`・`ChoiceRow`・`ChoiceList`・`CheckChips`・`LineList`・`Board.tsx`・`PhotoGrid.tsx`・`RoomPreview.tsx`・`Button`・`Notice`・`Toast`・`Picture`・`Plate`（`RoomName`）・`motion.tsx`（`Stagger`・`Glide`）。
 - [llm](../api/modules/llm.md) … 絵の候補を作る api（`GET /api/llm`・`POST /api/llm/room-pictures`）と、返す SVG の形。
 - [web の全体](README.md) … `queries.ts`（フックと鍵）・`api.ts`（`ApiError`）・`messages.ts`（失敗の言葉）。
 - [通話](calls.md) … `calls/sounds.ts`（音を開く・試しに鳴らす）。
@@ -531,15 +545,11 @@ e2e の道具（`apps/web/e2e/support.ts`）: `openManage`・`openAddDevice(page
 - **キオスクとクライアントを分ける**（2026-12-01 に、利用者が決めた。作る順は 4 つ。[開発計画の「9. 決まったこと・決めてほしいこと」](../plan.md#9-決まったこと決めてほしいこと)）。
   - 1 つ目は済んだ（2026-12-01）: このディレクトリを、`apps/web/src/` の直下から `apps/web/src/client/manage/` へ移した（管理は、クライアントの側の物）。中身と見た目は、変えていない。このページのファイル名（`manage.md`）は、そのまま。
   - 2 つ目（まだ）: それぞれの側から、相手の側のための枝分かれを消す。ここに関わるのは、`QuakeSettingsDialog.tsx` の「試す」（`alerts/AlertProvider.tsx` が、キオスクの本物の知らせと、この「試す」の、両方を受け持っている）。
-  - 3 つ目（まだ）: 側ごとに、その大きさに合わせて作り直す（クライアントは、スマホから）。
+  - 3 つ目（一部）: 側ごとに、その大きさに合わせて作り直す（クライアントは、スマホから）。ここのダイアログは、2026-12-02 に、クライアントの「ふつうの Web」の形にそろえた（上の「共通の形」）。
   - 4 つ目（まだ）: クライアントに「設定」を足す。細かい設定と、キオスクの画面の編集（ホームの配置・写真・天気とニュース・地震・音・端末ごとの設定）を、そこに置く。その時、ここのダイアログの置き場所と開き方が変わる。
-- **型に載っていない行。** 音の行（`SoundsDialog.tsx` の `SoundRow`）と、効果音の行（`SoundEffectsDialog.tsx` の `EffectRow`）は、自前の行のまま。
-  `ListRow` が、下にいくつかのボタンと知らせを置けないため（`patterns.md` の「いまの借り」）。
-- **見た目の class が残る所。** `HomeLayoutDialog.tsx`（盤・物・点線の枠。その場の値 `border-[0.09rem]` など）と `HomePhotosDialog.tsx`（写真のます・選んだ印・写真が無い時の点線の枠）。
-  `RoomDialog.tsx` の `RoomPreview` にも、面と角丸の class がある。2026-12-01 に数えた時は、`HomeLayoutDialog.tsx` 25・`HomePhotosDialog.tsx` 24・ほかは 6 以下（`bash .claude/skills/comu-screen/scripts/visual-classes.sh manage`）。
+- **見た目の class が残る所。** `client/manage/` の中は、`HomeSettingsDialog.tsx` の 1 つだけ（2026-12-02。盤と写真の形は、`ui/Board.tsx`・`ui/PhotoGrid.tsx` へ移した。数え方は `bash .claude/skills/comu-screen/scripts/visual-classes.sh manage`）。
 - **`Button` の中の絵の大きさ。** `big` のほかは、ここで `className="size-5 shrink-0"` のように書いている。
-- **写真の無い様子。** `shoot.ts` に、音・効果音・ホームの配置・写真・カメラの変更のダイアログの場面が無い（`shoot.ts` の写真と検査では、確かめていない）。
+- **写真の無い様子。** `shoot.ts` に、天気とニュースのダイアログ（`HomeSettingsDialog`）の場面が無い。
 - **効かない `data-autofocus`。** `AddDeviceDialog.tsx` の番号の欄（上の「踏みやすい穴」）。
 - **古い注釈。** `CameraDialog.tsx` の頭の注釈は、つなぐ先（IP・ポート・アカウント）を変えると書いているが、いま変えられるのは、名前・部屋・HA のカメラだけ。
-  `HomePhotosDialog.tsx` の `PhotoCell` の注釈は「青い枠」と書いているが、色は `frame`。
   `home-layout.ts` の `moveWidget` の注釈は、置けない時として「3 つ以上に重なる」も挙げているが、コードは、いくつに重なっても、いちばん広く重なる 1 つと入れ替える（元がよい配置なら、`null` を返すのは、入れ替えた先が小さすぎる時だけ）。

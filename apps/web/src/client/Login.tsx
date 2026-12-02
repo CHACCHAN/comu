@@ -3,7 +3,7 @@ import { loginUrl } from "../api";
 import { buttonClass } from "../ui/Button";
 import { ChevronRightIcon } from "../ui/icons";
 import { Notice } from "../ui/Notice";
-import { Plate } from "../ui/Plate";
+import { RoomsTalking } from "../ui/RoomsTalking";
 import { TextSizeSwitch } from "../ui/TextSize";
 import { PageHero, WebFrame } from "../ui/WebPage";
 import { Wordmark } from "../ui/Wordmark";
@@ -24,7 +24,7 @@ export function Login() {
   const returnTo = location.pathname + (search ? `?${search}` : "");
 
   return (
-    <WebFrame brand={<Wordmark className="text-xl md:text-2xl" />} bottom={<TextSizeSwitch />}>
+    <WebFrame brand={<Wordmark />} bottom={<TextSizeSwitch />}>
       <PageHero
         title={
           // 言葉の切れ目でだけ、折り返す
@@ -54,31 +54,8 @@ export function Login() {
             </Link>
           </>
         }
-        picture={<RoomsTalking />}
+        picture={<RoomsTalking from="リビング" to="キッチン" />}
       />
     </WebFrame>
-  );
-}
-
-/** 名札と名札の間を、声が行き来する絵。comu が何をするものかを、言葉より先に見せる。 */
-function RoomsTalking() {
-  return (
-    <div className="flex flex-wrap items-center justify-center gap-4">
-      <Plate size="hero" lamp="lit" className="shrink-0">
-        リビング
-      </Plate>
-      <span className="flex w-28 items-center justify-between">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <span
-            key={i}
-            className="size-3 shrink-0 animate-voice bg-lamp"
-            style={{ animationDelay: `${i * 0.22}s` }}
-          />
-        ))}
-      </span>
-      <Plate size="hero" lamp="lit" className="shrink-0">
-        キッチン
-      </Plate>
-    </div>
   );
 }

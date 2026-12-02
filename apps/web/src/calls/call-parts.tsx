@@ -12,7 +12,7 @@ import {
   SpeakerIcon,
 } from "../ui/icons";
 import { Swap } from "../ui/motion";
-import { Plate, type PlateLamp } from "../ui/Plate";
+import { Plate, type PlateLamp, RoomName } from "../ui/Plate";
 import { Spinner } from "../ui/Spinner";
 import { Dish } from "./call-pictures";
 import type { Attachable, InputState, MediaSession, MediaSnapshot, RemoteMedia } from "./media";
@@ -36,10 +36,11 @@ export function namesOf(participants: CallParticipant[]): string[] {
  */
 export function Noren({ children }: { children: ReactNode }) {
   return (
-    <div className="call-noren relative shrink-0 animate-curtain overflow-hidden pb-4 text-(--noren-ink) [--slit:min(4.5rem,7dvh)]">
+    <div className="call-noren relative shrink-0 animate-curtain overflow-hidden pb-4 text-(--noren-ink) [--slit:min(4.5rem,7dvh)] client:animate-none client:pb-0">
+      {/* クライアント（ふつうの Web の形）では、布を出さない（地の上に、部屋の絵と名前だけ） */}
       <div
         aria-hidden="true"
-        className="absolute -inset-x-6 -top-6 bottom-4 origin-top animate-sway"
+        className="absolute -inset-x-6 -top-6 bottom-4 origin-top animate-sway client:hidden"
       >
         <span className="call-noren-cloth absolute inset-x-0 top-0 bottom-(--slit)" />
         <span className="absolute inset-x-0 bottom-0 flex h-[calc(var(--slit)+1rem)] gap-[min(1rem,2.5vw)]">
@@ -48,7 +49,7 @@ export function Noren({ children }: { children: ReactNode }) {
           <span className="call-noren-flap flex-1" />
         </span>
       </div>
-      <div className="page-gutter relative flex flex-col items-center pt-[max(min(2rem,4dvh),env(safe-area-inset-top))] pb-[calc(var(--slit)+0.5rem)] text-center">
+      <div className="page-gutter relative flex flex-col items-center pt-[max(min(2rem,4dvh),env(safe-area-inset-top))] pb-[calc(var(--slit)+0.5rem)] text-center client:pb-2">
         {children}
       </div>
     </div>
@@ -74,13 +75,15 @@ export function Who({
   if (size === "fit") {
     // 名札は、左右の余白（0.6em ずつ）の分も、幅に入れる
     const style = { "--chars": [...text].length + (room ? 1.3 : 0.2) } as CSSProperties;
-    const fit =
-      "text-[length:min(7.5rem,13.5dvh,calc((100vw_-_3rem)/var(--chars)))]! leading-[1.14]!";
+    const fit = cx(
+      "text-[length:min(7.5rem,13.5dvh,calc((100vw_-_3rem)/var(--chars)))]! leading-[1.14]!",
+      "client:text-[length:min(3rem,8dvh,calc((100vw_-_3rem)/var(--chars)))]!",
+    );
     return room ? (
       <span style={style} className={cx("inline-flex max-w-full", className)}>
-        <Plate size="xl" className={cx("shadow-[0_0.4rem_0_var(--noren-hem)]", fit)}>
+        <RoomName size="xl" className={cx("shadow-[0_0.4rem_0_var(--noren-hem)]", fit)}>
           {room}
-        </Plate>
+        </RoomName>
       </span>
     ) : (
       <span style={style} className={cx("font-display font-extrabold", fit, className)}>
@@ -90,12 +93,12 @@ export function Who({
   }
   if (room) {
     return (
-      <Plate
+      <RoomName
         size={size === "big" ? "xl" : "lg"}
         className={cx(size === "md" && "md:text-2xl!", className)}
       >
         {room}
-      </Plate>
+      </RoomName>
     );
   }
   return (
@@ -116,7 +119,7 @@ export function Who({
 /** 舞台の上の段。左に、いま誰とどうしているか。右に、時間。 */
 export function TopBar({ aside, children }: { aside?: ReactNode; children: ReactNode }) {
   return (
-    <header className="page-gutter flex min-h-bar shrink-0 items-center gap-x-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
+    <header className="page-gutter flex min-h-bar shrink-0 items-center gap-x-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 client:border-on-band/20 client:border-b client:pb-3">
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">{children}</div>
       {aside}
     </header>
@@ -149,7 +152,7 @@ export function Scene({ className, children }: { className?: string; children: R
  */
 export function Dock({ children }: { children: ReactNode }) {
   return (
-    <footer className="call-dock page-gutter flex shrink-0 flex-wrap items-end gap-2 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] md:gap-6 md:pb-6">
+    <footer className="call-dock page-gutter flex shrink-0 flex-wrap items-end gap-2 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] md:gap-6 md:pb-6 client:border-on-band/20 client:border-t client:pt-3 client:md:gap-3 client:md:pb-4">
       {children}
     </footer>
   );
@@ -219,7 +222,7 @@ export function RingLeft({ call, className }: { call: Call; className?: string }
       </p>
       <span
         aria-hidden="true"
-        className="block h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-line"
+        className="block h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-line client:h-1"
       >
         <span
           key={call.id}
@@ -258,7 +261,7 @@ export function CallTimer({ since, label }: { since: number | null; label: strin
   if (since === null) return null;
   const elapsed = Math.max(0, now - since);
   return (
-    <p className="flex shrink-0 items-center whitespace-nowrap rounded-full bg-on-band/12 px-4 py-1 font-display font-extrabold">
+    <p className="flex shrink-0 items-center whitespace-nowrap rounded-full bg-on-band/12 px-4 py-1 font-display font-extrabold client:bg-transparent client:px-0">
       <span className="sr-only">
         {label} {spoken(elapsed)}
       </span>
@@ -331,6 +334,8 @@ export function Party({
         "flex w-full flex-col gap-2",
         layout === "dishes" &&
           "sm:grid sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] sm:gap-3 md:gap-4",
+        // クライアント（ふつうの Web の形）: 間を空けず、隣どうしの線を重ねて、1 つの表にする
+        "client:gap-0 client:pt-px client:pl-px client:sm:gap-0",
       )}
     >
       {shown.map((participant) => (
@@ -365,6 +370,7 @@ function PartyRow({
     <li
       className={cx(
         "flex items-center gap-3 rounded-md bg-on-band/10 px-3 py-2.5",
+        "client:-mt-px client:-ml-px client:rounded-none client:border client:border-on-band/20 client:bg-transparent",
         layout === "dishes" && "sm:flex-col sm:gap-2.5 sm:rounded-lg sm:py-5 sm:text-center",
       )}
     >
@@ -385,9 +391,9 @@ function PartyRow({
         )}
       >
         {participant.roomName ? (
-          <Plate size="lg" lamp={STATE_LAMP[state]}>
+          <RoomName size="lg" lamp={STATE_LAMP[state]}>
             {participant.roomName}
-          </Plate>
+          </RoomName>
         ) : (
           <span className="font-display text-xl font-extrabold">{participant.name}</span>
         )}
@@ -464,7 +470,7 @@ function AudioOut({ track }: { track: Attachable }) {
 }
 
 /** 映像の窓。舞台の上の、角の丸い窓。映像が無い間は、舞台より少し明るい地。 */
-const TILE = "overflow-hidden rounded-lg bg-on-band/10";
+const TILE = "overflow-hidden rounded-lg bg-on-band/10 client:rounded-none";
 
 /** 映像の上に載せる、短い言葉。 */
 function Chip({ children, lamp = false }: { children: ReactNode; lamp?: boolean }) {
@@ -590,7 +596,7 @@ export function RemoteTile({
         </div>
       )}
       {speaking && (
-        <span className="absolute top-3 right-3 flex size-11 animate-pop items-center justify-center rounded-full bg-lamp text-xl text-on-lamp shadow-raised md:top-4 md:right-4">
+        <span className="absolute top-3 right-3 flex size-11 animate-pop items-center justify-center rounded-full bg-lamp text-xl text-on-lamp shadow-raised md:top-4 md:right-4 client:shadow-none">
           <VoiceBars />
         </span>
       )}
@@ -678,7 +684,12 @@ export function InputToggles({ media, session }: { media: MediaSnapshot; session
         ready={ready}
         short="マイク"
         word={(on) => (on ? "マイクを止める" : "マイクを入れる")}
-        icon={(off) => <MicIcon off={off} className="size-8 shrink-0 md:size-11" />}
+        icon={(off) => (
+          <MicIcon
+            off={off}
+            className="size-8 shrink-0 md:size-11 client:size-6 client:md:size-7"
+          />
+        )}
         onChange={(on) => void session.setMic(on)}
       />
       <RoundKey
@@ -686,7 +697,12 @@ export function InputToggles({ media, session }: { media: MediaSnapshot; session
         ready={ready}
         short="映像"
         word={(on) => (on ? "映像を止める" : "カメラを入れる")}
-        icon={(off) => <CameraIcon off={off} className="size-8 shrink-0 md:size-11" />}
+        icon={(off) => (
+          <CameraIcon
+            off={off}
+            className="size-8 shrink-0 md:size-11 client:size-6 client:md:size-7"
+          />
+        )}
         onChange={(on) => void session.setCamera(on)}
       />
     </div>
@@ -719,12 +735,12 @@ function RoundKey({
       disabled={!ready || state === "starting"}
       aria-label={word(on)}
       onClick={() => onChange(!on)}
-      className="call-key flex w-16 select-none flex-col items-center gap-1 whitespace-nowrap font-display text-sm font-extrabold leading-tight [touch-action:manipulation] disabled:opacity-50 md:w-44 md:gap-2.5 md:text-xl"
+      className="call-key flex w-16 select-none flex-col items-center gap-1 whitespace-nowrap font-display text-sm font-extrabold leading-tight [touch-action:manipulation] disabled:opacity-50 md:w-44 md:gap-2.5 md:text-xl client:w-14 client:md:w-36 client:md:gap-1.5 client:md:text-base"
     >
       <span
         aria-hidden="true"
         className={cx(
-          "chunky flex size-16 items-center justify-center rounded-full [--depth:0.32rem] md:size-24 md:[--depth:0.4rem]",
+          "chunky flex size-16 items-center justify-center rounded-full [--depth:0.32rem] md:size-24 md:[--depth:0.4rem] client:size-14 client:md:size-16",
           off ? "tone-lamp" : "tone-surface",
         )}
       >
@@ -768,10 +784,14 @@ export function HangUp({
         big
           ? "h-[min(7rem,13dvh)] sm:min-w-[24rem] md:text-4xl!"
           : "h-[min(6rem,12dvh)] sm:min-w-[18rem]",
+        "client:h-14 client:text-lg! client:sm:min-w-[12rem] client:md:min-w-[14rem] client:md:text-xl!",
       )}
     >
       <PhoneDownIcon
-        className={cx("size-6 shrink-0", big ? "sm:size-10 md:size-12" : "sm:size-9 md:size-11")}
+        className={cx(
+          "size-6 shrink-0 client:sm:size-6",
+          big ? "sm:size-10 md:size-12" : "sm:size-9 md:size-11",
+        )}
       />
       {short === undefined ? (
         children

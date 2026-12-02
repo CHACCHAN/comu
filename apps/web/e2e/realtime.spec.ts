@@ -113,13 +113,13 @@ test("タブレットがつながっている間は灯りが点き、タブレ�
   await test.step("つながっている端末と、つながる部屋が分かる", async () => {
     const row = deviceRow(admin, "リビング", TABLET.name);
     await expect(row).toContainText("つながっています", SOON);
-    await expect(roomPanel(admin, "リビング")).toContainText("いま、つながります");
+    await expect(roomPanel(admin, "リビング")).toContainText("呼べる");
     // タブレット自身の画面でも（レールの自分の部屋に「ここ」、部屋の面の自分のカードに「この端末」）
     await expect(roomPlace(tablet, "リビング")).toContainText("ここ");
     await openRoom(tablet, "リビング");
     await expect(deviceCard(tablet, TABLET.name)).toHaveAccessibleDescription("この端末");
     // 端末のいない部屋は、つながらない
-    await expect(roomPanel(admin, "書斎")).not.toContainText("つながります");
+    await expect(roomPanel(admin, "書斎")).not.toContainText("呼べる");
     expect(tabletSockets).toEqual({ opened: 1, maxOpen: 1 });
   });
 
@@ -129,7 +129,7 @@ test("タブレットがつながっている間は灯りが点き、タブレ�
     const row = deviceRow(admin, "リビング", TABLET.name);
     await expect(row).toContainText("さっきから、つながっていません", SOON);
     await expect(row).not.toContainText("つながっています");
-    await expect(roomPanel(admin, "リビング")).toContainText("いまは、つながりません");
+    await expect(roomPanel(admin, "リビング")).toContainText("つながらない");
     await expectNotReloaded(admin);
     // 画面を開いてからずっと、同じ 1 本でつながっている
     expect(adminSockets).toEqual({ opened: 1, maxOpen: 1 });
