@@ -220,7 +220,7 @@
 | `Plate` | `size`: `md`（既定）｜`lg`｜`hero`（部屋の面とカメラの面の、いちばん上の部屋の名前。`kiosk/room/RoomScreen.tsx`・`CameraScreen.tsx`。`Plate.tsx` の注釈は「ホームのいちばん上の面」のまま）｜`xl`（通話で、相手の部屋）、`lamp`: `lit`｜`unlit`｜`unknown`、`className` | 部屋の表札。**折れない**（長い名前は、札の中で「…」）。`lamp` を渡すと、名前の左に灯り（`Lamp`）が付く |
 | `Lamp` | `state`: `PlateLamp` | 表札の灯り。点く時に、跳ねて、光の輪が 1 度だけ広がる。`Plate` の中でだけ使っている |
 
-言葉そのものは `apps/web/src/status-words.ts` の `STATUS_WORDS`（呼べる・つながらない・分からない・ここ・この端末・端末なし・映せる・映せない）。通話の様子は `calls/ongoing.ts` の `ACTIVITY_WORDS`。部品は、言葉を持たない。
+言葉そのものは `apps/web/src/status-words.ts` の `STATUS_WORDS`（呼べる・つながらない・分からない・ここ・この端末・端末なし・映せる・映せない・アプリが古い）。通話の様子は `calls/ongoing.ts` の `ACTIVITY_WORDS`。部品は、言葉を持たない。
 
 ### 入力（`Field.tsx`・`FieldGroup.tsx`・`CheckChips.tsx`・`PictureChoices.tsx`）
 

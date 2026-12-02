@@ -17,7 +17,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { db, prismaErrorCode } from "../../platform/db";
 import { events } from "../../platform/events";
-import { jsonError, validate } from "../../platform/http";
+import { allowSlowReply, jsonError, validate } from "../../platform/http";
 import { type AppEnv, requireAdmin, requirePrincipal } from "../../platform/principal";
 import {
   type CameraPorts,
@@ -26,6 +26,8 @@ import {
   type SourceErrorCode,
 } from "./ports";
 
+/** 首振りの返事を待つ長さ（秒）。HA の答えを待つ長さ（10 秒）より長く。 */
+const PAN_TILT_REPLY_SECONDS = 20;
 const FOREIGN_KEY_VIOLATION = "P2003";
 const RECORD_NOT_FOUND = "P2025";
 const UNIQUE_VIOLATION = "P2002";
@@ -92,10 +94,17 @@ export function createCameras(options: CamerasOptions) {
     for (const end of [...(sessions.get(cameraId) ?? [])]) end(code);
   }
 
+  /** HA を見るのをやめる関数（見ていない間は null） */
+  let stopWatching: (() => void) | null = null;
+
   /** HA のつながりか、HA のカメラが変わったら、画面に取り直してもらう（「映せるか」が変わる） */
-  const stopWatching = homeAssistant.onChange(() => {
-    void events.emit("cameras.changed", {}).catch(() => {});
-  });
+  function watch() {
+    if (stopWatching !== null) return;
+    stopWatching = homeAssistant.onChange(() => {
+      void events.emit("cameras.changed", {}).catch(() => {});
+    });
+  }
+  watch();
 
   function toCamera(row: CameraRow): Camera {
     const connected = homeAssistant.status === "connected";
@@ -215,6 +224,8 @@ export function createCameras(options: CamerasOptions) {
         const { id } = c.req.valid("param");
         const row = await db.camera.findUnique({ where: { id } });
         if (row === null) return notFound(c);
+        // HA が答えるのを、homeassistant が 10 秒まで待つので、Bun が、何も流れない頼みを 10 秒で切る前に延ばす
+        allowSlowReply(c, PAN_TILT_REPLY_SECONDS);
         try {
           await homeAssistant.panTilt(row.entityId, c.req.valid("json").direction);
         } catch (error) {
@@ -318,9 +329,14 @@ export function createCameras(options: CamerasOptions) {
 
   return {
     routes,
-    /** 開いている映像のつなぎを、全部閉じる。 */
+    /** stop() の後に、また HA を見始める（作った時は、もう見ている）。 */
+    start() {
+      watch();
+    },
+    /** 開いている映像のつなぎを、全部閉じ、HA を見るのをやめる。 */
     stop() {
-      stopWatching();
+      stopWatching?.();
+      stopWatching = null;
       for (const id of [...sessions.keys()]) endSessions(id, "home_assistant_disconnected");
     },
     /** いま開いている映像のつなぎの数（試験で見る）。 */

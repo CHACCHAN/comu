@@ -65,12 +65,16 @@ const darkScreen = (page: Page) => page.getByRole("dialog", { name: /^暗くし�
 const SYSTEM_BRIGHTNESS = -1;
 
 /** 管理者の画面で部屋を作り、アプリを初めて起動して、登録を済ませる。 */
-async function installAndRegister(browser: Browser, prepare?: (app: Page) => Promise<unknown>) {
+async function installAndRegister(
+  browser: Browser,
+  prepare?: (app: Page) => Promise<unknown>,
+  tablet: Parameters<typeof newTablet>[0] = {},
+) {
   const admin = await openPage(browser, "desktop");
   await login(admin, "admin");
   await addRoom(admin, TABLET.room);
 
-  const device = newTablet();
+  const device = newTablet(tablet);
   const app = await openTabletApp(browser, device);
   await prepare?.(app);
   await app.goto("/");
@@ -88,7 +92,10 @@ async function expectTabletHome(app: Page): Promise<void> {
 
 /** どの APK が入っているかが、画面（「その他」）で分かる（アプリが、名乗りに入れている版）。 */
 async function expectAppBuild(app: Page): Promise<void> {
-  await expect(await openMore(app)).toContainText(`アプリ ${APP_BUILD}`);
+  const more = await openMore(app);
+  await expect(more).toContainText(`アプリ ${APP_BUILD}`);
+  // 画面が要る版のアプリなので、古いとは言わない
+  await expect(more.getByText("アプリが古くなっています")).toHaveCount(0);
   await closeDialog(app);
 }
 
@@ -164,6 +171,26 @@ test("アプリを起動し直しても、登録は残る。管理者が端末�
 
   await readCode(again);
   expect(device.storage.has(TOKEN_KEY)).toBe(false);
+});
+
+test("古いアプリ（APK）では、「その他」に、新しいアプリを入れてと出る。管理者の端末の行と「端末の変更」にも出る", async ({
+  browser,
+}) => {
+  const { admin, app } = await installAndRegister(browser, undefined, { version: "0.0.1" });
+
+  const more = await openMore(app);
+  await expect(more).toContainText("アプリ 0.0.1・e2e");
+  await expect(more.getByRole("status")).toHaveText(
+    "アプリが古くなっています。新しいアプリを入れてください",
+  );
+  await closeDialog(app);
+
+  const row = admin.getByRole("button", { name: `端末「${TABLET.name}」を変更` });
+  await expect(row).toContainText("アプリが古い");
+  await row.click();
+  await expect(admin.getByRole("dialog", { name: "端末の変更" }).getByRole("status")).toContainText(
+    "この端末のアプリ（版 0.0.1）は古くなっています",
+  );
 });
 
 test("管理者が部屋に画像を入れると、アプリの、部屋を選ぶ所（放送・まとめて呼ぶ）にも出る。起動し直しても出る", async ({

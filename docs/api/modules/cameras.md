@@ -34,8 +34,9 @@
 
 ### `index.ts` が出す物
 
-- `createCameras(options: CamerasOptions)` — 返る物は `{ routes, stop(), openSessions }`。
+- `createCameras(options: CamerasOptions)` — 返る物は `{ routes, start(), stop(), openSessions }`。
   - `routes`: Hono のルート。`app.ts` が `/api/cameras` に載せる。
+  - `start()`: `stop()` の後に、また HA の変化を聞き始める（作った時は、もう聞いている）。`startApp` が呼ぶ（働くのは、`stopApp()` の後＝試験だけ）。
   - `stop()`: HA の変化を聞くのをやめ、開いている映像のつなぎを全部閉じる（訳は `home_assistant_disconnected`）。`stopApp` が呼ぶ。
   - `openSessions`: いま開いている映像のつなぎの数（試験で見る）。
 - `CamerasOptions` は、`CameraPorts` に、試験で変える `maxSessions`（同時に開ける数）と `keepAliveMs`（空の行を送る間）を足した物。
@@ -234,7 +235,6 @@ sequenceDiagram
 ## まだの事
 
 - HA から置けるのは、カメラと、照明・スイッチ（[switches](switches.md)）だけ。ほかの機器（センサーなど）は、`otherDevices` に「置けない物」として出すだけ。
-- `stop()` の後に、また HA を見始める口（`start()`）が無い。`stopApp()` の後の `startApp()`（受け入れ試験のファイルごと）では、`cameras.changed` を、もう出さない（`switches` は `start()` で戻る）。
 - 音は受けない。ズーム・プリセット・録画・動きの知らせは、無い。
 - HA が WebRTC で出せないカメラ（HLS だけの物）は、映らない。HA の go2rtc が、端末の画面で絵にできない形（H.265 など）で送るカメラも、映らないことがある。
 - 本物の HA とカメラでは、まだ試していない（[開発計画](../../plan.md) の 7 章「カメラ」）。

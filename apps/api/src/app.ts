@@ -118,11 +118,12 @@ const llm = createLlm({
 
 /**
  * 裏で動く仕事（合図・在席・通話の期限・地震の知らせ）を始める。サーバーを立てる時に 1 度呼ぶ。
- * HA とのつながりと、照明とスイッチの見張りは、作った時に始まっている。ここで始めるのは、stopApp の後に、
+ * HA とのつながりと、カメラ・照明とスイッチの見張りは、作った時に始まっている。ここで始めるのは、stopApp の後に、
  * また始める時だけ（試験）。つなぎ直した知らせが、画面とつながった後に届かないように、合図（realtime）より先に待つ。
  */
 export async function startApp(): Promise<void> {
   await homeAssistant.start();
+  cameras.start();
   switches.start();
   await startRealtime();
   await calls.start();

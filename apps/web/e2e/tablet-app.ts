@@ -11,16 +11,20 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { TABLET_APP_ORIGIN, TABLET_APP_USER_AGENT } from "@comu/shared";
+import { TABLET_APP_MIN_VERSION, TABLET_APP_ORIGIN, TABLET_APP_USER_AGENT } from "@comu/shared";
 import { type Browser, type BrowserContext, devices, type Page } from "@playwright/test";
 import { ORIGIN } from "./stack/env";
 import { closeAfterTest, VIEWPORT } from "./support";
 
 const tabletDir = fileURLToPath(new URL("../../tablet/", import.meta.url));
 
-/** 試験のアプリの版と、作った時。画面の下の帯に「アプリ 0.0.0・e2e」と出る。 */
-export const APP_BUILD = "0.0.0・e2e";
-const USER_AGENT = `${devices["Desktop Chrome"].userAgent} ${TABLET_APP_USER_AGENT}/0.0.0 (e2e)`;
+/**
+ * 試験のアプリの版と、作った時。画面の「その他」に「アプリ 0.1.0・e2e」の形で出る。
+ * 版は、言わなければ、画面が要る版（`TABLET_APP_MIN_VERSION`。古くない）。`newTablet({ version })` で変えられる。
+ */
+export const APP_BUILD = `${TABLET_APP_MIN_VERSION}・e2e`;
+const userAgentOf = (version: string) =>
+  `${devices["Desktop Chrome"].userAgent} ${TABLET_APP_USER_AGENT}/${version} (e2e)`;
 
 /** 作り物のタブレット（橋の向こう）。ページを開き直しても残る。 */
 export type FakeTablet = {
@@ -34,16 +38,19 @@ export type FakeTablet = {
   server: string;
   /** サーバーの画面から「つなぐ先を変える」を押した印（APK の中のページが、1 度だけ読む）。 */
   settingsRequested: boolean;
+  /** アプリの版（名乗りに入る）。 */
+  version: string;
 };
 
 /** 作り物のタブレット。つなぐ先は、言わなければ e2e の入口（`server: ""` で、まだ決めていないアプリになる）。 */
-export function newTablet(options: { server?: string } = {}): FakeTablet {
+export function newTablet(options: { server?: string; version?: string } = {}): FakeTablet {
   return {
     storage: new Map(),
     brightness: -1,
     callVolumes: [],
     server: options.server ?? ORIGIN,
     settingsRequested: false,
+    version: options.version ?? TABLET_APP_MIN_VERSION,
   };
 }
 
@@ -129,7 +136,7 @@ async function newAppContext(browser: Browser, tablet: FakeTablet): Promise<Brow
   const context = await browser.newContext({
     viewport: VIEWPORT.tablet,
     hasTouch: true,
-    userAgent: USER_AGENT,
+    userAgent: userAgentOf(tablet.version),
   });
   closeAfterTest(context);
 

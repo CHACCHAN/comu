@@ -57,7 +57,7 @@
 | --- | --- |
 | `app` | 全部を載せた Hono。`/api` の下に api、`WEB_DIST` があれば、その後ろに画面 |
 | `AppType` | `typeof app`。web の `apps/web/src/api.ts` が Hono の RPC クライアント（`hc<AppType>`）に渡す |
-| `startApp()` | 裏の仕事を始める（`homeAssistant.start()` → `switches.start()` → `startRealtime()` → `calls.start()` → `home.start()` の順。初めの 2 つは、`stopApp()` の後に、また始める時だけ働く＝試験） |
+| `startApp()` | 裏の仕事を始める（`homeAssistant.start()` → `cameras.start()` → `switches.start()` → `startRealtime()` → `calls.start()` → `home.start()` の順。初めの 3 つは、`stopApp()` の後に、また始める時だけ働く＝試験） |
 | `stopApp()` | 裏の仕事を止める（`cameras.stop()` → `switches.stop()` → `homeAssistant.stop()` → `home.stop()` → `calls.stop()` → `stopRealtime()` の順） |
 
 ### 道（URL）の一覧
@@ -127,7 +127,7 @@
 ### 起動（`src/index.ts`）
 
 1. `src/app.ts` を import する。この時に、モジュールが組み立てられる（下の「組み立て」）。`platform/env.ts` が環境変数を確かめ、足りなければ、ここで止まる。Home Assistant の URL とトークンがあれば、`createHomeAssistant` が、この時から HA へつなぎ始める。
-2. `await startApp()`。合図（`realtime`）→ 通話の裏の仕事（`calls`）→ ホームの裏の仕事（`home`。地震の知らせ）の順に始める。`realtime` が `platform/events` を聞き始めるのは `startRealtime()` の中なので、それより前に出た知らせ（`calls.changed`・`home.alert` など）は、画面へ届かない。HA とのつながり（`homeAssistant.start()`）と、照明とスイッチの見張り（`switches.start()`）は、作った時に始まっているので、起動の時は何もしない（`stopApp()` の後に、また始める時＝試験だけ働く。HA は、初めのつなぎを試し終えるまで待ってから、合図を始める。つなぎ直した知らせが、画面とつながった後に紛れ込まないように）。
+2. `await startApp()`。合図（`realtime`）→ 通話の裏の仕事（`calls`）→ ホームの裏の仕事（`home`。地震の知らせ）の順に始める。`realtime` が `platform/events` を聞き始めるのは `startRealtime()` の中なので、それより前に出た知らせ（`calls.changed`・`home.alert` など）は、画面へ届かない。HA とのつながり（`homeAssistant.start()`）と、カメラと照明とスイッチの見張り（`cameras.start()`・`switches.start()`）は、作った時に始まっているので、起動の時は何もしない（`stopApp()` の後に、また始める時＝試験だけ働く。HA は、初めのつなぎを試し終えるまで待ってから、合図を始める。つなぎ直した知らせが、画面とつながった後に紛れ込まないように）。
 3. `SIGINT`・`SIGTERM` を受けたら `stopApp()` を待ってから終わる。つながっている端末を在席から外してから終わるため（残すと、しばらく「つながっている」に見える）。
 4. `export default { port: env.PORT, hostname: "0.0.0.0", fetch: app.fetch, websocket }`。Bun が、これを見てサーバーを立てる。`websocket` は `modules/realtime` の `index.ts` が出す（`hono/bun` の物）。これを渡さないと、WebSocket がつながらない。
 
@@ -199,7 +199,7 @@ flowchart TD
 - **モジュールをまたぐ組み立ては `app.ts` だけ。** モジュールは、ほかのモジュールを import しない（`index.ts` が出している物でも、モジュールからは import しない。`app.ts` が渡す）。こうすると、モジュールを 1 つだけ取り出して、ports を手で書いた代わりで試せる。
 - **`/health` は `csrf` と `principal` より前。** 送り主を決めるのに Redis（セッション）と DB（端末）を読む。止まっている時に、health まで失敗させないため。
 - **`Authorization` ヘッダが付くと、必ず「端末」の道に入る。** LiveKit の webhook（`POST /api/calls/livekit/webhook`）にも `Authorization` が付くが、端末トークンの形ではないので `principal` は `null` になるだけ（webhook は、送り主を見ず、LiveKit の署名で確かめる。[calls](modules/calls.md)）。
-- **`app.ts` を import すると、裏の物が動き出す。** HA へのつなぎ（設定がある時）と、`events.on("device.offline")` は、import した時に始まる。試験で `app` を使う時は、止める所（`stopApp()`）も呼ぶ（`test/acceptance.ts` の `useServer` がしている）。試験は、ファイルをまたいで同じ `app` を使う（`bun test` は、ファイルごとに作り直さない）ので、`stopApp()` の後の `startApp()` で、HA とのつながりと、照明とスイッチの見張りも、また始める（カメラの見張り＝`cameras` の `onChange` は、まだ、止めた後に戻らない）。
+- **`app.ts` を import すると、裏の物が動き出す。** HA へのつなぎ（設定がある時）と、`events.on("device.offline")` は、import した時に始まる。試験で `app` を使う時は、止める所（`stopApp()`）も呼ぶ（`test/acceptance.ts` の `useServer` がしている）。試験は、ファイルをまたいで同じ `app` を使う（`bun test` は、ファイルごとに作り直さない）ので、`stopApp()` の後の `startApp()` で、HA とのつながりと、カメラと照明とスイッチの見張りも、また始める。
 - **環境変数は `platform/env.ts` だけが読む。** `app.ts` もモジュールも、`process.env` を直に読まない（[環境変数](../operations/env.md)）。
 - **`src/generated/` は直さない。** schema を変えたら `db:migrate`（か `db:generate`）で作り直す。git が無視するので、Biome も見ない（`biome.json` の `useIgnoreFile`）。モジュールの決まりの検査も、`generated/` で始まる物は飛ばす。
 

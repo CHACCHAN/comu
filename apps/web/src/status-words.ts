@@ -20,4 +20,6 @@ export const STATUS_WORDS = {
   watchable: "映せる",
   /** カメラが、いまは映せない。 */
   unwatchable: "映せない",
+  /** タブレットのアプリ（APK）が、画面が要る版より古い。 */
+  appOutdated: "アプリが古い",
 } as const;

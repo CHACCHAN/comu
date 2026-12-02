@@ -1,12 +1,13 @@
 // 管理（「設定」の中）の部屋の組が使う物: 部屋につながるか・端末の行の様子。
-import type { Camera, Device, Room } from "@comu/shared";
+import { type Camera, type Device, isTabletAppOutdated, type Room } from "@comu/shared";
 import { ACTIVITY_WORDS } from "../calls/ongoing";
 import { type CallReach, callReachOf } from "../calls/reach";
 import { type Presence, useConnectionLost, usePresence } from "../realtime/RealtimeProvider";
 import { useActivity } from "../screens/OngoingCalls";
+import { STATUS_WORDS } from "../status-words";
 import { lastSeenText, offlineSinceText } from "../time";
 import { cx } from "../ui/cx";
-import { MegaphoneIcon, PhoneIcon } from "../ui/icons";
+import { AlertIcon, MegaphoneIcon, PhoneIcon } from "../ui/icons";
 import { SmallChip, StatusChip, StatusWord } from "../ui/Status";
 
 /** 部屋のいまの様子。`reach` は、その部屋につながるか。`callReach` は、この画面から呼び出せるか。 */
@@ -86,6 +87,10 @@ export function DeviceDetail({ device, presence }: { device: Device; presence: P
         )}
       </StatusWord>
       {device.autoAnswer && <SmallChip icon={<PhoneIcon />}>自動で出る</SmallChip>}
+      {/* アプリ（APK）が、画面が要る版より古い。入れ替えるのは管理者（端末の変更に、版が出る） */}
+      {isTabletAppOutdated(device.appVersion) && (
+        <SmallChip icon={<AlertIcon />}>{STATUS_WORDS.appOutdated}</SmallChip>
+      )}
     </span>
   );
 }

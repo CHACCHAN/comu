@@ -226,7 +226,7 @@ Android の実機も仮想の端末も、開発コンテナの中には無い。
 ## まだの事
 
 - **画面が消えた状態から、着信で点ける**・**画面を本当に消す**・**ほかのアプリへ出られなくする（Lock Task）**は、作っていない。自前の小さいプラグインと、端末を device owner にする事（adb で 1 回）が要る（[開発計画](../plan.md#4-タブレットのアプリcapacitor) の表）。
-- **古すぎる APK を見分ける所まで、作った**（2026-12-02）: 画面が要るアプリの版を `@comu/shared` の `TABLET_APP_MIN_VERSION`（いまは `0.1.0`）に置き、api は、端末ごとに、アプリが名乗った版を覚える（`devices` の `appVersion`）。画面に「アプリを更新してください」を出す所は、これから。**画面が、新しいプラグインを使い始めた時は、`TABLET_APP_MIN_VERSION` を、そのプラグインの入った APK の版に上げる。**
+- **古すぎる APK を見分ける所まで、作った**（2026-12-02）: 画面が要るアプリの版を `@comu/shared` の `TABLET_APP_MIN_VERSION`（いまは `0.1.0`）に置き、api は、端末ごとに、アプリが名乗った版を覚える（`devices` の `appVersion`）。画面にも出す（2026-12-02）: キオスクの「その他」に「アプリが古くなっています。新しいアプリを入れてください」、管理の端末の行に「アプリが古い」、「端末の変更」に版と要る版（[キオスク](../web/kiosk.md)・[クライアント](../web/client.md)）。**画面が、新しいプラグインを使い始めた時は、`TABLET_APP_MIN_VERSION` を、そのプラグインの入った APK の版に上げる。**
 - **色が、いまの画面と合っていない。** `shell/index.html` と `res/values/colors.xml` は、空色と青（`#e3eefb`・`#2F7BE6` など）で、どちらも「`apps/web/src/index.css` に合わせてある」と書いてあるが、画面は 2026-11-30 に「のれん＋まど」（クリームとココア）に変わった。直すなら、APK の作り直しと入れ直しが要る。
 - `android/build.gradle` の `com.google.gms:google-services` と、`app/build.gradle` の末尾の `google-services.json` を探す所は、comu では使っていない。`google-services.json` は無く、通知（Push）は無い（無い時は、その plugin を当てないだけ）。
 - アプリの id は、まだ「決めてほしいこと」に残っている（[開発計画](../plan.md#9-決まったこと決めてほしいこと)）。

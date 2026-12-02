@@ -1,4 +1,11 @@
-import { DEFAULT_CALL_VOLUME, type Device, deviceNameSchema, type Room } from "@comu/shared";
+import {
+  DEFAULT_CALL_VOLUME,
+  type Device,
+  deviceNameSchema,
+  isTabletAppOutdated,
+  type Room,
+  TABLET_APP_MIN_VERSION,
+} from "@comu/shared";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../messages";
 import { useDeleteDevice, useUpdateDevice } from "../../queries";
@@ -141,6 +148,12 @@ export function DeviceDialog({ device, rooms, onClose }: Props) {
 
   return (
     <Dialog title="端末の変更" onClose={onClose}>
+      {isTabletAppOutdated(device.appVersion) && (
+        <Notice>
+          この端末のアプリ（版 {device.appVersion}）は古くなっています。版 {TABLET_APP_MIN_VERSION}{" "}
+          か、それより新しいアプリを入れてください。
+        </Notice>
+      )}
       <form onSubmit={submit} noValidate className="flex flex-col gap-5">
         <TextField
           label="端末の名前"

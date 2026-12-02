@@ -74,11 +74,11 @@
 | `api.ts` | api の呼び出し口（`api`＝Hono の RPC クライアント）。`call`・`openStream`・`download`・`ApiError`・`isApiError`・`loginUrl`・`realtimeSocketUrl` |
 | `queries.ts` | 取る・変えるの全部（TanStack Query のフック）と、問い合わせの鍵。`createQueryClient`。合図で取り直すための `refresh*`。一覧は下の「外との約束」 |
 | `device-token.ts` | 端末トークンの置き場所。ブラウザは `localStorage`、アプリは Capacitor の保存先 |
-| `tablet-app.ts` | `isTabletApp`（APK の中で動いているか）と `appBuild`（APK の版と作った時） |
+| `tablet-app.ts` | `isTabletApp`（APK の中で動いているか）・`appBuild`（APK の版と作った時）・`appOutdated`（APK が、画面が要る版より古いか） |
 | `app-settings.ts` | アプリの設定（つなぐ先を変える画面）を開く口。`canOpenAppSettings`・`openAppSettings` |
 | `web-build.ts` | 画面の版。サーバーに新しい画面が出たら、タブレットが自分で読み込み直す（`noteServedBuild`・`useReloadOnNewBuild`・`newerBuild`）。`useReloadOnNewBuild` を置くのは `kiosk/KioskApp.tsx` だけ |
 | `web-build.test.ts` | `newerBuild` と、`@comu/shared` の `tabletAppBuildOf`（User-Agent から APK の版を読む）の試験 |
-| `status-words.ts` | `STATUS_WORDS`。いまの様子の 1 言（「呼べる」「つながらない」「分からない」「ここ」「この端末」「端末なし」「映せる」「映せない」） |
+| `status-words.ts` | `STATUS_WORDS`。いまの様子の 1 言（「呼べる」「つながらない」「分からない」「ここ」「この端末」「端末なし」「映せる」「映せない」「アプリが古い」） |
 | `messages.ts` | api の失敗の `code` を、画面の言葉に直す（`errorMessage`・`messageForCode`） |
 | `time.ts` | 時の言葉（`lastSeenText`・`offlineSinceText`・`agoText`・`remainingText`・`WEEKDAYS`） |
 | `use-now.ts` | `useNow(intervalMs)`。いまの時刻を、決めた間隔で描き直す |
@@ -255,7 +255,7 @@ e2e は、これらを `e2e/stack/env.ts` の `webEnv` で渡す（web 5273・ap
 ### アプリ（APK）との約束
 
 - `Capacitor.isNativePlatform()` が true なら、アプリの中（`isTabletApp`）。
-- アプリは、User-Agent に `ComuTablet/<版> (<作った時>)` を足す。`@comu/shared` の `tabletAppBuildOf` が読み、`appBuild`（「0.1.0・11/26 23:59」の形）になる。
+- アプリは、User-Agent に `ComuTablet/<版> (<作った時>)` を足す。`@comu/shared` の `tabletAppBuildOf` が読み、`appBuild`（「0.1.0・11/26 23:59」の形）になる。版が `TABLET_APP_MIN_VERSION` より古ければ `appOutdated`（キオスクの「その他」に「アプリが古くなっています。新しいアプリを入れてください」。管理の端末の行と「端末の変更」にも、api が覚えた版から出る）。
 - `window.comuShell.openSettings()`: Android の側が WebView に入れる口。あれば「つなぐ先を変える」が出る（`ui/AppBuild.tsx`）。持ち主（`comuShell`）から呼ばないと動かない。
 - プラグイン `CallAudio`（`setVolume({ percent })`。呼ぶのは `kiosk/call-volume.ts`）・`ScreenBrightness`（`setBrightness({ brightness })`。`kiosk/screen-brightness.ts`）・`Preferences`（`device-token.ts`）。
 - Android の側は [タブレットのアプリ](../tablet/README.md)。
