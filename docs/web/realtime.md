@@ -40,7 +40,7 @@
 | `usePresence()` | `(deviceId) => "online" \| "offline" \| "unknown"` | 部屋の面・「いまの様子」・`calls/StartCallDialog.tsx` など |
 | `useUserPresence()` | `(userId) => "online" \| "offline" \| "unknown"` | 「人」の面など |
 | `Presence` | 上の 3 つの値の型 | 同上 |
-| `ConnectionNotice` | `{ className?: string }` | `screens/NowPanel.tsx`・`screens/home/HomeBoard.tsx` |
+| `ConnectionNotice` | `{ className?: string }` | `kiosk/NowPanel.tsx`・`kiosk/home/HomeBoard.tsx` |
 | `connectRealtime(options)` → 止める関数、`ConnectionState`、`RealtimeEvent`、`RETRY_DELAYS_MS`、`REPLY_TIMEOUT_MS` | `client.ts` | `RealtimeProvider.tsx`・試験 |
 
 在席が `unknown` になるのは、最初の `hello` が届くまでと、接続が切れたまま（`lost`）の間。**分からない時に「つながっていない」と言わない**ため。

@@ -4,6 +4,15 @@ import type { Activity } from "../calls/ongoing";
 import { useDevices, useRooms } from "../queries";
 import { ConnectionNotice } from "../realtime/ConnectionNotice";
 import { type Presence, useConnectionLost, usePresence } from "../realtime/RealtimeProvider";
+import { TILE, TILE_FOOT, TileHeading } from "../screens/home/widgets";
+import {
+  ActivityChip,
+  OngoingCalls,
+  SUBHEADING,
+  useActivity,
+  useOngoingSummary,
+  WhoText,
+} from "../screens/OngoingCalls";
 import { cx } from "../ui/cx";
 import { Dialog } from "../ui/Dialog";
 import { PhoneIcon, PulseIcon } from "../ui/icons";
@@ -12,15 +21,6 @@ import { Presence as Appear, Roll, Stagger } from "../ui/motion";
 import { Plate } from "../ui/Plate";
 import { StatusLamp, StatusWord } from "../ui/Status";
 import { StatusPill } from "../ui/StatusPill";
-import { TILE, TILE_FOOT, TileHeading } from "./home/widgets";
-import {
-  ActivityChip,
-  OngoingCalls,
-  SUBHEADING,
-  useActivity,
-  useOngoingSummary,
-  WhoText,
-} from "./OngoingCalls";
 
 const TITLE = "いまの様子";
 

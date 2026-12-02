@@ -2,6 +2,7 @@ import type { Camera, Device, Room } from "@comu/shared";
 import type { useStartCall } from "../../calls/CallProvider";
 import { CameraStage } from "../../cameras/CameraStage";
 import { errorMessage } from "../../messages";
+import { useCameraFace } from "../../screens/room/use-camera-face";
 import { Button } from "../../ui/Button";
 import {
   CloseIcon,
@@ -13,7 +14,6 @@ import {
 } from "../../ui/icons";
 import { Notice } from "../../ui/Notice";
 import { Plate } from "../../ui/Plate";
-import { useCameraFace } from "./use-camera-face";
 
 /**
  * キオスクの、カメラの映像の面（クライアントの物は `client/ClientCamera.tsx`。部屋の面と入れ替わる。レールでは、その部屋が選ばれたまま）。

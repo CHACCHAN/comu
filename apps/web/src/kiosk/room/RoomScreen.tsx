@@ -3,6 +3,9 @@ import { useState } from "react";
 import type { useStartCall } from "../../calls/CallProvider";
 import { errorMessage } from "../../messages";
 import { useConnectionLost, usePresence } from "../../realtime/RealtimeProvider";
+import { useActivity } from "../../screens/OngoingCalls";
+import { roomPlanOf } from "../../screens/room/room-plan";
+import { SoundDialog } from "../../screens/room/SoundDialog";
 import { Button } from "../../ui/Button";
 import { cx } from "../../ui/cx";
 import { EmptyState } from "../../ui/EmptyState";
@@ -12,10 +15,7 @@ import { Notice } from "../../ui/Notice";
 import { Plate } from "../../ui/Plate";
 import { RoomPicture } from "../../ui/RoomPicture";
 import { NowPill } from "../NowPanel";
-import { useActivity } from "../OngoingCalls";
 import { CameraCard } from "./CameraCard";
-import { roomPlanOf } from "./room-plan";
-import { SoundDialog } from "./SoundDialog";
 import { TabletCard } from "./TabletCard";
 
 /**

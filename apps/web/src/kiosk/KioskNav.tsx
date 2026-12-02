@@ -1,8 +1,9 @@
 import type { Camera, Device, Room } from "@comu/shared";
-import { RoomStatusLine, useRoomStatus } from "../screens/room/room-status";
+import { useRoomStatus } from "../screens/room/room-status";
 import { HomeIcon, MoreIcon, PeopleIcon } from "../ui/icons";
 import { Rail, RailButton, RailItem, RailLamp } from "../ui/Rail";
 import type { Place } from "./place";
+import { RoomStatusLine } from "./RoomStatusLine";
 
 type Props = {
   place: Place;

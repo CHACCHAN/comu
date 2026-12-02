@@ -1,12 +1,12 @@
 import type { News } from "@comu/shared";
 import { useEffect, useState } from "react";
 import { useNews } from "../../queries";
+import { TILE, TILE_FOOT, TileChoice, TileHeading, TileNote } from "../../screens/home/widgets";
 import { agoText } from "../../time";
 import { cx } from "../../ui/cx";
 import { ChevronDownIcon, NewsIcon } from "../../ui/icons";
 import { Swap } from "../../ui/motion";
 import { Spinner } from "../../ui/Spinner";
-import { TILE, TILE_FOOT, TileChoice, TileHeading, TileNote } from "./widgets";
 
 /** 大きく出す見出しを、次へ送る間隔。 */
 const TURN_MS = 12_000;

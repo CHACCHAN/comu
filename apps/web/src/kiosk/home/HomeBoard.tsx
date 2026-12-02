@@ -4,18 +4,18 @@ import type { useStartCall } from "../../calls/CallProvider";
 import { errorMessage } from "../../messages";
 import { useHome } from "../../queries";
 import { ConnectionNotice } from "../../realtime/ConnectionNotice";
+import { WIDGETS } from "../../screens/home/widgets";
+import { MissedCalls } from "../../screens/MissedCalls";
 import { Button } from "../../ui/Button";
 import { cx } from "../../ui/cx";
 import { EmptyState } from "../../ui/EmptyState";
 import { ChevronLeftIcon, ExpandIcon } from "../../ui/icons";
 import { Notice } from "../../ui/Notice";
-import { MissedCalls } from "../MissedCalls";
 import { NowPanel, NowPill } from "../NowPanel";
 import { ClockWidget, type HomeOwner } from "./ClockWidget";
 import { NewsWidget } from "./NewsWidget";
 import { PhotoWidget } from "./PhotoWidget";
 import { WeatherWidget } from "./WeatherWidget";
-import { WIDGETS } from "./widgets";
 
 /** 狭い画面（縦に積む時）の、面の高さ。広い画面では、ます目が決める。 */
 const STACKED: Record<HomeWidgetKind, string> = {

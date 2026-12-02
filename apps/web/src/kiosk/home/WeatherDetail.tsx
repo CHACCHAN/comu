@@ -1,12 +1,12 @@
 import type { Weather } from "@comu/shared";
 import { useState } from "react";
+import { TileChoice, TileHeading } from "../../screens/home/widgets";
 import { agoText } from "../../time";
 import { cx } from "../../ui/cx";
 import { useMinute } from "../../ui/Hero";
 import { WeatherIcon } from "../../ui/icons";
 import { WeatherPicture } from "../../ui/WeatherPicture";
 import { barOf, clockText, dayLabel, degrees, hoursOf, japanHourKey, skyOf } from "./weather";
-import { TileChoice, TileHeading } from "./widgets";
 
 const ROW_HEAD =
   "sticky left-0 z-10 whitespace-nowrap bg-well px-4 py-2 text-left font-display text-lg font-extrabold leading-snug text-ink-soft [@container_(max-width:36rem)]:px-3";

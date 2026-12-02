@@ -1,10 +1,10 @@
 import type { Home } from "@comu/shared";
 import { useEffect, useState } from "react";
 import { useHomePhoto } from "../../queries";
+import { TILE, TileNote } from "../../screens/home/widgets";
 import { Button } from "../../ui/Button";
 import { cx } from "../../ui/cx";
 import { ChevronLeftIcon, ChevronRightIcon, ImageIcon } from "../../ui/icons";
-import { TILE, TileNote } from "./widgets";
 
 /**
  * 写真立て。管理者が入れた写真を、決めた秒数ごとに、順に出す。次の写真は、前の写真の上に、少し寄った所から

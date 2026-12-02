@@ -52,7 +52,7 @@
 ### ほかから読む物
 
 - `useHome(signedIn).data?.settings.quakeAlarmSound` … 管理者が選んだ、速報の音。どの面を開いていても、鳴らす前に分かっているように、ここで持っておく。
-- 根の要素の `--alert-space` … 地震情報の帯の高さ（px）。`QuakeBanner` が入れ、画面の枠（`ui/Shell.tsx`）と、ホームの面（`screens/home/HomeBoard.tsx`）が、その分だけ空ける。
+- 根の要素の `--alert-space` … 地震情報の帯の高さ（px）。`QuakeBanner` が入れ、画面の枠（`ui/Shell.tsx`）と、ホームの面（`kiosk/home/HomeBoard.tsx`）が、その分だけ空ける。
 
 ## 動き
 

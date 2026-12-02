@@ -33,7 +33,7 @@
 | 動き | `ui/motion.tsx`・`index.css` の `animate-*` | 画面で `motion` を直に組まない |
 
 型に無い見た目（点線の枠・黄の枠・色の付いた行・自分で作った札）を、画面で足さない。要るなら、型の props にする。
-使い方の実例: `screens/room/TabletCard.tsx`（`ObjectCard`）・`client/ClientRoom.tsx`（`PageHead`・`PageBand`・`LineList`）・`client/ClientCamera.tsx`（`PageStage`）・`client/Manage.tsx`（`PageGrid`・`PageCell`・押して開く `LineRow`）・`screens/room/RoomIndex.tsx`（`ListRow`。キオスク）・`calls/StartCallDialog.tsx`（`ChoiceRow`）。
+使い方の実例: `kiosk/room/TabletCard.tsx`（`ObjectCard`）・`client/ClientRoom.tsx`（`PageHead`・`PageBand`・`LineList`）・`client/ClientCamera.tsx`（`PageStage`）・`client/Manage.tsx`（`PageGrid`・`PageCell`・押して開く `LineRow`）・`screens/room/RoomIndex.tsx`（`ListRow`。キオスク）・`calls/StartCallDialog.tsx`（`ChoiceRow`）。
 
 ## 見た目は 2 つ（部品は 1 つ）
 
@@ -99,4 +99,4 @@
 - 通話: 360×640 で 3 人より多い時、自分の窓が下に回って、場面の中を送る。文字サイズ「大」の 360 では、呼ばれた時の「出ない」が、送らないと見えない。
 - 検査（`inspect.ts`）が拾わない物: 「…」で切れた字（わざとと数える）・英字の途中で折れた字。写真で見る。
 - `shoot.ts` に場面が無いダイアログ: 音・効果音・天気とニュース・ホームの配置・写真・カメラの変更。
-- キオスク（`kiosk/`）とクライアント（`client/`）を分ける途中（利用者が決めた。2026-12-01 に、側だけの物を分けた）。両方が使う面は、まだ `screens/` にあり、1 つの面が、壁のタブレットとスマホの両方に伸び縮みしている。側ごとに作り直したら、この表の「スマホ／広い画面」を「クライアント／キオスク」に書き直す。それまでも、片方の側だけの物を `screens/`・`ui/` に足さない。
+- キオスク（`kiosk/`）とクライアント（`client/`）を分ける途中（利用者が決めた。2026-12-01 に、側だけの物を分けた）。キオスクだけの面は、2026-12-02 に `kiosk/` へ移し（キオスクは、壁のタブレットの大きさだけ。どの幅でも左のレール）、`screens/` には、両方の側が使う物だけが残る。側ごとに作り直したら、この表の「スマホ／広い画面」を「クライアント／キオスク」に書き直す。それまでも、片方の側だけの物を `screens/`・`ui/` に足さない。

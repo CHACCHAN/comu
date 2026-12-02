@@ -1,6 +1,7 @@
 # 両方が使う面（`apps/web/src/screens/`）
 
-> キオスク（壁のタブレット）とクライアント（スマホ・パソコン）の、両方の側が使う物（様子の決め方・人の一覧・続いている通話・出られなかった呼び出し）と、キオスクの面（部屋の面・カメラの面・人・「いまの様子」・ホームに置く面＝`home/`）。
+> キオスク（壁のタブレット）とクライアント（スマホ・パソコン）の、両方の側が使う物（様子の決め方・カメラの面の働き・人の一覧・続いている通話・出られなかった呼び出し・音のダイアログ・ホームに置ける物の名前）。
+> **キオスクだけの面（ホーム・部屋の面・カメラの面・人・「いまの様子」）のファイルは、2026-12-02 に `kiosk/` へ移した**（[キオスク](kiosk.md)。`kiosk/home/`・`kiosk/room/`・`kiosk/PeopleTab.tsx`・`kiosk/NowPanel.tsx`・`kiosk/RoomStatusLine.tsx`）。その働きの説明（下の「動き」の「キオスクのホーム」「いまの様子」「部屋の面」「カメラの面」「人」）は、まだ、このページに置いてある。
 > 行き先を選ぶ所と、行き先の型は、側ごとに別（キオスクは `kiosk/KioskNav.tsx`・`kiosk/place.ts`、クライアントは `client/ClientNav.tsx`・`client/place.ts`）。2026-12-01 に、側だけの物を `kiosk/`・`client/` へ、送り主が分かる前の物を `entry/` へ分けた。
 > **2026-12-01 から、ここの「面」（部屋の面 `RoomScreen`・カメラの面 `CameraScreen`・人 `PeopleTab`・ホームの掲示板・「いまの様子」）を置くのは、キオスクだけ。** クライアントは、同じ働きの面を、細い線の一覧の形で、自分で持つ（`client/ClientRooms.tsx`・`ClientRoom.tsx`・`ClientCamera.tsx`・`ClientPeople.tsx`。[クライアント](client.md)）。両方の側が使うのは、様子の決め方（`tabletStateOf`・`roomStatusOf`・`roomPlanOf`）・カメラの面の働き（`useCameraFace`）・人の一覧（`useOnlinePeople`）・「いまの通話」・出られなかった呼び出し・効果音を選ぶダイアログ・`Lists`。
 
@@ -8,7 +9,7 @@
 
 受け持つ事:
 
-- キオスクのホームに置く面（`screens/home/`）。部屋の面・カメラの面（`screens/room/`）。「人」の面。
+- ホームに置ける物の名前と印（`home/widgets.tsx` の `WIDGETS`）。キオスクの面のファイルは `kiosk/`（[キオスク](kiosk.md)）。
 - 部屋・タブレットの「いまの様子」を、在席（合図）と続いている通話から決める事（`room/status.ts`・`room/tablet-state.ts`・`room/room-status.tsx`）と、部屋の面の並べる順と主役を決める事（`room/room-plan.ts`）。
 - 出られなかった呼び出し・続いている通話・「いまの様子」の出し方。
 - 部屋と端末の一覧を待つ・取れない時の出し方（`Lists.tsx`）。
@@ -33,37 +34,28 @@
 | ファイル | すること |
 | --- | --- |
 | `Lists.tsx` | 部屋と端末の一覧を取り、そろったら中身を出す入れ物。待っている間（「読み込んでいます」と、うすいカードの形）と、取れなかった時（失敗の言葉と「もう一度試す」）をそろえる。`wrap` で、待つ・取れない時の物を包める（クライアントのホームが、面の余白を付ける） |
-| `PeopleList.tsx` | キオスクの「人」の面（`PeopleTab`）・いま呼べる人（`useOnlinePeople`）と、その数（`useOnlinePeopleCount`）・呼ぶ時の印（`whereOf`）。後ろの 3 つは、クライアントも使う |
-| `NowPanel.tsx` | 「いまの様子」（キオスクだけ）。ホームに置く面（`NowPanel`）と、1 行の札（`NowPill`。押すとダイアログ） |
+| `PeopleList.tsx` | いま呼べる人（`useOnlinePeople`）と、その数（`useOnlinePeopleCount`）・呼ぶ時の印（`whereOf`）。キオスクの「人」の面（`PeopleTab`）は、2026-12-02 に `kiosk/PeopleTab.tsx` へ分けた |
 | `OngoingCalls.tsx` | いま続いている通話と放送の並び（`OngoingCalls`。「参加する」。見出しの段は `heading` で選ぶ）。`useActivity`・`useOngoingSummary`・`ActivityChip`・`WhoText`・`ONGOING_TITLE`（「いまの通話」） |
 | `MissedCalls.tsx` | 出られなかった呼び出しの知らせ（「呼び返す」「見ました」） |
 | `when.ts`・`when.test.ts` | `whenOf`。「きょう 14:05」「きのう 9:12」「11月28日 9:12」 |
 
 ### `screens/home/`
 
+ホームの盤と、置く面（時計・天気予報・ニュース・写真）・天気の言い方は、2026-12-02 に `kiosk/home/` へ移した（[キオスク](kiosk.md)）。ここに残るのは、管理の「ホームの配置を変える」も使う、名前の表だけ。
+
 | ファイル | すること |
 | --- | --- |
-| `HomeBoard.tsx` | キオスクのホームの盤（置くのは `kiosk/KioskApp.tsx` だけ）。管理者が決めた配置の通りに面を並べる。面を押すと、その面だけが広がる |
-| `ClockWidget.tsx` | 時計と日付。上に、このタブレットの部屋の表札。型 `HomeOwner`（`{ roomName; deviceName }`） |
-| `WeatherWidget.tsx` | 天気予報の面（きょうを大きく。面が高ければ、あす・あさって） |
-| `WeatherDetail.tsx` | 広げた天気予報（日を選ぶ札と、時間ごとの予報の表） |
-| `NewsWidget.tsx` | ニュースの面（1 つを大きく、12 秒ごとに次へ）と、広げた時の見出しの全部（分野で絞る・押すと中身が開く） |
-| `PhotoWidget.tsx` | 写真立て（決めた秒数ごとに次の写真。広げると、前へ・次へ） |
-| `weather.ts`・`weather.test.ts` | 天気の番号（WMO）を言葉と絵の種類に直す（`skyOf`）・気温（`degrees`）・日の言葉（`dayLabel`・`nearDayLabel`）・時間ごとの予報（`japanHourKey`・`hoursOf`）・気温の棒（`barOf`）・`clockText` |
 | `widgets.tsx` | `WIDGETS`（ホームに置ける物の名前・印・1 言。管理の「ホームの配置を変える」と同じ言葉）。面の形（`TILE`・`TILE_FOOT`・`TileHeading`・`TileNote`・`TileChoice`）は `ui/HomeTile.tsx` から出し直すだけ |
 
 ### `screens/room/`
 
+キオスクの部屋の面・カメラの面・カードと、その絵（`RoomScreen`・`CameraScreen`・`TabletCard`・`CameraCard`・`device-pictures`）は、2026-12-02 に `kiosk/room/` へ移した（[キオスク](kiosk.md)）。ここに残るのは、両方の側が使う物。
+
 | ファイル | すること |
 | --- | --- |
-| `RoomScreen.tsx` | キオスクの、1 つの部屋の面。表札・タブレットとカメラのカード・下の帯（「放送・まとめて呼ぶ」と「いまの様子」の札）。クライアントの部屋の面は、別（`client/ClientRoom.tsx`） |
-| `TabletCard.tsx` | タブレット 1 台のカード（`ObjectCard`）。「呼ぶ」「音」 |
-| `CameraCard.tsx` | カメラ 1 台のカード（`ObjectCard`）。「映す」 |
-| `CameraScreen.tsx` | キオスクの、カメラの映像の面（部屋の面と入れ替わる）。映像・首振りの矢印・「元の向き」・「〈部屋〉を呼ぶ」。クライアントのカメラの面は、別（`client/ClientCamera.tsx`） |
 | `use-camera-face.ts` | `useCameraFace`。カメラの面の働き（首振り・「元の向き」・その部屋を呼べるか・呼ぶ・うまくいかなかった事）。キオスクの `CameraScreen` と、クライアントの `ClientCamera` が、同じ物を使う |
 | `SoundDialog.tsx` | 「音」で開くダイアログ「音を鳴らす」。どこで鳴るかと、`SoundPanel`。キオスクの部屋の面と、クライアントの部屋の面（`client/ClientRoom.tsx`）が開く |
-| `device-pictures.tsx` | `TabletPicture`（画面に部屋の絵が出ているタブレット）・`FinderCorners`（カメラの、のぞき窓の四隅） |
-| `room-status.tsx` | `useRoomStatus`（部屋ごとの様子。切れている間は、古い様子を言わない）・`RoomStatusLine`（様子の 1 行）。部屋の一覧の行と、キオスクのレール（`kiosk/KioskNav.tsx`）が使う |
+| `room-status.tsx` | `useRoomStatus`（部屋ごとの様子。切れている間は、古い様子を言わない）。クライアントの部屋の一覧の行と、キオスクのレール（`kiosk/KioskNav.tsx`）が使う。様子の 1 行の出し方（`RoomStatusLine`）は、2026-12-02 に `kiosk/RoomStatusLine.tsx` へ分けた |
 | `status.ts`・`status.test.ts` | `roomStatusOf`。部屋の様子の 1 言を決める。React にもブラウザにも頼らない |
 | `tablet-state.ts`・`tablet-state.test.ts` | `tabletStateOf`・`canSoundOf`・`callReasonOf`・`offlineSinceShort`。タブレット 1 台の様子と、押せない訳 |
 | `room-plan.ts`・`room-plan.test.ts` | `roomPlanOf`。部屋の面の、タブレットの並べる順（自分が先頭）・「〈部屋〉 を呼ぶ」を出すか・主役（黄）はどれか・息をする灯りはどれか。React にもブラウザにも頼らない。キオスクの `RoomScreen` と、クライアントの `ClientRoom` が、同じ物を使う |
@@ -76,29 +68,26 @@
 
 | 物 | 場所 | 側ごとに違う props | 使う側 |
 | --- | --- | --- | --- |
-| `HomeBoard` | `home/HomeBoard.tsx` | `owner`（`{ roomName, deviceName }`）・`fit` | キオスクだけ |
 | `WIDGETS` | `home/widgets.tsx` | — | クライアント（`client/manage/HomeLayoutDialog.tsx`。キオスクのホームと、同じ名前・同じ印にする） |
-| `PeopleTab` | `PeopleList.tsx` | — | キオスクだけ（クライアントの「人」は `client/ClientPeople.tsx`） |
 | `useOnlinePeopleCount` | `PeopleList.tsx` | `selfUserId`（クライアント。自分は数えない） | 両方 |
 | `useOnlinePeople`・`whereOf` | `PeopleList.tsx` | — | クライアント（`ClientHome.tsx` の「つながっている人」・`ClientPeople.tsx`・`rows.tsx` の `PersonRow`） |
 | `Lists` | `Lists.tsx` | `wrap`（クライアントのホームと、部屋の行き先） | 両方 |
 | `MissedCalls`・`OngoingCalls`・`useActivity` | `MissedCalls.tsx`・`OngoingCalls.tsx` | `OngoingCalls` の `heading`（クライアントのホームと部屋の面は `"h2"`） | 両方（キオスクは、`HomeBoard`・`NowPanel` の中で） |
-| `RoomScreen` | `room/RoomScreen.tsx` | `selfDeviceId` | キオスクだけ（クライアントの部屋の面は `client/ClientRoom.tsx`） |
-| `CameraScreen` | `room/CameraScreen.tsx` | `selfDeviceId` | キオスクだけ（クライアントのカメラの面は `client/ClientCamera.tsx`） |
 | `useCameraFace` | `room/use-camera-face.ts` | `selfDeviceId`（キオスク） | 両方 |
 | `tabletStateOf`・`callReasonOf`・`canSoundOf`・`offlineSinceShort` | `room/tablet-state.ts` | — | 両方（クライアントのホームと部屋の面の行＝`client/rows.tsx` も、キオスクのカードと同じ決め方にする） |
 | `roomPlanOf` | `room/room-plan.ts` | `selfDeviceId`（キオスク） | 両方（`RoomScreen` と `client/ClientRoom.tsx`） |
 | `SoundDialog` | `room/SoundDialog.tsx` | — | 両方（クライアントは、`ClientRoom.tsx` の「音」） |
 | `useRoomStatus` | `room/room-status.tsx` | `selfDeviceId`（キオスク） | 両方（キオスクは、`KioskNav.tsx` のレール。クライアントは、`ClientRooms.tsx`） |
-| `RoomStatusLine` | `room/room-status.tsx` | — | キオスクだけ（クライアントは、同じ言葉を、`client/rows.tsx` の `RoomRow` が、自分の形で出す） |
+
+キオスクだけの面（`HomeBoard`・`PeopleTab`・`RoomScreen`・`CameraScreen`）と、レールの様子の 1 行（`RoomStatusLine`）は、2026-12-02 に `kiosk/` へ移したので、この表には無い（[キオスク](kiosk.md) の「面に渡す物と、`screens/` から借りている物」）。
 
 どの面にも共通の props: `rooms`・`devices`・`cameras`（側が取った一覧）・`calling`（`useStartCall()`）・行き先を変える関数（`onOpen`・`onBack`・`onClose`・`onOpenCamera`）。
 
 ### 面どうしで使い回す物
 
 - `OngoingCalls.tsx` の `useActivity()`（端末・人の id → `Activity | null`）: キオスクのレール・部屋の面・カメラの面・人・「いまの様子」・クライアントのホームと部屋の面の行・管理の行（`client/manage-parts.tsx` の `DeviceDetail`）が、同じ物で「通話中」を決める。サーバーとつながっていない間は、古い様子を出さない（いつも null）。
-- `home/widgets.tsx` の `WIDGETS`: `screens/` の外では、`client/manage/HomeLayoutDialog.tsx` だけが使う（ホームの画面と、同じ名前・同じ印にするため）。
-- `home/weather.ts` の型 `Sky`: `ui/WeatherPicture.tsx` が使う。
+- `home/widgets.tsx` の `WIDGETS`: キオスクのホーム（`kiosk/home/`。面の形 `TILE` なども、ここから借りる）と、`client/manage/HomeLayoutDialog.tsx` が使う（ホームの画面と、同じ名前・同じ印にするため）。
+- `kiosk/home/weather.ts` の型 `Sky`: `ui/WeatherPicture.tsx` が使う（2026-12-02 に、`home/` から移った）。
 
 ### 行き先
 
@@ -352,7 +341,7 @@ flowchart LR
   - 無ければ「ほかの部屋に知らせる」（「放送・まとめて呼ぶ」のダイアログを開く。`onBroadcast` がある時だけ）。
 - 見られるのは、部屋を見られる人と端末の全部（管理者に限らない）。
 
-### 人: `PeopleTab`（`PeopleList.tsx`。キオスク）
+### 人: `PeopleTab`（`kiosk/PeopleTab.tsx`。キオスク）
 
 使うフック: `usePeople()`、合図の `useUserPresence()`、`useActivity()`。
 
@@ -389,7 +378,7 @@ flowchart LR
 - **サーバーとつながっていない間は、古い様子を言わない**（「呼べる」「通話中」を出さず、「分からない」にする）。古い「呼べる」を信じて押すと、つながらない。
 - **様子の言葉は `status-words.ts`（`STATUS_WORDS`）と `calls/ongoing.ts`（`ACTIVITY_WORDS`）から。** 文で言う所（訳・知らせ）は「です・ます」で、その所に書く。
 - **言葉は、家族だけが使う物のようには書かない**（「ほかの人が…」のように、誰が使っても通じる言い方）。説明の文は置かない（短い 1 行まで）。
-- **様子を決める所は、React にもブラウザにも頼らない関数にする**（`room/status.ts`・`room/tablet-state.ts`・`home/weather.ts`・`when.ts`）。隣の `*.test.ts` で確かめられる。
+- **様子を決める所は、React にもブラウザにも頼らない関数にする**（`room/status.ts`・`room/tablet-state.ts`・`when.ts`。キオスクの `kiosk/home/weather.ts` も同じ）。隣の `*.test.ts` で確かめられる。
 - **行き先は URL に出さず、`sessionStorage` に覚える。** 壁のタブレットは、読み込み直しても（新しい画面が出た時）、同じ所に戻る。アプリを開き直すと、ホームから。
 - **側だけの物は、ここに置かない。** 壁のタブレットだけの働き・行き先を選ぶ所・「その他」は `kiosk/`、人の画面だけの物（ログイン・すぐ呼べるホーム・設定・管理・上の帯）は `client/`、送り主が分かる前の画面は `entry/`。ここに置くのは、両方の側が使う面（`home/` だけは、キオスクのホームの面。「まだの事」）。
 - **向きは、側 → `screens/` → `ui/`。** `screens/` の物は、`kiosk/`・`client/`・`entry/` を import しない（いま、1 つも無い）。側ごとに変わる所は、props でもらう。
@@ -413,7 +402,7 @@ flowchart LR
 | `screens/room/status.test.ts` | 通話している端末がある部屋は、先に、していることを言う。自分の部屋は「ここ」。つながっていれば「呼べる」、無ければ「つながらない」。タブレットの無い部屋は「カメラ」か「端末なし」 |
 | `screens/room/tablet-state.test.ts` | 「この端末」が先。切れている間は古い様子を言わない。通話の途中は呼べないが、音は鳴らせる。つながらなくなった時の言い方 |
 | `screens/room/room-plan.test.ts` | 自分のタブレットが先頭。呼べるタブレットが 1 台なら、その「呼ぶ」が主役。2 台からは「〈部屋〉 を呼ぶ」が出て、行の主役は無い。タブレットが無ければ、映せる最初のカメラが主役。切れている間は、主役も灯りも無い |
-| `screens/home/weather.test.ts` | 天気の番号を言葉と絵に直す（知らない番号でも止まらない）。気温は整数（-0 と言わない）。日の言葉。日本の時計で、いまから先だけ。気温の棒 |
+| `kiosk/home/weather.test.ts`（[キオスク](kiosk.md)） | 天気の番号を言葉と絵に直す（知らない番号でも止まらない）。気温は整数（-0 と言わない）。日の言葉。日本の時計で、いまから先だけ。気温の棒 |
 
 画面を通した試験（`bun run e2e`。[画面を通した試験](e2e.md)）:
 
@@ -465,15 +454,15 @@ e2e の `login`・`openTablet` は、ホームが出た所で終わる。部屋�
 
 - **1 つ目は済んだ**（2026-12-01）。側だけのファイルを、ここから `entry/`・`kiosk/`・`client/` へ移し、道を分けた。
 - **2 つ目は、ここの分は、ほぼ済んだ**（2026-12-01）。クライアントが、自分の形（上の帯・すぐ呼べるホーム・「設定」）を持ったので、行き先を選ぶ所・行き先の型・「その他」は、キオスクへ移した（`kiosk/KioskNav.tsx`・`kiosk/place.ts`・`kiosk/MoreDialog.tsx`）。管理だけが使う物は、クライアントへ移した（`client/manage-parts.tsx`）。`HomeBoard` と、その中の面から、クライアントのための枝（管理者への 1 言 `canManage`・時計の上のあいさつ `owner.kind`）を消した。どこからも使われていなかった `DeviceWell` と、`ui/Choice.tsx` は、消した。残っている物:
-  - **`home/`（`HomeBoard` と、時計・天気予報・ニュース・写真の面）と `NowPanel` は、いま、キオスクだけが置く。** まだ、ここにある（`client/manage/HomeLayoutDialog.tsx` が、`home/widgets.tsx` の `WIDGETS` を使うので、名前の表をどこに置くかを決めてから移す）。
+  - **`home/`（`HomeBoard` と、時計・天気予報・ニュース・写真の面）と `NowPanel` は、2026-12-02 に `kiosk/` へ移した。** 名前の表（`home/widgets.tsx` の `WIDGETS`）は、`client/manage/HomeLayoutDialog.tsx` も使うので、ここに残した（作った側が決めた）。
   - 側を見分ける props で、残っている物: `selfDeviceId`（`RoomScreen`・`CameraScreen`・`room/status.ts`・`room/room-status.tsx`・`roomPlanOf`・`useCameraFace`。キオスクの「ここ」「この端末」。`calls/StartCallDialog.tsx` にもある）。狭い画面のキオスクの `onBack` と `RoomIndex` は、2026-12-02 に消した。`RoomIndex` の `empty` と、`PeopleTab` の `selfUserId` は、消した（クライアントが、自分の一覧と「人」を持ったので、渡す所が無くなった。2026-12-01）。
-  - キオスクだけが使うのに、ここにある物: `room/RoomScreen.tsx`・`room/CameraScreen.tsx`・`room/TabletCard.tsx`・`room/CameraCard.tsx`・`room/device-pictures.tsx`・`room/room-status.tsx` の `RoomStatusLine`・`PeopleList.tsx` の `PeopleTab`・`NowPanel.tsx`・`home/`（クライアントが、どの面も、細い線の形で自分で持ったため。2026-12-01）。`kiosk/` へ移すのは、まだ。
-  - ここの外では、`alerts/AlertProvider.tsx` が、キオスクの本物の知らせと、クライアントの管理者の「試す」の、両方を受け持っている（[地震の知らせ](alerts.md)）。
+  - キオスクだけが使う物（`RoomScreen`・`CameraScreen`・`TabletCard`・`CameraCard`・`device-pictures`・`RoomStatusLine`・`PeopleTab`・`NowPanel`・`home/`）は、2026-12-02 に `kiosk/` へ移した（`git mv` と import だけ。`PeopleTab` と `RoomStatusLine` は、ファイルを分けた）。働きの説明の節は、まだ、このページにある（[キオスク](kiosk.md) へ移すのは、これから）。
+  - ここの外では、`alerts/AlertProvider.tsx` が、キオスクの本物の知らせと、クライアントの管理者の「試す」の、両方を受け持っている（[地震の知らせ](alerts.md)）。両方の側の物なので、置き場所は、いまのまま（2026-12-02。作った側が決めた）。
 - **3 つ目（一部）: 側ごとに、その大きさに合わせて作り直す。** クライアントは、枠・行き先・ホーム・「設定」・ログインを、スマホから作り直した（2026-12-01。[クライアント](client.md)）。部屋の一覧・部屋の面・カメラの面・人も、クライアントは、細い線の形で、自分で持った（2026-12-01。利用者が「基本すべて統一して」と頼んだ。`client/ClientRooms.tsx`・`ClientRoom.tsx`・`ClientCamera.tsx`・`ClientPeople.tsx`）。まだなのは、クライアントのダイアログと通話の画面。キオスクは、壁のタブレットだけにした（2026-12-02。左のレールだけ。下のタブ・部屋の一覧の面 `RoomIndex`・部屋の絵のくぼみ `RoomWell`・部屋の面の「戻る」を消した。縦に積むホームは、縦に置いたタブレットの形として残した）。
 - **キオスクの狭い幅は、`shell.spec.ts` で確かめる**（2026-12-02）: 縦に置いたタブレット（800×1280）でレールと面が幅に収まり、ホームが縦に積まれる事と、スマホの幅（360×640）で、レールのまま、枠ごと横に送れて、押せる事。見た目の検査（shoot）は、キオスクの場面を、壁のタブレットの大きさ（`portrait`・`tablet`・`desktop`）だけで撮る。
-- **画面に、見た目の class が残っている**（スキルの「借り」。触るファイルでは、増やさず、減らす）。数は `bash .claude/skills/comu-screen/scripts/visual-classes.sh screens` で見られる。この場所で多いのは `home/WeatherDetail.tsx`（表）・`home/NewsWidget.tsx`・`room/device-pictures.tsx`（絵）。
-  - 見出しを、`ui/Heading.tsx` の `PageHeading` でなく、自分の class で書いている所: `PeopleList.tsx`（「つながっている人」）・`home/HomeBoard.tsx`（広げた面の見出し）。
-  - `room/CameraScreen.tsx` の見出しの「首振り」の印は、自分で作った札（`border-[0.09rem]`）。カードの方（`CameraCard`）は `SmallChip`。
+- **画面に、見た目の class が残っている**（スキルの「借り」。触るファイルでは、増やさず、減らす）。数は `bash .claude/skills/comu-screen/scripts/visual-classes.sh screens`（キオスクへ移した面は `… kiosk`）で見られる。多いのは `kiosk/home/WeatherDetail.tsx`（表）・`kiosk/home/NewsWidget.tsx`・`kiosk/room/device-pictures.tsx`（絵）。
+  - 見出しを、`ui/Heading.tsx` の `PageHeading` でなく、自分の class で書いている所: `kiosk/PeopleTab.tsx`（「つながっている人」）・`kiosk/home/HomeBoard.tsx`（広げた面の見出し）。
+  - `kiosk/room/CameraScreen.tsx` の見出しの「首振り」の印は、自分で作った札（`border-[0.09rem]`）。カードの方（`CameraCard`）は `SmallChip`。
   - `Lists.tsx` の、待っている間のうすいカードの形・`RoomScreen.tsx` の下の帯の線も、画面で書いている。
 - **言葉がそろっていない所**（e2e が見ているので、まだ `STATUS_WORDS` にそろえていない）: 「いまの様子」の端末の行（「つながっています／つながっていません／いまは分かりません」）。管理の部屋の様子の言葉は [クライアント](client.md)。
 - キオスクでは、部屋が 1 つも無い時の案内を出さない（レールに、部屋が並ばないだけ）。端末は部屋に属するので、ふつうは起きない。

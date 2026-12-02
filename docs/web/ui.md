@@ -9,7 +9,7 @@
 - **なぜ分けるか**: 型が 1 か所にあれば、1 つ直すと全部の画面が揃う。画面のファイルに書いた見た目は、次に作る人からは見えず、同じ種類の物が、画面ごとに違う形になる（2026-12-01 に、利用者から「統一感がほしい」「スマホの表示崩れが目立つ」「AI slop を感じる」と言われ、全部の画面を型に載せ替えた）。
 - **どの物を、どの部品で出すか**の表は、スキル `comu-screen` の [型の表（patterns.md）](../../.claude/skills/comu-screen/references/patterns.md) が正本。このページは、部品の中身（props・形・使い所）を書く。2 つが食い違ったら、コードを読んで、両方を直す。
 
-`ui/` の部品が、`ui/` の外から借りている物は 5 つだけ: `../time`（`Hero.tsx` の曜日 `WEEKDAYS`）、`../tablet-app` と `../app-settings`（`AppBuild.tsx`）、`../calls/sounds`（`use-tap-sound.ts` の `playUiSound`）、`../screens/home/weather`（`WeatherPicture.tsx` の型 `Sky`）。
+`ui/` の部品が、`ui/` の外から借りている物は 5 つだけ: `../time`（`Hero.tsx` の曜日 `WEEKDAYS`）、`../tablet-app` と `../app-settings`（`AppBuild.tsx`）、`../calls/sounds`（`use-tap-sound.ts` の `playUiSound`）、`../kiosk/home/weather`（`WeatherPicture.tsx` の型 `Sky`。`WeatherPicture` を使うのは、キオスクのホームの天気の面だけ）。
 
 ## 中身
 
@@ -124,7 +124,7 @@
 
 `primary`・`secondary`・`frame`・`danger`・`lamp`・`answer`・`hangup` は、厚みのあるボタン（`.chunky`。台の分だけ、下に margin を持つ）。`quiet`・`danger-quiet` は、平らなボタン（`.pressable`）。
 
-使っている所の例: `screens/room/TabletCard.tsx`（`size="big"`。`honey` の時だけ `primary` で、ほかは `secondary`。`honey` は、`RoomScreen.tsx` が、その部屋で呼べるタブレットが 1 台だけの時の、その 1 台に付ける。黄を、面に 1 つにするため）・`client/manage/RoomDialog.tsx`（保存）・`client/Manage.tsx`（行の端の `quiet`）。`buttonClass` は `kiosk/Pair.tsx` と `screens/room/RoomScreen.tsx`。
+使っている所の例: `kiosk/room/TabletCard.tsx`（`size="big"`。`honey` の時だけ `primary` で、ほかは `secondary`。`honey` は、`RoomScreen.tsx` が、その部屋で呼べるタブレットが 1 台だけの時の、その 1 台に付ける。黄を、面に 1 つにするため）・`client/manage/RoomDialog.tsx`（保存）・`client/Manage.tsx`（行の端の `quiet`）。`buttonClass` は `kiosk/Pair.tsx` と `kiosk/room/RoomScreen.tsx`。
 
 ### 面・行・カード
 
@@ -147,7 +147,7 @@
 | `off` | できない物。形は同じで、印が薄く、`detail` がうすい字になる |
 | `onOpen`・`label` | 渡すと、行の全部が 1 つの `<button>` になり、右に「進む」の印（`ChevronRightIcon`）が出る。`label` がボタンの名前、`detail` がその説明（`aria-describedby`） |
 
-例: `screens/NowPanel.tsx`・`client/manage/AddDeviceDialog.tsx`。
+例: `kiosk/NowPanel.tsx`・`client/manage/AddDeviceDialog.tsx`。
 
 **`ObjectCard`（`ObjectCard.tsx`）** — `<article>`。名前がカードの名前（`aria-labelledby`）、様子がカードの説明（`aria-describedby`）になる。e2e は、これを使って「カードの説明が『呼べる』」と確かめる。
 
@@ -166,7 +166,7 @@
 | `window` | 既定は `true`。`false` にすると、広い画面でも、絵を小さな印（6rem）のままにする |
 
 形は、スマホが「左に 4.5rem の絵（`size-18`）・右に名前と様子・下の段に押す所」、広い画面（`md` から）が「上に高さ 14rem の絵の窓・下に名前・様子・押す所」。
-例: `screens/room/TabletCard.tsx`・`screens/room/CameraCard.tsx`（`overlay` に、ファインダーの角）・`screens/PeopleList.tsx`（人の絵はどれも同じなので `window={false}`）。
+例: `kiosk/room/TabletCard.tsx`・`kiosk/room/CameraCard.tsx`（`overlay` に、ファインダーの角）・`screens/PeopleList.tsx`（人の絵はどれも同じなので `window={false}`）。
 
 **`ChoiceRow`（`ChoiceRow.tsx`）** — 本物の `<input>` を、見えないまま行に重ねてある。キーボードと読み上げは、ふつうのラジオ・チェックと同じ。
 
@@ -194,7 +194,7 @@
 - `TileNote`（`icon`・`title`・`children`）: まだ出せる物が無い時の、面の中身。
 - `TILE_FOOT`: 区切りの線から下の class。
 - `TileChoice`（`chosen`・`onChoose`・`shape`: `chip`｜`card`）: 面の中で、分野や日を選ぶ札（`aria-pressed`）。
-- 例: `screens/home/WeatherWidget.tsx`・`NewsWidget.tsx`・`PhotoWidget.tsx`・`screens/NowPanel.tsx`。
+- 例: `kiosk/home/WeatherWidget.tsx`・`NewsWidget.tsx`・`PhotoWidget.tsx`・`kiosk/NowPanel.tsx`。
 
 ### 知らせ
 
@@ -203,7 +203,7 @@
 | `Notice` | `tone`: `info`（既定）｜`ok`｜`danger`、`picture`（丸い印の代わりの絵） | 面の中の 1〜2 行。`danger` は失敗だけで、`role="alert"` になる（ほかは `role="status"`）。「うまくいった」は緑でなく、はちみつ色（緑は、通話の「出る」のために空けてある） |
 | `Callout` | `tone`: `sun`（してほしい事がある）｜`lamp`（いま起きている）、`badge`・`badgeMotion`、`title`・`titleId`、`big`、`status`、`detail`、`actions`、`stacked`、`as`（`div`｜`section`）、`role`・`aria-label`・`aria-labelledby` | 出られなかった呼び出し（`screens/MissedCalls.tsx`。`sun`）・続いている通話（`screens/OngoingCalls.tsx`。`lamp`）・つなぎ直している（`realtime/ConnectionNotice.tsx`。`lamp`）。スマホは、上に印と言葉・下に押す所。広い画面は、横に並ぶ（`stacked` で、縦のまま） |
 | `BigNotice` | `picture`・`title`（その画面の `h1` になる）・`tone`: `plain`（既定。`CARD` の面）｜`warm`（うまくいった時。面を敷かない）・`action`・`footer`・`children` | 画面のまん中に 1 つ。`entry/Status.tsx`（「いまは使えません」）・`kiosk/Pair.tsx`（登録できた・期限切れ） |
-| `EmptyState` | `title`（`h2`）・`picture`（無ければ、灯りの点いた家の絵）・`children`（短い 1 行）・`action` | 何も無い時。`client/Manage.tsx`・`client/ClientApp.tsx`（部屋が無い時の案内）・`screens/PeopleList.tsx`・`screens/room/RoomScreen.tsx`・`screens/home/HomeBoard.tsx` |
+| `EmptyState` | `title`（`h2`）・`picture`（無ければ、灯りの点いた家の絵）・`children`（短い 1 行）・`action` | 何も無い時。`client/Manage.tsx`・`client/ClientApp.tsx`（部屋が無い時の案内）・`screens/PeopleList.tsx`・`kiosk/room/RoomScreen.tsx`・`kiosk/home/HomeBoard.tsx` |
 | `useToast()` | 返る関数に、言葉を渡す: `toast("保存しました")` | 終わった事を、4 秒だけ。`ToastProvider` は `App.tsx` に 1 つ。管理のダイアログの全部（`client/manage/` の 10 個）と、`kiosk/Pair.tsx`・`sound-panel/SoundPanel.tsx`・`kiosk/use-sound-effect-receiver.ts` が使う |
 
 `Callout` は、細い入れ物（幅 17rem まで）の中では、印を上に、言葉をまん中に寄せる（`@container`）。これが効くのは、先祖にコンテナ（`TILE` など）がある時だけ。
@@ -216,8 +216,8 @@
 | `StatusWord` | `id`・`quiet`・`after`・`children` | 様子の 1 言。`id` が変わると、新しい言葉が、すぐに下から短く出る（`Swap`）。灯りと言葉は離れない（`whitespace-nowrap`）。`quiet` は、できない様子の、うすい字。`after` は、後ろに小さく添える物（「18:40 から」） |
 | `StatusChip` | `tone`: `lamp`（通話中・呼び出し中・放送中）｜`plate`（この端末）、`icon`、`children` | 小さな札 |
 | `SmallChip` | `icon`・`children` | 言葉の後ろに添える、白い小さな札（カメラの「首振り」・タブレットの「自動で出る」・音の「入れた音」）。クライアントでは、枠と地を付けず、絵と、うすい字だけ（四角いボタンの隣で、押せる物に見えるため） |
-| `StatusPill` | `lit`・`aside`・`<button>` の属性 | 様子を 1 行で言う、押せる札。`lit` で、灯りが点いて息をする。右は `aside` か「進む」の印。使っているのは `screens/NowPanel.tsx` |
-| `Plate` | `size`: `md`（既定）｜`lg`｜`hero`（部屋の面とカメラの面の、いちばん上の部屋の名前。`screens/room/RoomScreen.tsx`・`CameraScreen.tsx`。`Plate.tsx` の注釈は「ホームのいちばん上の面」のまま）｜`xl`（通話で、相手の部屋）、`lamp`: `lit`｜`unlit`｜`unknown`、`className` | 部屋の表札。**折れない**（長い名前は、札の中で「…」）。`lamp` を渡すと、名前の左に灯り（`Lamp`）が付く |
+| `StatusPill` | `lit`・`aside`・`<button>` の属性 | 様子を 1 行で言う、押せる札。`lit` で、灯りが点いて息をする。右は `aside` か「進む」の印。使っているのは `kiosk/NowPanel.tsx` |
+| `Plate` | `size`: `md`（既定）｜`lg`｜`hero`（部屋の面とカメラの面の、いちばん上の部屋の名前。`kiosk/room/RoomScreen.tsx`・`CameraScreen.tsx`。`Plate.tsx` の注釈は「ホームのいちばん上の面」のまま）｜`xl`（通話で、相手の部屋）、`lamp`: `lit`｜`unlit`｜`unknown`、`className` | 部屋の表札。**折れない**（長い名前は、札の中で「…」）。`lamp` を渡すと、名前の左に灯り（`Lamp`）が付く |
 | `Lamp` | `state`: `PlateLamp` | 表札の灯り。点く時に、跳ねて、光の輪が 1 度だけ広がる。`Plate` の中でだけ使っている |
 
 言葉そのものは `apps/web/src/status-words.ts` の `STATUS_WORDS`（呼べる・つながらない・分からない・ここ・この端末・端末なし・映せる・映せない）。通話の様子は `calls/ongoing.ts` の `ACTIVITY_WORDS`。部品は、言葉を持たない。
@@ -359,7 +359,7 @@ Tailwind の既定の色・字の大きさ・角丸・影は、`--color-*: initi
 | class | 動き | くり返す | 使っている所 |
 | --- | --- | --- | --- |
 | `animate-rise`・`animate-fade`・`animate-pop` | 下から出る・現れる・跳ねて出る | — | あちこち |
-| `animate-swap`・`animate-roll`・`animate-slide` | 言葉・数字・面が入れ替わる（`--slide-from` が 1 なら右から、-1 なら左から） | — | `motion.tsx`・`Field.tsx`・`Tabs.tsx`・`screens/room/CameraScreen.tsx` |
+| `animate-swap`・`animate-roll`・`animate-slide` | 言葉・数字・面が入れ替わる（`--slide-from` が 1 なら右から、-1 なら左から） | — | `motion.tsx`・`Field.tsx`・`Tabs.tsx`・`kiosk/room/CameraScreen.tsx` |
 | `animate-hop` | その場で 1 度だけ跳ねる（点いた灯り・選んだ印） | — | `ObjectCard`・`ChoiceRow`・`Notice`・`Wordmark` ほか |
 | `animate-wiggle` | 左右に 1 度だけ揺れる（入力の誤り・気づいてほしい印） | — | `FieldError`・`screens/MissedCalls.tsx` |
 | `animate-drop` | 上から落ちて、はまる（登録の番号。`animation-delay` でずらす） | — | `kiosk/Pair.tsx` |
@@ -367,15 +367,15 @@ Tailwind の既定の色・字の大きさ・角丸・影は、`--color-*: initi
 | `animate-countdown` | 残りの時間の線が、左へ縮む（長さは `animation-duration`） | — | `Toast`・`kiosk/Pair.tsx` |
 | `animate-curtain` | のれんが、上から下りて止まる | — | `Shell`・`calls/call-parts.tsx` |
 | `animate-page` | 行き先を選んだ時、中身が下からふわっと出る | — | `AppShell` |
-| `animate-spring-in` | ホームの面が、順に、ばねで出る | — | `screens/home/HomeBoard.tsx` |
-| `animate-photo-in` | 写真が、少し寄った所から、ゆっくり現れる | — | `screens/home/PhotoWidget.tsx` |
+| `animate-spring-in` | ホームの面が、順に、ばねで出る | — | `kiosk/home/HomeBoard.tsx` |
+| `animate-photo-in` | 写真が、少し寄った所から、ゆっくり現れる | — | `kiosk/home/PhotoWidget.tsx` |
 | `animate-nudge` | 押した向きへ少し寄って、戻る（`--nudge-x`・`--nudge-y`） | — | `cameras/PanTiltPad.tsx` |
 | `animate-breathe` | 灯りの光の輪が、息をする | ○ | `StatusLamp`・`calls/call-parts.tsx`・`cameras/CameraView.tsx` |
 | `animate-sway` | のれんが、ゆっくり揺れる | ○ | `calls/call-parts.tsx`（呼ばれた時の画面） |
 | `animate-shine` | つやが走る（`.shine` が使う。`<Button shine>`） | ○ | `Button` |
 | `animate-voice`・`animate-ring` | 声・電波（明滅・輪が広がって消える） | ○ | `client/Login.tsx`・`kiosk/Pair.tsx`・`entry/Status.tsx` ほか |
-| `animate-blink` | ゆっくり点滅（時計の「:」・入力の棒） | ○ | `screens/home/ClockWidget.tsx`・`CodeField` |
-| `animate-bob` | ゆっくり浮き沈み（絵の中の、生きている物） | ○ | `EmptyState`・`screens/home/WeatherWidget.tsx` |
+| `animate-blink` | ゆっくり点滅（時計の「:」・入力の棒） | ○ | `kiosk/home/ClockWidget.tsx`・`CodeField` |
+| `animate-bob` | ゆっくり浮き沈み（絵の中の、生きている物） | ○ | `EmptyState`・`kiosk/home/WeatherWidget.tsx` |
 | `animate-wait` | 3 つの点が順に跳ねる | ○ | `WaitingDots` |
 | `animate-drift` | 背景が、ゆっくり漂う | ○ | `Hero`（使っていない） |
 | `animate-develop` | 写真が、ゆっくり現れる | — | 決めてあるだけで、使っている所が無い（`animate-photo-in` が代わり） |
@@ -459,7 +459,7 @@ flowchart TD
 1. 選んだ物は `localStorage` の `comu.textSize`（`large` か `standard`。選んだ事が無ければ、何も無く、標準になる）。読めないブラウザでは、覚えないだけ。
 2. `applyStoredTextSize()`（`main.tsx`）と `TextSizeSwitch` が、「大」の時だけ `html` に `data-text-size="large"` を付ける（標準の時は、属性を外す）。
 3. `index.css` の `html[data-text-size="large"] { font-size: 120% }` が、根の字を 1.2 倍にする。大きさは全部 rem で書いてあるので、字・ボタン・余白が、同じ割合で大きくなる。
-4. **画面の幅で分ける `sm:`・`md:` は、字の大きさが変わっても、同じ幅で切り替わる**。だから、狭い画面で「大」にした時の詰まりは、`large-text:` で直す（いま使っているのは `TopBar.tsx`・`client/Login.tsx`・`client/Manage.tsx`・`screens/room/RoomScreen.tsx`・`calls/CallLayer.tsx`）。
+4. **画面の幅で分ける `sm:`・`md:` は、字の大きさが変わっても、同じ幅で切り替わる**。だから、狭い画面で「大」にした時の詰まりは、`large-text:` で直す（いま使っているのは `TopBar.tsx`・`client/Login.tsx`・`client/Manage.tsx`・`kiosk/room/RoomScreen.tsx`・`calls/CallLayer.tsx`）。
 
 ### ダイアログの開け閉め
 
@@ -517,7 +517,7 @@ flowchart TD
   - Playwright は、棒を隠して撮る。見た目を確かめる時は `ignoreDefaultArgs: ["--hide-scrollbars"]` で起動する。
 - **フォーカスの枠は、`:focus-visible` で、どの部品も同じ形**（3px の `focus` の色）。見えない `<input>` を重ねた部品（`ChoiceRow`・`CheckChips`・`SwitchField`・`TextSizeSwitch`・`ThemeSwitch`）は、`has-focus-visible:` か `peer-focus-visible:` で、外の形に枠を出す。
 - **見えない本物の入力を、重ねる。** ラジオ・チェック・スイッチ・番号の札は、見た目を自分で描き、本物の `<input>` を `opacity-0` で全体に重ねてある。キーボード・読み上げ・e2e（`getByRole("radio")`）が、ふつうの入力と同じに動く。
-- **押した時の音は、部品に付けない。** `useTapSound` が、画面の全部を 1 か所で聞く（キオスクだけ。クライアントは、鳴らさない）。ラベル（`<label>`）は、聞く相手に入れていない（ラベルを押すと、中の入力にも「押した」が届き、2 度鳴る）。ボタンでない面を鳴らしたい時は、`data-pressable` を付ける（`screens/home/HomeBoard.tsx`）。通話の途中は鳴らさない（マイクが音を拾う）。
+- **押した時の音は、部品に付けない。** `useTapSound` が、画面の全部を 1 か所で聞く（キオスクだけ。クライアントは、鳴らさない）。ラベル（`<label>`）は、聞く相手に入れていない（ラベルを押すと、中の入力にも「押した」が届き、2 度鳴る）。ボタンでない面を鳴らしたい時は、`data-pressable` を付ける（`kiosk/home/HomeBoard.tsx`）。通話の途中は鳴らさない（マイクが音を拾う）。
 - **アイコンに `className` を渡す時は、大きさも書く。** 既定の `size-6 shrink-0` が消える。`Button` の `size="big"`・`Callout` の印・`RailItem` は、中の `svg` の大きさを自分で決める（`[&>svg]:size-…`）ので、何も書かなくてよい。
 - **絵文字は使わない。** 絵は、`icons.tsx`・`Picture`・`RoomPicture`・`WeatherPicture`。線の太さと角は、ある物に合わせる。絵の塗りの 2 色（テラコッタ `#d9774a`・クリーム `#fff8ec`）は、`@theme` の外の色だが、絵の中だけの色として `room-picture.ts` の `PICTURE_FILL` にまとめてある（明暗で変えない）。
 

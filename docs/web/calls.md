@@ -69,12 +69,12 @@ flowchart TD
 | 出している物 | 置き場所 | 使う所 |
 | --- | --- | --- |
 | `CallProvider` | `CallProvider.tsx` | `apps/web/src/App.tsx`（`RealtimeProvider`・`ToastProvider` の内側、`AlertProvider` の外側） |
-| `useCallView()` → `CallView` | 同上 | `kiosk/KioskApp.tsx`・`client/ClientApp.tsx`・`screens/NowPanel.tsx`・`kiosk/use-dim-when-idle.ts`（通話の間は、暗くしない） |
+| `useCallView()` → `CallView` | 同上 | `kiosk/KioskApp.tsx`・`client/ClientApp.tsx`・`kiosk/NowPanel.tsx`・`kiosk/use-dim-when-idle.ts`（通話の間は、暗くしない） |
 | `useCallActions()` → `answer`・`decline`・`hangUp`・`dismissNote` | 同上 | `CallLayer.tsx` |
 | `useStartCall()` → `start(where, request)`・`join(where, callId)`・`pending`・`busy`・`failure`・`clearFailure` | 同上 | 通話を始める所の全部（下の表） |
 | `useMedia(session)` → `MediaSnapshot` | 同上 | `CallLayer.tsx` |
 | `StartCallDialog` | `StartCallDialog.tsx` | `kiosk/KioskApp.tsx`・`client/ClientApp.tsx` |
-| `ACTIVITY_WORDS`・`Activity`・`describeOngoing`・`joinableBy`・`activitiesOf` | `ongoing.ts` | `screens/OngoingCalls.tsx`・`screens/PeopleList.tsx`・`screens/room/room-status.tsx`・`screens/room/TabletCard.tsx`・`client/ClientHome.tsx`・`client/manage-parts.tsx` など |
+| `ACTIVITY_WORDS`・`Activity`・`describeOngoing`・`joinableBy`・`activitiesOf` | `ongoing.ts` | `screens/OngoingCalls.tsx`・`kiosk/PeopleTab.tsx`・`kiosk/RoomStatusLine.tsx`・`kiosk/room/TabletCard.tsx`・`client/ClientHome.tsx`・`client/manage-parts.tsx` など |
 | `callReachOf`・`CallReach` | `reach.ts` | `StartCallDialog.tsx`・`client/manage-parts.tsx` |
 | `meOf`・`Me` | `state.ts` | `screens/OngoingCalls.tsx` |
 | `playUiSound` | `sounds.ts` | `ui/use-tap-sound.ts`（押した音）・`alerts/AlertProvider.tsx`（地震情報の音） |
@@ -86,10 +86,10 @@ flowchart TD
 
 | `where` | 始める所 |
 | --- | --- |
-| 端末の id | `screens/room/TabletCard.tsx`（カードの「呼ぶ」）と、クライアントの `client/rows.tsx`（`TabletRow` の「呼ぶ」） |
-| `room:<部屋の id>` | `screens/room/RoomScreen.tsx`（キオスク）と `client/ClientRoom.tsx`（クライアント）の「<部屋> を呼ぶ」 |
+| 端末の id | `kiosk/room/TabletCard.tsx`（カードの「呼ぶ」）と、クライアントの `client/rows.tsx`（`TabletRow` の「呼ぶ」） |
+| `room:<部屋の id>` | `kiosk/room/RoomScreen.tsx`（キオスク）と `client/ClientRoom.tsx`（クライアント）の「<部屋> を呼ぶ」 |
 | `camera:<カメラの id>` | カメラの面の「<部屋> を呼ぶ」（`screens/room/use-camera-face.ts`。キオスクの `CameraScreen.tsx` と、クライアントの `client/ClientCamera.tsx`） |
-| `user:<人の id>` | キオスクは `screens/PeopleList.tsx`（`PeopleTab`）、クライアントは `client/rows.tsx` の `PersonRow`（ホームと「人」の面） |
+| `user:<人の id>` | キオスクは `kiosk/PeopleTab.tsx`（`PeopleTab`）、クライアントは `client/rows.tsx` の `PersonRow`（ホームと「人」の面） |
 | `call:<通話の id>` | `screens/OngoingCalls.tsx`（「参加する」。`join`） |
 | `missed-call` | `screens/MissedCalls.tsx`（「呼び返す」） |
 | `dialog` | `StartCallDialog.tsx` |

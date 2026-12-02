@@ -3,6 +3,12 @@ import { useId } from "react";
 import type { useStartCall } from "../../calls/CallProvider";
 import { ACTIVITY_WORDS } from "../../calls/ongoing";
 import { errorMessage } from "../../messages";
+import {
+  callReasonOf,
+  canSoundOf,
+  offlineSinceShort,
+  type TabletState,
+} from "../../screens/room/tablet-state";
 import { STATUS_WORDS } from "../../status-words";
 import { Button } from "../../ui/Button";
 import { MegaphoneIcon, PhoneIcon, PinIcon, SpeakerIcon } from "../../ui/icons";
@@ -10,7 +16,6 @@ import { Notice } from "../../ui/Notice";
 import { ObjectCard } from "../../ui/ObjectCard";
 import { StatusChip, StatusLamp, StatusWord } from "../../ui/Status";
 import { TabletPicture } from "./device-pictures";
-import { callReasonOf, canSoundOf, offlineSinceShort, type TabletState } from "./tablet-state";
 
 /**
  * 部屋の面の、タブレット 1 台の大きなカード。絵（画面に部屋の絵）・名前・いまの様子の大きな 1 言と、

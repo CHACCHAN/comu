@@ -1,7 +1,7 @@
 # キオスク（`apps/web/src/kiosk/`）
 
 > 壁のタブレットの側。道は `/kiosk`。入口の `KioskSide`（登録していなければ登録の番号、登録してあればキオスクの画面）・タブレットの登録 `Pair`・画面の全体を組み立てる `KioskApp` と、壁のタブレットだけがする事（使っていない間は暗くする・通話の音量をそろえる・効果音を受ける）。
-> 行き先を選ぶ所（左のレール `KioskNav`）・行き先の型（`place.ts`）・「その他」のダイアログ（`MoreDialog`）も、ここにある。面の中身（ホーム・部屋・カメラ・人）は、[両方が使う面](screens.md)（`screens/`）から借りている。
+> 行き先を選ぶ所（左のレール `KioskNav`）・行き先の型（`place.ts`）・「その他」のダイアログ（`MoreDialog`）も、ここにある。キオスクだけの面（ホーム `home/`・部屋の面とカメラの面 `room/`・人 `PeopleTab`・「いまの様子」 `NowPanel`）も、2026-12-02 から、ここにある（働きの説明は、まだ [両方が使う面](screens.md) の「動き」に書いてある）。両方の側が使う物（様子の決め方・人の一覧・続いている通話など）は、`screens/` から借りている。
 
 ## 役目
 
@@ -19,7 +19,7 @@
 
 受け持たない事:
 
-- 面の中身（ホームの掲示板・部屋の一覧・部屋の面・カメラの面・人・「いまの様子」）は `apps/web/src/screens/`（[両方が使う面](screens.md)）。キオスクは、借りて並べ、props を渡すだけ。
+- 両方の側が使う物（部屋とタブレットの様子の決め方・カメラの面の働き `useCameraFace`・人の一覧・続いている通話・出られなかった呼び出し・音のダイアログ・一覧を待つ所・ホームに置ける物の名前 `WIDGETS`）は `apps/web/src/screens/`（[両方が使う面](screens.md)）。キオスクの面は、借りて並べる。
 - 地震の知らせを出す事は `apps/web/src/alerts/`（[地震の知らせ](alerts.md)）。`AlertProvider` は `App.tsx` に 1 つあり、api が端末にだけ送る。キオスクは、出ているかを見るだけ。
 - 通話の画面と「放送・まとめて呼ぶ」のダイアログは `apps/web/src/calls/`（[通話](calls.md)）。
 - 登録の番号を入れる側（管理者）は `apps/web/src/client/manage/AddDeviceDialog.tsx`（[管理の操作](manage.md) の「端末を追加」）。番号を取る・登録されたかを尋ねる呼び出しは `apps/web/src/queries.ts`（`usePairing`・`useClaimPairing`。[web の全体](README.md)）。
@@ -45,8 +45,13 @@
 | `screen-brightness.ts` | `setDisplayBrightness(percent \| null)`。APK の中だけ、ディスプレイの明るさを変える |
 | `call-volume.ts` | `setCallVolume(percent)`。APK の `CallAudio` プラグインで、Android の「通話の音量」を決める |
 | `use-sound-effect-receiver.ts` | `useSoundEffectReceiver`。合図 `soundEffect` を受けて鳴らし、誰が鳴らしたかを出す |
+| `PeopleTab.tsx` | 「人」の行き先（`PeopleTab`）。いま呼べる人の、カードの並び。2026-12-02 に `screens/PeopleList.tsx` から分けた（人の一覧 `useOnlinePeople`・`whereOf` は、`screens/` に残る） |
+| `RoomStatusLine.tsx` | レールの部屋の、様子の 1 行（`RoomStatusLine`。言葉と、灯り・札の形）。2026-12-02 に `screens/room/room-status.tsx` から分けた（決め方 `useRoomStatus` は、`screens/` に残る） |
+| `NowPanel.tsx` | 「いまの様子」。ホームに置く面（`NowPanel`）と、1 行の札（`NowPill`。押すとダイアログ）。2026-12-02 に `screens/` から移した |
+| `home/` | ホームの盤（`HomeBoard.tsx`）と、置く面（`ClockWidget`・`WeatherWidget`・`WeatherDetail`・`NewsWidget`・`PhotoWidget`）・天気の言い方（`weather.ts`・`weather.test.ts`）。2026-12-02 に `screens/home/` から移した（ホームに置ける物の名前 `widgets.tsx` は、管理の「ホームの配置を変える」も使うので、`screens/home/` に残る）。働きは [両方が使う面](screens.md) の「キオスクのホーム」 |
+| `room/` | 部屋の面（`RoomScreen.tsx`）・カメラの面（`CameraScreen.tsx`）・タブレットとカメラのカード（`TabletCard.tsx`・`CameraCard.tsx`）・その絵（`device-pictures.tsx`）。2026-12-02 に `screens/room/` から移した。働きは [両方が使う面](screens.md) の「部屋の面」「カメラの面」 |
 
-このディレクトリに、試験のファイル（`*.test.ts`）は無い。確かめているのは e2e（下の「試験」）。
+試験のファイル（`*.test.ts`）は、`home/weather.test.ts` だけ。ほかは e2e で確かめる（下の「試験」）。
 
 ## 外との約束
 
@@ -106,18 +111,20 @@ type Place =
 | 送る所 | レールは動かず、中身（`main`）だけが送られる。部屋が多ければ、レールだけを送れる（利用者が決めた） |
 
 - `navigation`「行き先」。選んである物に `aria-current="page"`。
-- レールの部屋の 1 言は、`screens/room/room-status.tsx` の `useRoomStatus`・`RoomStatusLine`（クライアントの部屋の一覧と同じ決め方。決め方は [両方が使う面](screens.md) の「部屋の様子の決め方」）。自分の部屋には「ここ」（`selfDeviceId`）。
+- レールの部屋の 1 言は、`screens/room/room-status.tsx` の `useRoomStatus` と、`RoomStatusLine.tsx`（クライアントの部屋の一覧と同じ決め方。決め方は [両方が使う面](screens.md) の「部屋の様子の決め方」）。自分の部屋には「ここ」（`selfDeviceId`）。
 - 管理・設定の行き先は、無い（クライアントだけ）。部屋が 1 つも無い時の 1 言も、出さない。
 
-### `screens/` から借りている物
+### 面に渡す物と、`screens/` から借りている物
 
 | 物 | キオスクが渡す物 |
 | --- | --- |
-| `HomeBoard`（`home/HomeBoard.tsx`） | `owner={{ roomName, deviceName }}`（時計の上に、部屋の表札）・`fit`。暗くなったら `key` を変える。置くのは、キオスクだけ |
-| `PeopleTab`・`useOnlinePeopleCount`（`PeopleList.tsx`） | `selfUserId` は渡さない（全員が出る）。`PeopleTab` を使うのは、キオスクだけ |
-| `Lists` | 部屋の行き先の、待つ・取れない |
-| `RoomScreen`・`CameraScreen`（`room/`） | `selfDeviceId`。この 2 つを使うのは、キオスクだけ（クライアントは、`client/ClientRooms.tsx`・`ClientRoom.tsx`・`ClientCamera.tsx`） |
-| `useRoomStatus`・`RoomStatusLine`（`room/room-status.tsx`） | `KioskRail` が、レールの部屋の 1 言に使う |
+| `HomeBoard`（`home/HomeBoard.tsx`。ここ） | `owner={{ roomName, deviceName }}`（時計の上に、部屋の表札）・`fit`。暗くなったら `key` を変える |
+| `PeopleTab`（`PeopleTab.tsx`。ここ）・`useOnlinePeopleCount`（`screens/PeopleList.tsx`） | `selfUserId` は渡さない（全員が出る） |
+| `Lists`（`screens/`） | 部屋の行き先の、待つ・取れない |
+| `RoomScreen`・`CameraScreen`（`room/`。ここ） | `selfDeviceId`（クライアントの面は、`client/ClientRooms.tsx`・`ClientRoom.tsx`・`ClientCamera.tsx`） |
+| `useRoomStatus`（`screens/room/room-status.tsx`）・`RoomStatusLine`（`RoomStatusLine.tsx`。ここ） | `KioskRail` が、レールの部屋の 1 言に使う |
+
+キオスクの面が `screens/` から借りる物: `MissedCalls`（ホーム）・`OngoingCalls` の `useActivity` ほか（部屋の面・カメラの面・人・「いまの様子」）・`roomPlanOf`・`tabletStateOf`・`SoundDialog`（部屋の面）・`useCameraFace`（カメラの面）・`useOnlinePeople`・`whereOf`（人）・`home/widgets.tsx` の面の形と `WIDGETS`（ホーム）。
 
 ほかの場所から借りる物: `calls/` の `useStartCall`・`useCallView`・`StartCallDialog`（`selfDeviceId` を渡す）、`alerts/` の `useAlertShowing`、`queries.ts` の `useRooms`・`useDevices`・`useCameras`、`ui/` の `AppShell`・`Presence`・`useTapSound`・`useRoomy`、`web-build.ts` の `useReloadOnNewBuild`。
 
@@ -318,7 +325,7 @@ stateDiagram-v2
 
 ## 試験
 
-小さな試験は無い。画面を通した試験（`bun run e2e`。[画面を通した試験](e2e.md)）:
+小さな試験（`bun run test`。`apps/web` で `bun test src`）は、`home/weather.test.ts`（天気の番号を言葉と絵に直す・気温・日の言葉・時間ごとの予報・気温の棒）だけ。画面を通した試験（`bun run e2e`。[画面を通した試験](e2e.md)）:
 
 | spec | 確かめる事 |
 | --- | --- |
@@ -361,7 +368,7 @@ stateDiagram-v2
 
 - **1 つ目は済んだ**（2026-12-01）。壁のタブレットだけのファイル（組み立て・暗い画面・明るさ・通話の音量・効果音の受け口）を、ここへ集めた（組み立ての部品の名前は、側の名前にそろえて `KioskApp`）。両方が使う面は、まだ `screens/` にある。見た目と動きは、変えていない。
 - **道を分けた**（2026-12-01）。キオスクの道は `/kiosk`。入口の `KioskSide` を足し、タブレットの登録（`Pair`）を、`entry/` から、ここへ移した。
-- **2 つ目は、ここの分は、ほぼ済んだ**（2026-12-01）。クライアントが自分の形を持ったので、キオスクだけが使う物（行き先を選ぶ所・行き先の型・「その他」）を、`screens/` から、ここへ移した（`KioskNav.tsx`・`place.ts`・`MoreDialog.tsx`）。クライアントのための枝（管理の行き先・`noRooms`・「ログアウト」の `children`・時計の上のあいさつ・管理者への 1 言）は、消した。残っている物: ホームの掲示板（`screens/home/`）と `NowPanel` は、キオスクだけが置くのに、まだ `screens/` にある。両方が使う面（部屋・カメラ・人）には、`selfDeviceId` などの props が残る（[両方が使う面](screens.md) の「まだの事」）。`alerts/AlertProvider.tsx` は、まだ、両方の側に置いてある。
+- **2 つ目は、ここの分は、ほぼ済んだ**（2026-12-01）。クライアントが自分の形を持ったので、キオスクだけが使う物（行き先を選ぶ所・行き先の型・「その他」）を、`screens/` から、ここへ移した（`KioskNav.tsx`・`place.ts`・`MoreDialog.tsx`）。クライアントのための枝（管理の行き先・`noRooms`・「ログアウト」の `children`・時計の上のあいさつ・管理者への 1 言）は、消した。ホームの掲示板（`home/`）・「いまの様子」（`NowPanel.tsx`）・部屋の面とカメラの面（`room/`）・人（`PeopleTab.tsx`）・レールの様子の 1 行（`RoomStatusLine.tsx`）は、2026-12-02 に、`screens/` から、ここへ移した（`git mv` と import だけ。`PeopleTab` と `RoomStatusLine` は、ファイルを分けた）。残っている物:両方が使う面（部屋・カメラ・人）には、`selfDeviceId` などの props が残る（[両方が使う面](screens.md) の「まだの事」）。`alerts/AlertProvider.tsx` は、両方の側に置いてある（`App.tsx` に 1 つ。本物の知らせは端末にだけ届き、クライアントでは、管理者の「試す」だけが出る。2026-12-02 に、置き場所は、いまのままと決めた。作った側が決めた）。
 - **3 つ目の、ここの分は済んだ**（2026-12-02）: キオスクを、壁のタブレットの大きさだけに合わせた。どの幅でも、左のレール。下のタブ（`KioskTabs`・`ui/BottomTabs.tsx`）・部屋の一覧の面（`RoomIndex`・行き先の `rooms`）・部屋の面の「戻る」・キオスクだけの面の、スマホのための枝分かれを、消した。縦に置いたタブレットとスマホの幅は、e2e の `shell.spec.ts` が確かめる。残っている物: ホームの掲示板（`screens/home/`）の中の、狭い画面のための枝（`HomeBoard.tsx` の高さの式・`NewsWidget.tsx`・`WeatherDetail.tsx` の `md:`）。
 - **4 つ目（一部）: クライアントの「設定」。** 面はできた（この画面の見え方・管理・ログアウト。[クライアント](client.md)）。キオスクの画面の編集（ホームの配置・写真・天気とニュース・地震・音・端末ごとの設定）は、まだ、その中のダイアログ。キオスクの側は、決まった物を読んで従う。
 - 部屋が 1 つも無い時の案内を、出さない（レールに、部屋が並ばないだけ）。端末は部屋に属するので、ふつうは起きない。
