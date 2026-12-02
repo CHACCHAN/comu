@@ -317,7 +317,7 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
    - `SHOOT_SCROLL` があれば、送った先も撮る。
 5. 終わりに、`shots/inspect.json` を書き、場面と大きさごとに、見つけた物を並べ、「崩れ N 件・気配 N 件」と言う。
 
-場面（`SCENES`）は、いま 101 個。名前の頭で、種類が分かる: `login*`・`unreachable`・`home-*`・`rooms-*`・`camera-*`・`people*`・`manage*`・`settings-*`（クライアントの「設定」）・`dialog-*`・`toast-*`・
+場面（`SCENES`）は、いま 110 個。名前の頭で、種類が分かる: `login*`・`unreachable`・`home-*`・`rooms-*`・`camera-*`・`people*`・`manage*`・`settings-*`（クライアントの「設定」）・`dialog-*`・`toast-*`・
 `tablet-*`・`more-*`（「その他」）・`pair*`・`call-*`・`quake-*`。1 つの場面（`Scene`）は、`name`・`path`・`api` と、要る時だけ `deviceToken`・`online`・`push`・`textSize`（`"large"`）・`place`・`act`。
 新しい様子（空・失敗・長い名前・多い件数）を作ったら、ここに足す。**写真の無い様子は、確かめていない様子。**
 

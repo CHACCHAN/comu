@@ -90,7 +90,7 @@ export function ClientApp({ user }: { user: UserPrincipal }) {
         </Button>
       }
     >
-      リビングやキッチンなど、タブレットを置く部屋の名前を登録します。そのあと、部屋に置くタブレットを登録できます。
+      タブレットを置く部屋を、先に登録します。
     </EmptyState>
   ) : (
     <EmptyState title="まだ部屋がありません">

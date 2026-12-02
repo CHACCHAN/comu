@@ -26,7 +26,7 @@ export function Shell({
     <div className="flex min-h-dvh flex-col bg-ground">
       <header className="sticky top-0 z-20 animate-curtain origin-top rounded-b-lg bg-rail pt-[env(safe-area-inset-top)] text-on-rail">
         <div className="page-gutter mx-auto flex min-h-bar w-full max-w-[100rem] items-center justify-between gap-4">
-          <Wordmark className="text-3xl text-on-rail md:text-4xl" />
+          <Wordmark size="rail" className="text-on-rail" />
           {aside}
         </div>
       </header>

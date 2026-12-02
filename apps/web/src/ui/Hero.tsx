@@ -77,10 +77,3 @@ export function Clock({ className }: { className?: string }) {
     </time>
   );
 }
-
-/** あいさつ（朝・昼・夜）。 */
-export function greetingAt(hour: number): string {
-  if (hour >= 5 && hour < 10) return "おはようございます";
-  if (hour >= 10 && hour < 18) return "こんにちは";
-  return "こんばんは";
-}

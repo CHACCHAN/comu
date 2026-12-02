@@ -4,6 +4,7 @@ import { ACTIVITY_WORDS } from "../calls/ongoing";
 import { type CallReach, callReachOf } from "../calls/reach";
 import { type Presence, useConnectionLost, usePresence } from "../realtime/RealtimeProvider";
 import { useActivity } from "../screens/OngoingCalls";
+import { STATUS_WORDS } from "../status-words";
 import { lastSeenText, offlineSinceText } from "../time";
 import { cx } from "../ui/cx";
 import { MegaphoneIcon, PhoneIcon } from "../ui/icons";
@@ -44,13 +45,13 @@ export function ReachLine({
   className?: string;
 }) {
   return (
-    <p className={cx("min-h-7 md:text-lg", className)}>
+    <p className={cx("min-h-7", className)}>
       <StatusWord id={reach === "unknown" && !lost ? "blank" : reach} quiet={reach !== "online"}>
         {reach === "online"
-          ? "いま、つながります"
+          ? STATUS_WORDS.callable
           : reach === "offline"
-            ? "いまは、つながりません"
-            : lost && "いまは、分かりません"}
+            ? STATUS_WORDS.offline
+            : lost && STATUS_WORDS.unknown}
       </StatusWord>
     </p>
   );

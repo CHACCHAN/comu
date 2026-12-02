@@ -35,7 +35,7 @@ export function Settings({ user, children }: { user: UserPrincipal; children?: R
       {children}
 
       <PageSection title="ログイン" aside={<AppBuild />}>
-        <p className="text-lg md:text-xl">{user.name}&nbsp;さん</p>
+        <p>{user.name}&nbsp;さん</p>
         {logout.isError && <Notice tone="danger">{errorMessage(logout.error)}</Notice>}
         <div>
           <Button busy={logout.isPending} onClick={() => logout.mutate()}>

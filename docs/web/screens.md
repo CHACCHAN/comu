@@ -308,7 +308,7 @@ flowchart LR
 - 効果音は、通話の途中のタブレットでも鳴らせる。
 - 押せない時も、ボタンは同じ所に置いたまま押せなくし、訳を言葉で言う（決まり）。
 
-管理の面（`client/Manage.tsx`。[クライアント](client.md)）の、部屋の組の様子（`client/manage-parts.tsx` の `useRoomState`）は、別の決め方: 端末が無ければ `offline`、どれかがつながっていれば `online`、分からない物があれば `unknown`、ほかは `offline`。表札の灯り（`ROOM_LAMP`）と、言葉（`ReachLine`:「いま、つながります」「いまは、つながりません」「いまは、分かりません」）で出す。
+管理の面（`client/Manage.tsx`。[クライアント](client.md)）の、部屋の組の様子（`client/manage-parts.tsx` の `useRoomState`）は、別の決め方: 端末が無ければ `offline`、どれかがつながっていれば `online`、分からない物があれば `unknown`、ほかは `offline`。言葉（`ReachLine`:「呼べる」「つながらない」「分からない」。`STATUS_WORDS`）で出す。
 
 ### 部屋の一覧: `RoomIndex`（キオスクの狭い画面の「部屋」のタブ）
 
@@ -413,7 +413,7 @@ flowchart LR
 - `HomeBoard` が送る所は、窓ではなく `main`（`AppShell` の中身の所）。`document.querySelector("main")` で取っている。枠を変える時は、ここも見る。
 - ホームの面は、面の全部が押せる `div`（`data-pressable`）。中にボタンを足すと、`INTERACTIVE`（`button, a, input, select, summary, label`）に当たる物は広げずに済むが、ほかの要素で押す所を作ると、押した時に面が広がる。
 - `RoomIndex` の行の「ここ」の札を表札の色にするために、`data-selected` と `group` を付けた入れ物で包んでいる（`RailChip` の `group-data-selected:`）。
-- 部屋の様子（キオスクのレール・部屋の一覧）と、管理の部屋の組の様子は、決め方も言葉も違う（「呼べる／つながらない」と「いま、つながります／いまは、つながりません」）。後ろの言葉は、e2e が見ているので、まだそろえていない。
+- 部屋の様子（キオスクのレール・部屋の一覧）と、管理の部屋の組の様子は、決め方が違う（言葉は、2026-12-02 に、どちらも「呼べる／つながらない／分からない」にそろえた）。
 - 面の props の多くは、省ける（`selfDeviceId`・`onBack`・`onBroadcast`）。`roomPlanOf` の `selfDeviceId` も同じ（渡さなければ、「この端末」は無い）。渡し忘れても、型の検査は通り、「ここ」や「戻る」の無い形で出る。
 
 ## 試験
