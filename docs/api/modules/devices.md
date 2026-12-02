@@ -10,6 +10,7 @@
 - **送り主を決める**: `Authorization: Bearer <端末トークン>` から、端末（`DevicePrincipal`）を決める（`resolveDevicePrincipal`。呼ぶのは `src/app.ts`）。
 - **一覧と設定**: 端末の一覧を返す。管理者が、名前・部屋・自動応答・ディスプレイを暗くする時間と明るさ・押した時の音・通話の音量を変える。削除する。
 - 「最後につながった時」（`lastSeenAt`）を残す。
+- 端末のアプリ（APK）が名乗った版（`appVersion`）を残す（管理者が、古いアプリの入った端末を見つけられるように）。
 
 受け持たない事:
 
@@ -56,7 +57,7 @@
 | `PATCH /api/devices/:id` | `requireAdmin` | `updateDeviceRequestSchema`（`name`・`roomId`・`autoAnswer`・`dimAfterSeconds`・`dimBrightness`・`tapSound`・`callVolume` のうち、変える物だけ。どれか 1 つは要る） | 200 `deviceResponseSchema`（`{ device }`） |
 | `DELETE /api/devices/:id` | `requireAdmin` | — | 204 |
 
-端末 1 台の形（`deviceSchema`）: `id`・`name`・`roomId`・`autoAnswer`・`dimAfterSeconds`（10〜86400 か `null`＝暗くしない）・`dimBrightness`（0〜100）・`tapSound`・`callVolume`（0〜100）・`lastSeenAt`・`createdAt`。**`tokenHash` は出さない**（`toDevice` が落とす）。
+端末 1 台の形（`deviceSchema`）: `id`・`name`・`roomId`・`autoAnswer`・`dimAfterSeconds`（10〜86400 か `null`＝暗くしない）・`dimBrightness`（0〜100）・`tapSound`・`callVolume`（0〜100）・`lastSeenAt`・`appVersion`（アプリが最後に名乗った版。ブラウザで開いた・まだ名乗っていなければ `null`。古い api は返さない）・`createdAt`。**`tokenHash` は出さない**（`toDevice` が落とす）。
 
 失敗の `code`:
 
@@ -94,7 +95,7 @@
 
 | 物 | 何か |
 | --- | --- |
-| 表 `devices`（モデル `Device`） | 端末。`tokenHash`（一意）・`roomId`（`rooms` への外部キー・Restrict）・設定・`lastSeenAt` |
+| 表 `devices`（モデル `Device`） | 端末。`tokenHash`（一意）・`roomId`（`rooms` への外部キー・Restrict）・設定・`lastSeenAt`・`appVersion` |
 | Redis `devices:pairing:code:<番号>` | 番号の予約。値は、秘密の SHA-256。600 秒（受け取った後も、期限まで残る） |
 | Redis `devices:pairing:secret:<秘密の SHA-256>` | ペアリング 1 つ。ハッシュ `{ code, tokenHash, state, deviceId }`。600 秒・受け取ったら消す |
 | Redis `devices:pairing:pending` | 承認を待っている番号の集合（上限を数えるため） |
@@ -158,7 +159,8 @@ sequenceDiagram
 2. 値が、トークンの形（`comu_dt_` ＋ 43 文字の base64url）でなければ `null`（DB は読まない）。
 3. `devices` を `tokenHash`（トークンの SHA-256）で引く。無ければ `null`（知らないトークン・消された端末）。
 4. `lastSeenAt` が無いか、60 秒より前なら、いまの時刻を書く。条件を付けた更新（`updateMany`）なので、同時に来たリクエストのうち、書くのは 1 つだけ。
-5. `{ kind: "device", deviceId, name, roomId }` を返す。
+5. ブラウザの名乗り（`User-Agent`）に、アプリの印（`ComuTablet/<版> (<作った時>)`。`@comu/shared` の `tabletAppBuildOf`）があり、版が覚えている物と違えば、`appVersion` を書く（32 字まで）。名乗りの無い頼み（ブラウザで開いた端末）では、前の版を消さない。
+6. `{ kind: "device", deviceId, name, roomId }` を返す。
 
 端末の名前と部屋は、**リクエストごとに DB から読む**（利用者のセッションと違い、写しではない）。管理者が名前や部屋を変えると、次のリクエストから変わる。
 
@@ -207,7 +209,7 @@ sequenceDiagram
 | --- | --- |
 | `pairing.test.ts` | **流れ**: 始める → 待つ（`pending`）→ 承認 → トークンを 1 度だけ受け取り、そのトークンで端末として通る。**始めた返事**: 番号は 6 桁・期限は `PAIRING_TTL_SECONDS` 後・Redis の鍵も同じ期限。**承認**: 知らない番号は 404・形の違う本文は 400・2 度目は 409（受け取った後でも）・管理者でなければ 403／401（ペアリングは使えるまま）・無い部屋は 400 で、続けて正しい部屋で承認できる・同時に来ても端末は 1 つ。**受け取り**: 同時に来ても 1 つだけ・知らない秘密は 404・承認の後に端末が消されたら 404。**期限**: 切れた後は、承認も受け取りも 404 で、Redis に何も残らない。**上限**: 20 まで（21 個目は 429）・同時に始めても越えない・期限切れと承認済みは数えない。**番号**: 6 桁・同時に生きている番号は重ならない・重なったら引き直す。**置き方**: トークンも秘密も、Redis と `devices` のどこにも無い（鍵は全部 `devices:` で始まる）。承認の途中で期限が切れたら、鍵を作り直さない |
 | `device-routes.test.ts` | 一覧は作った順で、利用者にも端末にも見える（送り主なしは 401）。`tokenHash` を出さない。変更: 自動応答・暗くする時間と明るさ（初めは 3 分・1%）・押した時の音（初めは鳴らす）・通話の音量（初めは 80%。0〜100 の整数）・名前・部屋。空の本文・形の違う本文・UUID でない id は 400。無い端末は 404、無い部屋は 400 で何も変えない（`P2003` で届くこと）。管理者でなければ 403／401。削除は 204、2 度目は 404、消した端末のトークンは通らない。承認・変更・削除を知らせる（削除は `device.deleted` が先。変わらなかった時は知らせない）。`recordDeviceSeen` |
-| `principal.test.ts` | 端末トークンのヘッダで、その端末が送り主になる。ヘッダが無い・方式が違う・形が違う・知らないトークンは `null`。消された端末のトークンは `null`（ほかの端末は通るまま）。`lastSeenAt` は、初めて使った時に入り、60 秒たつまでは書き直さない |
+| `principal.test.ts` | 端末トークンのヘッダで、その端末が送り主になる。ヘッダが無い・方式が違う・形が違う・知らないトークンは `null`。消された端末のトークンは `null`（ほかの端末は通るまま）。`lastSeenAt` は、初めて使った時に入り、60 秒たつまでは書き直さない ／アプリが名乗る版を覚える（名乗りの無い頼みでは、前の版を消さない。一覧にも出る）|
 
 `test-support.ts` の道具: `pairing`・`devices`（送り主を決め打ちにして呼ぶ）・`whoami`（`resolveDevicePrincipal` の結果を、そのまま見る）・`start`・`approve`・`claim`・`pairDevice`（最後まで通す）・`expireKeys`（期限つきの鍵を、いますぐ切らす）・`dumpRedis`。
 

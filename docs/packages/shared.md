@@ -246,7 +246,9 @@ api の `llm` モジュール（[llm](../api/modules/llm.md)）と、管理の�
 | --- | --- |
 | `TABLET_APP_ORIGIN`（`https://localhost`） | APK の中の 1 枚のページの origin。api は、`GET /api/health` だけ、ここからの呼び出しを CORS で許す（`apps/api/src/app.ts`）。e2e も、同じ URL でそのページを開く |
 | `TABLET_APP_USER_AGENT`（`ComuTablet`） | アプリが、ブラウザの名乗りの後ろに足す印の名前。`apps/tablet/scripts/apk.ts` が書く |
-| `tabletAppBuildOf(userAgent)` | 名乗りから、アプリの版と作った時を読む（アプリでなければ `null`）。画面の `apps/web/src/tablet-app.ts` が使う |
+| `tabletAppBuildOf(userAgent)` | 名乗りから、アプリの版と作った時を読む（アプリでなければ `null`）。画面の `apps/web/src/tablet-app.ts` と、api の `devices`（端末の `appVersion` を覚える）が使う |
+| `TABLET_APP_MIN_VERSION`（いまは `0.1.0`） | 画面が動くのに要る、アプリのいちばん古い版。画面が、新しいプラグイン（APK の中の物）を使い始めた時に上げる |
+| `compareAppVersions(a, b)`・`isTabletAppOutdated(version, minimum?)` | 版（`1.2.3` の形）を比べる（比べられない版は `null`）。要る版より古いか（版が分からない時は、古いと言わない） |
 
 ## 動き
 
@@ -281,7 +283,7 @@ api の `llm` モジュール（[llm](../api/modules/llm.md)）と、管理の�
 ## 試験
 
 - `packages/shared` には、試験のファイルは無い（`package.json` に `test` も無い）。`bun run typecheck` が、型を確かめる。
-- 中の関数は、使う側の試験が通している: `tabletAppBuildOf` は `apps/web/src/web-build.test.ts`。スキーマは、api の各モジュールの試験（本文を断る・返事の形）と、e2e が、通しで確かめる。
+- 中の関数は、使う側の試験が通している: `tabletAppBuildOf`・`compareAppVersions`・`isTabletAppOutdated` は `apps/web/src/web-build.test.ts`。スキーマは、api の各モジュールの試験（本文を断る・返事の形）と、e2e が、通しで確かめる。
 
 ## つながり
 

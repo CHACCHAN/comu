@@ -38,10 +38,13 @@ export function devices(principal: Principal | null, method: string, path: strin
   return appAs(principal, deviceRoutes).request(path, request(method, body));
 }
 
-/** `Authorization` ヘッダ（無ければ付けない）で呼んだ時の送り主。 */
-export async function whoami(authorization?: string): Promise<unknown> {
+/** `Authorization` ヘッダと、ブラウザの名乗り（どちらも、無ければ付けない）で呼んだ時の送り主。 */
+export async function whoami(authorization?: string, userAgent?: string): Promise<unknown> {
   const res = await appAs(null, whoamiRoutes).request("/whoami", {
-    headers: authorization === undefined ? {} : { Authorization: authorization },
+    headers: {
+      ...(authorization === undefined ? {} : { Authorization: authorization }),
+      ...(userAgent === undefined ? {} : { "User-Agent": userAgent }),
+    },
   });
   expect(res.status).toBe(200);
   return ((await res.json()) as { principal: unknown }).principal;

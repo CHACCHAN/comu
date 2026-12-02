@@ -34,6 +34,11 @@ export const deviceSchema = z.object({
   callVolume: callVolumeSchema.optional(),
   /** 最後に見えた時刻（端末トークンで api を呼んだ時と、最後の WebSocket が切れた時に書く）。まだ無ければ null。 */
   lastSeenAt: z.iso.datetime().nullable(),
+  /**
+   * その端末のアプリ（APK）が、最後に名乗った版（例: `1.2.3`）。アプリでない（ブラウザで開いた）・まだ名乗っていなければ null。
+   * 古い api は返さない。古いかは `isTabletAppOutdated` で見る。
+   */
+  appVersion: z.string().nullable().optional(),
   createdAt: z.iso.datetime(),
 });
 

@@ -17,6 +17,7 @@ export function toDevice(row: {
   tapSound: boolean;
   callVolume: number;
   lastSeenAt: Date | null;
+  appVersion: string | null;
   createdAt: Date;
 }): Device {
   return {
@@ -29,6 +30,7 @@ export function toDevice(row: {
     tapSound: row.tapSound,
     callVolume: row.callVolume,
     lastSeenAt: row.lastSeenAt?.toISOString() ?? null,
+    appVersion: row.appVersion,
     createdAt: row.createdAt.toISOString(),
   };
 }

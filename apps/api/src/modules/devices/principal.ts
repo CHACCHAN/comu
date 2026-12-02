@@ -1,5 +1,5 @@
 // 端末トークンで来たリクエストの送り主を決める。
-import type { DevicePrincipal } from "@comu/shared";
+import { type DevicePrincipal, tabletAppBuildOf } from "@comu/shared";
 import type { Context } from "hono";
 import { db } from "../../platform/db";
 import { hashDeviceToken, isDeviceToken } from "./token";
@@ -17,7 +17,7 @@ export async function resolveDevicePrincipal(c: Context): Promise<DevicePrincipa
 
   const device = await db.device.findUnique({
     where: { tokenHash: hashDeviceToken(token) },
-    select: { id: true, name: true, roomId: true, lastSeenAt: true },
+    select: { id: true, name: true, roomId: true, lastSeenAt: true, appVersion: true },
   });
   if (!device) return null;
 
@@ -29,6 +29,13 @@ export async function resolveDevicePrincipal(c: Context): Promise<DevicePrincipa
       where: { id: device.id, OR: [{ lastSeenAt: null }, { lastSeenAt: { lte: staleBefore } }] },
       data: { lastSeenAt: now },
     });
+  }
+
+  // アプリ（APK）の版が変わっていたら、覚え直す（管理者が、古いアプリの入った端末を見つけられるように）。
+  // 名乗りの無い頼み（ブラウザで開いた端末）では、前の版を消さない
+  const appVersion = tabletAppBuildOf(c.req.header("User-Agent") ?? "")?.version.slice(0, 32);
+  if (appVersion && appVersion !== device.appVersion) {
+    await db.device.updateMany({ where: { id: device.id }, data: { appVersion } });
   }
 
   return { kind: "device", deviceId: device.id, name: device.name, roomId: device.roomId };

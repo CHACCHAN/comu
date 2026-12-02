@@ -129,3 +129,28 @@ test("lastSeenAt: 初めて使った時に入り、60 秒たつまでは書き�
   // ほかの端末の時刻には触らない
   expect(await lastSeenAt(other.device.id)).toBeNull();
 });
+
+test("アプリ（APK）が名乗る版を覚える。名乗りの無い頼みでは、前の版を消さない", async () => {
+  const living = await createRoom("リビング");
+  const a = await pairDevice(living.id, "リビングのタブレット");
+  const appVersion = async () =>
+    (await db.device.findUniqueOrThrow({ where: { id: a.device.id } })).appVersion;
+  const ask = (userAgent?: string) => whoami(`Bearer ${a.deviceToken}`, userAgent);
+  const webView = "Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Chrome/140.0 Mobile";
+
+  expect(await appVersion()).toBeNull();
+  await ask(`${webView} ComuTablet/0.1.0 (11/28 12:30)`);
+  expect(await appVersion()).toBe("0.1.0");
+  // ブラウザ（名乗りの無い頼み）
+  await ask(webView);
+  await ask();
+  expect(await appVersion()).toBe("0.1.0");
+  // 新しいアプリに入れ替えた
+  await ask(`${webView} ComuTablet/1.2.3 (12/02 09:00)`);
+  expect(await appVersion()).toBe("1.2.3");
+  // 一覧にも出る
+  const listed = (await (await devices(adminUser, "GET", "")).json()) as {
+    devices: Array<{ id: string; appVersion?: string | null }>;
+  };
+  expect(listed.devices.find((device) => device.id === a.device.id)?.appVersion).toBe("1.2.3");
+});

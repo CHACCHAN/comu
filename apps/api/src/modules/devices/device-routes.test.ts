@@ -60,6 +60,7 @@ test("一覧は作った順で、家族の利用者にも端末にも見える�
     tapSound: true,
     callVolume: 80,
     lastSeenAt: null,
+    appVersion: null,
     createdAt: at(1).toISOString(),
   });
   expect(asAdmin[3]).toEqual(paired);

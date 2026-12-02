@@ -136,6 +136,8 @@ model Device {
   /// 通話の音量（%）。アプリ（APK）が、通話が始まった時に、通話の音量をこの大きさにする
   callVolume      Int       @default(80)
   lastSeenAt      DateTime? @db.Timestamptz(3)
+  /// アプリ（APK）が、最後に名乗った版（User-Agent の `ComuTablet/<版>`）。ブラウザで開いた端末・まだ名乗っていなければ NULL
+  appVersion      String?
   createdAt       DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
 
