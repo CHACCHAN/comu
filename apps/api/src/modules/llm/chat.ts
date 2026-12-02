@@ -3,7 +3,12 @@
 /** LLM に頼めなかった・返事が使えなかった時。`code` は、api の失敗の `code` になる。 */
 export class LlmError extends Error {
   constructor(
-    readonly code: "llm_unavailable" | "llm_failed" | "llm_timeout" | "llm_no_picture",
+    readonly code:
+      | "llm_unavailable"
+      | "llm_failed"
+      | "llm_timeout"
+      | "llm_no_picture"
+      | "llm_no_layout",
     message: string,
   ) {
     super(message);

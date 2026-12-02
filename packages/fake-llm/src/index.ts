@@ -14,6 +14,10 @@ export type FakeLlmReply =
   | "parts"
   /** 通してはいけない物（script・イベントの属性・外へのリンク）を混ぜた絵 */
   | "unsafe"
+  /** ホームの配置の案（JSON だけ。頼まれるたびに、違う配置を順に） */
+  | "layouts"
+  /** 決まりに合わない配置（重なっている） */
+  | "bad-layouts"
   /** 絵でない字だけ */
   | "words"
   /** 500 で失敗する */
@@ -59,6 +63,42 @@ export function fakePicture(index: number): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><g stroke="#2b2119" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${shape}</g></svg>`;
 }
 
+/** 決まった配置（12×8 のます目。どれも、決まりに合う）。頼まれるたびに、順に使う。 */
+const LAYOUTS = [
+  [
+    { kind: "photos", x: 0, y: 0, w: 8, h: 6 },
+    { kind: "clock", x: 8, y: 0, w: 4, h: 2 },
+    { kind: "weather", x: 8, y: 2, w: 4, h: 2 },
+    { kind: "now", x: 8, y: 4, w: 4, h: 4 },
+    { kind: "news", x: 0, y: 6, w: 8, h: 2 },
+  ],
+  [
+    { kind: "clock", x: 0, y: 0, w: 6, h: 4 },
+    { kind: "weather", x: 6, y: 0, w: 6, h: 4 },
+    { kind: "photos", x: 0, y: 4, w: 4, h: 4 },
+    { kind: "news", x: 4, y: 4, w: 4, h: 4 },
+    { kind: "now", x: 8, y: 4, w: 4, h: 4 },
+  ],
+  [
+    { kind: "now", x: 0, y: 0, w: 6, h: 8 },
+    { kind: "news", x: 6, y: 0, w: 6, h: 4 },
+    { kind: "clock", x: 6, y: 4, w: 3, h: 2 },
+    { kind: "weather", x: 9, y: 4, w: 3, h: 2 },
+    { kind: "photos", x: 6, y: 6, w: 6, h: 2 },
+  ],
+] as const;
+
+/** 作り物が返す配置（`index` 番目）。 */
+export function fakeLayout(index: number): Array<(typeof LAYOUTS)[number][number]> {
+  return [...(LAYOUTS[index % LAYOUTS.length] ?? LAYOUTS[0])];
+}
+
+/** 決まりに合わない配置（時計と天気が、重なっている）。api は、使わない。 */
+export const BAD_LAYOUT = [
+  { kind: "clock", x: 0, y: 0, w: 6, h: 4 },
+  { kind: "weather", x: 3, y: 2, w: 6, h: 4 },
+];
+
 /** 通してはいけない物を混ぜた絵。api は、これらを落として、残りの形だけを通す。 */
 export const UNSAFE_PICTURE =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" onload="alert(1)">' +
@@ -77,6 +117,10 @@ function content(mode: FakeLlmReply, index: number): string {
       return `はい、絵を作りました。\n\n\`\`\`svg\n${fakePicture(index)}\n\`\`\`\n\nいかがでしょうか。`;
     case "unsafe":
       return UNSAFE_PICTURE;
+    case "layouts":
+      return JSON.stringify(fakeLayout(index));
+    case "bad-layouts":
+      return `配置の案です。\n${JSON.stringify(BAD_LAYOUT)}`;
     case "words":
       return "すみません、絵は作れません。";
     default:

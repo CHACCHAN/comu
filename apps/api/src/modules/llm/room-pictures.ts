@@ -1,5 +1,6 @@
 // 部屋の絵の候補を、LLM に作らせる。頼み方（絵の決まり）は、ここにある。
 import { ROOM_PICTURE_COUNT, type RoomPicture, type RoomPicturesRequest } from "@comu/shared";
+import { collect } from "./candidates";
 import { type ChatMessage, LlmError } from "./chat";
 import { sanitizeSvg } from "./svg";
 
@@ -42,28 +43,17 @@ function messagesFor(request: RoomPicturesRequest, index: number): ChatMessage[]
  * 部屋の絵の候補（`ROOM_PICTURE_COUNT` 枚まで）。候補ごとに 1 回ずつ、同時に頼み、使える絵だけを返す。
  * 1 枚も使えなければ、`LlmError`: 全部が同じ訳で失敗した時は、その訳。絵にならない返事だけだった時は `llm_no_picture`。
  */
-export async function drawRoomPictures(
+export function drawRoomPictures(
   ask: (messages: ChatMessage[]) => Promise<string>,
   request: RoomPicturesRequest,
 ): Promise<RoomPicture[]> {
-  const results = await Promise.allSettled(
+  return collect(
     Array.from({ length: ROOM_PICTURE_COUNT }, (_, index) => ask(messagesFor(request, index))),
+    (reply) => {
+      const svg = sanitizeSvg(reply);
+      return svg === null ? null : { svg };
+    },
+    (picture) => picture.svg,
+    new LlmError("llm_no_picture", "LLM の返事に、使える絵が無かった"),
   );
-  const pictures: RoomPicture[] = [];
-  let failure: LlmError | undefined;
-  for (const result of results) {
-    if (result.status === "rejected") {
-      if (!(result.reason instanceof LlmError)) throw result.reason;
-      failure ??= result.reason;
-      continue;
-    }
-    const svg = sanitizeSvg(result.value);
-    // 同じ絵は、1 枚にする
-    if (svg !== null && !pictures.some((picture) => picture.svg === svg)) pictures.push({ svg });
-  }
-  if (pictures.length > 0) return pictures;
-  if (failure !== undefined && results.every((result) => result.status === "rejected")) {
-    throw failure;
-  }
-  throw new LlmError("llm_no_picture", "LLM の返事に、使える絵が無かった");
 }

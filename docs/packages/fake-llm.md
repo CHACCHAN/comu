@@ -34,6 +34,7 @@
 | `startFakeLlm({ port?, apiKey? })` | `http://127.0.0.1:<port>` で起こす（`port` を省くと、空いている所）。`apiKey` を入れると、`Authorization: Bearer <apiKey>` でない頼みを 401 で断る。返すのは `FakeLlm` |
 | `fakePicture(index)` | 作り物が返す絵（4 種類を、順に）。api の `sanitizeSvg` を通しても、変わらない形（決まりどおりの SVG） |
 | `UNSAFE_PICTURE` | 通してはいけない物（`script`・`style`・`onload`・リンク・画像・`foreignObject`・`url(…)`・字）を混ぜた絵。api は、形 2 つだけを残す |
+| `fakeLayout(index)`・`BAD_LAYOUT` | 作り物が返す、ホームの配置（3 つを順に。どれも決まりに合う）と、決まりに合わない配置 |
 | `FakeLlmReply` | 返事の仕方（下） |
 | `FakeLlmRequest` | 受けた頼み（`authorization`・`model`・`messages`・`effort`＝`reasoning_effort`。送られなければ `null`） |
 
@@ -56,6 +57,8 @@
 | `wrapped` | 絵を、説明の字と Markdown の囲みで包む |
 | `parts` | 絵を、部品の並び（`content: [{ type: "text", text }]`）で返す |
 | `unsafe` | `UNSAFE_PICTURE` |
+| `layouts` | ホームの配置の案（JSON だけ。`fakeLayout(n)` を順に） |
+| `bad-layouts` | 決まりに合わない配置（`BAD_LAYOUT`。重なっている）を、説明の字と一緒に |
 | `words` | 絵でない字だけ |
 | `error` | 500 |
 | `hang` | 返事をしない（頼んだ側がやめるか、`reset`・`stop` まで） |

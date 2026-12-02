@@ -1,6 +1,13 @@
 // 作り物の LLM の口が、OpenAI と同じ形で応えるかを確かめる。
 import { afterEach, expect, test } from "bun:test";
-import { type FakeLlm, fakePicture, startFakeLlm, UNSAFE_PICTURE } from "./index";
+import {
+  BAD_LAYOUT,
+  type FakeLlm,
+  fakeLayout,
+  fakePicture,
+  startFakeLlm,
+  UNSAFE_PICTURE,
+} from "./index";
 
 const started: FakeLlm[] = [];
 afterEach(async () => {
@@ -93,4 +100,13 @@ test("鍵を決めると、鍵の違う頼みを断る", async () => {
 test("ほかの道には、応えない", async () => {
   const { fake } = start();
   expect((await fetch(`${fake.url}/v1/models`)).status).toBe(404);
+});
+
+test("配置を頼まれた時の返事（決まった配置を順に・決まりに合わない配置）", async () => {
+  const { fake, ask, contentOf } = start();
+  fake.reply("layouts");
+  expect(JSON.parse(await contentOf(await ask()))).toEqual(fakeLayout(0));
+  expect(JSON.parse(await contentOf(await ask()))).toEqual(fakeLayout(1));
+  fake.reply("bad-layouts");
+  expect(await contentOf(await ask())).toContain(JSON.stringify(BAD_LAYOUT));
 });

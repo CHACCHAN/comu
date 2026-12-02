@@ -230,13 +230,15 @@ api の `llm` モジュール（[llm](../api/modules/llm.md)）と、管理の�
 | 出している物 | 型 | 使う所 |
 | --- | --- | --- |
 | `ROOM_PICTURE_COUNT` | — | 1 度に作る、絵の候補の数（4） |
-| `ROOM_PICTURE_REQUESTS_PER_HOUR` | — | 絵を頼める回数（家じゅうで、1 時間に 20 回。越えると 429 `llm_too_many`） |
+| `LLM_REQUESTS_PER_HOUR` | — | 絵を頼める回数（家じゅうで、1 時間に 20 回。越えると 429 `llm_too_many`） |
 | `ROOM_PICTURE_HINT_MAX` | — | 希望（どんな絵にするか）の長さの上限（60 字）。画面の欄の `maxLength` も、これ |
 | `ROOM_PICTURE_SVG_MAX` | — | 絵 1 枚（SVG）の長さの上限（20,000 字） |
 | `llmStatusResponseSchema` | `LlmStatusResponse` | `GET /api/llm`（`{ llm: { available } }`。接続先が入れてあるか） |
 | `roomPicturesRequestSchema` | `RoomPicturesRequest` | `POST /api/llm/room-pictures` の本文（`name` は `roomNameSchema`、`hint` は、前後の空白を落として 60 字まで。無くてよい） |
 | `roomPictureSchema` | `RoomPicture` | 絵 1 枚（`svg`。api が、決まった要素と属性だけで組み直した物。画面は、`<img>` でだけ見せる） |
 | `roomPicturesResponseSchema` | `RoomPicturesResponse` | その返事（`pictures` は 1〜4 枚） |
+| `homeLayoutProposalsRequestSchema` | `HomeLayoutProposalsRequest` | `POST /api/llm/home-layouts` の本文（`hint?`。`HOME_LAYOUT_HINT_MAX`＝60 字まで） |
+| `homeLayoutProposalsResponseSchema` | `HomeLayoutProposalsResponse` | その返事（`layouts` は 1〜`HOME_LAYOUT_PROPOSAL_COUNT`＝3 つ。どれも `homeLayoutSchema` に合う） |
 
 ### `tablet.ts`
 
