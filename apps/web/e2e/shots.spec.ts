@@ -262,6 +262,8 @@ test("ホームの画面の写真を撮る", async ({ browser }) => {
     weatherSource: FAKE_HOME_ASSISTANT.weather.entityId,
     newsSources: ["event.top_news", "event.sports_news"],
     quakeScope: "area",
+    // 「選んだ都道府県の物だけ」は、都道府県が要る（天気の場所からは、もう借りない）
+    quakePlace: "chiba",
     quakeInfoMinScale: 30,
   });
   for (const [width, height] of [
