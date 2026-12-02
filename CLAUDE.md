@@ -16,7 +16,7 @@ TypeScript（Bun）／Hono／React + Vite／Prisma + PostgreSQL／Redis／LiveKi
 
 ```
 apps/api/src/platform/   土台（env・db・redis・http・principal・events）。どのモジュールからも使える
-apps/api/src/modules/    機能のモジュール（auth・devices・cameras・homeassistant・llm・rooms・sounds・calls・realtime・home）
+apps/api/src/modules/    機能のモジュール（auth・devices・cameras・switches・homeassistant・llm・rooms・sounds・calls・realtime・home）
 apps/api/src/app.ts      ルートの組み立てと、送り主（principal）の決定。型 AppType を web が使う
 apps/api/prisma/         schema と migration
 apps/api/test/           試験の準備（setup.ts）と、モジュールの決まりの検査
@@ -68,7 +68,7 @@ docs/                    wiki（仕様書）。入口は README.md。ディレ�
 - 送り主は「利用者（OIDC のセッション）」か「端末（ヘッダの端末トークン）」。タブレット専用の機能は、端末トークンで来たリクエストにだけ出す。ルートの入口では `platform/principal.ts` の `requirePrincipal`・`requireUser`・`requireAdmin`・`requireDevice` を使う。
 - 地震の知らせ（緊急地震速報・地震情報など、家に向けた知らせ）は、タブレットだけの機能（利用者が決めた）。api は、端末にだけ送る（`realtime` の `only: "devices"`）。スマホやパソコンで開いている画面には、出さない（管理者が「地震の知らせを決める」で見え方を試す時だけ、別）。
 - モジュールどうしは import しない。2 つのモジュールにまたがる組み立て（送り主の決定など）は `app.ts` に置く。ほかのモジュールに「起きたこと」を伝える時は `platform/events` に出す（名前と中身は `DomainEvents` に足す）。
-- 画面に出ている一覧（部屋・端末・人・続いている通話）や家の音・ホームの画面を変えたら、`events.emit("rooms.changed" | "devices.changed" | "sounds.changed" | "users.changed" | "calls.changed" | "home.changed" | "cameras.changed", {})` で知らせる。`realtime` が全部の画面へ `changed` を送り、画面が取り直す。新しい一覧を足す時は、`packages/shared/src/realtime.ts` の `topic` と、画面の `apps/web/src/realtime/` も足す。
+- 画面に出ている一覧（部屋・端末・人・続いている通話）や家の音・ホームの画面を変えたら、`events.emit("rooms.changed" | "devices.changed" | "sounds.changed" | "users.changed" | "calls.changed" | "home.changed" | "cameras.changed" | "switches.changed", {})` で知らせる。`realtime` が全部の画面へ `changed` を送り、画面が取り直す。新しい一覧を足す時は、`packages/shared/src/realtime.ts` の `topic` と、画面の `apps/web/src/realtime/` も足す。
 - モジュールが、ほかのモジュールの持ち物（端末の一覧・在席・画面への合図）を要る時は、要るものを自分の `ports.ts` に型で書き、中身は `app.ts` が渡す（`calls` がその形）。試験では、その ports を手で書いた代わりにする。
 - 通話が終わると、api は LiveKit の部屋を消す。画面には「部屋が閉じた」（LiveKit）と「通話が終わった」（合図）が別々の道で届き、順は決まらない。部屋が閉じたのを「接続が切れた」と扱わない（`apps/web/src/calls/media.ts` の `closed` と `lost`。`controller.ts` は、合図を少し待ち、来なければサーバーに確かめる）。
 - 通話は `calls` モジュール。LiveKit に触るのは `calls` だけ。通話が変わったら、その通話にいる全員へ `{ type: "call", call }` を送り、家じゅうの画面へ `calls.changed` を知らせる（画面は `GET /api/calls/ongoing` を取り直して、「いまの様子」に、誰がどことつないでいるかを出す）。

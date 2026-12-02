@@ -10,5 +10,6 @@ export * from "./principal";
 export * from "./realtime";
 export * from "./rooms";
 export * from "./sounds";
+export * from "./switches";
 export * from "./tablet";
 export * from "./users";

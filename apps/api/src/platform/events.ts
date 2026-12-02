@@ -18,6 +18,8 @@ export type DomainEvents = {
   "home.changed": Record<string, never>;
   /** カメラが増えた・名前や部屋が変わった・消えた。 */
   "cameras.changed": Record<string, never>;
+  /** 照明・スイッチが増えた・名前や部屋が変わった・消えた・点いた・消えた（HA の様子が変わった）。 */
+  "switches.changed": Record<string, never>;
   /** 地震の知らせ（緊急地震速報・地震情報）が届いた。`realtime` が、タブレットにだけ送る。 */
   "home.alert": { alert: HomeAlert };
   /** 端末が消された。その端末のトークンはもう通らない。 */

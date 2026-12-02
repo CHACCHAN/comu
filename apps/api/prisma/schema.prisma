@@ -34,9 +34,10 @@ model Room {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   /// 外部キーのためだけの関連。rooms のコードからは辿らない
-  devices Device[]
-  cameras Camera[]
-  image   RoomImage?
+  devices  Device[]
+  cameras  Camera[]
+  switches Switch[]
+  image    RoomImage?
 
   @@map("rooms")
 }
@@ -159,6 +160,22 @@ model Camera {
 
   @@index([roomId])
   @@map("cameras")
+}
+
+/// 持ち主: switches。部屋に置いた照明とスイッチ。物そのものは Home Assistant にあり、ここには、そのエンティティを置く。
+model Switch {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String
+  roomId    String   @db.Uuid
+  /// 外部キーのためだけの関連。switches のコードからは辿らない。照明やスイッチが残っている部屋は消せない
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  /// Home Assistant の照明かスイッチのエンティティ（light.living_room・switch.fan など）。1 つの物は、1 つの部屋にだけ置く
+  entityId  String   @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([roomId])
+  @@map("switches")
 }
 
 enum CallKind {

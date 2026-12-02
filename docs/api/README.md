@@ -228,7 +228,7 @@ flowchart TD
 | `resetRedis()` | 試験の Redis（いまの番号だけ）を `FLUSHDB` する。各試験の前に呼ぶ |
 | `eventsDuring(fn)` | `fn` の間に `platform/events` へ知らされた物を、順に返す。聞く側を載せずに、「知らせたこと」だけを確かめる |
 
-`eventsDuring` が聞くのは `rooms.changed`・`devices.changed`・`sounds.changed`・`users.changed`・`calls.changed`・`home.changed`・`cameras.changed`・`home.alert`・`device.deleted`・`device.offline`。`DomainEvents` に名前を足したら、ここ（`names`）にも足す（足さないと、その知らせは「出ていない」に見える）。
+`eventsDuring` が聞くのは `rooms.changed`・`devices.changed`・`sounds.changed`・`users.changed`・`calls.changed`・`home.changed`・`cameras.changed`・`switches.changed`・`home.alert`・`device.deleted`・`device.offline`。`DomainEvents` に名前を足したら、ここ（`names`）にも足す（足さないと、その知らせは「出ていない」に見える）。
 
 ### `test/acceptance.ts`（受け入れ試験の道具）
 
@@ -269,7 +269,7 @@ flowchart TD
 ## つながり
 
 - 土台: [土台](platform.md)・[データ](data.md)
-- モジュール: [auth](modules/auth.md)・[devices](modules/devices.md)・[rooms](modules/rooms.md)・[sounds](modules/sounds.md)・[realtime](modules/realtime.md)・[calls](modules/calls.md)・[cameras](modules/cameras.md)・[homeassistant](modules/homeassistant.md)・[home](modules/home.md)
+- モジュール: [auth](modules/auth.md)・[devices](modules/devices.md)・[rooms](modules/rooms.md)・[sounds](modules/sounds.md)・[realtime](modules/realtime.md)・[switches](modules/switches.md)・[calls](modules/calls.md)・[cameras](modules/cameras.md)・[homeassistant](modules/homeassistant.md)・[home](modules/home.md)
 - 約束（スキーマと型）: [shared](../packages/shared.md)
 - 呼ぶ側: [web の全体](../web/README.md)（`src/api.ts`）・[合図の受け取り](../web/realtime.md)
 - 試験の相手: [fake-oidc](../packages/fake-oidc.md)・[fake-home-assistant](../packages/fake-home-assistant.md)
