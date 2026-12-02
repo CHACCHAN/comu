@@ -113,10 +113,11 @@ export async function fakeLlmRequests(): Promise<
 
 /**
  * 作り物の LLM の、これからの返事の仕方（試験の前の片付けで、「絵」に戻る）。
- * `words`＝絵でない字だけ、`error`＝失敗する、`hang`＝返事をしない、`unsafe`＝通してはいけない物の混じった絵。
+ * `words`＝絵でない字だけ、`error`＝失敗する、`hang`＝返事をしない、`unsafe`＝通してはいけない物の混じった絵、
+ * `layouts`＝ホームの配置の案（決まった配置を順に。`@comu/fake-llm` の `fakeLayout`）、`bad-layouts`＝決まりに合わない配置。
  */
 export async function setFakeLlmReply(
-  mode: "pictures" | "wrapped" | "unsafe" | "words" | "error" | "hang",
+  mode: "pictures" | "wrapped" | "unsafe" | "layouts" | "bad-layouts" | "words" | "error" | "hang",
 ): Promise<void> {
   const response = await fetch(`${SUPPORT_URL}/llm/reply`, {
     method: "POST",

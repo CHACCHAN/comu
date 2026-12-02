@@ -33,7 +33,8 @@
 | `DeviceDialog.tsx` | 「端末の変更」／「端末「…」を削除しますか？」 | タブレットの名前・部屋・設定（自動で出る・暗くする・押した時の音・通話の音量）を変える・削除する。アプリ（APK）が古ければ、上に、その知らせ（版と、要る版） |
 | `RoomDialog.tsx` | 「部屋を追加」／「部屋の変更」／「部屋「…」を削除しますか？」／「部屋の絵を作る」 | 部屋を足す・名前と画像を変える・削除する。LLM が使える時は、絵を作る所（下）へ進める |
 | `RoomPictureStep.tsx` | （`RoomDialog` の中身。見出しは「部屋の絵を作る」） | LLM が作った絵の候補を、格子に並べて 1 つ選ぶ・希望を書いて作り直す |
-| `HomeLayoutDialog.tsx` | 「ホームの配置を変える」 | ホームに置く物を、ます目の盤の上で、動かす・大きさを変える・外す・置き直す |
+| `HomeLayoutDialog.tsx` | 「ホームの配置を変える」／「配置の案を作る」 | ホームに置く物を、ます目の盤の上で、動かす・大きさを変える・外す・置き直す。LLM が使える時は、配置の案を作る所（下）へ進める |
+| `LayoutProposalStep.tsx` | （`HomeLayoutDialog` の中身。見出しは「配置の案を作る」） | LLM が作ったホームの配置の案を、盤の見本にして並べて 1 つ選ぶ・希望を書いて作り直す |
 | `HomeSettingsDialog.tsx` | 「天気・ニュース」 | 天気予報の出どころ（Home Assistant にある天気）と、ニュースのフィード（Home Assistant にあるフィード）を選ぶ |
 | `HomePhotosDialog.tsx` | 「写真を入れる」 | 写真立ての写真を入れる・選んで削除する・替える間隔を決める |
 | `QuakeSettingsDialog.tsx` | 「地震の知らせを決める」 | 緊急地震速報を受けるか・都道府県・地震情報の震度・速報の音。音と画面を、試せる |
@@ -112,8 +113,9 @@
 | `useSaveRoomImage` | `PUT /api/rooms/:id/image`（本文は画像）／`DELETE /api/rooms/:id/image` | 部屋 | `RoomDialog` |
 | `useRoomImage` | `GET /api/rooms/:id/image?v=<版>` | — | `RoomDialog`（いまの画像） |
 | `useDeleteRoom` | `DELETE /api/rooms/:id` | 部屋・端末 | `RoomDialog` |
-| `useLlmAvailable` | `GET /api/llm` | （5 分は取り直さない。失敗しても、やり直さない。分からない間は `undefined`） | `RoomDialog`（「絵を作る」を出すか） |
+| `useLlmAvailable` | `GET /api/llm` | （5 分は取り直さない。失敗しても、やり直さない。分からない間は `undefined`） | `RoomDialog`（「絵を作る」を出すか）・`HomeLayoutDialog`（「配置の案を作る」を出すか） |
 | `useRoomPictures(fit?)` | `POST /api/llm/room-pictures`（`{ name, hint? }`）。`fit` を渡すと、返ってきた絵を、1 枚ずつ `fit` に通してから渡す（`RoomDialog` は `trimPicture`。待っている印は、切り詰め終わるまで出たまま） | （何も取り直さない。何も保存しない） | `RoomDialog`（頼む）・`RoomPictureStep`（結果・作り直す） |
+| `useHomeLayoutProposals` | `POST /api/llm/home-layouts`（`{ hint? }`）。返事の `layouts`（1〜3 つ。どれも、api が配置の決まりで確かめた物）を渡す | （何も取り直さない。何も保存しない） | `HomeLayoutDialog`（頼む）・`LayoutProposalStep`（結果・作り直す） |
 | `useHome` | `GET /api/home` | — | `HomePhotosDialog` |
 | `useSaveHomeLayout` | `PUT /api/home/layout`（`{ layout }`） | ホーム | `HomeLayoutDialog` |
 | `useUpdateHomeSettings` | `PATCH /api/home/settings` | ホーム・天気・ニュース | `HomeSettingsDialog`・`HomePhotosDialog`・`QuakeSettingsDialog` |
@@ -128,6 +130,7 @@
 | `fetchSoundEffectFile` | `GET /api/sounds/effects/:id/file?v=<版>` | — | `SoundEffectsDialog`（「聞く」） |
 
 api の失敗は `ApiError` の `code` で届き、`apps/web/src/messages.ts` の `errorMessage` が言葉にする。
+LLM の失敗（`llm_*`）の言葉は、部屋の絵の言葉（「絵を作れませんでした」）なので、`LayoutProposalStep` は、`errorMessage(error, "home-layout")` で、配置の案の言葉（「配置の案を作れませんでした」）にする（`messages.ts` の `IN_CONTEXT`。作った側が決めた。2026-12-02）。
 ダイアログが `code` を見て出し分けるのは、3 つだけ: `pairing_not_found`・`pairing_already_approved`（番号の欄の下に出す）と、`room_name_taken`（名前の欄の下に出す）。
 
 ## 動き
@@ -323,7 +326,23 @@ flowchart TD
 - 狭い画面では、盤を横に送る（盤の幅は 44rem より狭くしない。ますが、指で押せる大きさを下回らないように）。
 - 下のボタン:「保存する」（変わっていなければ、呼ばずに閉じる。できたら「ホームの配置を保存しました」）・「やめる」・「初めの配置に戻す」（`DEFAULT_HOME_LAYOUT` と同じ時は押せない）。
   「初めの配置に戻す」も、盤の上が戻るだけ。家の画面が変わるのは「保存する」から。
-- スマホなどの狭い画面のホームは、この配置ではなく、上にある物から縦に並ぶ（ダイアログにも、そう書いてある。並べ方は [両方が使う面](screens.md) の `HomeBoard`）。
+- 縦に置いたタブレットのホームは、この配置ではなく、上にある物から縦に並ぶ（ダイアログにも、そう書いてある。キオスクは、スマホの幅を持たない。並べ方は [キオスク](kiosk.md) の `home/HomeBoard.tsx`）。
+- 「配置の案を作る」は、LLM が使える時だけ出る（`useLlmAvailable() === true`）。置き場は、頭の一言の右（`DialogLead` の `action`。スマホでは、一言の下の段）。盤の下に段を足すと、1280×800 で「保存する」が送らないと見えなくなる（盤の高さは、ダイアログの全部が見える所までに決めてある）ので、頭に置いた（作った側が決めた。2026-12-02）。押すと、案を頼み（`useHomeLayoutProposals`）、ダイアログの中身が、案を選ぶ所（下の「配置の案を作る」）に入れ替わる。盤の上の配置は、`HomeLayoutDialog` が持ったまま。
+- 案を選んで戻ると、盤が、その案になる。盤の下の 1 行が「案 2 を、盤に置きました（保存するまで、家の画面は変わりません）」と言う。そのまま手で直せる。家の画面が変わるのは「保存する」から（いつもと同じ）。
+
+### 「配置の案を作る」（`LayoutProposalStep.tsx`）
+
+「ホームの配置を変える」の「配置の案を作る」で開く。同じダイアログのまま、見出しと中身だけが入れ替わる（`size="wide"` のまま）。形は「部屋の絵を作る」と同じにそろえた（案の並び → 希望の欄 → 「これにする」「作り直す」「戻る」。作った側が決めた。2026-12-02）。
+
+- 上に、「配置の案」（`ui/Board.tsx` の `BoardChoices`。盤の小さな見本のラジオ。名前は「案 1」…。見本の中は、物の印と名前。物の名前と場所は、読み上げの説明で言う: 「写真（左から 1・上から 1、幅 8・高さ 6）、時計（…）…」）。初めは、1 つ目が選んである。スマホは 1 列、`md` から 2 列、`lg` から 3 列。
+- 作っている間は、1 段の空の升と、まん中に「配置の案を作っています」「10 秒ほどかかります」（`role="status"`）。
+- 案に出すのは、この画面が知っている物だけ（`knownHomeWidgets`）。案に無い物（希望で外した物）は、選んで戻った後、盤の下の「置いていない物」に並ぶ。
+- 「どんな配置にしますか」（`TextField`。`HOME_LAYOUT_HINT_MAX`＝60 字まで。空でもよい）。書いて「作り直す」を押す（か、Enter）と、その希望を付けて、もう一度頼む。
+- 「これにする」（主役。案がある時だけ出る）: 選んだ案を、親の盤に置いて、元の中身に戻る。**ここでは保存しない**。
+- 「作り直す」: いまの希望で、もう一度頼む。作っている間は、押せない（待っている印）。
+- 「戻る」: 何も選ばずに、元の中身に戻る（盤は、そのまま）。
+- うまくいかなかった時は、`Notice`（赤）で訳を言う（`errorMessage(error, "home-layout")`）: `llm_failed`「配置の案を作れませんでした。…」・`llm_timeout`・`llm_unavailable`・`llm_too_many`（絵と配置の案を合わせた、1 時間の上限）・`llm_no_layout`「使える配置の案が、できませんでした。…」。どれも、「作り直す」は押せる。
+- 頼むのは、「配置の案を作る」と「作り直す」を押した時だけ（開いただけでは、頼まない。頼むたびに、LLM の費用がかかる）。最初の 1 回は、`HomeLayoutDialog` の `startProposing` が頼む（effect からは頼まない。開発の StrictMode で、2 度頼まないように）。
 
 ### `home-layout.ts`（配置を変える決まり）
 
@@ -524,6 +543,7 @@ flowchart TD
 | `RoomDialog`・`RoomPictureStep`（絵を作る） | `rooms.spec.ts` | 「部屋の名前から、絵の候補を作り、選んだ絵を、部屋の画像にできる」（4 枚・余白を切り詰めて見せる・モデルと考えさせる量は api の環境変数のまま・希望を書いて作り直す・選んで保存・4:3 の画像になる）「絵ができなかった時は、訳を言い、作り直せる。戻れば、何も変わらない」（絵でない返事・失敗・危ない物の混じった絵）「新しい部屋でも、名前を入れれば、絵を作れる。名前が無ければ、先に名前を尋ねる」「LLM の接続先が無い時は、「絵を作る」を出さない」。相手は、作り物の LLM の口（`fakeLlmRequests`・`setFakeLlmReply`） |
 | `RoomDialog`・`DeviceDialog`（ほかの画面に届く） | `realtime.spec.ts` | 「管理者が変えたことが、家族とタブレットの画面にも、読み込み直さずに出る」 |
 | `HomeLayoutDialog` | `home.spec.ts` | 「管理者は、ホームの配置を、つかんで動かせる。大きさも変えられ、家じゅうの画面が、その配置になる」（つかんで入れ替える・つまみで広げる・キーボード・外して置き直す・保存するまで変わらない・初めの配置に戻す） |
+| `HomeLayoutDialog`・`LayoutProposalStep`（配置の案） | `home.spec.ts` | 「管理者は、LLM に、ホームの配置の案を作らせ、選んだ案を盤に置いて保存できる。希望も伝えられる」（開いただけでは頼まない・案 3 つ・読み上げの説明・鍵とモデルは api・希望を書いて作り直す・選ぶと盤に置かれ、保存するまでタブレットは変わらない・保存すると、タブレットのホームが、その案の並びになる）「配置の案ができなかった時は、訳を言い、作り直せる。戻れば、盤は元のまま」（失敗・決まりに合わない配置）「LLM の接続先が無い時は、「配置の案を作る」を出さない」。相手は、作り物の LLM の口（`setFakeLlmReply("layouts")`・`"bad-layouts"`・`"error"`） |
 | `HomeSettingsDialog` | `home.spec.ts` | 「管理者が、Home Assistant の天気とニュースのフィードを選ぶと、タブレットのホームに、天気予報とニュースが出る」（選べる天気とフィードは、作り物の HA の一覧。使えない天気には「（いまは使えません）」。見出しは、作り物の HA の feedreader から届ける）。写真は `shoot.ts` の `dialog-home-settings`・`dialog-home-settings-no-weather`・`dialog-home-settings-no-feeds`・`dialog-home-settings-missing`・`dialog-home-settings-unreachable` |
 | `HomePhotosDialog` | `home.spec.ts` | 「管理者が写真を入れると、家じゅうのホームの写真立てに出る。削除すると、消える」（まとめて入れる・開けない写真・替える間隔・選んで削除） |
 | `QuakeSettingsDialog` | `home.spec.ts` | 「緊急地震速報を受けると、タブレットの画面が赤くなって、音が鳴る。…」（設定を画面から入れる）・「管理者は、緊急地震速報の音を、聞き比べて選べる。自分で入れた音があれば、その音が鳴る」（聞く・試す・ファイルを入れる・外す） |
@@ -544,7 +564,8 @@ e2e の道具（`apps/web/e2e/support.ts`）: `openManage`・`openAddDevice(page
 | `QuakeSettingsDialog` | `dialog-edit-quake` |
 | `CameraDialog` | `dialog-edit-camera` |
 | `SwitchDialog` | `dialog-edit-switch`・`dialog-delete-switch`。管理の行は `manage-switches` |
-| `HomeLayoutDialog` | `dialog-home-layout` |
+| `HomeLayoutDialog` | `dialog-home-layout`・`dialog-home-layout-llm`（「配置の案を作る」が出ている）・`dialog-home-layout-proposals-chosen`（案を選んで、盤に戻った所） |
+| `LayoutProposalStep` | `dialog-home-layout-proposals`（案の並び）・`dialog-home-layout-proposals-waiting`（作っている途中）・`dialog-home-layout-proposals-failed`（できなかった時） |
 | `HomePhotosDialog` | `dialog-home-photos`・`dialog-home-photos-selecting`（「選んで削除」で 1 枚を選んだ所） |
 | `SoundsDialog` | `dialog-sounds` |
 | `SoundEffectsDialog` | `dialog-sound-effects` |
@@ -558,8 +579,8 @@ e2e の道具（`apps/web/e2e/support.ts`）: `openManage`・`openAddDevice(page
 - [両方が使う面](screens.md) … ホームの面（`HomeBoard`・`home/widgets.tsx` の `WIDGETS`）。
 - [キオスク](kiosk.md) … 登録の、タブレットの側（`kiosk/Pair.tsx`）。
 - [キオスク](kiosk.md) … 端末ごとの設定（暗くする・押した時の音・通話の音量）を読んで従う側。
-- [部品](ui.md) … `Dialog`・`DialogLead`・`DialogActions`・`DialogBar`・`DialogNote`・`DialogRow`・`Field.tsx`・`FieldGroup`・`ChoiceRow`・`ChoiceList`・`CheckChips`・`LineList`・`Board.tsx`・`PhotoGrid.tsx`・`RoomPreview.tsx`・`Button`・`Notice`・`Toast`・`Picture`・`Plate`（`RoomName`）・`motion.tsx`（`Stagger`・`Glide`）。
-- [llm](../api/modules/llm.md) … 絵の候補を作る api（`GET /api/llm`・`POST /api/llm/room-pictures`）と、返す SVG の形。
+- [部品](ui.md) … `Dialog`・`DialogLead`・`DialogActions`・`DialogBar`・`DialogNote`・`DialogRow`・`Field.tsx`・`FieldGroup`・`ChoiceRow`・`ChoiceList`・`CheckChips`・`LineList`・`Board.tsx`（盤・案の見本 `BoardChoices`）・`PictureChoices.tsx`・`PhotoGrid.tsx`・`RoomPreview.tsx`・`Button`・`Notice`・`Toast`・`Picture`・`Plate`（`RoomName`）・`motion.tsx`（`Stagger`・`Glide`）。
+- [llm](../api/modules/llm.md) … 絵の候補と配置の案を作る api（`GET /api/llm`・`POST /api/llm/room-pictures`・`POST /api/llm/home-layouts`）と、返す SVG の形。
 - [web の全体](README.md) … `queries.ts`（フックと鍵）・`api.ts`（`ApiError`）・`messages.ts`（失敗の言葉）。
 - [通話](calls.md) … `calls/sounds.ts`（音を開く・試しに鳴らす）。
 - [地震の知らせ](alerts.md) … 試しに出す知らせ（`useAlertPreview`）と、本物の出方。

@@ -1,6 +1,7 @@
 // タブレットのホーム（家の入口の画面。掲示板）: 時計・天気予報・ニュース・写真・いまの様子。配置と中身は、管理者が決める。
 // スマホ・パソコン（クライアント）のホームは、すぐ呼べる一覧で、掲示板は出さない（client-home.spec.ts）。
 // 天気予報は、画面が api に尋ねた所で代える（home-support.ts）。ニュースは、作り物の HA の feedreader から、api を通して届ける。
+import { fakeLayout } from "@comu/fake-llm";
 import type { Locator, Page } from "@playwright/test";
 import {
   COUNT_TONES,
@@ -21,7 +22,7 @@ import {
   sendQuake,
   tones,
 } from "./home-support";
-import { FAKE_HOME_ASSISTANT, MEDIA_BROWSER_ARGS, ORIGIN } from "./stack/env";
+import { FAKE_HOME_ASSISTANT, FAKE_LLM, MEDIA_BROWSER_ARGS, ORIGIN } from "./stack/env";
 import {
   callButton,
   closeDialog,
@@ -29,6 +30,7 @@ import {
   expect,
   expectNoManage,
   expectPhotoShown,
+  fakeLlmRequests,
   login,
   makeWav,
   openHome,
@@ -41,6 +43,7 @@ import {
   places,
   roomHeading,
   seedRoom,
+  setFakeLlmReply,
   test,
 } from "./support";
 
@@ -350,6 +353,173 @@ test("管理者は、ホームの配置を、つかんで動かせる。大き�
       )
       .toBeLessThan(0);
   });
+});
+
+/** 作り物の LLM が返す、ホームの配置の案（`@comu/fake-llm` の `fakeLayout`）。 */
+type FakeLayout = ReturnType<typeof fakeLayout>;
+/** ホームに置ける物の名前（盤の上と、タブレットのホームで同じ）。 */
+const WIDGET_NAMES = {
+  clock: "時計",
+  weather: "天気予報",
+  news: "ニュース",
+  photos: "写真",
+  now: "いまの様子",
+} as const;
+/** 盤の上の物の、読み上げの名前（場所の言い方は、盤の下の 1 行と同じ）。 */
+const pieceName = (widget: FakeLayout[number]) =>
+  `${WIDGET_NAMES[widget.kind]}（左から ${widget.x + 1}・上から ${widget.y + 1}、幅 ${widget.w}・高さ ${widget.h}）。矢印のキーで動かせます`;
+
+/**
+ * タブレットのホームが、その配置になっている: 面どうしの左右・上下と、幅・高さの大小が、配置と同じ。
+ * 「いまの様子」は、面ではなく見出しで出るので、比べない。
+ */
+async function expectHomeArrangement(tablet: Page, layout: FakeLayout): Promise<void> {
+  const tiles = layout.filter((widget) => widget.kind !== "now");
+  const sign = (difference: number) => (Math.abs(difference) < 4 ? 0 : Math.sign(difference));
+  await expect
+    .poll(async () => {
+      const boxes = await Promise.all(
+        tiles.map((widget) => tile(tablet, WIDGET_NAMES[widget.kind]).boundingBox()),
+      );
+      const wrong: string[] = [];
+      for (const [i, a] of tiles.entries()) {
+        for (const [j, b] of tiles.entries()) {
+          const boxA = boxes[i];
+          const boxB = boxes[j];
+          if (j <= i) continue;
+          if (!boxA || !boxB) return ["見えない面がある"];
+          const pair = `${a.kind}・${b.kind}`;
+          if (sign(boxA.x - boxB.x) !== Math.sign(a.x - b.x)) wrong.push(`${pair} の左右`);
+          if (sign(boxA.y - boxB.y) !== Math.sign(a.y - b.y)) wrong.push(`${pair} の上下`);
+          if (sign(boxA.width - boxB.width) !== Math.sign(a.w - b.w)) wrong.push(`${pair} の幅`);
+          if (sign(boxA.height - boxB.height) !== Math.sign(a.h - b.h))
+            wrong.push(`${pair} の高さ`);
+        }
+      }
+      return wrong;
+    }, SOON)
+    .toEqual([]);
+}
+
+test("管理者は、LLM に、ホームの配置の案を作らせ、選んだ案を盤に置いて保存できる。希望も伝えられる", async ({
+  page: admin,
+  browser,
+}) => {
+  await login(admin, "admin");
+  const room = await seedRoom(admin, TABLET.room);
+  const tablet = await openTablet(browser, admin, { name: TABLET.name, room });
+  await setFakeLlmReply("layouts");
+
+  const dialog = await openHomeDialog(admin, "ホームの配置を変える");
+  // 開いただけでは、頼まない（頼むたびに、LLM の費用がかかる）
+  expect(await fakeLlmRequests()).toHaveLength(0);
+  await dialog.getByRole("button", { name: "配置の案を作る", exact: true }).click();
+  const proposing = admin.getByRole("dialog", { name: "配置の案を作る" });
+  const choices = proposing.getByRole("radiogroup", { name: "配置の案" });
+
+  await test.step("案が 3 つ並び、1 つ目が選んである。api が、案ごとに頼んでいる", async () => {
+    await expect(choices.getByRole("radio")).toHaveCount(3);
+    await expect(choices.getByRole("radio", { name: "案 1" })).toBeChecked();
+    // 案の中身（物の名前と場所）は、読み上げでも分かる
+    await expect(choices.getByRole("radio", { name: "案 1" })).toHaveAccessibleDescription(
+      /写真（左から \d+・上から \d+、幅 \d+・高さ \d+）/,
+    );
+    const asked = await fakeLlmRequests();
+    expect(asked).toHaveLength(3);
+    for (const request of asked) {
+      // モデルと鍵は、api が付ける
+      expect(request.model).toBe(FAKE_LLM.model);
+      expect(request.authorization).toMatch(/^Bearer /);
+      expect(request.messages.at(-1)?.content).not.toContain("希望");
+    }
+  });
+
+  await test.step("希望を書いて作り直すと、希望が LLM に届く", async () => {
+    await proposing.getByLabel("どんな配置にしますか").fill("写真を大きく");
+    await proposing.getByRole("button", { name: "作り直す" }).click();
+    await expect.poll(async () => (await fakeLlmRequests()).length).toBe(6);
+    for (const request of (await fakeLlmRequests()).slice(3)) {
+      expect(request.messages.at(-1)?.content).toContain("希望: 写真を大きく");
+    }
+    await expect(choices.getByRole("radio")).toHaveCount(3);
+  });
+
+  let chosen: FakeLayout = [];
+  await test.step("案を選ぶと、盤に置かれる。保存するまで、家の画面は変わらない", async () => {
+    await choices.getByRole("radio", { name: "案 2" }).check();
+    await proposing.getByRole("button", { name: "これにする" }).click();
+    await expect(dialog.getByRole("status")).toHaveText(
+      "案 2 を、盤に置きました（保存するまで、家の画面は変わりません）",
+    );
+    // 盤に置かれたのは、作り物の LLM が返した配置の 1 つ（どれが「案 2」になるかは、頼みの届いた順で決まる）
+    const board = dialog.getByRole("group", { name: "ホームの配置" });
+    const placed = await board
+      .getByRole("button", { name: /矢印のキーで動かせます$/ })
+      .evaluateAll((pieces) => pieces.map((piece) => piece.getAttribute("aria-label")));
+    chosen =
+      [0, 1, 2]
+        .map(fakeLayout)
+        .find(
+          (layout) =>
+            layout.length === placed.length &&
+            layout.every((widget) => placed.includes(pieceName(widget))),
+        ) ?? [];
+    expect(chosen).toHaveLength(5);
+    // タブレットは、まだ初めの配置（時計が、写真の左）
+    expect((await boxOf(tile(tablet, "時計"))).x).toBeLessThan(
+      (await boxOf(tile(tablet, "写真"))).x,
+    );
+  });
+
+  await test.step("保存すると、タブレットのホームが、選んだ案の配置になる", async () => {
+    await dialog.getByRole("button", { name: "保存する" }).click();
+    await expect(admin.getByText("ホームの配置を保存しました")).toBeVisible();
+    await expectHomeArrangement(tablet, chosen);
+    await expectNoScroll(tablet);
+  });
+});
+
+test("配置の案ができなかった時は、訳を言い、作り直せる。戻れば、盤は元のまま", async ({
+  page: admin,
+}) => {
+  await login(admin, "admin");
+  // LLM が失敗する
+  await setFakeLlmReply("error");
+  const dialog = await openHomeDialog(admin, "ホームの配置を変える");
+  await dialog.getByRole("button", { name: "配置の案を作る", exact: true }).click();
+  const proposing = admin.getByRole("dialog", { name: "配置の案を作る" });
+  await expect(
+    proposing.getByText("配置の案を作れませんでした。サーバーの、LLM の設定を確かめてください。"),
+  ).toBeVisible();
+  await expect(proposing.getByRole("radiogroup", { name: "配置の案" })).toHaveCount(0);
+  await expect(proposing.getByRole("button", { name: "これにする" })).toHaveCount(0);
+
+  // 決まりに合わない配置（重なっている）しか返ってこない
+  await setFakeLlmReply("bad-layouts");
+  await proposing.getByRole("button", { name: "作り直す" }).click();
+  await expect(proposing.getByText("使える配置の案が、できませんでした。")).toBeVisible();
+  await expect(proposing.getByRole("button", { name: "これにする" })).toHaveCount(0);
+
+  // 戻ると、盤は元のまま
+  await proposing.getByRole("button", { name: "戻る" }).click();
+  await expect(
+    dialog.getByRole("group", { name: "ホームの配置" }).getByRole("button", { name: /^時計（/ }),
+  ).toHaveAccessibleName(/左から 1・上から 1、幅 4・高さ 3/);
+  await expect(dialog.getByRole("status")).toHaveText("");
+});
+
+test("LLM の接続先が無い時は、「配置の案を作る」を出さない", async ({ page: admin }) => {
+  // api が「使えない」と答える（接続先を入れていないサーバーと同じ）
+  let asked = false;
+  await admin.route("**/api/llm", (route) => {
+    asked = true;
+    return route.fulfill({ json: { llm: { available: false } } });
+  });
+  await login(admin, "admin");
+  const dialog = await openHomeDialog(admin, "ホームの配置を変える");
+  await expect.poll(() => asked).toBe(true);
+  await expect(dialog.getByRole("group", { name: "ホームの配置" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "配置の案を作る" })).toHaveCount(0);
 });
 
 test("タブレットのホームの面を押すと、その面だけが、ホームいっぱいに広がる。行き先（レール）は、そのまま", async ({

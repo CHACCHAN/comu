@@ -22,7 +22,7 @@
 | `ObjectCard.tsx` | `ObjectCard` | その場で操作する物（タブレット・カメラ・人）の 1 枚 |
 | `ChoiceRow.tsx` | `ChoiceRow`・`ChoiceList`・`choiceList` | 選ぶ並びの 1 件（ラジオかチェック）と、その並び。`ListRow` と同じ形で、左に選んだ印の丸。クライアントでは、並びが、1 つの細い線の表になる |
 | `PhotoGrid.tsx` | `PhotoGrid`・`PhotoTile` | 写真を、小さく、すき間なく並べる格子（3 列。広くなると 4 列・6 列）と、押して選ぶ 1 枚 |
-| `Board.tsx` | `Board`・`BoardGhost`・`boardSlot`・`BoardPiece`・`boardGrip`・`BoardLabel`・`BOARD_REMOVE`・`BOARD_RESIZE` | ホームの配置を変える盤（ます目・置いた物・つまみ・離すと置かれる所の点線の枠） |
+| `Board.tsx` | `Board`・`BoardGhost`・`boardSlot`・`BoardPiece`・`boardGrip`・`BoardLabel`・`BOARD_REMOVE`・`BOARD_RESIZE`・`boardRect`・`BoardPreview`・`BoardChoices`・型 `BoardPreviewPiece`・`BoardChoice` | ホームの配置を変える盤（ます目・置いた物・つまみ・離すと置かれる所の点線の枠）。ます目の場所を割合にする `boardRect`。盤の小さな見本（`BoardPreview`）と、見本を並べて 1 つ選ぶ所（`BoardChoices`。LLM が作った配置の案。下の「入力」） |
 | `RoomPreview.tsx` | `RoomPreview` | 部屋の変更で、絵（入れた画像）と名前が、どう見えるかの見本 |
 | `Tile.tsx` | `Tile` | 面の全部が 1 つのボタンの、小さな面。**いまは、どこからも使っていない**（[開発計画](../plan.md) は、2026-11-30 に「部屋のタブにタイルが並び、押して開く」形を「のれん＋まど」に置き換えた、と書いている） |
 | `HomeTile.tsx` | `TILE`・`TILE_FOOT`・`TileNote`・`TileHeading`・`TileChoice` | ホームに置く面の、土台の class と中の部品 |
@@ -36,7 +36,7 @@
 | `Field.tsx` | `TextField`・`CodeField`・`SelectField`・`SwitchField`・`FieldError` | 入力欄（1 行・番号・選ぶ・入切）と、誤りの吹き出し |
 | `FieldGroup.tsx` | `FieldGroup` | 入力の組（`<fieldset>`） |
 | `CheckChips.tsx` | `CheckChips` | いくつでも選べる札の並び |
-| `PictureChoices.tsx` | `PictureChoices`・型 `PictureChoice` | 絵の候補を、細い線の格子（2 列）に並べて、1 つ選ぶ |
+| `PictureChoices.tsx` | `PictureChoices`・型 `PictureChoice`・`ChoiceCell`・`ChoiceWaiting` | 絵の候補を、細い線の格子（2 列）に並べて、1 つ選ぶ。選ぶ格子の升 1 つ（`ChoiceCell`）と、待っている間の 1 言（`ChoiceWaiting`）は、`BoardChoices` も使う |
 | `Tabs.tsx` | `Tabs`・`TabPanels`・型 `TabDef` | 横に並ぶタブと、その中身。**いまは、どこからも使っていない**（いまの行き先は、キオスクは `Rail`、クライアントは `TopBar` で選ぶ） |
 
 ### 知らせ・様子
@@ -230,7 +230,7 @@
 
 言葉そのものは `apps/web/src/status-words.ts` の `STATUS_WORDS`（呼べる・つながらない・分からない・ここ・この端末・端末なし・映せる・映せない・アプリが古い）。通話の様子は `calls/ongoing.ts` の `ACTIVITY_WORDS`。部品は、言葉を持たない。
 
-### 入力（`Field.tsx`・`FieldGroup.tsx`・`CheckChips.tsx`・`PictureChoices.tsx`）
+### 入力（`Field.tsx`・`FieldGroup.tsx`・`CheckChips.tsx`・`PictureChoices.tsx`・`Board.tsx` の `BoardChoices`）
 
 どの欄も、`label`（必ず）・`hint`（助けの 1 言）・`error`（誤り。枠が赤く太くなり、下に吹き出しが出て、1 度だけ左右に揺れる）を受ける。`id`・`aria-invalid`・`aria-describedby` は、部品が付ける。
 
@@ -242,7 +242,8 @@
 | `SwitchField` | `checked`・`onChange`（`error` は無い） | 入・切のスイッチ（`role="switch"`）。みぞの中に「入」「切」の字。使っているのは `client/manage/DeviceDialog.tsx` |
 | `FieldGroup` | `legend`（必ず。読み上げる）・`showLegend`・`hint`・`error`・`tone`: `well`（既定）｜`lamp`｜`plain` | `<fieldset>`。`plain` は面にしない（中に行やくぼみを並べる時。面を 3 段に重ねないため） |
 | `CheckChips` | `label`・`hint`・`choices`（`{ id, name }` の並び）・`value`（`Set`）・`onChange` | いくつでも選べる札。使っているのは `client/manage/HomeSettingsDialog.tsx`（ニュースの分野） |
-| `PictureChoices` | `label`（並びの名前。読み上げる）・`pictures`（`{ id, label, src }` の並び。`label` は「候補 1」）・`value`・`onChange`・`waiting`（待っている間の 1 言）・`cells`（待っている間の、空の升の数。既定 4） | 絵の候補の格子（2 列。升は 4:3。全体で 1 つの枠、升の間は細い線。平らで、角は立てる）。中は、本物のラジオボタン（矢印キーで動かせる）。絵は `<img>`。選んである升は、濃い縁と、角のチェックの印（絵の地は、明るい時も暗い時もクリームなので、縁は、どちらでも濃い `band` の色）。`waiting` がある間は、候補の代わりに、空の升と、まん中に、その 1 言（`role="status"`）と `Spinner`。候補が奇数の時は、最後に空の升。使っているのは `client/manage/RoomPictureStep.tsx`（部屋の絵の候補） |
+| `PictureChoices` | `label`（並びの名前。読み上げる）・`pictures`（`{ id, label, src }` の並び。`label` は「候補 1」）・`value`・`onChange`・`waiting`（待っている間の 1 言）・`cells`（待っている間の、空の升の数。既定 4） | 絵の候補の格子（2 列。升は 4:3。全体で 1 つの枠、升の間は細い線。平らで、角は立てる）。中は、本物のラジオボタン（矢印キーで動かせる）。絵は `<img>`。選んである升は、濃い縁と、角のチェックの印（絵の地は、明るい時も暗い時もクリームなので、縁は、どちらでも濃い `band` の色）。`waiting` がある間は、候補の代わりに、空の升と、まん中に、その 1 言（`role="status"`）と `Spinner`。候補が奇数の時は、最後に空の升。使っているのは `client/manage/RoomPictureStep.tsx`（部屋の絵の候補）。升 1 つは `ChoiceCell`（`name`・`label`・`description`＝読み上げだけの中身の言葉・`selected`・`onSelect`・`className`＝升の比）、待っている間の 1 言は `ChoiceWaiting`（`note`＝その下の小さな 1 行） |
+| `BoardChoices`（`Board.tsx`） | `label`・`columns`・`rows`（盤のます目）・`choices`（`{ id, label, description, pieces }` の並び。`label` は「案 1」、`description` は物の名前と場所の言葉、`pieces` は `{ key, x, y, w, h, icon, name }`）・`value`・`onChange`・`waiting`・`waitingNote`（その下の小さな 1 行。「10 秒ほどかかります」） | 配置の案を、盤の小さな見本（`BoardPreview`。平らな板に、小さな印と名前。入らない名前は「…」。読み上げには出さない）にして並べる。升は盤と同じ 3:2。スマホは 1 列、`md` から 2 列、`lg` から 3 列（見本の中の名前が読める幅を保つ。作った側が決めた。2026-12-02）。升の間は細い線（升の周りの 1 本の線＝`ring`。案が列に足りない時も、空の升は置かない）。選んである升・ラジオボタンは `PictureChoices` と同じ（`ChoiceCell`）。`waiting` の間は、1 段ぶんの空の升（スマホ 1・`md` 2・`lg` 3）と、まん中に、その 1 言。使っているのは `client/manage/LayoutProposalStep.tsx`（ホームの配置の案） |
 
 `Dialog` は、開いた時に、`data-autofocus` を付けた欄へ行く（`client/manage/RoomDialog.tsx`・`client/manage/AddDeviceDialog.tsx`）。
 
@@ -255,7 +256,7 @@
 | `size` | `md`（既定。幅 36rem まで）｜`wide`（64rem まで。並べて見る物） |
 | `away` | いったん引っ込める。中身と、入れかけの値は、そのまま持つ。`client/manage/QuakeSettingsDialog.tsx` が、地震情報の知らせを試しに出す間に使う |
 
-- `DialogLead`（`picture`・`tone`: `plain`｜`danger`）: いちばん上の、絵と一言。クライアントでは、塗らずに、細い線の枠に、左の絵の升と、右の言葉の升。
+- `DialogLead`（`picture`・`tone`: `plain`｜`danger`・`action`）: いちばん上の、絵と一言。クライアントでは、塗らずに、細い線の枠に、左の絵の升と、右の言葉の升。`action` は、一言の右に置くボタン（同じ事を、別のやり方でする時。`sm` から右の升、スマホは下の段。クライアントでは、細い線で区切る）。使っているのは `client/manage/HomeLayoutDialog.tsx`（「配置の案を作る」。盤の下に段を足すと、1280×800 で「保存する」が送らないと見えなくなるので、頭に置いた。作った側が決めた。2026-12-02）。
 - `DialogBar`（`lead`・`note`・`live`・`children`）: 中の道具の段。左に、いまの数かしていること（「いま 3 枚」「1 枚を選んでいます」）と、うすい添え書き、右にボタン。入りきらなければ、ボタンが下の段へ。`live` は、変わるたびに読み上げる。使っているのは `client/manage/HomePhotosDialog.tsx`。
 - `DialogNote`（`icon`・`boxed`・`status`・`children`）: 小さな、うすい字の添え書き。`status` は、いま起きた事を読み上げる所（空でも高さを取る。ホームの配置の盤の下）。`boxed` は、まだ何も無い所の点線の枠（写真が無い時）。
 - `DialogRow`: ボタンや札を、横に並べる（入りきらなければ、次の段へ）。

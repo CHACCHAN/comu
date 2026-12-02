@@ -79,7 +79,8 @@
 | `web-build.ts` | 画面の版。サーバーに新しい画面が出たら、タブレットが自分で読み込み直す（`noteServedBuild`・`useReloadOnNewBuild`・`newerBuild`）。`useReloadOnNewBuild` を置くのは `kiosk/KioskApp.tsx` だけ |
 | `web-build.test.ts` | `newerBuild` と、`@comu/shared` の `tabletAppBuildOf`（User-Agent から APK の版を読む）の試験 |
 | `status-words.ts` | `STATUS_WORDS`。いまの様子の 1 言（「呼べる」「つながらない」「分からない」「ここ」「この端末」「端末なし」「映せる」「映せない」「アプリが古い」「点いている」「消えている」「入っている」「切れている」「使えない」）と、`SWITCH_WORDS`（照明・スイッチの呼び方と、ボタンの言葉「点ける」「消す」「入れる」「切る」と、待つ間の言葉） |
-| `messages.ts` | api の失敗の `code` を、画面の言葉に直す（`errorMessage`・`messageForCode`） |
+| `messages.ts` | api の失敗の `code` を、画面の言葉に直す（`errorMessage`・`messageForCode`・型 `MessageContext`） |
+| `messages.test.ts` | 所によって言い方を変える言葉（LLM の失敗を、絵の言葉と、配置の案の言葉に使い分ける）の試験 |
 | `time.ts` | 時の言葉（`lastSeenText`・`offlineSinceText`・`agoText`・`remainingText`・`WEEKDAYS`） |
 | `use-now.ts` | `useNow(intervalMs)`。いまの時刻を、決めた間隔で描き直す |
 | `index.css` | 見た目の値（`@theme`）・暗い時の色・スクロールの棒・ボタンの厚み・ダイアログの出入り・動きを減らす設定。`palettes.css` と `client.css` を読み込む。詳しくは [部品](ui.md) |
@@ -382,6 +383,8 @@ QueryClientProvider     取る・変える（queries.ts）
 
 `errorMessage(error)` は、`ApiError` の `code` を表（`MESSAGES`）で引く。無い `code` と、`ApiError` でない物は「うまくいきませんでした。少し待ってから、もう一度試してください。」。`messageForCode(code)` は、`code` だけが分かっている時（通話の画面）に使う。新しい `code` を api に足したら、ここにも言葉を足す（足さなくても動くが、訳の分からない言葉になる）。
 
+同じ `code` でも、所によって言い方を変える物は、`errorMessage(error, context)` の 2 つ目で選ぶ（`IN_CONTEXT`。先に見て、無ければ `MESSAGES`）。いまは `"home-layout"`（ホームの配置の案を作る所）だけ: LLM の失敗（`llm_unavailable`・`llm_failed`・`llm_timeout`・`llm_too_many`）は、`MESSAGES` では部屋の絵の言葉なので、ここで、配置の案の言葉にする（作った側が決めた。2026-12-02）。`llm_no_layout` は、配置の案でしか起きないので、`MESSAGES` に置いてある。
+
 ### 時の言葉（`time.ts`）
 
 - `agoText`: 2 分より前は「さっき」（端末の時計が少し進んでいても）、「N 分前」「N 時間前」。1 日より前は、暦の日付で数える（「昨日」「N 日前」「N か月前」「1 年以上前」。おとといを「昨日」と言わない）。
@@ -419,6 +422,7 @@ QueryClientProvider     取る・変える（queries.ts）
 | --- | --- | --- |
 | `src/**/*.test.ts` | 小さな働き（版の比べ方・時の言葉・部屋の様子・配置の計算など） | `bun run test`（直下。api の試験も回る）か、`apps/web` で `bun test src` |
 | `src/web-build.test.ts` | 新しい版がある時だけ読み込み直す・版が分からない時は読み込み直さない・User-Agent から APK の版を読む | 同じ |
+| `src/messages.test.ts` | LLM の失敗は、部屋の絵の所では絵の言葉、配置の案の所（`"home-layout"`）では案の言葉・所の言い方が無い `code` は、いつもの言葉 | 同じ |
 | `e2e/*.spec.ts` | 画面の振る舞いの全部（本物の api・PostgreSQL・Redis・LiveKit と、試験用の IdP） | `bun run e2e`（直下） |
 | `e2e/access.spec.ts` | `/` を開くと `/ui` のログイン・登録（`/kiosk`）へ行って「やめる」で戻る・ログインの失敗・知らない道はログインの画面へ・ログアウト・登録済みのタブレットは `/`・`/ui`・`/pair` のどれを開いても `/kiosk` | 同じ |
 | `e2e/shell.spec.ts` | 行き先（クライアントの上の帯・キオスクのレール）・文字サイズ・画面の色・色合い・「いまの様子」 | 同じ |

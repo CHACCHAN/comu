@@ -23,7 +23,7 @@
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fakePicture } from "@comu/fake-llm";
+import { fakeLayout, fakePicture } from "@comu/fake-llm";
 import {
   type Camera,
   DEFAULT_HOME_LAYOUT,
@@ -442,12 +442,13 @@ const withRoomPhotos: Api = {
   [`GET /api/rooms/${ROOM.kitchen}/image`]: { body: photoArt[1], contentType: "image/svg+xml" },
 };
 
-/** LLM の接続先が入れてあるサーバー。絵を頼むと、決まった絵を 4 枚返す。 */
+/** LLM の接続先が入れてあるサーバー。絵を頼むと、決まった絵を 4 枚、配置の案を頼むと、決まった配置を 3 つ返す。 */
 const withLlm: Api = {
   "GET /api/llm": { body: { llm: { available: true } } },
   "POST /api/llm/room-pictures": {
     body: { pictures: [0, 1, 2, 3].map((index) => ({ svg: fakePicture(index) })) },
   },
+  "POST /api/llm/home-layouts": { body: { layouts: [0, 1, 2].map(fakeLayout) } },
 };
 
 /** 照明とスイッチを置いてある家（リビングに 3 つ、書斎に 1 つ）。 */
@@ -678,6 +679,12 @@ const addFromHomeAssistant = async (page: Page) => {
   await manageThen("端末を追加")(page);
   await page.getByRole("button", { name: "Home Assistant の機器", exact: true }).click();
   await page.getByRole("group", { name: "Home Assistant の機器" }).waitFor();
+};
+/** 管理の「ホームの配置を変える」で、「配置の案を作る」を押す（配置の案を作る所）。 */
+const proposeLayouts = async (page: Page) => {
+  await manageThen("ホームの配置を変える")(page);
+  await page.getByRole("button", { name: "配置の案を作る", exact: true }).click();
+  await page.getByRole("dialog", { name: "配置の案を作る" }).waitFor();
 };
 /** 管理の「端末を追加」で、タブレットを選ぶ（番号を入れる所）。 */
 const addTablet = async (page: Page) => {
@@ -1823,6 +1830,43 @@ const SCENES: Scene[] = [
     path: "/",
     api: apiFor(admin),
     act: manageThen("ホームの配置を変える"),
+  },
+  // LLM の接続先が入れてある時は、頭の一言の右に「配置の案を作る」が出る
+  {
+    name: "dialog-home-layout-llm",
+    path: "/",
+    api: apiFor(admin, withLlm),
+    act: manageThen("ホームの配置を変える"),
+  },
+  // 配置の案を作る所: 案の並び（1 つ目が選んである）・作っている途中・できなかった時・選んで盤に戻った所
+  {
+    name: "dialog-home-layout-proposals",
+    path: "/",
+    api: apiFor(admin, withLlm),
+    act: proposeLayouts,
+  },
+  {
+    name: "dialog-home-layout-proposals-waiting",
+    path: "/",
+    api: apiFor(admin, { ...withLlm, "POST /api/llm/home-layouts": "hang" }),
+    act: proposeLayouts,
+  },
+  {
+    name: "dialog-home-layout-proposals-failed",
+    path: "/",
+    api: apiFor(admin, { ...withLlm, "POST /api/llm/home-layouts": error(502, "llm_failed") }),
+    act: proposeLayouts,
+  },
+  {
+    name: "dialog-home-layout-proposals-chosen",
+    path: "/",
+    api: apiFor(admin, withLlm),
+    act: async (page) => {
+      await proposeLayouts(page);
+      await page.getByRole("radio", { name: "案 3" }).check();
+      await open("これにする")(page);
+      await page.getByRole("dialog", { name: "ホームの配置を変える" }).waitFor();
+    },
   },
   {
     name: "dialog-home-photos",

@@ -4,7 +4,7 @@
 //   3. 試験の前の片付け（DB と Redis を空にする）を受ける口を開く
 //   4. 作り物の、地震の配信（WebSocket）。試験が頼んだ知らせを、つないで来た api へ流す
 //   5. 作り物の Home Assistant（カメラ・照明とスイッチ・天気・ニュースのフィード。映像は、試験のブラウザで開く「作り物のカメラ」のページが送る）
-//   6. 作り物の LLM の口（部屋の絵の候補。決まった絵を返す）
+//   6. 作り物の LLM の口（部屋の絵の候補・ホームの配置の案。決まった絵か配置を返す）
 // api の試験の道具（apps/api/test）は使わない。api の中身には、DB と Redis の外からだけ触る。
 import {
   type FakeCameraEntity,
@@ -128,7 +128,7 @@ const homeAssistant = await startFakeHomeAssistant({
   feeds: FAKE_HOME_ASSISTANT.feeds,
 });
 
-// 6. LLM。e2e の api は、絵を頼まれた時に、ここへ頼む
+// 6. LLM。e2e の api は、絵や配置の案を頼まれた時に、ここへ頼む
 const llm = startFakeLlm({ port: FAKE_LLM.port, apiKey: FAKE_LLM.apiKey });
 
 // 4. 地震の配信。タブレット（端末トークンの画面）が、管理者が「受ける」にした時だけ、ここ（`QUAKE_WS_URL`）へつなぎに来る

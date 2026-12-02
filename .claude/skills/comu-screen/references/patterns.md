@@ -21,9 +21,10 @@
 | 何も無い時 | `EmptyState` | 見出し 1 行と、できる事が 1 つあればボタン 1 つ。クライアントでは、細い線の箱に、左に小さな絵の升 |
 | 見出し | `Heading.tsx` の `PageHeading`（h1）・`SectionHeading`（h2） | 画面で字の大きさを書かない |
 | 面 | `Card.tsx` の `CARD`（平らな白い面の class。厚い台は付けない。`ui/` の部品が使う）・`Panel`（見出しの帯つき）・`HomeTile.tsx`（ホームの面） | カードの中にカードを置かない |
-| ダイアログ | `Dialog`・`DialogLead`・`DialogActions`・`DialogFooter`（下に付く段）・`DialogBar`（中の道具の段: 左に数・右にボタン）・`DialogNote`（うすい添え書き。`status`・`boxed`）・`DialogRow`（ボタンの横の並び） | 見出しの帯は動かさず、中身だけ送る。下の段は、画面の高さの 1/3 まで。クライアントでは、見出しを帯にしない |
+| ダイアログ | `Dialog`・`DialogLead`（`action` で、一言の右にボタン 1 つ）・`DialogActions`・`DialogFooter`（下に付く段）・`DialogBar`（中の道具の段: 左に数・右にボタン）・`DialogNote`（うすい添え書き。`status`・`boxed`）・`DialogRow`（ボタンの横の並び） | 見出しの帯は動かさず、中身だけ送る。下の段は、画面の高さの 1/3 まで。クライアントでは、見出しを帯にしない |
 | 写真を並べて選ぶ | `PhotoGrid`・`PhotoTile` | すき間なく 3〜6 列。押して選ぶ時は、枠と角の印 |
 | ホームの配置を変える盤 | `ui/Board.tsx`（`Board`・`BoardPiece`・`BoardGhost`・`BoardLabel`…） | ます目・置いた物・つまみ・点線の枠。働きは置く側 |
+| 配置の案から 1 つを選ぶ（LLM が作ったホームの配置） | `BoardChoices`（`ui/Board.tsx`。見本 1 つは `BoardPreview`） | 盤の小さな見本（3:2。平らな板に、小さな印と名前）を、スマホ 1 列・`md` 2 列・`lg` 3 列に並べる。選んだ升・待っている間は `PictureChoices` と同じ（`ChoiceCell`・`ChoiceWaiting`）。物の名前と場所は、読み上げの説明（`description`）で言う |
 | 部屋の見本（名前と絵か画像） | `RoomPreview` | 部屋の変更の頭 |
 | 入力 | `Field.tsx` の `TextField`・`SelectField`・`SwitchField`・`CodeField`、`CheckChips`、まとまりは `FieldGroup` | 枠は `frame` |
 | 絵の候補から 1 つを選ぶ（LLM が作った部屋の絵） | `PictureChoices` | 細い線で区切った、2 列の格子（升は 4:3。平らで、角は立てる）。選んだ升は、濃い縁と、角のチェック。待っている間は、空の升と、まん中に 1 言。絵は `<img>` で出す |

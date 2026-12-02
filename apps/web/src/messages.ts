@@ -31,6 +31,7 @@ const MESSAGES: Record<string, string> = {
   llm_timeout: "絵を作るのに、時間がかかりすぎました。少し待ってから、もう一度試してください。",
   llm_too_many: "絵を作る回数が、1 時間の上限になりました。しばらく待ってから、試してください。",
   llm_no_picture: "使える絵が、できませんでした。もう一度「作り直す」を押してください。",
+  llm_no_layout: "使える配置の案が、できませんでした。もう一度「作り直す」を押してください。",
   room_not_found: "その部屋が見つかりません。ほかの人が削除したかもしれません。",
   file_too_large: "ファイルが大きすぎます。もっと小さい物を選んでください。",
   unsupported_sound: "この音は使えません。MP3 か WAV の音を選んでください。",
@@ -61,10 +62,32 @@ const MESSAGES: Record<string, string> = {
   network: "サーバーに届きません。Wi-Fi を確かめて、もう一度試してください。",
 };
 
+/**
+ * 同じ `code` でも、所によって言い方を変える物（上の `MESSAGES` より先に見る）。
+ * LLM の失敗（`llm_*`）は、上では、部屋の絵を作る所の言葉。ホームの配置の案を作る所（`home-layout`）では、案の言葉にする。
+ */
+const IN_CONTEXT = {
+  "home-layout": {
+    llm_unavailable:
+      "配置の案を作る働きは、いま使えません。サーバーに、LLM の接続先が入っていません。",
+    llm_failed: "配置の案を作れませんでした。サーバーの、LLM の設定を確かめてください。",
+    llm_timeout:
+      "配置の案を作るのに、時間がかかりすぎました。少し待ってから、もう一度試してください。",
+    llm_too_many:
+      "LLM に頼める回数（絵と配置の案を合わせて）が、1 時間の上限になりました。しばらく待ってから、試してください。",
+  },
+} satisfies Record<string, Record<string, string>>;
+
+/** 言い方を変える所の名前（`errorMessage` の 2 つ目）。 */
+export type MessageContext = keyof typeof IN_CONTEXT;
+
 const FALLBACK = "うまくいきませんでした。少し待ってから、もう一度試してください。";
 
-export function errorMessage(error: unknown): string {
-  return (isApiError(error) && MESSAGES[error.code]) || FALLBACK;
+/** api の失敗を、画面に出す言葉に直す。`context` を渡すと、その所の言い方があれば、そちらを使う。 */
+export function errorMessage(error: unknown, context?: MessageContext): string {
+  if (!isApiError(error)) return FALLBACK;
+  const local: Record<string, string> | undefined = context && IN_CONTEXT[context];
+  return local?.[error.code] ?? MESSAGES[error.code] ?? FALLBACK;
 }
 
 /** 失敗の `code` だけが分かっている時に、画面に出す言葉。 */

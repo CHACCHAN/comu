@@ -8,9 +8,9 @@ import {
   type HomeWidgetKind,
   knownHomeWidgets,
 } from "@comu/shared";
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import { errorMessage } from "../../messages";
-import { useSaveHomeLayout } from "../../queries";
+import { useHomeLayoutProposals, useLlmAvailable, useSaveHomeLayout } from "../../queries";
 import { WIDGETS } from "../../screens/home/widgets";
 import {
   BOARD_REMOVE,
@@ -20,12 +20,13 @@ import {
   BoardLabel,
   BoardPiece,
   boardGrip,
+  boardRect,
   boardSlot,
 } from "../../ui/Board";
 import { Button } from "../../ui/Button";
 import { Dialog, DialogActions, DialogLead, DialogNote, DialogRow } from "../../ui/Dialog";
 import { FieldGroup } from "../../ui/FieldGroup";
-import { CloseIcon, GripIcon, PlusIcon, ResizeIcon } from "../../ui/icons";
+import { CloseIcon, GripIcon, PencilIcon, PlusIcon, ResizeIcon } from "../../ui/icons";
 import { Glide } from "../../ui/motion";
 import { Notice } from "../../ui/Notice";
 import { Picture } from "../../ui/Picture";
@@ -38,18 +39,12 @@ import {
   resizeWidget,
   sameLayout,
 } from "./home-layout";
+import { LayoutProposalStep } from "./LayoutProposalStep";
 
 const { columns: COLUMNS, rows: ROWS } = HOME_GRID;
 
 /** ます目の上の場所を、盤の中の割合にする。 */
-function rectOf(widget: HomeWidget): CSSProperties {
-  return {
-    left: `${(widget.x / COLUMNS) * 100}%`,
-    top: `${(widget.y / ROWS) * 100}%`,
-    width: `${(widget.w / COLUMNS) * 100}%`,
-    height: `${(widget.h / ROWS) * 100}%`,
-  };
-}
+const rectOf = (widget: HomeWidget) => boardRect(COLUMNS, ROWS, widget);
 
 type Drag = {
   kind: HomeWidgetKind;
@@ -70,6 +65,7 @@ type Drag = {
  * ホームの配置を変える（管理者だけ）。画面と同じ形の盤（横 12・縦 8 のます目）の上で、
  * 置いた物をつかんで動かし、右下のつまみで大きさを変える。ほかの物の上に置くと、場所が入れ替わる。
  * 大きくして隣に当たると、隣が、その分だけ縮む。キーボードでは、矢印で動かす（つまみの上では、大きさ）。
+ * LLM が使える時は、配置の案を作らせて、選んだ案を盤に置ける（`LayoutProposalStep`。置いた後も、手で直せる）。
  * 「保存する」を押すまで、家の画面は変わらない。
  */
 export function HomeLayoutDialog({ home, onClose }: { home: Home; onClose: () => void }) {
@@ -82,6 +78,10 @@ export function HomeLayoutDialog({ home, onClose }: { home: Home; onClose: () =>
   /** いま起きたこと（読み上げと、盤の下の 1 行）。 */
   const [said, setSaid] = useState("");
   const board = useRef<HTMLDivElement>(null);
+  // 配置の案を作る所（LLM）。開いている間は、ダイアログの中身が、案の並びに入れ替わる
+  const canPropose = useLlmAvailable() === true;
+  const proposals = useHomeLayoutProposals();
+  const [proposing, setProposing] = useState(false);
 
   const cellAt = (event: { clientX: number; clientY: number }) => {
     const rect = board.current?.getBoundingClientRect();
@@ -177,9 +177,43 @@ export function HomeLayoutDialog({ home, onClose }: { home: Home; onClose: () =>
   const missing = HOME_WIDGET_KINDS.filter((kind) => !layout.some((w) => w.kind === kind));
   const changed = !sameLayout(layout, knownHomeWidgets(home.layout));
 
+  const startProposing = () => {
+    setProposing(true);
+    // 頼むのは、押した時だけ（開いただけでは頼まない。頼むたびに、LLM の費用がかかる）
+    proposals.mutate({});
+  };
+
+  if (proposing) {
+    return (
+      <Dialog title="配置の案を作る" size="wide" onClose={onClose}>
+        <LayoutProposalStep
+          proposing={proposals}
+          onChoose={(next, label) => {
+            setStill(null);
+            setDrag(null);
+            setLayout(next);
+            setSaid(`${label} を、盤に置きました（保存するまで、家の画面は変わりません）`);
+            setProposing(false);
+          }}
+          onBack={() => setProposing(false)}
+        />
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog title="ホームの配置を変える" size="wide" onClose={onClose}>
-      <DialogLead picture={<Picture kind="board" className="h-12 w-auto" />}>
+      <DialogLead
+        picture={<Picture kind="board" className="h-12 w-auto" />}
+        action={
+          canPropose ? (
+            <Button onClick={startProposing}>
+              <PencilIcon className="size-5 shrink-0" />
+              配置の案を作る
+            </Button>
+          ) : undefined
+        }
+      >
         置いた物をつかんで、動かします。右下のつまみで、大きさを変えます。ほかの物の上に置くと、場所が入れ替わります。
       </DialogLead>
 
@@ -290,7 +324,7 @@ export function HomeLayoutDialog({ home, onClose }: { home: Home; onClose: () =>
       )}
 
       <DialogNote>
-        スマホなどの狭い画面では、この配置ではなく、上にある物から順に、縦に並びます（「いまの様子」は、画面の上にたたんで出ます）。
+        縦に置いたタブレットでは、この配置ではなく、上にある物から順に、縦に並びます（「いまの様子」は、画面の上にたたんで出ます）。
       </DialogNote>
 
       {save.isError && <Notice tone="danger">{errorMessage(save.error)}</Notice>}

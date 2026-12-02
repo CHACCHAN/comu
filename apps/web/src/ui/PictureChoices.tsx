@@ -47,58 +47,113 @@ export function PictureChoices({
         aria-busy={waiting ? true : undefined}
         className="grid grid-cols-2 gap-px border border-line bg-line"
       >
-        {shown.map((picture) => {
-          const selected = picture.id === value;
-          return (
-            <label
-              key={picture.id}
-              className={cx(
-                "relative isolate block aspect-[4/3] cursor-pointer bg-well",
-                "has-focus-visible:z-10 has-focus-visible:outline-3 has-focus-visible:outline-focus has-focus-visible:-outline-offset-3",
-              )}
-            >
-              {/* 本物の入力は、見えないまま、升の全部に重ねる */}
-              <input
-                type="radio"
-                name={name}
-                aria-label={picture.label}
-                checked={selected}
-                onChange={() => onChange(picture.id)}
-                className="absolute inset-0 z-10 size-full cursor-pointer opacity-0"
-              />
-              <img
-                src={picture.src}
-                alt=""
-                draggable={false}
-                className="size-full animate-fade object-cover"
-              />
-              {selected && (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 border-[0.22rem] border-band"
-                >
-                  <span className="absolute top-0 right-0 flex size-8 items-center justify-center bg-band text-on-band md:size-9">
-                    <CheckIcon className="size-5" />
-                  </span>
-                </span>
-              )}
-            </label>
-          );
-        })}
+        {shown.map((picture) => (
+          <ChoiceCell
+            key={picture.id}
+            name={name}
+            label={picture.label}
+            selected={picture.id === value}
+            onSelect={() => onChange(picture.id)}
+            className="aspect-[4/3]"
+          >
+            <img
+              src={picture.src}
+              alt=""
+              draggable={false}
+              className="size-full animate-fade object-cover"
+            />
+          </ChoiceCell>
+        ))}
         {Array.from({ length: blanks }, (_, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: 空の升は、どれも同じ
           <span key={index} aria-hidden="true" className="block aspect-[4/3] bg-well" />
         ))}
       </div>
-      {waiting && (
-        <p
-          role="status"
-          className="absolute inset-0 flex items-center justify-center gap-3 px-4 text-center font-bold font-display text-base text-ink-soft md:text-lg"
-        >
-          <Spinner />
-          {waiting}
-        </p>
-      )}
+      {waiting && <ChoiceWaiting>{waiting}</ChoiceWaiting>}
     </div>
+  );
+}
+
+/**
+ * 選ぶ格子の升 1 つ（絵の候補・配置の案。`ui/` の中で使う）。中は、本物のラジオボタンを、升の全部に、見えないまま重ねる。
+ * 選んである升は、濃い縁と、角のチェックの印。`description` は、読み上げだけに出す、中身の言葉（配置の案の、物の場所）。
+ * 大きさ（升の比）は `className` で決める。
+ */
+export function ChoiceCell({
+  name,
+  label,
+  description,
+  selected,
+  onSelect,
+  className,
+  children,
+}: {
+  /** 同じ並びのラジオボタンに、同じ名前。 */
+  name: string;
+  label: string;
+  description?: string;
+  selected: boolean;
+  onSelect: () => void;
+  className?: string;
+  children: ReactNode;
+}) {
+  const describedBy = useId();
+  return (
+    <label
+      className={cx(
+        "relative isolate block cursor-pointer bg-well",
+        "has-focus-visible:z-10 has-focus-visible:outline-3 has-focus-visible:outline-focus has-focus-visible:-outline-offset-3",
+        className,
+      )}
+    >
+      <input
+        type="radio"
+        name={name}
+        aria-label={label}
+        aria-describedby={description ? describedBy : undefined}
+        checked={selected}
+        onChange={onSelect}
+        className="absolute inset-0 z-10 size-full cursor-pointer opacity-0"
+      />
+      {children}
+      {description && (
+        <span id={describedBy} className="sr-only">
+          {description}
+        </span>
+      )}
+      {selected && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 border-[0.22rem] border-band"
+        >
+          <span className="absolute top-0 right-0 flex size-8 items-center justify-center bg-band text-on-band md:size-9">
+            <CheckIcon className="size-5" />
+          </span>
+        </span>
+      )}
+    </label>
+  );
+}
+
+/**
+ * 選ぶ格子の上に重ねる、待っている間の 1 言（まん中に、回る印と）。
+ * `note` は、その下の小さな 1 行（どれくらい待つか）。
+ */
+export function ChoiceWaiting({ children, note }: { children: ReactNode; note?: ReactNode }) {
+  return (
+    <p
+      role="status"
+      className="absolute inset-0 flex items-center justify-center gap-3 px-4 text-center font-bold font-display text-base text-ink-soft md:text-lg"
+    >
+      <Spinner />
+      {note ? (
+        <span className="flex flex-col text-left">
+          <span>{children}</span>
+          <span className="font-normal text-sm md:text-base">{note}</span>
+        </span>
+      ) : (
+        children
+      )}
+    </p>
   );
 }
