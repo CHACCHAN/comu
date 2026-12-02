@@ -2,11 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { loadDeviceToken } from "./device-token";
-// 丸ゴシック（本文 500・強め 700・見出しとボタンと数字 800）。字の範囲ごとに分かれていて、使う字のファイルだけを自分のサーバーから読む
-import "@fontsource/m-plus-rounded-1c/500.css";
-import "@fontsource/m-plus-rounded-1c/700.css";
-import "@fontsource/m-plus-rounded-1c/800.css";
-// 角のあるゴシック（クライアント＝`/ui` の字。本文 400・強め 500・見出し 700）。丸ゴシックの兄弟で、字の幅が同じ。読むのは、使う側だけ
+// 角のあるゴシック（キオスクもクライアントも。本文 400・強め 500・見出し 700）。字の範囲ごとに分かれていて、使う字のファイルだけを自分のサーバーから読む
 import "@fontsource/m-plus-1p/400.css";
 import "@fontsource/m-plus-1p/500.css";
 import "@fontsource/m-plus-1p/700.css";

@@ -100,15 +100,15 @@
   }
 
   /*
-   * クライアント（ふつうの Web の形。`html[data-side="client"]`）: のれんの布は出さず（CallLayer・call-parts の `client:`）、
+   * ふつうの Web の形（キオスクもクライアントも。`html[data-side]`）: のれんの布は出さず（CallLayer・call-parts の `web:`）、
    * 字は地の字。皿の輪と「出る」の光は、出さない（動きは控えめ。鳴っていることは、残りの時間と言葉で分かる）。
    * 暗い時の、のれんの上の皿の塗り替えも、元に戻す（布が無いので、ふつうの地の上の皿）。
    */
-  :root[data-side="client"] .call-noren {
+  :root[data-side] .call-noren {
     --noren-ink: var(--color-ink);
   }
 
-  :root[data-side="client"] .call-noren .call-dish {
+  :root[data-side] .call-noren .call-dish {
     --color-well: inherit;
     --color-surface: inherit;
     --color-sun-wash: inherit;
@@ -117,7 +117,7 @@
     --color-line-strong: inherit;
   }
 
-  :root[data-side="client"] :is(.call-wave, .call-halo) {
+  :root[data-side] :is(.call-wave, .call-halo) {
     display: none;
   }
 

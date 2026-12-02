@@ -17,11 +17,11 @@ export function RoomPreview({ name, image }: { name: string; image: string | und
       aria-hidden="true"
       className={cx(
         "flex items-center gap-4 rounded-md p-3 transition-colors duration-300",
-        "client:items-stretch client:gap-0 client:rounded-none client:border client:border-line client:bg-transparent client:p-0",
+        "web:items-stretch web:gap-0 web:rounded-none web:border web:border-line web:bg-transparent web:p-0",
         shown ? WARM_WELL : "bg-well",
       )}
     >
-      <span className="relative flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface client:rounded-none client:border-line client:border-r client:bg-transparent">
+      <span className="relative flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface web:rounded-none web:border-line web:border-r web:bg-transparent">
         {image === undefined ? (
           <span key={roomPictureKind(shown)} className="flex animate-pop">
             <RoomPicture name={shown} lit={shown !== ""} className="h-12 w-auto" />
@@ -32,7 +32,7 @@ export function RoomPreview({ name, image }: { name: string; image: string | und
       </span>
       {/* まだ名前が無い間は、名前の所を空けておく（絵だけ） */}
       {shown && (
-        <span className="flex min-w-0 client:items-center client:px-4">
+        <span className="flex min-w-0 web:items-center web:px-4">
           <RoomName>{shown}</RoomName>
         </span>
       )}

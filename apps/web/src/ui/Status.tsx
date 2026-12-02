@@ -90,7 +90,7 @@ export function StatusWord({
  */
 export function SmallChip({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-[0.3em] whitespace-nowrap rounded-sm border border-line-strong bg-surface py-[0.1em] pr-[0.6em] pl-[0.4em] font-display font-extrabold text-ink client:border-0 client:bg-transparent client:p-0 client:font-bold client:text-ink-soft">
+    <span className="inline-flex items-center gap-[0.3em] whitespace-nowrap rounded-sm border border-line-strong bg-surface py-[0.1em] pr-[0.6em] pl-[0.4em] font-display font-extrabold text-ink web:border-0 web:bg-transparent web:p-0 web:font-bold web:text-ink-soft">
       <span className="flex shrink-0 [&>svg]:size-[1.1em]">{icon}</span>
       {children}
     </span>

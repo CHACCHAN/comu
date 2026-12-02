@@ -79,7 +79,7 @@ export function RoomName({
       size={size}
       lamp={lamp}
       className={cx(
-        "client:rounded-none client:bg-transparent client:p-0 client:font-bold client:text-inherit client:inset-shadow-none client:shadow-none",
+        "web:rounded-none web:bg-transparent web:p-0 web:font-bold web:text-inherit web:inset-shadow-none web:shadow-none",
         className,
       )}
     >
@@ -111,7 +111,7 @@ export function Plate({
         "max-w-full overflow-hidden text-ellipsis whitespace-nowrap rounded-[0.4em] bg-plate font-display font-extrabold text-on-plate leading-snug",
         "inset-shadow-[0_-0.1em_0_0_color-mix(in_srgb,var(--color-plate)_72%,black)]",
         // クライアント（ふつうの Web の形）では、平らな四角い札
-        "client:rounded-none client:inset-shadow-none",
+        "web:rounded-none web:inset-shadow-none",
         lamp === undefined ? "inline-block" : "inline-flex items-center gap-[0.45em]",
         SIZE[size],
         className,
@@ -120,7 +120,7 @@ export function Plate({
       {lamp !== undefined && (
         <span
           aria-hidden="true"
-          className="flex shrink-0 items-center justify-center rounded-full bg-on-plate/15 p-[0.14em] client:bg-transparent"
+          className="flex shrink-0 items-center justify-center rounded-full bg-on-plate/15 p-[0.14em] web:bg-transparent"
         >
           <Lamp state={lamp} />
         </span>

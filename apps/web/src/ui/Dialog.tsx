@@ -90,7 +90,7 @@ export function Dialog({
         "rounded-t-xl border-[0.09rem] border-line border-b-0 bg-surface shadow-[var(--shadow-raised)]",
         "sm:m-auto sm:rounded-xl sm:border-b-[0.09rem]",
         // クライアント（ふつうの Web の形）: 角を立て、影を付けない（細い線の枠だけ）
-        "client:rounded-none client:border client:border-line-strong client:border-b-0 client:shadow-none client:sm:border-b",
+        "web:rounded-none web:border web:border-line-strong web:border-b-0 web:shadow-none web:sm:border-b",
         size === "wide" ? "sm:max-w-[min(64rem,calc(100vw-3rem))]" : "sm:max-w-[36rem]",
       )}
     >
@@ -100,27 +100,27 @@ export function Dialog({
           className={cx(
             "relative flex min-h-18 shrink-0 items-center justify-between gap-3 py-2.5 pr-3 pl-6 sm:pl-8 md:min-h-20 md:pr-4",
             // クライアント: 帯にしない。面と同じ地に、見出しの字と、下の細い線（削除の確かめだけは、赤い帯のまま）
-            "client:min-h-16 client:border-line client:border-b client:py-2 client:pr-2 client:pl-5 client:sm:pl-7 client:md:min-h-16 client:md:pr-3",
+            "web:min-h-16 web:border-line web:border-b web:py-2 web:pr-2 web:pl-5 web:sm:pl-7 web:md:min-h-16 web:md:pr-3",
             tone === "danger"
               ? "bg-danger text-on-danger"
-              : "bg-band text-on-band client:bg-surface client:text-ink",
+              : "bg-band text-on-band web:bg-surface web:text-ink",
           )}
         >
           {/* スマホの下から出るシートの、つまみの印（飾り） */}
           <span
             aria-hidden="true"
-            className="absolute top-1.5 left-1/2 h-1.5 w-12 -translate-x-1/2 rounded-full bg-current opacity-30 client:hidden sm:hidden"
+            className="absolute top-1.5 left-1/2 h-1.5 w-12 -translate-x-1/2 rounded-full bg-current opacity-30 web:hidden sm:hidden"
           />
           <h2
             id={titleId}
-            className="font-display text-xl font-extrabold leading-snug md:text-2xl md:leading-snug client:md:text-xl"
+            className="font-display text-xl font-extrabold leading-snug md:text-2xl md:leading-snug web:md:text-xl"
           >
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="pressable flex min-h-touch shrink-0 items-center justify-center gap-1.5 rounded-full bg-current/12 px-3 font-display font-extrabold hover:bg-current/20 active:bg-current/20 focus-visible:outline-current md:min-h-14 md:px-5 md:text-lg client:min-w-touch client:bg-transparent client:font-bold client:md:min-h-touch client:md:px-4 client:md:text-base"
+            className="pressable flex min-h-touch shrink-0 items-center justify-center gap-1.5 rounded-full bg-current/12 px-3 font-display font-extrabold hover:bg-current/20 active:bg-current/20 focus-visible:outline-current md:min-h-14 md:px-5 md:text-lg web:min-w-touch web:bg-transparent web:font-bold web:md:min-h-touch web:md:px-4 web:md:text-base"
           >
             <CloseIcon className="size-6 shrink-0" />
             {/* 狭い画面では、印だけを見せる（読み上げの名前は、どの幅でも「閉じる」） */}
@@ -162,18 +162,18 @@ export function DialogLead({
         "flex items-center gap-4 rounded-lg p-3 pr-5 sm:gap-5",
         action ? "flex-wrap sm:flex-nowrap" : null,
         // クライアント: 塗らない。細い線の枠に、絵の升と、言葉の升（削除の確かめは、うすい赤のまま）
-        "client:items-stretch client:gap-0 client:rounded-none client:border client:p-0",
+        "web:items-stretch web:gap-0 web:rounded-none web:border web:p-0",
         tone === "danger"
-          ? "bg-danger-wash client:border-danger/45"
-          : "bg-well client:border-line client:bg-transparent",
+          ? "bg-danger-wash web:border-danger/45"
+          : "bg-well web:border-line web:bg-transparent",
       )}
     >
-      <span className="flex shrink-0 animate-pop items-center justify-center rounded-md bg-surface p-2.5 [animation-delay:120ms] client:animate-none client:rounded-none client:border-inherit client:border-r client:bg-transparent client:p-3">
+      <span className="flex shrink-0 animate-pop items-center justify-center rounded-md bg-surface p-2.5 [animation-delay:120ms] web:animate-none web:rounded-none web:border-inherit web:border-r web:bg-transparent web:p-3">
         <span className="flex animate-hop [animation-delay:420ms]">{picture}</span>
       </span>
       <div
         className={cx(
-          "min-w-0 text-ink-soft md:text-lg md:leading-relaxed client:flex-1 client:self-center client:px-4 client:py-3 client:md:text-base",
+          "min-w-0 text-ink-soft md:text-lg md:leading-relaxed web:flex-1 web:self-center web:px-4 web:py-3 web:md:text-base",
           action ? "flex-1" : null,
         )}
       >
@@ -181,7 +181,7 @@ export function DialogLead({
       </div>
       {action && (
         // クライアント: スマホでは、下の段（上に細い線）。広い画面では、右の升（左に細い線）
-        <div className="flex shrink-0 basis-full items-center sm:basis-auto client:border-inherit client:border-t client:px-4 client:py-3 client:sm:border-t-0 client:sm:border-l">
+        <div className="flex shrink-0 basis-full items-center sm:basis-auto web:border-inherit web:border-t web:px-4 web:py-3 web:sm:border-t-0 web:sm:border-l">
           {action}
         </div>
       )}
@@ -241,7 +241,7 @@ export function DialogNote({
       className={cx(
         "text-ink-soft",
         boxed
-          ? "flex items-center gap-3 rounded-md border-[0.12rem] border-line border-dashed px-4 py-6 client:rounded-none client:border"
+          ? "flex items-center gap-3 rounded-md border-[0.12rem] border-line border-dashed px-4 py-6 web:rounded-none web:border"
           : "text-sm md:text-base",
         status && "min-h-[1.6em]",
       )}

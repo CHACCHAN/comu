@@ -5,7 +5,7 @@ import { CheckIcon, ImageIcon } from "./icons";
 /** 写真を、小さく、すき間なく並べる格子（スマホは 3 列。広い画面は 6 列まで）。 */
 export function PhotoGrid({ children, ...rest }: { children: ReactNode; "aria-label"?: string }) {
   return (
-    <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6 client:gap-1.5" {...rest}>
+    <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6 web:gap-1.5" {...rest}>
       {children}
     </ul>
   );
@@ -29,7 +29,7 @@ export function PhotoTile({
   onToggle?: () => void;
 }) {
   const picture = (
-    <span className="flex aspect-4/3 w-full items-center justify-center overflow-hidden rounded-sm bg-well client:rounded-none">
+    <span className="flex aspect-4/3 w-full items-center justify-center overflow-hidden rounded-sm bg-well web:rounded-none">
       {src === undefined ? (
         <ImageIcon className="size-7 text-ink-soft" />
       ) : (
@@ -47,15 +47,15 @@ export function PhotoTile({
         disabled={disabled}
         onClick={onToggle}
         className={cx(
-          "pressable relative flex w-full rounded-md p-1 outline-offset-2 transition-transform duration-200 client:rounded-none",
-          selected ? "scale-[0.94] bg-frame client:scale-100" : "bg-transparent",
+          "pressable relative flex w-full rounded-md p-1 outline-offset-2 transition-transform duration-200 web:rounded-none",
+          selected ? "scale-[0.94] bg-frame web:scale-100" : "bg-transparent",
         )}
       >
         {picture}
         <span
           aria-hidden="true"
           className={cx(
-            "absolute top-2 right-2 flex size-8 items-center justify-center rounded-full border-[0.14rem] border-surface shadow-[var(--shadow-raised)] client:border client:shadow-none",
+            "absolute top-2 right-2 flex size-8 items-center justify-center rounded-full border-[0.14rem] border-surface shadow-[var(--shadow-raised)] web:border web:shadow-none",
             selected ? "animate-pop bg-frame text-on-frame" : "bg-surface/80",
           )}
         >

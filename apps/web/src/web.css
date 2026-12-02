@@ -1,13 +1,17 @@
 /*
- * クライアント（`/ui`。スマホ・パソコン）の見た目。「ふつうの Web」の形にする（利用者が頼んだ。2026-12-01。手本は mistral.ai）:
+ * 画面の見た目。キオスク（`/kiosk`。壁のタブレット）もクライアント（`/ui`。スマホ・パソコン）も、「ふつうの Web」の形にする
+ * （クライアントは、利用者が頼んだ。2026-12-01。手本は mistral.ai。キオスクも同じ形にする。利用者が頼んだ。2026-12-02）:
  *   平ら（影・厚み・つやを付けない）・四角（角を丸めない）・細い線で区切る・角のあるゴシック・動きは控えめ。
- * 部品（src/ui/）は、キオスクと同じ物を使う。ここでは、@theme の変数（字・角・影・大きさ・動き）と、押す所（.chunky）の形だけを、
- * `html[data-side="client"]` の下で塗り替える（印は、client/ClientSide.tsx と index.html が付ける）。
- * 色の役目（黄＝いちばんしてほしい事・緑＝出る・赤＝切る／削除・橙＝つながっている）と、色合い・明暗は、キオスクと同じ。
+ * index.css の @theme の変数（字・角・影・動き）と、押す所（.chunky）の形を、`html[data-side]` の下で塗り替える
+ * （印は index.html が付け、client/ClientSide.tsx と kiosk/KioskSide.tsx が付け直す。どの道でも、どちらかが付いている）。
+ * 側で違うのは、大きさだけ: キオスクは、壁のタブレット（2 m 離れても読める字・押す所 4rem）のまま。
+ * クライアントは、広い画面（パソコン）で、字と押す所を 1 段小さくする（下の `data-side="client"`）。
+ * 色の役目（黄＝いちばんしてほしい事・緑＝出る・赤＝切る／削除・橙＝つながっている）と、色合い・明暗は、両方の側で同じ。
+ * 部品の中で、この形の時だけ効かせる class は `web:`（index.css の @custom-variant）。
  * レイヤーには入れない（Tailwind の utilities より後に効かせるため）。
  */
-:root[data-side="client"] {
-  /* 字: 角のあるゴシック（M PLUS 1p。丸ゴシックの兄弟で、字の幅が同じ。自分のサーバーから配る） */
+:root[data-side] {
+  /* 字: 角のあるゴシック（M PLUS 1p。自分のサーバーから配る） */
   --font-sans:
     "M PLUS 1p", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", system-ui,
     sans-serif;
@@ -30,8 +34,10 @@
   --animate-hop: none;
   --animate-breathe: none;
   --animate-shine: none;
+}
 
-  /* 上の帯（行き先）の高さ */
+/* クライアントの上の帯（行き先）の高さ */
+:root[data-side="client"] {
   --spacing-bar: 3.5rem;
 }
 
@@ -39,12 +45,12 @@
  * 影: 厚み（台）は付けない。色合い（palettes.css）と暗い時の指定も、この色を決めているので、
  * 印を重ねて書いて、そちらより強く効かせる。
  */
-:root[data-side="client"][data-side][data-side][data-side] {
+:root[data-side][data-side][data-side][data-side] {
   --color-ledge-shade: transparent;
   --color-ledge-haze: transparent;
 }
 
-/* 広い画面（パソコン）: 手元で見るので、壁のタブレットほど大きくしない（押す所は 48px、字は 1 段小さく） */
+/* クライアントの広い画面（パソコン）: 手元で見るので、壁のタブレット（キオスク）ほど大きくしない（押す所は 48px、字は 1 段小さく） */
 @media (width >= 48rem) {
   :root[data-side="client"] {
     --spacing-touch-lg: 3rem;
@@ -57,11 +63,11 @@
   }
 }
 
-:root[data-side="client"] body {
+:root[data-side] body {
   font-weight: 400;
 }
 
-:root[data-side="client"] :is(h1, h2, h3) {
+:root[data-side] :is(h1, h2, h3) {
   letter-spacing: -0.01em;
 }
 
@@ -71,15 +77,15 @@
  *   黄（いちばんしてほしい事）… 骨組みの色の塗りつぶしに、黄の帯
  *   骨組み・緑・赤 … 塗りつぶし
  */
-:root[data-side="client"] .chunky {
+:root[data-side] .chunky {
   margin-bottom: 0;
   transform: none;
   transition: color 120ms;
 }
-:root[data-side="client"] .chunky::before {
+:root[data-side] .chunky::before {
   display: none;
 }
-:root[data-side="client"] .chunky::after {
+:root[data-side] .chunky::after {
   background: var(--face);
   box-shadow: inset 0 0 0 0.0625rem var(--edge);
   filter: none;
@@ -87,59 +93,59 @@
     background-color 120ms,
     box-shadow 120ms;
 }
-:root[data-side="client"] .chunky:active:not(:disabled, [aria-disabled="true"]) {
+:root[data-side] .chunky:active:not(:disabled, [aria-disabled="true"]) {
   transform: none;
 }
-:root[data-side="client"] .chunky:active:not(:disabled, [aria-disabled="true"])::after {
+:root[data-side] .chunky:active:not(:disabled, [aria-disabled="true"])::after {
   filter: brightness(0.92);
 }
 @media (hover: hover) {
-  :root[data-side="client"] .chunky:hover:not(:disabled, [aria-disabled="true"])::after {
+  :root[data-side] .chunky:hover:not(:disabled, [aria-disabled="true"])::after {
     filter: brightness(1.06);
   }
-  :root[data-side="client"] .tone-surface:hover:not(:disabled, [aria-disabled="true"]) {
+  :root[data-side] .tone-surface:hover:not(:disabled, [aria-disabled="true"]) {
     --face: var(--color-frame);
     --edge: var(--color-frame);
     color: var(--color-on-frame);
   }
-  :root[data-side="client"] .tone-surface:hover:not(:disabled, [aria-disabled="true"])::after {
+  :root[data-side] .tone-surface:hover:not(:disabled, [aria-disabled="true"])::after {
     filter: none;
   }
 }
-:root[data-side="client"] .tone-surface {
+:root[data-side] .tone-surface {
   --face: var(--color-surface);
   --edge: var(--color-line-strong);
 }
 /* いちばんしてほしい事: 骨組みの色で塗りつぶし、左の端に、黄の帯（黄の役目は、ここでも同じ） */
-:root[data-side="client"] .tone-sun {
+:root[data-side] .tone-sun {
   --face: var(--color-frame);
   --edge: var(--color-frame);
   color: var(--color-on-frame);
 }
-:root[data-side="client"] .tone-sun::after {
+:root[data-side] .tone-sun::after {
   box-shadow: inset 0.375rem 0 0 0 var(--color-sun);
 }
-:root[data-side="client"] .tone-frame {
+:root[data-side] .tone-frame {
   --edge: var(--color-frame);
 }
-:root[data-side="client"] .tone-answer {
+:root[data-side] .tone-answer {
   --edge: var(--color-answer);
 }
-:root[data-side="client"] .tone-hangup {
+:root[data-side] .tone-hangup {
   --edge: var(--color-hangup);
 }
-:root[data-side="client"] .tone-danger {
+:root[data-side] .tone-danger {
   --edge: var(--color-danger);
 }
-:root[data-side="client"] .tone-lamp {
+:root[data-side] .tone-lamp {
   --face: var(--color-lamp-wash);
 }
 /* つやは走らせない */
-:root[data-side="client"] .shine {
+:root[data-side] .shine {
   display: none;
 }
 /* 厚みの無い押す所も、縮めない */
-:root[data-side="client"] .pressable:active:not(:disabled) {
+:root[data-side] .pressable:active:not(:disabled) {
   transform: none;
   opacity: 0.7;
 }

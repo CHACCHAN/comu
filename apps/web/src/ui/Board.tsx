@@ -42,7 +42,7 @@ export function Board({
         ref={ref}
         role="group"
         aria-label={label}
-        className="relative h-[min(30rem,calc(92dvh-27rem))] min-h-[20rem] w-full min-w-[44rem] select-none overflow-hidden rounded-md bg-well client:rounded-none client:border client:border-line client:bg-ground"
+        className="relative h-[min(30rem,calc(92dvh-27rem))] min-h-[20rem] w-full min-w-[44rem] select-none overflow-hidden rounded-md bg-well web:rounded-none web:border web:border-line web:bg-ground"
       >
         <div
           aria-hidden="true"
@@ -66,7 +66,7 @@ export function Board({
 export function BoardGhost({ style }: { style: CSSProperties }) {
   return (
     <div aria-hidden="true" style={style} className="absolute p-1">
-      <div className="size-full rounded-md border-[0.16rem] border-frame border-dashed bg-frame-wash client:rounded-none client:border-2" />
+      <div className="size-full rounded-md border-[0.16rem] border-frame border-dashed bg-frame-wash web:rounded-none web:border-2" />
     </div>
   );
 }
@@ -95,10 +95,10 @@ export function BoardPiece({
     <div
       style={style}
       className={cx(
-        "relative size-full rounded-md border-[0.09rem] bg-surface client:rounded-none client:border client:shadow-none",
+        "relative size-full rounded-md border-[0.09rem] bg-surface web:rounded-none web:border web:shadow-none",
         held
-          ? "border-frame shadow-[var(--shadow-raised)] client:outline-2 client:outline-frame"
-          : "border-line shadow-[var(--shadow-ledge)] client:border-line-strong",
+          ? "border-frame shadow-[var(--shadow-raised)] web:outline-2 web:outline-frame"
+          : "border-line shadow-[var(--shadow-ledge)] web:border-line-strong",
         refused && "opacity-60",
       )}
     >
@@ -110,7 +110,7 @@ export function BoardPiece({
 /** 物の全体を覆う、つかむ所（ボタン）。 */
 export function boardGrip(held: boolean): string {
   return cx(
-    "absolute inset-0 flex touch-none flex-col items-center justify-center gap-1 rounded-md p-2 text-center client:rounded-none",
+    "absolute inset-0 flex touch-none flex-col items-center justify-center gap-1 rounded-md p-2 text-center web:rounded-none",
     held ? "cursor-grabbing" : "cursor-grab",
   );
 }
@@ -162,7 +162,7 @@ export function BoardPreview({
       <div className="relative size-full animate-fade">
         {pieces.map((piece) => (
           <div key={piece.key} style={boardRect(columns, rows, piece)} className="absolute p-0.5">
-            <div className="flex size-full min-w-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-sm border border-line-strong bg-surface px-1 text-ink-soft client:rounded-none [&_svg]:size-4">
+            <div className="flex size-full min-w-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-sm border border-line-strong bg-surface px-1 text-ink-soft web:rounded-none [&_svg]:size-4">
               {piece.icon}
               <span className="max-w-full truncate font-bold text-ink text-sm leading-snug">
                 {piece.name}

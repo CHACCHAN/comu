@@ -40,9 +40,9 @@ const CHUNKY: Partial<Record<Variant, string>> = {
 /** 厚みの無い、細い枠だけのボタン。 */
 const FLAT: Partial<Record<Variant, string>> = {
   quiet:
-    "border-[0.12rem] border-line-strong bg-surface text-frame-ink hover:bg-frame-wash active:bg-frame-wash client:border",
+    "border-[0.12rem] border-line-strong bg-surface text-frame-ink hover:bg-frame-wash active:bg-frame-wash web:border",
   "danger-quiet":
-    "border-[0.12rem] border-danger/55 bg-surface text-danger hover:bg-danger-wash active:bg-danger-wash client:border",
+    "border-[0.12rem] border-danger/55 bg-surface text-danger hover:bg-danger-wash active:bg-danger-wash web:border",
 };
 
 /**

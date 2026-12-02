@@ -25,8 +25,10 @@
         if (palette === "navy" || palette === "plum" || palette === "gray") {
           document.documentElement.dataset.palette = palette;
         }
-        // クライアント（/ui）の見た目の印。src/client/ClientSide.tsx と同じ決まり
-        if (location.pathname === "/ui") document.documentElement.dataset.side = "client";
+        // 側の印（見た目は、どちらの側も「ふつうの Web」の形。大きさだけが違う。src/web.css）。
+        // キオスク（/kiosk）のほかは、クライアントの大きさから始める（/ は、送り主が分かってから、どちらかへ送る）。
+        // src/client/ClientSide.tsx と src/kiosk/KioskSide.tsx が、付け直す
+        document.documentElement.dataset.side = /^\/kiosk(\/|$)/.test(location.pathname) ? "kiosk" : "client";
       })();
     </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

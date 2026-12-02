@@ -3,11 +3,18 @@
 @import "./calls/call.css";
 /* 色合い（茶のほかの物）。scripts/palettes.ts が作る */
 @import "./palettes.css";
-/* クライアント（/ui）の見た目（ふつうの Web の形）。`html[data-side="client"]` の下だけに効く */
-@import "./client.css";
+/* 画面の見た目（ふつうの Web の形。キオスクもクライアントも）。`html[data-side]` の下に効く */
+@import "./web.css";
 
-/* クライアントの時だけ効かせる class（`client:md:min-h-16` のように書く）。部品（src/ui/）の中で、形を少し変える時に使う */
+/*
+ * ふつうの Web の形の時に効かせる class（`web:rounded-none` のように書く）。部品の中で、下の @theme の形（丸み・厚み）を塗り替える。
+ * 印（`html[data-side]`）は、どの道でも付いているので、いまは、いつも効く。前の形（キオスクの、ぷっくりした形）の class の上に重ねてある。
+ * 部品を直す時は、重なっている前の形の class を消して、`web:` を外してよい（写真で、両方の側が変わらない事を確かめる）。
+ */
+@custom-variant web (:root[data-side] &);
+/* 側だけに効かせる class。大きさを側で変える時だけ使う（形は、両方の側で同じにする） */
 @custom-variant client (:root[data-side="client"] &);
+@custom-variant kiosk (:root[data-side="kiosk"] &);
 
 /*
  * comu の見た目の決まり（デザイントークン）。方向は「のれん＋まど」（利用者が決めた）:
@@ -97,14 +104,14 @@
   --color-scrim: rgb(43 33 25 / 0.55);
 
   /* --- 文字 --- */
-  /* 本文も丸ゴシック（やわらかく、太めの 500 から）。自分のサーバーから配る（main.tsx で読み込む） */
+  /* 角のあるゴシック（M PLUS 1p。本文 400・強め 500・見出し 700）。自分のサーバーから配る（main.tsx で読み込む） */
   --font-sans:
-    "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP",
-    "Noto Sans CJK JP", system-ui, sans-serif;
-  /* 見出し・ボタン・名札・数字は、丸ゴシックの太字（自分のサーバーから配る。main.tsx で読み込む） */
+    "M PLUS 1p", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", system-ui,
+    sans-serif;
+  /* 見出し・ボタン・名札・数字も、同じ書体の太字 */
   --font-display:
-    "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP",
-    "Noto Sans CJK JP", system-ui, sans-serif;
+    "M PLUS 1p", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", system-ui,
+    sans-serif;
 
   /* 大きさの段（およそ 1.25 倍ずつ）。日本語は行間を広めに取る */
   --text-*: initial;

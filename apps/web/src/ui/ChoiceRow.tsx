@@ -58,12 +58,12 @@ export function ChoiceRow({
       className={cx(
         "flex min-h-16 list-none items-center gap-3 rounded-md border-[0.12rem] py-2 pr-2 pl-3 transition-colors duration-150 md:min-h-20 md:gap-4 md:pr-3 md:pl-4",
         "has-focus-visible:outline-3 has-focus-visible:outline-focus has-focus-visible:outline-offset-2",
-        "client:min-h-14 client:rounded-none client:border client:md:min-h-16",
+        "web:min-h-14 web:rounded-none web:border web:md:min-h-16",
         disabled
-          ? "border-transparent bg-well client:border-line client:bg-transparent"
+          ? "border-transparent bg-well web:border-line web:bg-transparent"
           : checked
-            ? "border-frame bg-frame-wash client:z-10"
-            : "border-line-strong bg-surface client:border-line",
+            ? "border-frame bg-frame-wash web:z-10"
+            : "border-line-strong bg-surface web:border-line",
       )}
     >
       <label
@@ -85,9 +85,9 @@ export function ChoiceRow({
         <span
           aria-hidden="true"
           className={cx(
-            "flex size-7 shrink-0 items-center justify-center rounded-full border-[0.12rem] md:size-8 client:size-6 client:border client:md:size-6",
+            "flex size-7 shrink-0 items-center justify-center rounded-full border-[0.12rem] md:size-8 web:size-6 web:border web:md:size-6",
             // クライアントでは、丸い角が四角になる（チェックは四角のまま）。1 つを選ぶ印は、どちらの側でも丸
-            type === "radio" && "client:rounded-[50%]",
+            type === "radio" && "web:rounded-[50%]",
             disabled
               ? "border-line-strong opacity-50"
               : checked
@@ -101,8 +101,8 @@ export function ChoiceRow({
           <span
             aria-hidden="true"
             className={cx(
-              "relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-sm md:h-14 md:w-20 client:size-10 client:rounded-none client:md:size-11",
-              pictureOn === "kiosk" && "client:hidden",
+              "relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-sm md:h-14 md:w-20 web:size-10 web:rounded-none web:md:size-11",
+              pictureOn === "kiosk" && "web:hidden",
               // 選んだ行・選べない行の地は、くぼみと同じ色なので、窓は面の色にして、見えるようにする
               checked || disabled ? "bg-surface" : "bg-well",
               disabled && "opacity-60",
@@ -130,7 +130,7 @@ export function ChoiceRow({
         <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
           <span
             className={cx(
-              "flex max-w-full font-display text-lg font-extrabold leading-snug md:text-xl client:font-bold client:md:text-lg",
+              "flex max-w-full font-display text-lg font-extrabold leading-snug md:text-xl web:font-bold web:md:text-lg",
               disabled && "text-ink-soft",
             )}
           >
@@ -140,7 +140,7 @@ export function ChoiceRow({
             <span
               id={detailId}
               className={cx(
-                "text-balance text-base leading-snug md:text-lg client:md:text-base",
+                "text-balance text-base leading-snug md:text-lg web:md:text-base",
                 disabled || !checked ? "text-ink-soft" : "text-ink",
               )}
             >
@@ -186,6 +186,6 @@ export function choiceList(columns: 1 | 2 = 1): string {
     "grid gap-2",
     columns === 2 && "sm:grid-cols-2 sm:gap-3",
     // クライアント: すき間を無くし、隣どうしの枠を 1 本に重ねる（選んだ行の縁は、上に出す）
-    "client:gap-0 client:pt-px client:pl-px client:[&>*]:-mt-px client:[&>*]:-ml-px client:[&>*]:relative client:[&>*:has(:checked)]:z-10",
+    "web:gap-0 web:pt-px web:pl-px web:[&>*]:-mt-px web:[&>*]:-ml-px web:[&>*]:relative web:[&>*:has(:checked)]:z-10",
   );
 }

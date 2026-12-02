@@ -33,8 +33,8 @@ export function FieldGroup({
         tone !== "plain" &&
           "rounded-md border-[0.09rem] px-3 py-3 transition-colors duration-300 md:px-4",
         // クライアント（ふつうの Web の形）: 塗らない。細い線の枠（気づいてほしい設定の間だけ、灯りの色）
-        tone !== "plain" && "client:rounded-none client:border",
-        tone === "well" && "border-transparent bg-well client:border-line client:bg-transparent",
+        tone !== "plain" && "web:rounded-none web:border",
+        tone === "well" && "border-transparent bg-well web:border-line web:bg-transparent",
         tone === "lamp" && "border-lamp bg-lamp-wash",
       )}
     >
@@ -42,7 +42,7 @@ export function FieldGroup({
       <legend
         className={
           showLegend
-            ? "float-left w-full font-display font-extrabold md:text-lg client:font-bold client:md:text-base"
+            ? "float-left w-full font-display font-extrabold md:text-lg web:font-bold web:md:text-base"
             : "sr-only"
         }
       >
