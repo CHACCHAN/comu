@@ -160,12 +160,10 @@ function AllHeadlines({ news }: { news: News }) {
                 className="flex min-h-touch w-full items-center gap-3 py-3 text-left"
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-pretty font-display text-lg font-extrabold leading-snug md:text-xl">
+                  <span className="text-pretty font-display text-xl font-extrabold leading-snug">
                     {item.title}
                   </span>
-                  <span className="text-base leading-snug text-ink-soft md:text-lg">
-                    {byline(item)}
-                  </span>
+                  <span className="text-lg leading-snug text-ink-soft">{byline(item)}</span>
                 </span>
                 <ChevronDownIcon
                   className={cx(
@@ -175,7 +173,7 @@ function AllHeadlines({ news }: { news: News }) {
                 />
               </button>
               {open && (
-                <div className="mb-3 flex animate-rise flex-col gap-2 rounded-md bg-well p-4 text-base md:text-lg">
+                <div className="mb-3 flex animate-rise flex-col gap-2 rounded-md bg-well p-4 text-lg">
                   {item.publishedAt !== null && (
                     <p className="text-ink-soft">
                       {dateTimeText(item.publishedAt)}

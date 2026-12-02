@@ -3,10 +3,10 @@ import { useState } from "react";
 import type { useStartCall } from "../../calls/CallProvider";
 import { errorMessage } from "../../messages";
 import { useConnectionLost, usePresence } from "../../realtime/RealtimeProvider";
-import { Button, buttonClass } from "../../ui/Button";
+import { Button } from "../../ui/Button";
 import { cx } from "../../ui/cx";
 import { EmptyState } from "../../ui/EmptyState";
-import { ChevronLeftIcon, MegaphoneIcon, PhoneIcon } from "../../ui/icons";
+import { MegaphoneIcon, PhoneIcon } from "../../ui/icons";
 import { Item, Presence, Stagger } from "../../ui/motion";
 import { Notice } from "../../ui/Notice";
 import { Plate } from "../../ui/Plate";
@@ -22,7 +22,7 @@ import { TabletCard } from "./TabletCard";
  * キオスクの、1 つの部屋の面（のれん＋まど）。クライアントの部屋の面は、別（`client/ClientRoom.tsx`。細い線の一覧）。
  *上に部屋の表札と、端末の数。その下に、端末ごとの大きなカード
  * （タブレットは「呼ぶ」「音」、カメラは「映す」）。下の帯に「放送・まとめて呼ぶ」と、いまの様子。
- * カードは、1 枚なら横に広く、2 枚なら横に並べ、もっと多ければます目に並べて、縦に送る（スマホでは縦に積む）。
+ * カードは、1 枚なら横に広く、2 枚なら横に並べ、もっと多ければます目に並べて、縦に送る（縦に置いたタブレットでは、縦に積む）。
  * この画面のタブレット自身は、先頭に置く。
  * 黄の主役は、1 つの面に 1 つ: 呼べるタブレットが 1 台だけなら、その「呼ぶ」。何台もあれば、見出しの
  * 「<部屋> を呼ぶ」（部屋のタブレットの全部が鳴る）で、カードの「呼ぶ」は白。タブレットが無ければ、カメラの「映す」。
@@ -35,7 +35,6 @@ export function RoomScreen({
   calling,
   onOpenCamera,
   onBroadcast,
-  onBack,
 }: {
   room: Room;
   /** その部屋のタブレット。 */
@@ -47,8 +46,6 @@ export function RoomScreen({
   onOpenCamera: (cameraId: string) => void;
   /** 「放送・まとめて呼ぶ」を押した時。呼べる端末が無い時は、渡さない。 */
   onBroadcast?: () => void;
-  /** 部屋の一覧へ戻る。部屋の一覧の面がある時だけ渡す（レールに部屋が並ぶ画面では、渡さない）。 */
-  onBack?: () => void;
 }) {
   const presenceOf = usePresence();
   const activityOf = useActivity();
@@ -73,22 +70,11 @@ export function RoomScreen({
   const roomFailure = calling.failure?.where === roomWhere ? calling.failure.error : null;
 
   return (
-    // 広い画面では、見えている高さいっぱいにして、下の帯を下の端に置く（中身の上下の余白の分を引く）
-    <div className="flex flex-col gap-5 md:min-h-[calc(100dvh-3rem)] md:gap-6">
+    // 見えている高さいっぱいにして、下の帯を下の端に置く（中身の上下の余白の分を引く）
+    <div className="flex min-h-[calc(100dvh-3rem)] flex-col gap-6">
       <header className="flex flex-wrap items-center gap-x-5 gap-y-3">
-        {onBack !== undefined && (
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="部屋の一覧に戻る"
-            className={cx(buttonClass({ variant: "quiet" }), "gap-1 pl-3!")}
-          >
-            <ChevronLeftIcon className="size-6 shrink-0" />
-            部屋
-          </button>
-        )}
         <h1 className="min-w-0 max-w-full">
-          <Plate size="hero" className="text-2xl! md:text-3xl!">
+          <Plate size="hero" className="text-3xl!">
             {room.name}
           </Plate>
         </h1>
@@ -97,7 +83,7 @@ export function RoomScreen({
             variant="primary"
             size="big"
             shine
-            className="w-full md:ml-auto md:w-auto"
+            className="ml-auto"
             aria-label={`部屋「${room.name}」を呼び出す`}
             busy={roomPending}
             disabled={calling.busy}
@@ -125,7 +111,7 @@ export function RoomScreen({
           as="ul"
           aria-label="端末"
           className={cx(
-            "grid grid-cols-1 items-stretch gap-4 md:gap-6",
+            "grid grid-cols-1 items-stretch gap-6",
             !wide && "lg:grid-cols-[repeat(auto-fit,minmax(22rem,1fr))]",
           )}
         >
@@ -158,18 +144,18 @@ export function RoomScreen({
       )}
 
       {/*
-        下の帯。広い画面では、送っても下に付いたまま（下の余白の所も、地の色でふさぐ）。
+        下の帯。送っても下に付いたまま（下の余白の所も、地の色でふさぐ）。
         文字サイズ「大」では、帯が 2 段になってカードを隠すので、付けたままにしない
       */}
-      <div className="z-10 mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-line border-t-[0.09rem] bg-ground pt-4 md:sticky md:bottom-0 md:pb-1 large-text:static! md:after:absolute md:after:inset-x-0 md:after:top-full md:after:h-6 md:after:bg-ground">
+      <div className="z-10 mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-line border-t-[0.09rem] bg-ground pt-4 pb-1 sticky bottom-0 large-text:static! after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-ground">
         {onBroadcast && (
           // 黄の塗りは、この面の主役の「呼ぶ」だけ。放送は、白いボタン
-          <Button size="lg" className="w-full md:w-auto" onClick={onBroadcast}>
+          <Button size="lg" onClick={onBroadcast}>
             <MegaphoneIcon className="size-7 shrink-0" />
             放送・まとめて呼ぶ
           </Button>
         )}
-        <div className="w-full min-w-0 md:ml-auto md:w-auto">
+        <div className="ml-auto min-w-0">
           <NowPill calling={calling} />
         </div>
       </div>

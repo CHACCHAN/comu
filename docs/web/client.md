@@ -22,7 +22,7 @@
 
 受け持たない事:
 
-- 「いまの通話」・出られなかった呼び出し・効果音を選ぶダイアログ（`SoundDialog`）・待つ／取れない（`Lists`）は `apps/web/src/screens/`（[両方が使う面](screens.md)）。クライアントは、借りて並べ、props を渡すだけ。キオスクの面（`RoomIndex`・`RoomScreen`・`CameraScreen`・`PeopleTab`）は、借りていない。
+- 「いまの通話」・出られなかった呼び出し・効果音を選ぶダイアログ（`SoundDialog`）・待つ／取れない（`Lists`）は `apps/web/src/screens/`（[両方が使う面](screens.md)）。クライアントは、借りて並べ、props を渡すだけ。キオスクの面（`RoomScreen`・`CameraScreen`・`PeopleTab`）は、借りていない。
 - 様子と、主役の決め方（`tabletStateOf`・`roomPlanOf`・`useRoomStatus`）・カメラの面の働き（`useCameraFace`）・人の一覧（`useOnlinePeople`）は `screens/`。キオスクの面と、同じ物を使う。映像の窓（`CameraStage`）は `cameras/`。
 - 壁のタブレットのホーム（時計・天気予報・ニュース・写真の掲示板。`screens/home/HomeBoard.tsx`）は、クライアントには置かない（手元の端末には、時計も天気も別にある）。置くのは、キオスクだけ。
 - 壁のタブレットだけの物（部屋が並ぶレール・「その他」のダイアログ・暗くする・新しい画面で読み込み直す・効果音を受ける・通話の音量）は `apps/web/src/kiosk/`（[キオスク](kiosk.md)）。クライアントには、置かない。

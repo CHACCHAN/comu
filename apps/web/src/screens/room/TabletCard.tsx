@@ -53,7 +53,7 @@ export function TabletCard({
       name={device.name}
       wide={wide}
       lit={lit}
-      picture={<TabletPicture roomName={room.name} lit={lit} className="h-[56%] md:h-[70%]" />}
+      picture={<TabletPicture roomName={room.name} lit={lit} className="h-[70%]" />}
       status={
         <TabletStatus
           state={state}

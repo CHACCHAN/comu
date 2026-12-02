@@ -49,7 +49,7 @@ comu の仕様書。**ディレクトリごとに 1 ページ**あり、そこ�
 | [web の全体](web/README.md) | `apps/web/` | 起動の流れ（道 `/kiosk`・`/ui` で側を分ける）・`src/` の直下のファイル・`public/`・`scripts/`・ビルド |
 | [部品](web/ui.md) | `apps/web/src/ui/` | 共通の部品（型）と `index.css` の値・色合い・クライアントの見た目（`client.css`） |
 | [入口](web/entry.md) | `apps/web/src/entry/` | 送り主が、まだ分からない時: 確かめている間・api に届かない時 |
-| [キオスク](web/kiosk.md) | `apps/web/src/kiosk/` | 壁のタブレットの側（`/kiosk`）: タブレットの登録・組み立て・行き先（レールと下のタブ）・「その他」・暗い画面・通話の音量・効果音を受ける |
+| [キオスク](web/kiosk.md) | `apps/web/src/kiosk/` | 壁のタブレットの側（`/kiosk`）: タブレットの登録・組み立て・行き先（左のレール）・「その他」・暗い画面・通話の音量・効果音を受ける |
 | [クライアント](web/client.md) | `apps/web/src/client/` | スマホ・パソコンの側（`/ui`。見た目は「ふつうの Web」）: ログインの画面・組み立て・行き先（上の帯）・ホーム（すぐ呼べる一覧）・設定・管理の面 |
 | [管理の操作](web/manage.md) | `apps/web/src/client/manage/` | 管理のダイアログ |
 | [両方が使う面](web/screens.md) | `apps/web/src/screens/` | 部屋・カメラ・人・いまの様子・出られなかった呼び出しと、キオスクのホームに置く面 |

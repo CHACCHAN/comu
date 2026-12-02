@@ -24,7 +24,7 @@
 | ダイアログ | `Dialog`・`DialogLead`・`DialogActions`・`DialogFooter`（下に付く段） | 見出しの帯は動かさず、中身だけ送る。下の段は、画面の高さの 1/3 まで |
 | 入力 | `Field.tsx` の `TextField`・`SelectField`・`SwitchField`・`CodeField`、`CheckChips`、まとまりは `FieldGroup` | 枠は `frame` |
 | 絵の候補から 1 つを選ぶ（LLM が作った部屋の絵） | `PictureChoices` | 細い線で区切った、2 列の格子（升は 4:3。平らで、角は立てる）。選んだ升は、濃い縁と、角のチェック。待っている間は、空の升と、まん中に 1 言。絵は `<img>` で出す |
-| 画面の枠・行き先（キオスク） | `AppShell`・`Rail`・`BottomTabs` | 変えない |
+| 画面の枠・行き先（キオスク） | `AppShell`・`Rail`（どの幅でも左のレール。下のタブは無い。2026-12-02） | 変えない |
 | 画面の枠・行き先（クライアント） | `WebShell`・`WebFrame`（行き先の無い画面）・`TopBar` | 上の帯に行き先。ページの全体を送る。変えない |
 | 面を組む（クライアント） | `ui/WebPage.tsx` の `PageHead`（h1 と操作。`back` は、見出しの上の、字だけの戻り道）・`PageSection`（h2 の段。`aside` に、段の操作）・`PageActions`（並べたボタン）・`PageBand`（知らせの帯）・`PageGrid`＋`PageCell`（2 列の升。`aside` に、升の小さな操作）・`PageStage`（大きな 1 つの物＝カメラの映像と、その下の細い帯。1 つの枠になる。帯の左に道具、右に 1 言）・`PageNote`・`PageBody`（段にしない中身の余白）・`PageHero`（入口の顔） | 段と升の間は、細い線。画面で、余白や線を書かない。クライアントの面は、どれも、この部品と下の `LineList` で組む（利用者が頼んだ。2026-12-01。カード・絵・表札は置かない） |
 | 線で区切る一覧の 1 行（クライアントの、どの面の行も: タブレット・カメラ・人・部屋・管理の項目） | `LineList`・`LineRow`。タブレット・カメラ・人・部屋の行は `client/rows.tsx` の `TabletRow`・`CameraRow`・`PersonRow`・`RoomRow` | 全体で 1 つの枠。左に名前と様子、右に、その行の操作。ボタンが 2 つある行は `stack`（狭い画面では、ボタンを下の段へ）。押せない訳は `hint`。押して次の面・ダイアログへ進む行は `onOpen`（行の全部がボタン。右に「進む」の印。読み上げの名前は `label`。印の手前に、小さな物＝部屋の画像 `RoomThumb` を置く時は `aside`）。動かない行にも `key` を付ける |

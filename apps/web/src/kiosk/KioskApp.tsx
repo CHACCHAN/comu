@@ -8,16 +8,15 @@ import { HomeBoard } from "../screens/home/HomeBoard";
 import { Lists } from "../screens/Lists";
 import { PeopleTab, useOnlinePeopleCount } from "../screens/PeopleList";
 import { CameraScreen } from "../screens/room/CameraScreen";
-import { RoomIndex } from "../screens/room/RoomIndex";
 import { RoomScreen } from "../screens/room/RoomScreen";
 import { Presence } from "../ui/motion";
 import { AppShell } from "../ui/Shell";
 import { useTapSound } from "../ui/use-tap-sound";
-import { useNarrow, useRoomy } from "../ui/use-wide";
+import { useRoomy } from "../ui/use-wide";
 import { useReloadOnNewBuild } from "../web-build";
 import { setCallVolume } from "./call-volume";
 import { DarkScreen } from "./DarkScreen";
-import { KioskRail, KioskTabs } from "./KioskNav";
+import { KioskRail } from "./KioskNav";
 import { MoreDialog } from "./MoreDialog";
 import { HOME, placeKey, useRememberedPlace } from "./place";
 import { useDimWhenIdle } from "./use-dim-when-idle";
@@ -25,7 +24,8 @@ import { useSoundEffectReceiver } from "./use-sound-effect-receiver";
 
 /**
  * 登録済みのタブレットの画面（のれん＋まど）。壁に掛けたまま、2 m 離れても読める。
- * 左のレール（狭い画面では下のタブ）で行き先を選ぶ:
+ * 壁のタブレットの大きさだけに合わせる（縦に置いても、横に置いても、左のレール。下のタブは持たない）。
+ * 左のレールで行き先を選ぶ:
  *   ホーム … 家の入口の画面（時計・天気予報・ニュース・写真・いまの様子）。管理者が決めた配置で、送らずに全部が見える
  *   部屋   … 1 部屋ずつ。大きなカードの上で、そのまま呼ぶ・音を鳴らす・映す。下の帯に「放送・まとめて呼ぶ」
  *   人     … いま comu を開いている人（スマホ・パソコン）。押して呼び出す
@@ -38,7 +38,6 @@ import { useSoundEffectReceiver } from "./use-sound-effect-receiver";
 export function KioskApp({ device }: { device: DevicePrincipal }) {
   const calling = useStartCall();
   const roomy = useRoomy();
-  const narrow = useNarrow();
   const [choosing, setChoosing] = useState(false);
   const [more, setMore] = useState(false);
   const roomsQuery = useRooms();
@@ -89,27 +88,22 @@ export function KioskApp({ device }: { device: DevicePrincipal }) {
       : undefined;
   // ホームは、広い画面では、見えている広さにぴったり収める
   const fit = place.kind === "home" && roomy;
-  const nav = {
-    place,
-    onChoose: setPlace,
-    online,
-    onMore: () => setMore(true),
-  };
-
   return (
     <AppShell
       page={placeKey(place)}
       fit={fit}
       rail={
         <KioskRail
-          {...nav}
+          place={place}
+          onChoose={setPlace}
+          online={online}
+          onMore={() => setMore(true)}
           rooms={rooms}
           devices={devices}
           cameras={cameras}
           selfDeviceId={device.deviceId}
         />
       }
-      tabs={<KioskTabs {...nav} />}
     >
       {place.kind === "home" ? (
         <>
@@ -127,18 +121,6 @@ export function KioskApp({ device }: { device: DevicePrincipal }) {
       ) : (
         <Lists>
           {(rooms, devices) => {
-            if (place.kind !== "room") {
-              return (
-                <RoomIndex
-                  rooms={rooms}
-                  devices={devices}
-                  cameras={cameras}
-                  selfDeviceId={device.deviceId}
-                  onOpen={(roomId) => setPlace({ kind: "room", roomId })}
-                  onBroadcast={broadcast}
-                />
-              );
-            }
             const room = rooms.find((each) => each.id === place.roomId);
             if (room === undefined) return null;
             const roomDevices = devices.filter((each) => each.roomId === room.id);
@@ -161,8 +143,6 @@ export function KioskApp({ device }: { device: DevicePrincipal }) {
                 selfDeviceId={device.deviceId}
                 calling={calling}
                 onOpenCamera={(cameraId) => setPlace({ kind: "room", roomId: room.id, cameraId })}
-                // 部屋の一覧の面があるのは、狭い画面だけ（広い画面では、レールに部屋が並ぶ）
-                onBack={narrow ? () => setPlace({ kind: "rooms" }) : undefined}
                 onBroadcast={broadcast}
               />
             );

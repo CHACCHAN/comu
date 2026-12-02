@@ -183,7 +183,7 @@ function NowDetail({ calling, columns = false }: { calling?: Calling; columns?: 
       className={cx(
         "flex flex-col gap-5",
         // 広い所では、左に通話、右に端末
-        columns && "md:grid md:grid-cols-2 md:items-start md:gap-x-8",
+        columns && "grid grid-cols-2 items-start gap-x-8",
       )}
     >
       <div className="flex flex-col gap-5">
@@ -198,7 +198,7 @@ function NowDetail({ calling, columns = false }: { calling?: Calling; columns?: 
               SUBHEADING,
               TILE_FOOT,
               "flex items-baseline justify-between gap-3",
-              columns && "md:border-t-0 md:pt-0",
+              columns && "border-t-0 pt-0",
             )}
           >
             つながっている端末

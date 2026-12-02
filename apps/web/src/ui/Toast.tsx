@@ -28,7 +28,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        // 広い画面では、左のレール（のれん）の分を除いた、中身の真ん中に出す。狭い画面では、下のタブのすぐ上
+        // 広い画面では、左のレール（のれん）の分を除いた、中身の真ん中に出す。狭い画面では、下の縁から、帯の高さの分を空ける
         className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center gap-3 p-4 pb-[calc(var(--spacing-bar)+env(safe-area-inset-bottom)+0.75rem)] md:pb-[max(2rem,env(safe-area-inset-bottom))] md:pl-[calc(var(--spacing-rail)+1rem)]"
       >
         <AnimatePresence>

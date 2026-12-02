@@ -49,19 +49,19 @@ export function PeopleTab({ calling }: { calling: ReturnType<typeof useStartCall
   const callable = here.filter((person) => activityOf(person.id) === null);
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4 md:gap-6">
-      <h1 id={headingId} className="font-display text-2xl font-extrabold leading-snug md:text-3xl">
+    <section aria-labelledby={headingId} className="flex flex-col gap-6">
+      <h1 id={headingId} className="font-display text-3xl font-extrabold leading-snug">
         つながっている人
       </h1>
       {shown.length === 0 ? (
         <EmptyState
           title="いまは、誰もつながっていません"
-          picture={<Picture kind="person" lit={false} className="h-24 w-auto md:h-28" />}
+          picture={<Picture kind="person" lit={false} className="h-28 w-auto" />}
         >
           スマホやパソコンで comu を開くと、ここに出ます。
         </EmptyState>
       ) : (
-        <Stagger className="grid items-stretch gap-3 md:grid-cols-2 md:gap-6 2xl:grid-cols-3">
+        <Stagger className="grid items-stretch gap-6 lg:grid-cols-2 2xl:grid-cols-3">
           {shown.map((person) => (
             <Item key={person.id}>
               <PersonCard

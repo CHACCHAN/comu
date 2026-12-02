@@ -1,7 +1,7 @@
 # キオスク（`apps/web/src/kiosk/`）
 
 > 壁のタブレットの側。道は `/kiosk`。入口の `KioskSide`（登録していなければ登録の番号、登録してあればキオスクの画面）・タブレットの登録 `Pair`・画面の全体を組み立てる `KioskApp` と、壁のタブレットだけがする事（使っていない間は暗くする・通話の音量をそろえる・効果音を受ける）。
-> 行き先を選ぶ所（レールと下のタブ `KioskNav`）・行き先の型（`place.ts`）・「その他」のダイアログ（`MoreDialog`）も、ここにある。面の中身（ホーム・部屋・カメラ・人）は、[両方が使う面](screens.md)（`screens/`）から借りている。
+> 行き先を選ぶ所（左のレール `KioskNav`）・行き先の型（`place.ts`）・「その他」のダイアログ（`MoreDialog`）も、ここにある。面の中身（ホーム・部屋・カメラ・人）は、[両方が使う面](screens.md)（`screens/`）から借りている。
 
 ## 役目
 
@@ -9,8 +9,8 @@
 
 - `/kiosk` を開いた時に、どの画面を出すかを決める事（`KioskSide`）。
 - タブレットの登録の、タブレットの側（`Pair`。番号を出す・残りの時間を数える・登録されるのを待つ・登録できた時の喜びの画面）。
-- 送り主が端末の時の、画面の全体（`KioskApp`）。行き先を覚え、レールと下のタブに渡す物を決め、選んだ行き先の面を置き、ダイアログ（「放送・まとめて呼ぶ」「その他」）を開く。
-- キオスクの行き先を選ぶ所（`KioskNav.tsx` のレール `KioskRail` と下のタブ `KioskTabs`）と、行き先の型・覚え方（`place.ts`）。
+- 送り主が端末の時の、画面の全体（`KioskApp`）。行き先を覚え、レールに渡す物を決め、選んだ行き先の面を置き、ダイアログ（「放送・まとめて呼ぶ」「その他」）を開く。
+- キオスクの行き先を選ぶ所（`KioskNav.tsx` のレール `KioskRail`。どの幅でも、レール）と、行き先の型・覚え方（`place.ts`）。
 - 「その他」のダイアログ（`MoreDialog.tsx`。この端末の部屋と名前・文字サイズ・画面の色・色合い）。
 - 使っていない間、ディスプレイを暗くする事（`use-dim-when-idle.ts`・`DarkScreen.tsx`・`screen-brightness.ts`）。
 - 通話でつながった時に、通話の音量を、端末ごとの設定にそろえる事（`call-volume.ts`）。
@@ -36,8 +36,8 @@
 | --- | --- |
 | `KioskSide.tsx` | キオスクの入口（道 `/kiosk`）。送り主が端末なら `KioskApp`、ほかは `Pair`。送り主がまだ分からない間は、`entry/Status.tsx` の `Starting`・`Unreachable` |
 | `Pair.tsx` | タブレットの登録。6 桁の番号・残りの時間・登録のしかた・番号を出せない時と期限が切れた時・登録できた時の画面（`Paired`。紙ふぶき） |
-| `KioskApp.tsx` | 登録済みのタブレットの画面。`AppShell` に、レール・下のタブ・行き先の中身と、ダイアログ（「放送・まとめて呼ぶ」「その他」）を置き、壁のタブレットだけの働き（暗くする・読み込み直す・効果音を受ける・通話の音量・押した音の設定）を足す |
-| `KioskNav.tsx` | 行き先を選ぶ所。`KioskRail`（広い画面の左のレール。ホーム・部屋を 1 つずつ（名前と、いまの様子の 1 言）・人、いちばん下に「その他」）と、`KioskTabs`（狭い画面の下のタブ。ホーム・部屋・人・その他） |
+| `KioskApp.tsx` | 登録済みのタブレットの画面。`AppShell` に、レール・行き先の中身と、ダイアログ（「放送・まとめて呼ぶ」「その他」）を置き、壁のタブレットだけの働き（暗くする・読み込み直す・効果音を受ける・通話の音量・押した音の設定）を足す |
+| `KioskNav.tsx` | 行き先を選ぶ所。`KioskRail`（左のレール。ホーム・部屋を 1 つずつ（名前と、いまの様子の 1 言）・人、いちばん下に「その他」）。下のタブは、無い |
 | `place.ts` | キオスクの行き先の型 `Place`・`HOME`・`placeKey`・`useRememberedPlace`（`sessionStorage` の `comu.place`） |
 | `MoreDialog.tsx` | 「その他」のダイアログ。「この端末」と部屋の表札・名前、文字サイズ・画面の色・色合い。アプリの中では、版と「つなぐ先を変える」 |
 | `DarkScreen.tsx` | 暗くしている間の、真っ黒な画面と時計 |
@@ -86,26 +86,27 @@
 ```ts
 type Place =
   | { kind: "home" }
-  | { kind: "rooms" }                                  // 部屋の一覧（狭い画面の「部屋」のタブ）
   | { kind: "room"; roomId: string; cameraId?: string } // 1 つの部屋。cameraId があれば、カメラの面
   | { kind: "people" };
 ```
 
-- `placeKey(place)`: 中身の面を出し直す鍵（`AppShell` の `page`）。`home`・`rooms`・`people`・`room:<id>`・`room:<id>:camera:<id>`。カメラを開いた時も、別の面として出し直す。
-- `useRememberedPlace(valid)`: 選んだ行き先を `sessionStorage` の `comu.place` に JSON で覚える。読み込み直しても（新しい画面が出た時も）、同じ所に戻る。アプリを開き直すと、ホームから。覚えていた部屋が消えていた時は、`KioskApp` の `valid` が false を返し、ホームになる（一覧が取れるまでは、待つ）。知らない `kind`（クライアントの `settings` など）も、ホームになる。
+- `placeKey(place)`: 中身の面を出し直す鍵（`AppShell` の `page`）。`home`・`people`・`room:<id>`・`room:<id>:camera:<id>`。カメラを開いた時も、別の面として出し直す。
+- `useRememberedPlace(valid)`: 選んだ行き先を `sessionStorage` の `comu.place` に JSON で覚える。読み込み直しても（新しい画面が出た時も）、同じ所に戻る。アプリを開き直すと、ホームから。覚えていた部屋が消えていた時は、`KioskApp` の `valid` が false を返し、ホームになる（一覧が取れるまでは、待つ）。知らない `kind`（クライアントの `settings`・前にあった `rooms` など）も、ホームになる。
 - 「その他」は、行き先ではない（ダイアログ）。
 - クライアントの行き先は、別の型（`client/place.ts`。[クライアント](client.md)）。
 
 ### 行き先を選ぶ所（`KioskNav.tsx`）
 
-| | 広い画面（`md`＝48rem から）: `KioskRail`（`ui/Rail.tsx`） | 狭い画面: `KioskTabs`（`ui/BottomTabs.tsx`） |
-| --- | --- | --- |
-| 並ぶ物 | ホーム・部屋（1 つずつ、名前と、いまの様子の 1 言）・人（「いま N 人」か「いません」）。いちばん下に「その他」 | ホーム・部屋・人（肩に、いまいる人の数）・その他 |
-| 部屋を開く | レールの部屋を押す（`{ kind: "room" }`） | 「部屋」のタブ → 部屋の一覧（`{ kind: "rooms" }`）→ 行を押す。部屋の面の左上の「部屋」で一覧に戻る |
-| 送る所 | レールは動かず、中身（`main`）だけが送られる。部屋が多ければ、レールだけを送れる（利用者が決めた） | 中身が送られ、タブは下に付いたまま |
+行き先を選ぶ所は、どの幅でも、左のレール `KioskRail`（`ui/Rail.tsx`）。下のタブと、部屋の一覧の面は、持たない（2026-12-02 に、無くした。キオスクは、壁のタブレットの大きさだけに合わせる）。
 
-- どちらも、`navigation`「行き先」。選んである物に `aria-current="page"`。下のタブでは、行き先が `room` の時も `rooms` の時も、「部屋」が選ばれている。
-- レールの部屋の 1 言は、`screens/room/room-status.tsx` の `useRoomStatus`・`RoomStatusLine`（部屋の一覧の行と同じ物。決め方は [両方が使う面](screens.md) の「部屋の様子の決め方」）。自分の部屋には「ここ」（`selfDeviceId`）。
+| | `KioskRail` |
+| --- | --- |
+| 並ぶ物 | ホーム・部屋（1 つずつ、名前と、いまの様子の 1 言）・人（「いま N 人」か「いません」）。いちばん下に「その他」 |
+| 部屋を開く | レールの部屋を押す（`{ kind: "room" }`）。部屋の面に、一覧へ戻るボタンは無い |
+| 送る所 | レールは動かず、中身（`main`）だけが送られる。部屋が多ければ、レールだけを送れる（利用者が決めた） |
+
+- `navigation`「行き先」。選んである物に `aria-current="page"`。
+- レールの部屋の 1 言は、`screens/room/room-status.tsx` の `useRoomStatus`・`RoomStatusLine`（クライアントの部屋の一覧と同じ決め方。決め方は [両方が使う面](screens.md) の「部屋の様子の決め方」）。自分の部屋には「ここ」（`selfDeviceId`）。
 - 管理・設定の行き先は、無い（クライアントだけ）。部屋が 1 つも無い時の 1 言も、出さない。
 
 ### `screens/` から借りている物
@@ -115,7 +116,7 @@ type Place =
 | `HomeBoard`（`home/HomeBoard.tsx`） | `owner={{ roomName, deviceName }}`（時計の上に、部屋の表札）・`fit`。暗くなったら `key` を変える。置くのは、キオスクだけ |
 | `PeopleTab`・`useOnlinePeopleCount`（`PeopleList.tsx`） | `selfUserId` は渡さない（全員が出る）。`PeopleTab` を使うのは、キオスクだけ |
 | `Lists` | 部屋の行き先の、待つ・取れない |
-| `RoomIndex`・`RoomScreen`・`CameraScreen`（`room/`） | `selfDeviceId`。`RoomScreen` には、狭い画面の時だけ `onBack`。この 3 つを使うのは、キオスクだけ（クライアントは、`client/ClientRooms.tsx`・`ClientRoom.tsx`・`ClientCamera.tsx`） |
+| `RoomScreen`・`CameraScreen`（`room/`） | `selfDeviceId`。この 2 つを使うのは、キオスクだけ（クライアントは、`client/ClientRooms.tsx`・`ClientRoom.tsx`・`ClientCamera.tsx`） |
 | `useRoomStatus`・`RoomStatusLine`（`room/room-status.tsx`） | `KioskRail` が、レールの部屋の 1 言に使う |
 
 ほかの場所から借りる物: `calls/` の `useStartCall`・`useCallView`・`StartCallDialog`（`selfDeviceId` を渡す）、`alerts/` の `useAlertShowing`、`queries.ts` の `useRooms`・`useDevices`・`useCameras`、`ui/` の `AppShell`・`Presence`・`useTapSound`・`useRoomy`、`web-build.ts` の `useReloadOnNewBuild`。
@@ -148,7 +149,7 @@ Android の側は [タブレットのアプリ](../tablet/README.md)。
 
 | 物 | 役割と名前 |
 | --- | --- |
-| 行き先 | `navigation`「行き先」の中のボタン。レールは「ホーム」・部屋の名前（読み上げの説明に、いまの様子。自分の部屋は「ここ」）・「人」（「いま N 人」「いません」）・「その他」。下のタブは「ホーム」「部屋」「人」「その他」 |
+| 行き先 | `navigation`「行き先」の中のボタン。レールは「ホーム」・部屋の名前（読み上げの説明に、いまの様子。自分の部屋は「ここ」）・「人」（「いま N 人」「いません」）・「その他」 |
 | その他 | `dialog`「その他」・`radiogroup`「文字サイズ」「画面の色」「色合い」 |
 | 暗い画面 | `dialog`「暗くしています。画面に触ると、戻ります」 |
 | 登録の画面 | `heading`「管理者の画面で、この番号を入れてください」（`h1` の `aria-label`。`e2e/support.ts` の `readCode` は `/この番号を入れてください/` で探す）・`img`「番号 1 2 3 4 5 6」・`link`「やめる」（ブラウザだけ） |
@@ -216,18 +217,20 @@ sequenceDiagram
 
 ### 組み立て（`KioskApp`）
 
-形は「のれん＋まど」（2026-11-30 に、利用者が決めた。枠は `ui/Shell.tsx` の `AppShell`。広い画面は左のレール、狭い画面は下のタブ）。クライアントは、別の形（上の帯の「ふつうの Web」。[クライアント](client.md)）。行き先ごとに、`screens/` の面を置く。
+形は「のれん＋まど」（2026-11-30 に、利用者が決めた。枠は `ui/Shell.tsx` の `AppShell`。どの幅でも、左のレール）。クライアントは、別の形（上の帯の「ふつうの Web」。[クライアント](client.md)）。行き先ごとに、`screens/` の面を置く。
 
 | 行き先 | 置く物 |
 | --- | --- |
 | ホーム | `HomeBoard`（時計の上に、部屋の表札） |
-| 部屋の一覧（狭い画面） | `Lists` の中に `RoomIndex` |
 | 部屋 | `Lists` の中に `RoomScreen`。行き先に `cameraId` があり、そのカメラがその部屋にあれば `CameraScreen` |
 | 人 | `PeopleTab` |
 | その他（ダイアログ） | `MoreDialog`（「この端末」と部屋の表札・名前、文字サイズ・画面の色・色合い。アプリの中では、版と「つなぐ先を変える」。ログアウトは無い） |
 
 - 管理・設定の行き先は、無い（行き先の型に無い。クライアントが覚えた `settings` は、ホームになる）。
-- 自分の印: レールと部屋の一覧の、自分の部屋に「ここ」。部屋の面では、自分のカードが先頭で「この端末」（「呼ぶ」「音」は押せない。訳は「自分は呼べません」）。
+- **合わせる大きさは、壁のタブレットだけ**（横に置いた 1280×800 と、縦に置いた 800×1280。見た目の検査「崩れ 0 件」も、この 2 つで見る）。スマホのための形は、持たない（スマホ・パソコンは `/ui`）。
+  - 縦に置いたタブレット: レールは同じ幅のまま。ホームは縦に積み（`useRoomy()` でない。「いまの様子」は、いちばん上の札）、部屋と人のカードは 1 列、部屋の面の下の帯と、カメラの面の下の段は、2 段に折り返す。
+  - タブレットより狭い幅（スマホで `/kiosk` を開いた時）: 枠（`AppShell`）は 768px より狭くならず、枠ごと横に送れる（レールが左、面が右）。崩れずに、押せて読めるだけの形で、見た目の検査には入れない。ダイアログ・通話の画面・地震の知らせは、枠の外（画面の幅）に出る。
+- 自分の印: レールの、自分の部屋に「ここ」。部屋の面では、自分のカードが先頭で「この端末」（「呼ぶ」「音」は押せない。訳は「自分は呼べません」）。
 - 「放送・まとめて呼ぶ」は、端末が 2 台以上ある時（自分のほかにある時。`devices.length > 1`）だけ出す。
 - ホームは、広くて背のある画面（`useRoomy()`）で、見えている広さにぴったり収める（`fit`）。
 - 部屋の名前は、一覧が取れるまで分からないので、その間は「部屋」と出す。
@@ -300,7 +303,7 @@ stateDiagram-v2
 - **キオスクには、人のログインを出さない。** アプリは、部屋に置く端末にしかならない。ブラウザで `/kiosk` を開いた時も、出るのは登録の番号だけ（「やめる」で `/ui` へ戻れる）。
 - **道は、権限ではない。** `/kiosk` を開いても、端末トークンが無ければ、タブレットだけの働き（api の `requireDevice`）は使えない。
 - **残りの時間は、この端末の時計で数える**（`Pair.tsx` の `deadlineOf`）。ネットにつながらないタブレットは時計がずれている事があり、api の `expiresAt` とそのまま比べられない。受け取った時からの残りに直す。ずれが大きすぎる時（0 以下か、寿命＋5 秒より長い）は、寿命いっぱい（`PAIRING_TTL_SECONDS`＝600 秒）として数える。本当に切れたかは、api の返事（404）でも分かる。
-- **登録の画面の枠は `Shell`**（タブの無い画面の枠）。レールと下のタブのある `AppShell` は、登録した後の物。くり返す動きは 2 つ（待っている印の 3 つの点・残りが 1 分を切った時の時計の点滅）。
+- **登録の画面の枠は `Shell`**（行き先の無い画面の枠。スマホの幅でも読める）。レールのある `AppShell` は、登録した後の物。くり返す動きは 2 つ（待っている印の 3 つの点・残りが 1 分を切った時の時計の点滅）。
 - **`kiosk/` は、`client/` を import しない。** 借りるのは、`screens/`・`ui/`・`calls/`・`alerts/`・`realtime/`・`entry/Status.tsx`（`Starting`・`Unreachable`）と、`src/` の直下の物。
 
 踏みやすい穴:
@@ -327,13 +330,14 @@ stateDiagram-v2
 | `realtime.spec.ts` | 管理者が変えたことが、タブレットの画面にも出る・端末を削除されると、ひとりでに登録の番号へ戻る |
 | `calls.spec.ts`・`cameras.spec.ts`・`sounds.spec.ts`・`shell.spec.ts` など | `e2e/support.ts` の `openTablet` で、登録済みのタブレットの画面を開いて確かめる（呼ぶ・呼ばれる・映す・家の音。面の中身は [両方が使う面](screens.md)） |
 
-見た目（スキル `comu-screen` の手順 7）: `apps/web` で `SHOOT_SIZES=small,phone SHOOT_SCROLL=1 bun e2e/design-preview/shoot.ts <名前>`。タブレットの画面の、場面の名前（`shoot.ts` の `SCENES`）:
+見た目（スキル `comu-screen` の手順 7）: `apps/web` で `SHOOT_SIZES=portrait,tablet,desktop SHOOT_SCROLL=1 bun e2e/design-preview/shoot.ts <名前>`（タブレットの画面は、縦に置いた `portrait`（800×1280）・横に置いた `tablet`・`desktop` で撮る。スマホの幅は、`narrowKiosk` の場面だけ撮り、崩れは数えない）。タブレットの画面の、場面の名前（`shoot.ts` の `SCENES`）:
 
 | 画面 | 場面 |
 | --- | --- |
 | 登録 | `pair`・`pair-large`・`pair-done`・`pair-expired`・`pair-too-many`・`pair-offline` |
 | ホーム | `tablet-home`・`tablet-home-large`・`tablet-home-connection-lost`・`tablet-home-call`・`tablet-home-now-open`・`home-missed`・`home-open-clock`・`home-open-weather` |
 | 部屋 | `tablet-rooms`・`tablet-rooms-here` |
+| 人 | `tablet-people` |
 | カメラの面 | `camera-tablet` |
 | その他 | `more-tablet` |
 
@@ -346,7 +350,7 @@ stateDiagram-v2
 - [入口](entry.md)（`Starting`・`Unreachable`）・[クライアント](client.md)（もう一方の側。ログインの画面）
 - [地震の知らせ](alerts.md)（`useAlertShowing`）・[通話](calls.md)（`useCallView`・通話の音量の訳・`sounds.ts`）・[サウンドパネル](sound-panel.md)（鳴らす側）・[合図の受け取り](realtime.md)（`soundEffect`・`hello` の版）
 - [管理の操作](manage.md)（端末ごとの設定を決める「端末の変更」）
-- [部品](ui.md)（`AppShell`・`Rail`・`BottomTabs`・`Dialog`・文字サイズと色の切り替え・`useTapSound`・`useRoomy`・`Toast`）
+- [部品](ui.md)（`AppShell`・`Rail`・`Dialog`・文字サイズと色の切り替え・`useTapSound`・`useRoomy`・`Toast`）
 - api の側: [devices](../api/modules/devices.md)（ペアリング・端末トークン・端末の設定）・[sounds](../api/modules/sounds.md)（効果音の届け先）・[realtime](../api/modules/realtime.md)
 - [タブレットのアプリ](../tablet/README.md)（明るさ・通話の音量のプラグイン・画面を消さない）
 - [画面を通した試験](e2e.md)・[開発計画](../plan.md)
@@ -358,9 +362,8 @@ stateDiagram-v2
 - **1 つ目は済んだ**（2026-12-01）。壁のタブレットだけのファイル（組み立て・暗い画面・明るさ・通話の音量・効果音の受け口）を、ここへ集めた（組み立ての部品の名前は、側の名前にそろえて `KioskApp`）。両方が使う面は、まだ `screens/` にある。見た目と動きは、変えていない。
 - **道を分けた**（2026-12-01）。キオスクの道は `/kiosk`。入口の `KioskSide` を足し、タブレットの登録（`Pair`）を、`entry/` から、ここへ移した。
 - **2 つ目は、ここの分は、ほぼ済んだ**（2026-12-01）。クライアントが自分の形を持ったので、キオスクだけが使う物（行き先を選ぶ所・行き先の型・「その他」）を、`screens/` から、ここへ移した（`KioskNav.tsx`・`place.ts`・`MoreDialog.tsx`）。クライアントのための枝（管理の行き先・`noRooms`・「ログアウト」の `children`・時計の上のあいさつ・管理者への 1 言）は、消した。残っている物: ホームの掲示板（`screens/home/`）と `NowPanel` は、キオスクだけが置くのに、まだ `screens/` にある。両方が使う面（部屋・カメラ・人）には、`selfDeviceId` などの props が残る（[両方が使う面](screens.md) の「まだの事」）。`alerts/AlertProvider.tsx` は、まだ、両方の側に置いてある。
-- **3 つ目（まだ）: キオスクを、壁のタブレットの大きさだけに合わせて作り直す。** 左のレールだけにし、下のタブは持たない。いまは、`KioskTabs` も置いていて、狭い幅では下のタブになる。**狭い幅のキオスクには、いま、画面を通した試験が無い**（e2e の `openTablet` は、タブレットの大きさだけ。前は、人のスマホの画面で、同じ面を確かめていた）。
+- **3 つ目の、ここの分は済んだ**（2026-12-02）: キオスクを、壁のタブレットの大きさだけに合わせた。どの幅でも、左のレール。下のタブ（`KioskTabs`・`ui/BottomTabs.tsx`）・部屋の一覧の面（`RoomIndex`・行き先の `rooms`）・部屋の面の「戻る」・キオスクだけの面の、スマホのための枝分かれを、消した。縦に置いたタブレットとスマホの幅は、e2e の `shell.spec.ts` が確かめる。残っている物: ホームの掲示板（`screens/home/`）の中の、狭い画面のための枝（`HomeBoard.tsx` の高さの式・`NewsWidget.tsx`・`WeatherDetail.tsx` の `md:`）。
 - **4 つ目（一部）: クライアントの「設定」。** 面はできた（この画面の見え方・管理・ログアウト。[クライアント](client.md)）。キオスクの画面の編集（ホームの配置・写真・天気とニュース・地震・音・端末ごとの設定）は、まだ、その中のダイアログ。キオスクの側は、決まった物を読んで従う。
-- 部屋が 1 つも無い時の案内を、出さない（`RoomIndex` は、何も並べない。レールにも 1 言を出さない）。端末は部屋に属するので、ふつうは起きない。
-- `KioskApp.tsx` の頭の注釈は、いまの形（下のタブもある）を書いている。3 つ目で直す。
+- 部屋が 1 つも無い時の案内を、出さない（レールに、部屋が並ばないだけ）。端末は部屋に属するので、ふつうは起きない。
 - **見た目の class が残っている**（スキルの「借り」。触るファイルでは、増やさず、減らす）。数は `bash .claude/skills/comu-screen/scripts/visual-classes.sh kiosk` で見られる。`Pair.tsx`（番号の札・残りの灯り・紙ふぶき）に多い。見出しも、`ui/Heading.tsx` の `PageHeading` でなく、自分の class で書いている。
 - **1 行より長い説明が残っている所**（決まりは「短い 1 行まで」）: `Pair.tsx` の、期限が切れた時の訳（2 つの文）。

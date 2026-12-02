@@ -1,7 +1,6 @@
 import type { Camera, Device, Room } from "@comu/shared";
 import { RoomStatusLine, useRoomStatus } from "../screens/room/room-status";
-import { BottomTabs } from "../ui/BottomTabs";
-import { HomeIcon, MoreIcon, PeopleIcon, RoomsIcon } from "../ui/icons";
+import { HomeIcon, MoreIcon, PeopleIcon } from "../ui/icons";
 import { Rail, RailButton, RailItem, RailLamp } from "../ui/Rail";
 import type { Place } from "./place";
 
@@ -20,8 +19,8 @@ type Props = {
 };
 
 /**
- * キオスクの、広い画面の左のレール（のれん）。ホーム・部屋（1 つずつ、いまの様子と）・人、いちばん下に「その他」。
- * クライアントの行き先は、別（上の帯。`client/ClientNav.tsx`）。
+ * キオスクの、左のレール（のれん）。ホーム・部屋（1 つずつ、いまの様子と）・人、いちばん下に「その他」。
+ * キオスクの行き先は、どの幅でも、これだけ（下のタブは持たない）。クライアントの行き先は、別（上の帯。`client/ClientNav.tsx`）。
  * 部屋が多い家では、レールだけを送る（利用者が決めた）。
  */
 export function KioskRail({
@@ -81,40 +80,5 @@ export function KioskRail({
         onSelect={() => onChoose({ kind: "people" })}
       />
     </Rail>
-  );
-}
-
-type TabId = "home" | "rooms" | "people" | "more";
-
-/** キオスクの、狭い画面の、下の行き先のタブ。部屋は、「部屋」のタブの一覧から開く。 */
-export function KioskTabs({
-  place,
-  onChoose,
-  online,
-  onMore,
-}: Pick<Props, "place" | "onChoose" | "online" | "onMore">) {
-  const value: TabId =
-    place.kind === "room" ? "rooms" : place.kind === "rooms" ? "rooms" : place.kind;
-  return (
-    <BottomTabs<TabId>
-      label="行き先"
-      value={value}
-      onChange={(id) => {
-        if (id === "more") onMore();
-        else onChoose({ kind: id });
-      }}
-      tabs={[
-        { id: "home", label: "ホーム", icon: <HomeIcon /> },
-        { id: "rooms", label: "部屋", icon: <RoomsIcon /> },
-        {
-          id: "people",
-          label: "人",
-          icon: <PeopleIcon />,
-          badge: online,
-          badgeLabel: `いま ${online} 人`,
-        },
-        { id: "more", label: "その他", icon: <MoreIcon /> },
-      ]}
-    />
   );
 }

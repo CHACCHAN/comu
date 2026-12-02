@@ -1,16 +1,15 @@
 import { useCallback, useState } from "react";
 
 /**
- * キオスク（壁のタブレット）で、いま開いている行き先（広い画面ではレールで、狭い画面では下のタブで選ぶ）。
+ * キオスク（壁のタブレット）で、いま開いている行き先（左のレールで選ぶ）。
  * クライアントの行き先は、別（`client/place.ts`）。
  *   home   … ホーム
- *   rooms  … 部屋の一覧（狭い画面の「部屋」のタブ。広い画面では、レールに部屋が並ぶので使わない）
  *   room   … 1 つの部屋（大きなカード）。`cameraId` があれば、その部屋のカメラの映像を開いている
  *   people … 人
+ * 部屋の一覧の面は、無い（部屋は、レールに並ぶ）。
  */
 export type Place =
   | { kind: "home" }
-  | { kind: "rooms" }
   | { kind: "room"; roomId: string; cameraId?: string }
   | { kind: "people" };
 
@@ -30,7 +29,7 @@ function remembered(): Place | null {
     const value: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
     if (typeof value !== "object" || value === null || !("kind" in value)) return null;
     const kind = (value as { kind: unknown }).kind;
-    if (kind === "home" || kind === "rooms" || kind === "people") {
+    if (kind === "home" || kind === "people") {
       return { kind };
     }
     if (kind === "room") {

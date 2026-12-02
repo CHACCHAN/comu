@@ -1,10 +1,12 @@
 // 画面の枠: 行き先（クライアントは上の帯、キオスクは左のレール）・文字サイズと画面の色（クライアントは「設定」、キオスクは「その他」）・キオスクの「いまの様子」。
 import {
+  closeDialog,
   closeMore,
   expect,
   isPhone,
   login,
   moreDialog,
+  nowPill,
   openManage,
   openMore,
   openNow,
@@ -144,7 +146,7 @@ test("タブレットでは、左のレールに、ホーム・部屋（1 つず
   await expect(roomPlace(tablet, "リビング")).toContainText("ここ");
   await expect(roomPlace(tablet, "書斎")).toContainText("端末なし");
 
-  await test.step("レールの部屋を押すと、その部屋の面になる。広い画面には、一覧へ戻るボタンは無い（部屋は、レールに並んでいる）", async () => {
+  await test.step("レールの部屋を押すと、その部屋の面になる。一覧へ戻るボタンは無い（部屋は、レールに並んでいる）", async () => {
     await openRoom(tablet, "書斎");
     await expect(roomPlace(tablet, "書斎")).toHaveAttribute("aria-current", "page");
     await expect(tablet.getByRole("main")).toContainText("この部屋には、まだ端末がありません");
@@ -158,6 +160,76 @@ test("タブレットでは、左のレールに、ホーム・部屋（1 つず
     await tablet.reload();
     await expect(roomHeading(tablet, "書斎")).toBeVisible();
     await expect(roomPlace(tablet, "書斎")).toHaveAttribute("aria-current", "page");
+  });
+});
+
+test("キオスクは、縦に置いたタブレットでも、スマホの幅でも、左のレールのまま。狭い幅では、枠ごと横に送れる", async ({
+  browser,
+}) => {
+  const admin = await openPage(browser, "desktop");
+  await login(admin, "admin");
+  const living = await seedRoom(admin, "リビング");
+  await seedRoom(admin, "書斎");
+  const tablet = await openTablet(browser, admin, { name: "リビングのタブレット", room: living });
+  const nav = places(tablet);
+  const main = tablet.getByRole("main");
+  const rail = [/^ホーム$/, /^リビング/, /^書斎/, /^人/, /^その他$/];
+  /** 面（main）の右の端。画面の幅より右なら、枠が横にはみ出している（送れる）。 */
+  const mainRight = async () => {
+    const box = await main.boundingBox();
+    return (box?.x ?? 0) + (box?.width ?? 0);
+  };
+  /** ページそのものが、横に送れるか（送れるのは、枠の中だけ）。 */
+  const pageScrolls = () =>
+    tablet.evaluate(() => {
+      const root = document.documentElement;
+      return root.scrollWidth > root.clientWidth;
+    });
+
+  await test.step("縦に置いたタブレット（800×1280）: レールと面が、幅に収まる。ホームは、縦に積む", async () => {
+    await tablet.setViewportSize({ width: 800, height: 1280 });
+    await expect(nav.getByRole("button")).toHaveText(rail);
+    await expect(nav).toBeInViewport({ ratio: 1 });
+    expect(await mainRight()).toBeLessThanOrEqual(800);
+    expect(await pageScrolls()).toBe(false);
+    // 縦に積んだホームは、「いまの様子」が、いちばん上の札になる
+    await expect(nowPill(tablet)).toBeVisible();
+
+    await openRoom(tablet, "リビング");
+    await expect(roomPlace(tablet, "リビング")).toHaveAttribute("aria-current", "page");
+    expect(await mainRight()).toBeLessThanOrEqual(800);
+    await openPeople(tablet);
+    expect(await mainRight()).toBeLessThanOrEqual(800);
+  });
+
+  await test.step("スマホの幅（360×640）: 下のタブにはならず、同じレール。面は、横に送ると出て、押せる", async () => {
+    await tablet.setViewportSize({ width: 360, height: 640 });
+    await expect(nav.getByRole("button")).toHaveText(rail);
+    await expect(nav.getByRole("button", { name: "部屋", exact: true })).toHaveCount(0);
+    await expect(nav.getByRole("button", { name: /^人/ })).toHaveAttribute("aria-current", "page");
+    // 面は、画面の右へはみ出すが、ページそのものは横に送れない（送れるのは、キオスクの枠）
+    expect(await mainRight()).toBeGreaterThan(360);
+    expect(await pageScrolls()).toBe(false);
+
+    await openRoom(tablet, "書斎");
+    await expect(main).toContainText("この部屋には、まだ端末がありません");
+    const pill = nowPill(tablet);
+    await pill.scrollIntoViewIfNeeded();
+    await expect(pill).toBeInViewport({ ratio: 1 });
+    const now = await openNow(tablet);
+    await expect(now).toBeInViewport({ ratio: 1 });
+    await closeDialog(tablet);
+
+    const more = await openMore(tablet);
+    await expect(more).toBeInViewport({ ratio: 1 });
+    await expect(more).toContainText("リビングのタブレット");
+    await closeMore(tablet);
+  });
+
+  await test.step("幅を戻すと、枠は、また幅に収まる", async () => {
+    await tablet.setViewportSize({ width: 1280, height: 800 });
+    await expect(nav).toBeInViewport({ ratio: 1 });
+    expect(await mainRight()).toBeLessThanOrEqual(1280);
   });
 });
 

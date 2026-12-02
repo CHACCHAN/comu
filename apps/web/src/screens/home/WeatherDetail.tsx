@@ -57,11 +57,7 @@ export function WeatherDetail({ weather }: { weather: Weather }) {
         </div>
 
         {/* biome-ignore lint/a11y/useSemanticElements: 札の並び。fieldset の枠や legend は要らない */}
-        <div
-          role="group"
-          aria-label="日を選ぶ"
-          className="grid shrink-0 grid-cols-2 gap-2.5 sm:grid-cols-4"
-        >
+        <div role="group" aria-label="日を選ぶ" className="grid shrink-0 grid-cols-4 gap-2.5">
           {days.map((each, at) => {
             const sky = skyOf(each.code);
             return (
