@@ -88,8 +88,8 @@ model HomeBoard {
   layout            Json
   /// 天気予報の出どころ（Home Assistant の `weather.*` のエンティティの id）。NULL は、選んでいない
   weatherSource     String?
-  /// ニュースの分野（`NEWS_SOURCES` の id の並び）。空は、出さない（家の外へ尋ねない）
-  newsTopics        String[] @default([])
+  /// ニュースの出どころ（Home Assistant の feedreader の event.* のエンティティの id の並び）。空は、出さない
+  newsSources       String[] @default([])
   /// 写真立ての、1 枚を出しておく秒数
   photoSeconds      Int      @default(20)
   /// 地震の知らせを、どこの物まで受けるか（`QUAKE_SCOPES`）。off は、受けない（家の外へ、つながない）

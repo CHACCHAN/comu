@@ -91,7 +91,7 @@
 | `auth` | `GET /auth/login`・`GET /auth/callback`・`POST /auth/logout`・`GET /users` |
 | `rooms` | `GET /rooms`・`POST /rooms`・`PATCH /rooms/:id`・`DELETE /rooms/:id`・`GET /rooms/:id/image`・`PUT /rooms/:id/image`・`DELETE /rooms/:id/image` |
 | `sounds` | `GET /sounds`・`GET /sounds/:slot/file`・`PUT /sounds/:slot`・`DELETE /sounds/:slot`・`GET /sounds/effects`・`GET /sounds/effects/:id/file`・`POST /sounds/effects`・`DELETE /sounds/effects/:id`・`POST /sounds/effects/:id/play` |
-| `home` | `GET /home`・`PUT /home/layout`・`PATCH /home/settings`・`GET /home/weather`・`GET /home/news`・`GET /home/photos/:id`・`POST /home/photos`・`DELETE /home/photos/:id` |
+| `home` | `GET /home`・`PUT /home/layout`・`PATCH /home/settings`・`GET /home/weather`・`GET /home/weather/sources`・`GET /home/news`・`GET /home/news/sources`・`GET /home/photos/:id`・`POST /home/photos`・`DELETE /home/photos/:id` |
 | `devices` | `GET /devices`・`PATCH /devices/:id`・`DELETE /devices/:id`・`POST /pairing`・`POST /pairing/approve`・`POST /pairing/claim` |
 | `cameras` | `GET /cameras`・`GET /cameras/sources`・`POST /cameras`・`PATCH /cameras/:id`・`DELETE /cameras/:id`・`POST /cameras/:id/pan-tilt`・`POST /cameras/:id/webrtc` |
 | `llm` | `GET /llm`・`POST /llm/room-pictures` |

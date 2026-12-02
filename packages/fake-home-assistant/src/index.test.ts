@@ -16,6 +16,7 @@ import {
   FAKE_HA_VERSION,
   FAKE_PROFILE_TOKEN,
   type FakeDevice,
+  type FakeFeed,
   type FakeHomeAssistant,
   type FakeHomeAssistantOptions,
   type FakeWeatherEntity,
@@ -884,4 +885,73 @@ test("HA の設定（get_config）: 時計の名前を答える", async () => {
   });
   const berlin = await start({ timeZone: "Europe/Berlin" });
   expect((await getConfig(await berlin.connect())).time_zone).toBe("Europe/Berlin");
+});
+
+// --- ニュースのフィード（feedreader） ---
+
+const TOP_FEED: FakeFeed = {
+  entityId: "event.top_news",
+  name: "主なニュース",
+  url: "https://news.example/top.xml",
+  entries: [{ title: "前からある記事", summary: "<p>説明</p>" }],
+};
+
+test("フィード: feedreader の event.* と、URL を持つ機器が出る。記事が届くと、知らせとエンティティが変わる", async () => {
+  const { ha, connect } = await start({ feeds: [TOP_FEED] });
+  const conn = await connect();
+  const entities = watchEntities(conn);
+  await until(() => entities()?.["event.top_news"] !== undefined, "フィードが届く");
+  expect(entities()?.["event.top_news"]).toMatchObject({
+    attributes: {
+      friendly_name: "主なニュース",
+      event_types: ["feedreader"],
+      title: "前からある記事",
+      description: "<p>説明</p>",
+    },
+  });
+  // 登録簿: エンティティは feedreader の物で、機器（サービス）は configuration_url にフィードの URL を持つ
+  const devices = await conn.sendMessagePromise<
+    { id: string; configuration_url: string | null; entry_type: string | null }[]
+  >({ type: "config/device_registry/list" });
+  const entries = await conn.sendMessagePromise<
+    { entity_id: string; platform: string; device_id: string | null }[]
+  >({ type: "config/entity_registry/list" });
+  const entry = entries.find((candidate) => candidate.entity_id === "event.top_news");
+  expect(entry?.platform).toBe("feedreader");
+  expect(devices.find((device) => device.id === entry?.device_id)).toMatchObject({
+    configuration_url: "https://news.example/top.xml",
+    entry_type: "service",
+  });
+
+  const { events } = await watchEvents(conn, "feedreader");
+  const before = entities()?.["event.top_news"]?.state;
+  ha.publishFeed("event.top_news", [
+    { title: "新しい記事", source: "作り物新聞", published: "2026-12-02T01:00:00Z" },
+    { title: "その前の記事" },
+  ]);
+  await until(() => events.length === 2, "記事ごとに知らせが届く");
+  expect(events.map((event) => event.data)).toEqual([
+    expect.objectContaining({
+      title: "新しい記事",
+      source: { href: "", title: "作り物新聞" },
+      published: "2026-12-02T01:00:00Z",
+      feed_url: "https://news.example/top.xml",
+    }),
+    expect.objectContaining({ title: "その前の記事", feed_url: "https://news.example/top.xml" }),
+  ]);
+  await until(
+    () => entities()?.["event.top_news"]?.attributes.title === "新しい記事",
+    "エンティティが、いちばん新しい記事になる",
+  );
+  expect(entities()?.["event.top_news"]?.state).not.toBe(before);
+
+  ha.setFeeds([]);
+  await until(() => entities()?.["event.top_news"] === undefined, "無くなる");
+});
+
+test("フィード: denyFeedreaderEvents なら、feedreader の知らせの購読を断る（ほかの知らせは、受けられる）", async () => {
+  const { connect } = await start({ feeds: [TOP_FEED], denyFeedreaderEvents: true });
+  const conn = await connect();
+  expect(watchEvents(conn, "feedreader")).rejects.toMatchObject({ code: "unauthorized" });
+  await watchEvents(conn, "device_registry_updated");
 });

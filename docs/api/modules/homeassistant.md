@@ -13,27 +13,29 @@
 - 画面の offer で、HA の WebRTC のつなぎ（`camera/webrtc/offer`）を始め、answer と候補を渡し、閉じる。
 - 首振りを、HA のサービス `onvif.ptz` に頼む。
 - HA にある天気（`weather.*` のエンティティ）の一覧を持ち、頼まれた天気の、いまの様子と予報（`weather.get_forecasts`）と日の出・日の入り（`sun.sun`）を、単位をそろえて渡す。
-- つながり・カメラ・機器・天気の一覧が変わった時に、聞いている側（`onChange`）へ知らせる。
+- HA にあるニュースのフィード（feedreader の連携の `event.*` のエンティティ）の一覧を持ち、HA が届けた記事を、決めた所だけにして渡す（`onHeadlines`）。
+- つながり・カメラ・機器・天気・フィードの一覧が変わった時に、聞いている側（`onChange`）へ知らせる。
 
 受け持たない事:
 
 - comu の「部屋に置いたカメラ」（`cameras` テーブル）と、HTTP の道。これは [cameras](cameras.md)。
 - 画面へ知らせる事。このモジュールは `platform/events` に何も出さない。`cameras` が `onChange` を聞いて、`cameras.changed` を出す。
 - 映像そのもの。HA（go2rtc）から画面へ、直に流れる。
-- カメラ・天気を HA に足す事。HA の画面でする。
-- 天気を、画面に渡す形（WMO の番号・日ごと・時間ごと）に直す事・覚えておく事。[home](home.md) がする。
+- カメラ・天気・フィードを HA に足す事。HA の画面でする。
+- 天気を、画面に渡す形（WMO の番号・日ごと・時間ごと）に直す事・覚えておく事。届いた記事を、見出しの形に直す事・覚えておく事。[home](home.md) がする。
 
-いま HA から取っているのは、カメラ・機器・天気。ニュースは、まだ HA を通していない。地震は、HA を通さない（[home](home.md)。下の「まだの事」）。
+いま HA から取っているのは、カメラ・機器・天気・ニュース。地震は、HA を通さない（[home](home.md)。下の「まだの事」）。
 
 ## 中身
 
 | ファイル | すること |
 | --- | --- |
-| `index.ts` | 出口。`createHomeAssistant`・`HomeAssistantError`・型 `HomeAssistantOptions` と、`types.ts` の型（`HomeAssistant`・`HomeAssistantCamera`・`HomeAssistantDevice`・`HomeAssistantErrorCode`・`HomeAssistantWeatherSource`・`HomeAssistantForecast`・`HomeAssistantForecastEntry`・`WebRtcEvent`・`WebRtcSession`）を出す。 |
+| `index.ts` | 出口。`createHomeAssistant`・`HomeAssistantError`・型 `HomeAssistantOptions` と、`types.ts` の型（`HomeAssistant`・`HomeAssistantCamera`・`HomeAssistantDevice`・`HomeAssistantErrorCode`・`HomeAssistantWeatherSource`・`HomeAssistantForecast`・`HomeAssistantForecastEntry`・`HomeAssistantFeed`・`HomeAssistantHeadline`・`WebRtcEvent`・`WebRtcSession`）を出す。 |
 | `home-assistant.ts` | 中身。`createHomeAssistant(options)` が、つなぎ続ける・一覧を作る・首振りを見分ける・WebRTC のつなぎを取り次ぐ・予報を尋ねる。HA のつなぎ（ライブラリの関数）を使うのは、このファイルだけ。 |
 | `weather.ts` | 天気のエンティティと `weather.get_forecasts` の答えを、外へ渡す形に直す（`weatherSourcesOf`・`forecastKindsOf`・`currentOf`・`sunOf`・`forecastEntriesOf`）。単位を ℃・mm・m/秒にそろえる。 |
+| `news.ts` | feedreader のフィードと記事を、外へ渡す形に直す（`isFeed`・`newsFeedsOf`・`headlineOfEntity`・`headlineOfEvent`・`feedUrlsOf`）。 |
 | `types.ts` | 外へ出す型。HA のライブラリの型は、ここには出さない（ほかのモジュールが、ライブラリに頼らないように）。 |
-| `home-assistant.test.ts`・`weather.test.ts` | 試験。相手は、作り物の HA（`packages/fake-home-assistant`）と、字だけ。 |
+| `home-assistant.test.ts`・`weather.test.ts`・`news.test.ts` | 試験。相手は、作り物の HA（`packages/fake-home-assistant`）と、字だけ。 |
 
 ## 外との約束
 
@@ -49,7 +51,9 @@
 | `devices()` | HA にある機器（`HomeAssistantDevice`: `id`・`name`・`manufacturer`・`model`・`cameraEntityIds`）。名前の順。登録簿を読めない時は空 |
 | `weatherSources()` | HA にある天気（`HomeAssistantWeatherSource`: `entityId`・`name`・`available`）。名前の順。つながっていない間は、最後に知っていた物 |
 | `weatherForecast(entityId)` | その天気の、いまの様子と予報（`HomeAssistantForecast`: `entityId`・`name`・`timeZone`・`current`・`daily`・`hourly`・`sun`）。頼むたびに HA に尋ねる（覚えておくのは `home`）。出せない時は `HomeAssistantError` |
-| `onChange(listener)` | `status` か、カメラの一覧か、機器の一覧か、天気の一覧（増減・名前・使えるか）が変わった時に呼ぶ。天気の様子（晴れ・気温）が変わっただけでは呼ばない。返る関数で、やめる |
+| `newsFeeds()` | HA にあるニュースのフィード（`HomeAssistantFeed`: `entityId`・`name`・`available`）。名前の順。つながっていない間は、最後に知っていた物 |
+| `onHeadlines(listener)` | 記事が届いたら呼ぶ（`HomeAssistantHeadline[]`: `feedEntityId`・`title`・`description`・`source`・`publishedAt`。リンクは無い）。返る関数で、やめる（下の「ニュース」） |
+| `onChange(listener)` | `status` か、カメラの一覧か、機器の一覧か、天気の一覧か、フィードの一覧（増減・名前・使えるか）が変わった時に呼ぶ。天気の様子（晴れ・気温）や、フィードの記事が変わっただけでは呼ばない。返る関数で、やめる |
 | `startWebRtc(entityId, offer, onEvent)` | WebRTC のつなぎを始める。`onEvent` に `WebRtcEvent` が届く。返る `WebRtcSession` の `close()` で閉じる。始められない時は `HomeAssistantError` |
 | `panTilt(entityId, direction)` | 首振り。`direction` は `left`・`right`・`up`・`down`・`home`。動かせない時は `HomeAssistantError` |
 | `stop()` | つながりを閉じ、つなぎ直しもやめる。開いている WebRTC のつなぎは、`error` で終わる |
@@ -97,8 +101,11 @@
 | HA の時計 | `get_config`（ライブラリの `getConfig`）。つながるたびに | `time_zone` だけを読む（予報の日付を数える。読めなければ、日本の時計） |
 | 天気 | 同じエンティティの購読の、`weather.` で始まる物と `sun.sun` | 一覧は `entity_id`・状態・`friendly_name` だけ。予報を頼まれた時に、その天気の状態・`temperature`・単位（`temperature_unit`・`wind_speed_unit`・`precipitation_unit`）・`supported_features` と、`sun.sun` の状態・`next_rising`・`next_setting` を読む |
 | 予報 | `call_service` の `weather.get_forecasts`（`service_data: { type }`・`target: { entity_id }`・`return_response: true`） | 下の「天気」 |
+| フィード | 同じエンティティの購読の、`event.` で始まり、属性 `event_types` に `feedreader` がある物 | 一覧は `entity_id`・状態・`friendly_name`。いちばん新しい記事として、属性の `title`・`description`（無ければ `content`）を読む |
+| 新しい記事の知らせ | `subscribe_events` で `feedreader`（管理者のトークンが要る） | 記事ごとに 1 つ。`feed_url`・`title`・`summary`（か `description`）・`source.title`・`published`（か `updated`）だけを読む。リンクは読まない |
+| フィードの URL | 機器の登録簿の `configuration_url`（feedreader の機器は、フィードの URL を持つ）と、エンティティの登録簿の `platform: "feedreader"`・`device_id` | 知らせの `feed_url` が、どのフィード（`event.*`）の物かを見分ける |
 
-- HA に送るのは、トークン・エンティティの id・画面の offer（SDP）・首振りの向き・予報の種類。家の人や、comu の部屋の事は、送らない。
+- HA に送るのは、トークン・エンティティの id・画面の offer（SDP）・首振りの向き・予報の種類（フィードには、何も送らない。受けるだけ）。家の人や、comu の部屋の事は、送らない。
 - HA から受けて持つのは、メモリの中の一覧だけ（DB にも Redis にも置かない）。api を立て直すと、つなぎ直して作り直す。
 - **外へ出さない物**: エンティティの属性の全部（`friendly_name` を除く）。本物の HA は、カメラの属性に `access_token` と、それを含む `entity_picture` を入れている。登録簿も、決めた所だけを読み、ほかは捨てる。
 
@@ -196,6 +203,17 @@ stateDiagram-v2
   5. 単位を、エンティティの属性に合わせて、℃（°F・K から）・mm（in・cm から）・m/秒（km/h・mph・kn・ft/s から）に直す。直せない単位（Beaufort など）は `null`。
 - 天気の言葉（`sunny`・`rainy` など）は、そのまま渡す。WMO の番号に直すのは `home`（`home/weather.ts`）。
 
+### ニュース（`newsFeeds`・`onHeadlines`）
+
+ニュースのフィード（RSS・Atom）は、HA の feedreader の連携が読む（HA の画面で、フィードの URL を足す。HA は、1 時間ごとに読む）。フィードごとに、`event.*` のエンティティと、`configuration_url` にフィードの URL を持つ機器（サービス）ができる（HA 2026.11 で確かめた）。
+
+- 一覧（`newsFeedsOf`）: `event.*` のうち、属性 `event_types` に `feedreader` がある物を、`entityId`・`name`（`friendly_name`。無ければ id）・`available`（状態が `unavailable` でない。記事がまだ 1 つも無いフィードは `unknown` で、使える）にする。名前の順。増減・名前・使えるかが変わった時にだけ、`onChange` を呼ぶ。
+- 記事は、2 つの道で届き、どちらも `onHeadlines` の相手に渡す:
+  1. **HA の知らせ**（`subscribe_events` の `feedreader`）: HA が、フィードに新しい記事を見つけるたびに、記事ごとに 1 つ。中身の `feed_url` を、登録簿から作った「URL → エンティティ」（`feedUrlsOf`）で、どのフィードの物かに直す。分からない物は捨てる。購読は、つながるたびに、自分でし直す（`resubscribe: false`）。**管理者でないトークンでは、HA が断る**。その時は、ログに 1 行だけ書いて（`homeassistant: HA の feedreader の知らせを受けられない（…）。フィードごとに、いちばん新しい記事だけを使う`）、2 の道だけで動く。
+  2. **エンティティの状態**: そのフィードの、いちばん新しい記事 1 つ（属性 `title`・`description`）。つながった時と、状態（記事の時）が変わった時に渡す。書いた所と時は無い（`source`・`publishedAt` は `null`）。どのトークンでも読める。
+- 決めた所だけを取り出す（`headlineOfEvent`・`headlineOfEntity`）: 見出し（500 字まで）・説明（8000 字まで。HTML のまま）・書いた所（100 字まで）・時（ISO に直す。読めなければ `null`）。**リンクは、渡さない**（壁のタブレットで、外のページは開かない）。形の違う物は、捨てる。
+- HA は、古い記事を、後から知らせ直さない。覚えておくのは `home`（Redis）。api が止まっていた間の記事は、2 の道の 1 つのほかは、届かない。
+
 ### WebRTC のつなぎ（`startWebRtc`）
 
 1. つながっていなければ `home_assistant_unavailable`。一覧に無ければ `camera_not_in_home_assistant`。
@@ -216,7 +234,7 @@ stateDiagram-v2
 - **HA とつなぐのは api だけ。トークンは、画面に渡さない**（利用者が決めた）。
 - **トークンを、ログに書かない。** 失敗のログに書くのは、HA の訳（code と言葉）・エンティティの id・設定（config entry）の id まで。試験が、全部のログにトークンが入っていない事を、毎回確かめている。
 - **ここから外へ、例外を出さない**（`startWebRtc` と `panTilt` が、`HomeAssistantError` で断るのを除く）。HA が無い・届かない・トークンを断られた時も、api は止めない。
-- **属性は、外へ出さない。** 名前（`friendly_name`）だけを取り出す。カメラの `access_token` が、一覧の返事に混ざらないようにするため。天気も、決めた所（気温・天気の言葉・降水・風・単位）だけを、決めた形に直して渡す。
+- **属性は、外へ出さない。** 名前（`friendly_name`）だけを取り出す。カメラの `access_token` が、一覧の返事に混ざらないようにするため。天気も、決めた所（気温・天気の言葉・降水・風・単位）だけを、決めた形に直して渡す。フィードの記事も、決めた所（見出し・説明・書いた所・時）だけで、リンクは渡さない。
 - **登録簿も診断も、読めなくてよい。** 読めなければ、機器は空・首振りはできない、として動き続ける。HA のトークンが管理者の物でない家でも、カメラは映せる。
 - **つなぎ直しは、2 段。** 初めてつながるまでは自分で、つながった後はライブラリで。ライブラリは、トークンを断られるとやめるので、その時は、また自分でつなぎ直す。
 - 踏みやすい穴:
@@ -235,6 +253,7 @@ stateDiagram-v2
 | つながり | URL かトークンが無ければ、つながず、WebRTC も断る／`camera.*` だけを、名前の順の一覧にし、属性は出さない／一覧とつながりが変わった時にだけ知らせる／知らせた先が失敗しても、ほかの先には知らせる／トークンを断られたら `auth_failed`、HA でトークンが変われば、つながる／HA がまだ起きていなければ `unreachable`、起きたら、つながる／切れても一覧を残し、つなぎ直す |
 | 機器 | 登録簿から作る（サービス・止めてある機器・止めてあるカメラは入れない。名前の選び方）／変わった時にだけ、1 度知らせる（続く知らせは、まとめて読む）／登録簿を読めないトークンでも、カメラは使える／つなぎ直すと、読み直し、また購読する／`stop` の後は、読まず、知らせない |
 | 首振り | 診断のプロファイルに PTZ があれば `panTilt`、AbsoluteMove もあれば `panTiltHome`。動かし方に合わせて `onvif.ptz` を呼ぶ／無いカメラ・つながっていない HA は断る／HA が断ったら `camera_pan_tilt_failed`／診断を読めない時は、首振りできないとし、ログは 1 行だけ／HA で変わった時に知らせる／つなぎ直す・カメラが使えるようになると、確かめ直す |
+| ニュース | feedreader の `event.*` を一覧にし、つないだ時に、フィードごとのいちばん新しい記事を渡す・使えるかが変わったら知らせる／HA の `feedreader` の知らせを、機器の URL でフィードに直して渡す／知らせを断られる（管理者でないトークン）と、いちばん新しい記事だけで動き、ログは 1 行（`news.test.ts` は、知らせの中身の直し方・長さを切る・URL の表の作り方を、字だけで） |
 | 天気 | `weather.*` を、名前の順の一覧にする。増減・名前・使えるかが変わった時にだけ知らせる／日ごとと時間ごとを頼み、単位をそろえ、HA の時計と `sun.sun` を添える／時間ごとが無い天気は、日ごとだけ／昼と夜だけの天気は、昼を 1 日に、夜を低い気温に／つながっていない・無い天気は断る（`weather.test.ts` は、単位の直し方と、形の違う答えを、字だけで） |
 | WebRTC | answer と候補を、`startWebRtc` が返った後で渡す。`close` で HA の側も閉じる／始めてすぐ閉じれば、何も渡さない／始められない時の訳／途中で HA が断ったら `error` を 1 度だけ／つながりが切れたら `error` を 1 度だけ／`stop` で、全部を終える |
 
@@ -243,7 +262,7 @@ stateDiagram-v2
 
 ## つながり
 
-- [cameras](cameras.md)・[home](home.md) — ここを ports で使うモジュール（カメラと、天気）
+- [cameras](cameras.md)・[home](home.md) — ここを ports で使うモジュール（カメラと、天気・ニュース）
 - [api の全体](../README.md) — `app.ts` で作って渡す所・`stopApp`
 - [環境変数](../../operations/env.md) — `HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN`
 - [開発環境](../../operations/devcontainer.md) — 開発の HA（`homeassistant`・`go2rtc`・`camera`）
@@ -255,9 +274,9 @@ stateDiagram-v2
 ## まだの事
 
 - **HA を、家の外・家の中の物の、ただ 1 つの窓口にする。HA を、comu に必ず要る物にする**（2026-12-01 に、利用者が決めた。**まだ作っていない**）。決まった中身は [開発計画](../../plan.md#9-決まったこと決めてほしいこと) の 9 章。
-  - いまは、HA は無くても動く（`unconfigured`）。HA から取っているのは、カメラ・機器・天気。
-  - 天気は、載せ替えた（2026-12-02。HA の `weather.*` から、管理者が選ぶ）。ニュースも、HA を通す（まだ。いまは、[home](home.md) が、Google ニュースへ直に尋ねている）。
+  - いまは、HA は無くても動く（`unconfigured`）。HA から取っているのは、カメラ・機器・天気・ニュース。
+  - 天気とニュースは、載せ替えた（2026-12-02。HA の `weather.*` と、feedreader のフィードから、管理者が選ぶ）。
   - **地震の知らせだけは、別**（同じ 2026-12-01 に、利用者が決め直した）。タブレットに固有の機能なので、HA を通さず、タブレットのアプリが、直に受け取る形にする。これも、まだ作っていない（いまは、api の `home` が受けて、タブレットにだけ送っている）。
-  - 作る順番は、キオスクとクライアントを分ける（2026-12-01 に始めた）→ HA への載せ替え（天気はできた → ニュース → HA を必ず要る物に）。
+  - 作る順番は、キオスクとクライアントを分ける（2026-12-01 に始めた）→ HA への載せ替え（天気とニュースはできた → HA を必ず要る物に）。
 - 本物の HA とカメラでは、まだ試していない（開発の HA と、作り物の ONVIF カメラで確かめている）。
 - 首振りを見分けられるのは、HA の ONVIF の連携で足したカメラだけ。ほかの連携のカメラは、首振りできない物として扱う。ズーム・プリセットは、無い。

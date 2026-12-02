@@ -1,11 +1,12 @@
 // ホームの配置と設定（home_board の、ただ 1 つの行）と、写真の一覧（home_photos）を読む所。
-import type { Home, NewsSourceId, QuakeAlarmChoice, WeatherPlaceId } from "@comu/shared";
+import type { Home, QuakeAlarmChoice, WeatherPlaceId } from "@comu/shared";
 import {
   DEFAULT_HOME_LAYOUT,
   DEFAULT_HOME_PHOTO_SECONDS,
   DEFAULT_QUAKE_ALARM_SOUND,
   homeLayoutSchema,
-  NEWS_SOURCES,
+  NEWS_SOURCES_MAX,
+  newsSourceIdSchema,
   QUAKE_SCALES,
   quakeAlarmChoiceSchema,
   WEATHER_PLACES,
@@ -20,8 +21,10 @@ export const BOARD_ID = 1;
 // DB には、字のまま置いてある。いまの版が知らない値（前の版の物）は、選んでいない扱いにする
 const placeOf = (id: string | null | undefined): WeatherPlaceId | null =>
   WEATHER_PLACES.find((place) => place.id === id)?.id ?? null;
-const topicsOf = (ids: string[] | undefined): NewsSourceId[] =>
-  NEWS_SOURCES.filter((source) => ids?.includes(source.id)).map((source) => source.id);
+const newsSourcesOf = (ids: string[] | undefined): string[] =>
+  [...new Set(ids ?? [])]
+    .filter((id) => newsSourceIdSchema.safeParse(id).success)
+    .slice(0, NEWS_SOURCES_MAX);
 const minScaleOf = (scale: number | null | undefined): number | null =>
   (QUAKE_SCALES as readonly number[]).includes(scale ?? -1) ? (scale ?? null) : null;
 
@@ -33,13 +36,12 @@ type Board = Awaited<ReturnType<typeof readBoard>>;
 
 function settingsOf(board: Board): Home["settings"] & {
   weatherSource: string | null;
-  newsTopics: NewsSourceId[];
   quakePlace: WeatherPlaceId | null;
   quakeAlarmSound: QuakeAlarmChoice;
 } {
   return {
     weatherSource: weatherSourceIdSchema.safeParse(board?.weatherSource).data ?? null,
-    newsTopics: topicsOf(board?.newsTopics),
+    newsSources: newsSourcesOf(board?.newsSources),
     photoSeconds: board?.photoSeconds ?? DEFAULT_HOME_PHOTO_SECONDS,
     quakeScope: quakeScopeOf(board?.quakeScope),
     quakeInfoMinScale: minScaleOf(board?.quakeInfoMinScale),

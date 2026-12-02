@@ -1,8 +1,9 @@
-// home モジュールの組み立て: ルートと、裏で動く仕事（地震の知らせを受けて、`home.alert` に出す。画面へ送るのは `realtime` で、タブレットにだけ）。
+// home モジュールの組み立て: ルートと、裏で動く仕事（地震の知らせを受けて、`home.alert` に出す。画面へ送るのは `realtime` で、タブレットにだけ。
+// Home Assistant から届くニュースの記事を覚える）。
 import { events } from "../../platform/events";
 import { redis } from "../../platform/redis";
 import { readQuakeSettings } from "./board";
-import { createOutside, type Outside } from "./outside";
+import { createNews } from "./news";
 import type { HomePorts } from "./ports";
 import { createQuakeFeed, type QuakeSocket, quakeIdOf, toAlert } from "./quake";
 import { createHomeRoutes } from "./routes";
@@ -16,8 +17,7 @@ const SEEN_SECONDS = 15 * 60;
 export type HomeOptions = HomePorts & {
   /** 地震の知らせを受ける口（P2P地震情報の WebSocket）。 */
   quakeUrl: string;
-  /** 家の外に尋ねる口・WebSocket のつなぎ方・いまの時。試験で代える。 */
-  outside?: Outside;
+  /** WebSocket のつなぎ方・いまの時。試験で代える。 */
   connect?: (url: string) => QuakeSocket;
   now?: () => number;
 };
@@ -26,6 +26,8 @@ export function createHome(options: HomeOptions) {
   let timer: ReturnType<typeof setInterval> | null = null;
   /** 届いた知らせを、順に片付ける（続報が、前の報を追い越さない）。 */
   let handling: Promise<void> = Promise.resolve();
+
+  const news = createNews(options, { now: options.now });
 
   const feed = createQuakeFeed({
     url: options.quakeUrl,
@@ -70,7 +72,7 @@ export function createHome(options: HomeOptions) {
   return {
     routes: createHomeRoutes({
       weather: createWeather(options, { now: options.now }),
-      outside: options.outside ?? createOutside(),
+      news,
       onSettingsChanged: sync,
     }),
 
@@ -78,6 +80,7 @@ export function createHome(options: HomeOptions) {
     async start(): Promise<void> {
       if (timer !== null) return;
       timer = setInterval(() => void sync(), RESYNC_MS);
+      news.start();
       await sync();
     },
 
@@ -86,14 +89,14 @@ export function createHome(options: HomeOptions) {
       if (timer !== null) clearInterval(timer);
       timer = null;
       feed.close();
-      await handling;
+      await Promise.all([handling, news.stop()]);
     },
 
     /** 地震の知らせの口に、つなごうとしているか（試験のため）。 */
     get quakeOpen(): boolean {
       return feed.isOpen;
     },
-    /** 届いた知らせが、片付くまで待つ（試験のため）。 */
-    settled: () => handling,
+    /** 届いた知らせ（地震・ニュース）が、片付くまで待つ（試験のため）。 */
+    settled: () => Promise.all([handling, news.settled()]).then(() => {}),
   };
 }

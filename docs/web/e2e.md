@@ -35,7 +35,7 @@
 | --- | --- |
 | `support.ts` | どの試験も使う道具。`test`（試験ごとに片付ける fixture 付き）・`expect`・画面を開く・行き先へ進む・下ごしらえ（api で直に作る）・映像の確かめ |
 | `call-support.ts` | 通話の試験（`people.spec.ts`・`ongoing.spec.ts`）の道具。通話の画面の見つけ方・人のカード・「いまの通話」・家を作る |
-| `home-support.ts` | ホームの試験の道具。家の外のサービスの代わり（天気・ニュース）・作り物の地震の配信へ流す・鳴らし始めた音を数える |
+| `home-support.ts` | ホームの試験の道具。天気とニュースの返事の代わり・作り物の HA のフィードに記事を届ける・作り物の地震の配信へ流す・鳴らし始めた音を数える |
 | `tablet-app.ts` | タブレットのアプリ（APK）の中の WebView を、Chromium の中に再現する（本物の Capacitor の橋・アプリの名乗り・作り物の Android の側） |
 
 ### 試験（`*.spec.ts`）
@@ -268,8 +268,9 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
 
 ### `home-support.ts` の道具
 
-- **家の外には、尋ねない。** `mockOutside(page)` が、画面の `GET /api/home/weather`・`/api/home/news` を横取りして、決めた返事（`weatherReply()`・`NEWS`）を返す。
-  返るのは、画面が尋ねた回数。api が外に尋ねる所は、api の試験が確かめている。
+- **天気とニュースの返事を、決めた物にする。** `mockOutside(page)` が、画面の `GET /api/home/weather`・`/api/home/news` を横取りして、決めた返事（`weatherReply()`・`NEWS`）を返す。
+  返るのは、画面が尋ねた回数。api が HA に尋ねる所は、api の試験が確かめている。`mockOutside(page, { realNews: true })` は、ニュースを横取りせず、数えるだけ（api の本物を通す）。
+- `publishFeed(entityId, entries)` … 作り物の HA の feedreader が、フィード（`FAKE_HOME_ASSISTANT.feeds`）に新しい記事を見つけた事にする（`stack/support.ts` の `/home-assistant/feed`）。api が覚え、`home` の `changed` で、タブレットが取り直す。
 - `seedHomeSettings(admin, data)` … `PATCH /api/home/settings`。
 - 地震: `expectQuakeFeedOpen()`（api が、作り物の配信につないで来るまで待つ）・`sendQuake(message)`・`eew(options)`・`quakeInfo(options)`（P2P地震情報の形を作る）・`eewScreen(page)`（`alertdialog`「緊急地震速報」）。
 - 音: 音そのものは、聞けない。**画面が鳴らし始めた音を、ページの中で数える。** 開く前に `addInitScript` で入れる:

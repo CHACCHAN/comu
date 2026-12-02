@@ -90,7 +90,7 @@
 | `HomeBoard.id` | いつも `1`（家じゅうで同じ配置なので、行は 1 つ） |
 | `layout`（JSON） | 置いてある物の並び（`packages/shared` の `homeLayoutSchema`） |
 | `weatherSource` | 天気予報の出どころ（Home Assistant の天気のエンティティの id。`weather.…`）。`NULL` は、選んでいない（天気予報を出さない） |
-| `newsTopics` | ニュースの分野（`NEWS_SOURCES` の id の並び）。空は、出さない（家の外へ尋ねない） |
+| `newsSources` | ニュースのフィード（HA の feedreader の `event.*` のエンティティの id の並び。選んだ順）。空は、出さない |
 | `photoSeconds` | 写真立ての、1 枚を出しておく秒数（初めは 20） |
 | `quakeScope` | 地震の知らせを、どこの物まで受けるか（`QUAKE_SCOPES`）。`off` は、受けない（家の外へ、つながない） |
 | `quakeInfoMinScale` | 地震情報を知らせる、いちばん小さい震度。`NULL` は、知らせない |
@@ -182,6 +182,8 @@ erDiagram
 | `20261130065344_sound_effects_call_volume` | `sound_effects` を作る。`devices` に `callVolume`（初めは 80）を足す |
 | `20261130105903_home_assistant_cameras` | `cameras` を作る（`entityId` は一意・`roomId` は `rooms` への外部キー・Restrict） |
 | `20261130161113_missed_call_dismissed` | `call_participants` に `dismissedAt` を足す |
+| `20261202012611_home_weather_source` | `home_board` に `weatherSource` を足し、`weatherPlace` を消す（`quakePlace` が `NULL` の家には、先に写す） |
+| `20261202040000_home_news_sources` | `home_board` に `newsSources`（並び）を足し、`newsTopics` を消す（Google ニュースの分野は、HA のフィードに写せないので、選び直し） |
 
 ### Redis の鍵
 
@@ -200,6 +202,7 @@ erDiagram
 | `realtime:presence:instance:<api の id>` | ハッシュ | 相手 → その api で開いている数 | 無い（同上） | `realtime`（`presence.ts`） |
 | `realtime:revoked:<端末の id>` | 文字列 | `1`（消された端末の印。消される前にもらった切符を断るため） | 60 秒（切符の期限の 2 倍と、在席を書く間隔の 4 倍の、長い方） | `realtime`（`presence.ts`） |
 | `home:quake:<知らせの id>` | 文字列 | `1`（同じ地震の知らせを、もう送った印。`SET … NX`） | 15 分 | `home`（`home.ts`） |
+| `home:news:<フィードの event.* の id>` | ハッシュ | 項目は見出しの字、値は JSON（`title`・`topic`・`source`・`publishedAt`・`related`・`at`）。HA から届いた記事。フィードごとに 40 まで | 3 日（新しい記事が届くたびに延びる。3 日を過ぎた項目も、その時に消す） | `home`（`news.ts`） |
 
 pub/sub のチャンネル（鍵ではない）:
 
@@ -298,5 +301,4 @@ Redis の 15 番は e2e が使うので、`COMU_TEST_SLOT` は 13 まで（`test
 ## まだの事
 
 - セッションの中の利用者（名前・管理者かどうか）は、ログインした時の写し。IdP でグループを外しても、`users.isAdmin` も Redis のセッションも、次のログインまで変わらない。→ [開発計画](../plan.md) の 7 章「分かっていて、まだ直していないこと」
-- ホームのニュースの設定（`newsTopics`）は、Home Assistant を窓口にする（2026-12-01 に決まった。天気は済んだ）時に、形が変わる（HA から貰った一覧から、管理者が選ぶ形になる）。→ [開発計画](../plan.md) の 9 章
 - 地震の知らせは、HA を通さず、タブレットのアプリが直に受け取る形にすると決まった（2026-12-01。まだ作っていない）。いまは、api の `home` が受けて、`home:quake:<id>`（Redis）で「同じ知らせを 1 度だけ」にしている。作り替えた後に、この鍵と `home_board.quake*` がどうなるかは、まだ決まっていない。→ [開発計画](../plan.md) の 9 章

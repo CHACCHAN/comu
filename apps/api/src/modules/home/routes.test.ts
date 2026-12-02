@@ -7,7 +7,9 @@ import {
   type HomeLayout,
   homeResponseSchema,
   type News,
+  type NewsSourcesResponse,
   newsResponseSchema,
+  newsSourcesResponseSchema,
   type Principal,
   type Weather,
   type WeatherSourcesResponse,
@@ -23,7 +25,7 @@ import {
   resetDb,
 } from "../../../test/helpers";
 import { db } from "../../platform/db";
-import type { Outside } from "./outside";
+import type { HomeNews } from "./news";
 import { createHomeRoutes } from "./routes";
 import type { HomeWeather } from "./weather";
 
@@ -38,9 +40,13 @@ const WEATHER: Weather = {
   fetchedAt: "2026-11-28T12:00:00.000Z",
 };
 const NEWS: News = {
-  sourceName: "Google ニュース",
+  sourceName: "Home Assistant",
   items: [{ title: "見出し", topic: "主なニュース", source: "まる新聞", publishedAt: null }],
   fetchedAt: "2026-11-28T12:00:00.000Z",
+};
+const FEEDS: NewsSourcesResponse = {
+  homeAssistant: "connected",
+  sources: [{ id: "event.top", name: "主なニュース", available: true }],
 };
 
 const SOURCES: WeatherSourcesResponse = {
@@ -48,26 +54,27 @@ const SOURCES: WeatherSourcesResponse = {
   sources: [{ id: "weather.home", name: "家の天気", available: true }],
 };
 
-/** Home Assistant の天気と、家の外の代わり。尋ねられた事を覚える。 */
+/** Home Assistant の天気と、覚えてあるニュースの代わり。尋ねられた事を覚える。 */
 let asked: string[] = [];
-let outsideUp = true;
+let weatherUp = true;
 let settingsChanges = 0;
 const weather: HomeWeather = {
   sources: () => SOURCES,
   forecast: async (source) => {
     asked.push(`weather:${source}`);
-    return outsideUp ? WEATHER : null;
+    return weatherUp ? WEATHER : null;
   },
 };
-const outside: Outside = {
-  news: async (topics) => {
-    asked.push(`news:${topics.join("+")}`);
-    return outsideUp ? NEWS : null;
+const news: Pick<HomeNews, "read" | "sources"> = {
+  sources: () => FEEDS,
+  read: async (feeds) => {
+    asked.push(`news:${feeds.join("+")}`);
+    return NEWS;
   },
 };
 const routes = createHomeRoutes({
   weather,
-  outside,
+  news,
   onSettingsChanged: async () => {
     settingsChanges += 1;
   },
@@ -76,7 +83,7 @@ const routes = createHomeRoutes({
 beforeEach(async () => {
   await resetDb();
   asked = [];
-  outsideUp = true;
+  weatherUp = true;
   settingsChanges = 0;
 });
 
@@ -114,7 +121,7 @@ test("初めは、初めの配置で、天気とニュースは選んでいな�
       layout: DEFAULT_HOME_LAYOUT,
       settings: {
         weatherSource: null,
-        newsTopics: [],
+        newsSources: [],
         photoSeconds: 20,
         quakeScope: "off",
         quakeInfoMinScale: null,
@@ -188,15 +195,15 @@ test("設定を変えられるのは、管理者だけ。変えた物だけが�
   // 地震の知らせの口を、つなぐ・やめるために、変えたことを伝える
   expect(settingsChanges).toBe(1);
   await call(adminUser, "PATCH", "/settings", {
-    newsTopics: ["google-sports", "google-top"],
+    newsSources: ["event.sports", "event.top"],
     photoSeconds: 60,
     quakeScope: "area",
     quakeInfoMinScale: 30,
   });
   expect((await home()).settings).toEqual({
     weatherSource: "weather.home",
-    // 並びは、決まった順（選んだ順ではない）
-    newsTopics: ["google-top", "google-sports"],
+    // 並びは、選んだ順（画面は、この順に混ぜる）
+    newsSources: ["event.sports", "event.top"],
     photoSeconds: 60,
     quakeScope: "area",
     quakeInfoMinScale: 30,
@@ -219,14 +226,14 @@ test("設定を変えられるのは、管理者だけ。変えた物だけが�
   await call(adminUser, "PATCH", "/settings", { weatherSource: null, quakeInfoMinScale: null });
   expect((await home()).settings).toMatchObject({
     weatherSource: null,
-    newsTopics: ["google-top", "google-sports"],
+    newsSources: ["event.sports", "event.top"],
     quakeScope: "area",
     quakeInfoMinScale: null,
     // 天気予報の出どころをやめても、地震の都道府県は、そのまま
     quakePlace: "osaka",
   });
-  await call(adminUser, "PATCH", "/settings", { newsTopics: [] });
-  expect((await home()).settings.newsTopics).toEqual([]);
+  await call(adminUser, "PATCH", "/settings", { newsSources: [] });
+  expect((await home()).settings.newsSources).toEqual([]);
 
   for (const body of [
     {},
@@ -234,9 +241,11 @@ test("設定を変えられるのは、管理者だけ。変えた物だけが�
     { weatherSource: "camera.living" },
     { weatherSource: "weather.Home Sweet" },
     { weatherSource: "" },
-    { newsTopics: ["x"] },
-    { newsTopics: ["google-top", "google-top"] },
-    { newsTopics: "google-top" },
+    // ニュースは、HA の feedreader のフィード（event.*）だけ。10 まで、同じ物は 2 度選べない
+    { newsSources: ["sensor.news"] },
+    { newsSources: ["event.top", "event.top"] },
+    { newsSources: "event.top" },
+    { newsSources: Array.from({ length: 11 }, (_, index) => `event.feed_${index}`) },
     { photoSeconds: 1 },
     { quakeScope: "moon" },
     { quakeInfoMinScale: 35 },
@@ -259,7 +268,7 @@ test("天気予報: 出どころを選ぶまでは、尋ねない。選ぶと、
   expect(weatherResponseSchema.parse(await res.json()).weather).toEqual(WEATHER);
   expect(asked).toEqual(["weather:weather.home"]);
 
-  outsideUp = false;
+  weatherUp = false;
   const down = await call(memberUser, "GET", "/weather");
   expect(down.status).toBe(502);
   expect(await errorCode(down)).toBe("weather_unavailable");
@@ -278,23 +287,28 @@ test("天気の出どころの一覧（Home Assistant の天気）を見られ�
   expect(asked).toEqual([]);
 });
 
-test("ニュース: 分野を選ぶまでは、家の外へ尋ねない。選ぶと、その分野の見出しを返す", async () => {
+test("ニュース: フィードを選ぶまでは 404。選ぶと、そのフィードの見出し（覚えてある物）を、選んだ順で返す", async () => {
   const before = await call(memberUser, "GET", "/news");
   expect(before.status).toBe(404);
   expect(await errorCode(before)).toBe("news_not_set");
   expect(asked).toEqual([]);
 
-  await call(adminUser, "PATCH", "/settings", { newsTopics: ["google-top", "google-world"] });
+  await call(adminUser, "PATCH", "/settings", { newsSources: ["event.top", "event.world"] });
   const res = await call(devicePrincipal(), "GET", "/news");
   expect(res.status).toBe(200);
   expect(newsResponseSchema.parse(await res.json()).news).toEqual(NEWS);
-  expect(asked).toEqual(["news:google-top+google-world"]);
-
-  outsideUp = false;
-  const down = await call(memberUser, "GET", "/news");
-  expect(down.status).toBe(502);
-  expect(await errorCode(down)).toBe("news_unavailable");
+  expect(asked).toEqual(["news:event.top+event.world"]);
   expect((await call(null, "GET", "/news")).status).toBe(401);
+});
+
+test("ニュースのフィードの一覧（Home Assistant の feedreader）を見られるのは、管理者だけ", async () => {
+  const res = await call(adminUser, "GET", "/news/sources");
+  expect(res.status).toBe(200);
+  expect(newsSourcesResponseSchema.parse(await res.json())).toEqual(FEEDS);
+  for (const principal of [memberUser, devicePrincipal()]) {
+    expect((await call(principal, "GET", "/news/sources")).status).toBe(403);
+  }
+  expect((await call(null, "GET", "/news/sources")).status).toBe(401);
 });
 
 test("写真: 管理者が入れると、入れた順に並び、誰でも見られる。消すと、無くなる", async () => {

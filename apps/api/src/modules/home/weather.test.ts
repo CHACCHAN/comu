@@ -238,6 +238,8 @@ function fakePorts(reply: (entityId: string) => SourceForecast | Promise<SourceF
         asked.push(entityId);
         return reply(entityId);
       },
+      newsFeeds: () => [],
+      onHeadlines: () => () => {},
     },
   };
   return {

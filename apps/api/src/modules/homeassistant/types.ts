@@ -93,6 +93,32 @@ export type HomeAssistantForecast = {
   } | null;
 };
 
+/** HA にあるニュースのフィード（feedreader の連携の、event.* のエンティティ。1 つのフィードに 1 つ）。 */
+export type HomeAssistantFeed = {
+  entityId: string;
+  /** friendly_name（無ければ、エンティティ） */
+  name: string;
+  /** HA で、いま使えるか（状態が unavailable でない。unknown は、まだ記事が来ていないだけ） */
+  available: boolean;
+};
+
+/**
+ * feedreader が届けた記事の 1 つ。決めた所だけを、長さを切って渡す（記事へのリンクは、渡さない）。
+ * 同じ記事が、2 度届くことがある（知らせと、エンティティの状態の両方・つなぎ直した時）。
+ */
+export type HomeAssistantHeadline = {
+  /** どのフィードの物か（event.* のエンティティ） */
+  feedEntityId: string;
+  /** 見出し（500 字まで） */
+  title: string;
+  /** 記事の説明（HTML のこともある。8000 字まで）。無ければ null */
+  description: string | null;
+  /** 書いた所（フィードが記事ごとに付ける source。100 字まで）。無ければ null */
+  source: string | null;
+  /** 記事の時（ISO）。分からなければ null */
+  publishedAt: string | null;
+};
+
 /** HA の WebRTC のつなぎから届く物。 */
 export type WebRtcEvent =
   | { type: "answer"; answer: string }
@@ -140,9 +166,16 @@ export type HomeAssistant = {
    * weather_forecast_failed）で断る。
    */
   weatherForecast: (entityId: string) => Promise<HomeAssistantForecast>;
+  /** HA にあるニュースのフィード（つながっていない間は、最後に知っていた物。初めは空） */
+  newsFeeds: () => HomeAssistantFeed[];
+  /**
+   * feedreader が記事を届けた時に呼ぶ（つながった時と、フィードのエンティティが変わった時は、そのフィードの、いちばん新しい記事も）。
+   * HA の知らせ（新しい記事ごと）を受けるには、管理者のトークンが要る。受けられない時は、いちばん新しい記事だけが届く。返る関数で、やめる。
+   */
+  onHeadlines: (listener: (headlines: HomeAssistantHeadline[]) => void) => () => void;
   /**
    * つながり（status）か、カメラの一覧（entityId・name・available・panTilt）か、機器の一覧（devices の中身）か、
-   * 天気の一覧（entityId・name・available）が変わった時に呼ぶ。
+   * 天気の一覧・ニュースのフィードの一覧（entityId・name・available）が変わった時に呼ぶ。
    * カメラの状態（idle・streaming など）や、天気（晴れ・気温）が変わっただけでは呼ばない。返る関数で、やめる。
    */
   onChange: (listener: () => void) => () => void;

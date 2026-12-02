@@ -130,7 +130,7 @@
   - comu の入口（Ingress。HTTPS）。
   - LiveKit の合図（`livekit.publicUrl`）と、映像・音声の口（[開発計画](../plan.md#6-技術) では、UDP 1 つと控えの TCP を、MetalLB の専用の IP で LAN に出す）。
   - カメラを使う時は、Home Assistant の go2rtc の WebRTC の口（8555。TCP と UDP）。映像は、HA から端末へ直に流れ、api も Ingress も通らない。
-- **家の外へ出る通信**: 管理者が、管理の画面で「ニュース・地震」を選んだ時だけ、api が `news.google.com`・`api.p2pquake.net`（WebSocket）へ、HTTPS（443）でつなぐ。選ばなければ、外へは出ない。外へ出る通信を絞っている所では、この 2 つを通す。天気予報は、Home Assistant から取る（外へ尋ねるのは、HA の天気の連携。2026-12-02 に Open-Meteo から載せ替えた）。
+- **家の外へ出る通信**: 管理者が、管理の画面で「地震」を受けるにした時だけ、api が `api.p2pquake.net`（WebSocket）へ、HTTPS（443）でつなぐ。選ばなければ、外へは出ない。外へ出る通信を絞っている所では、これを通す。天気予報とニュースは、Home Assistant から取る（外へ尋ねるのは、HA の天気の連携と feedreader。2026-12-02 に Open-Meteo と Google ニュースから載せ替えた）。
 
 ## 動き
 

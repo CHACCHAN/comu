@@ -211,18 +211,19 @@
 | `saveHomeLayoutRequestSchema` | `SaveHomeLayoutRequest` | `PUT /api/home/layout` の本文 |
 | `WEATHER_PLACES` | `WeatherPlaceId` | 都道府県庁のある市（`id`・`name`・`pref`・緯度・経度）。地震の知らせを絞る都道府県（`quakePlace`）に使う（天気予報には、もう使わない。名前は前の版のまま） |
 | `weatherSourceIdSchema` | — | 天気予報の出どころ（HA の天気のエンティティの id。`weather.` で始まる・255 字まで） |
-| `NEWS_SOURCES`・`newsTopicsSchema` | `NewsSourceId` | ニュースの分野（Google ニュースの一覧の、どれを出すか） |
+| `newsSourceIdSchema`・`newsSourcesSchema`・`NEWS_SOURCES_MAX` | — | ニュースのフィード（HA の feedreader の `event.*` のエンティティの id。255 字まで）の並び（10 まで・同じ物は 1 つ・選んだ順） |
 | `QUAKE_SCOPES`・`quakeScopeSchema` | `QuakeScope` | 地震の知らせを、どこの物まで受けるか（`off`・`area`・`all`） |
 | `QUAKE_SCALES`・`quakeScaleWord`・`quakeInfoMinScaleSchema` | — | 震度の数（P2P地震情報と同じ。10＝震度 1 … 70＝震度 7）と、言葉への直し方、地震情報を知らせる下限 |
 | `QUAKE_ALARM_SOUNDS`・`quakeAlarmSoundSchema`・`DEFAULT_QUAKE_ALARM_SOUND`・`quakeAlarmChoiceSchema` | `QuakeAlarmSound`・`QuakeAlarmChoice` | 緊急地震速報の音（comu の音 4 つ。初めは `two-tone`）と、選び方（そのどれか、または `custom`＝家の音の `alarm` に入れたファイル） |
 | `homePhotoSecondsSchema`・`DEFAULT_HOME_PHOTO_SECONDS` | — | 写真立ての、1 枚を出しておく秒数（5〜3600。初めは 20） |
 | `HOME_PHOTO_TYPES`・`HOME_PHOTO_MAX_BYTES`・`HOME_PHOTO_MAX_COUNT` | — | 写真の形式（PNG・JPEG・WebP）・上限（2 MB）・枚数の上限（30） |
-| `updateHomeSettingsRequestSchema` | `UpdateHomeSettingsRequest` | `PATCH /api/home/settings` の本文（変える物だけ。天気は `weatherSource`） |
+| `updateHomeSettingsRequestSchema` | `UpdateHomeSettingsRequest` | `PATCH /api/home/settings` の本文（変える物だけ。天気は `weatherSource`、ニュースは `newsSources`） |
 | `homeSchema`・`homeResponseSchema` | `Home`・`HomeResponse` | `GET /api/home` と、変える操作の返事（`layout`・`settings`・`photos`）。種類や id は、ここでは字のまま受ける |
 | `knownHomeWidgets` | — | 配置のうち、この画面が知っている物だけを返す（新しい api が、知らない物を足しても、古い画面が壊れない） |
 | `weatherResponseSchema` | `WeatherResponse`・`Weather` | `GET /api/home/weather`。天気の種類は、WMO の番号（`code`。api が HA の言葉から直す。知らない物は -1）のまま（言葉と絵は、画面が決める） |
 | `weatherSourcesResponseSchema` | `WeatherSourcesResponse` | `GET /api/home/weather/sources`（管理者だけ）。`homeAssistant`（HA とのつながり。`cameras.ts` の `homeAssistantStatusSchema`）と、HA にある天気（`id`・`name`・`available`） |
-| `newsResponseSchema` | `NewsResponse`・`News` | `GET /api/home/news` |
+| `newsSourcesResponseSchema` | `NewsSourcesResponse` | `GET /api/home/news/sources`（管理者だけ）。形は `weatherSourcesResponseSchema` と同じ（HA にあるフィード） |
+| `newsResponseSchema` | `NewsResponse`・`News` | `GET /api/home/news`。HA から届いて api が覚えた見出し（`sourceName` は「Home Assistant」・`topic` はフィードの名前・まだ届いていなければ `items` は空） |
 | `homeAlertSchema` | `HomeAlert` | 地震の知らせ（`eew`＝緊急地震速報、`quake`＝地震情報）。合図 `alert` に入る |
 
 ### `llm.ts`

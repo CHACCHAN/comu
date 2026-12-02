@@ -11,7 +11,13 @@ import {
   startFakeHomeAssistant,
 } from "@comu/fake-home-assistant";
 import { createHomeAssistant, HomeAssistantError } from "./home-assistant";
-import type { HomeAssistant, HomeAssistantCamera, HomeAssistantDevice, WebRtcEvent } from "./types";
+import type {
+  HomeAssistant,
+  HomeAssistantCamera,
+  HomeAssistantDevice,
+  HomeAssistantHeadline,
+  WebRtcEvent,
+} from "./types";
 
 const TOKEN = "comu-test-home-assistant-token";
 const RETRY_MS = 20;
@@ -1006,4 +1012,107 @@ test("天気: 無い天気・天気でないエンティティ・つながって
   await until(() => home.status === "unreachable", "切れたことに気づく");
   expect(home.weatherSources()).toHaveLength(1);
   expect(await failureOf(home.weatherForecast("weather.home"))).toBe("home_assistant_unavailable");
+});
+
+// --- ニュースのフィード（feedreader） ---
+
+const TOP_FEED = {
+  entityId: "event.top_news",
+  name: "主なニュース",
+  url: "https://news.example/top.xml",
+  entries: [{ title: "前からある記事", summary: "<p>説明</p>", link: "https://news.example/a" }],
+};
+const SPORTS_FEED = {
+  entityId: "event.sports",
+  name: "スポーツ",
+  url: "https://news.example/sports.xml",
+};
+
+/** 届いた記事を集める。 */
+function collectHeadlines(home: HomeAssistant) {
+  const headlines: HomeAssistantHeadline[] = [];
+  home.onHeadlines((batch) => headlines.push(...batch));
+  return headlines;
+}
+
+test("ニュース: feedreader のフィードを、名前の順の一覧にし、つながると、いちばん新しい記事を渡す", async () => {
+  const ha = await startHa({ feeds: [TOP_FEED, { ...SPORTS_FEED, state: "unavailable" }] });
+  const { home, changes } = connect(ha.url);
+  const headlines = collectHeadlines(home);
+  await until(() => home.newsFeeds().length === 2, "フィードの一覧が届く");
+  expect(home.newsFeeds()).toEqual([
+    { entityId: "event.sports", name: "スポーツ", available: false },
+    { entityId: "event.top_news", name: "主なニュース", available: true },
+  ]);
+  await until(() => headlines.length === 1, "いちばん新しい記事が届く");
+  // 決めた所だけ（リンクは渡さない）。エンティティからは、書いた所と時は分からない
+  expect(headlines).toEqual([
+    {
+      feedEntityId: "event.top_news",
+      title: "前からある記事",
+      description: "<p>説明</p>",
+      source: null,
+      publishedAt: null,
+    },
+  ]);
+  // 使えるようになると、一覧が変わったことを知らせる
+  const seen = changes.length;
+  ha.setState("event.sports", "unknown");
+  await until(() => changes.length > seen, "使えるようになったことを知らせる");
+  expect(home.newsFeeds()[0]).toMatchObject({ available: true });
+});
+
+test("ニュース: 新しい記事は、HA の知らせから 1 つずつ届く（どのフィードかは、機器の URL で見分ける）", async () => {
+  const ha = await startHa({ feeds: [TOP_FEED, SPORTS_FEED], devices: [LIVING_DEVICE] });
+  const { home } = connect(ha.url);
+  const headlines = collectHeadlines(home);
+  await until(() => home.devices().length === 1, "登録簿を読む");
+  await until(() => headlines.length === 1, "前からある記事が届く");
+  headlines.length = 0;
+
+  ha.publishFeed("event.sports", [
+    {
+      title: "新しい記事",
+      summary: "<ol><li>関わりのある記事</li></ol>",
+      source: "作り物新聞",
+      published: "Tue, 02 Dec 2026 01:00:00 GMT",
+      link: "https://news.example/b",
+    },
+    { title: "その前の記事" },
+  ]);
+  await until(() => headlines.length === 3, "知らせの 2 つと、エンティティの 1 つが届く");
+  expect(headlines).toContainEqual({
+    feedEntityId: "event.sports",
+    title: "新しい記事",
+    description: "<ol><li>関わりのある記事</li></ol>",
+    source: "作り物新聞",
+    publishedAt: "2026-12-02T01:00:00.000Z",
+  });
+  expect(headlines).toContainEqual({
+    feedEntityId: "event.sports",
+    title: "その前の記事",
+    description: null,
+    source: null,
+    publishedAt: null,
+  });
+  expect(headlines.filter((headline) => headline.title === "新しい記事")).toHaveLength(2);
+  expect(JSON.stringify(headlines)).not.toContain("https://news.example/b");
+});
+
+test("ニュース: 知らせを受けられないトークンでも、いちばん新しい記事は届く。ログは 1 行だけ", async () => {
+  const ha = await startHa({ feeds: [TOP_FEED], denyFeedreaderEvents: true });
+  const { home } = connect(ha.url);
+  const headlines = collectHeadlines(home);
+  await until(() => headlines.length === 1, "前からある記事が届く");
+  await until(
+    () => logs[1]?.mock.calls.some((call) => String(call[0]).includes("feedreader")) ?? false,
+    "受けられないことをログに書く",
+  );
+  ha.publishFeed("event.top_news", [{ title: "新しい記事" }, { title: "その前の記事" }]);
+  await until(() => headlines.length === 2, "エンティティから、いちばん新しい記事が届く");
+  expect(headlines[1]).toMatchObject({ title: "新しい記事", feedEntityId: "event.top_news" });
+  await Bun.sleep(50);
+  expect(headlines).toHaveLength(2);
+  const warned = logs[1]?.mock.calls.filter((call) => String(call[0]).includes("feedreader"));
+  expect(warned).toHaveLength(1);
 });

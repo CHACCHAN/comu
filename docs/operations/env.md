@@ -182,6 +182,6 @@ compose のサービスそのものの設定（`postgres` の `POSTGRES_USER`・
 ## まだの事
 
 - **Home Assistant を、comu に必ず要る物にする**（2026-12-01 に決まった。**まだ作っていない** → [開発計画](../plan.md#9-決まったこと決めてほしいこと)）。いまは、`HOME_ASSISTANT_URL` と `HOME_ASSISTANT_TOKEN` は、無くてもよい（無ければ、カメラが使えないだけ）。必ず要る物になったら、`env.ts` の `optional` を外し、チャートの `homeAssistant.url` を必須にし、CI の `image.env` にも足す事になる。
-- **ニュースは、いまは api が外へ直につなぐ**（Google ニュース）。つなぐ先は、コードに書いてあり、環境変数ではない（環境変数になっているのは、地震の `QUAKE_WS_URL` だけ）。HA を窓口にする載せ替え（同じ 9 章）で、変わる。天気予報は、HA から取る（2026-12-02。`HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` の HA。天気の連携は、HA の画面で足す）。
+- **天気予報とニュースは、HA から取る**（2026-12-02。`HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` の HA。天気の連携とフィード（feedreader）は、HA の画面で足す）。ニュースの記事の知らせ（`feedreader`）を受けるには、HA の管理者のトークンが要る（ほかのトークンでは、フィードごとに、いちばん新しい記事だけになる）。api が家の外へ直につなぐのは、地震の `QUAKE_WS_URL` だけ。
 - **地震の知らせは、タブレットのアプリが、直に受け取る形にする**（2026-12-01 に決まった。まだ作っていない。同じ 9 章）。そうなれば、api の `QUAKE_WS_URL` の役目も変わる。
 - `CALL_RING_SECONDS` と `QUAKE_WS_URL` は、チャートに専用の値が無い（本番で変える事を、考えていない。変えるなら `extraEnv`）。

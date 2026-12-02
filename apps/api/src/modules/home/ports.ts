@@ -1,6 +1,6 @@
 // home が、ほかのモジュールに頼むこと。home はほかのモジュールを import しないので、
 // 中身は app.ts が渡す（Home Assistant とのつながりは homeassistant）。
-// 家の外の物（天気予報）は、全部、Home Assistant（HA）を通して取る（利用者が決めた。2026-12-01）。
+// 家の外の物（天気予報・ニュース）は、全部、Home Assistant（HA）を通して取る（利用者が決めた。2026-12-01）。
 import type { HomeAssistantStatus } from "@comu/shared";
 
 /** HA にある天気（weather.* のエンティティ）。 */
@@ -38,6 +38,26 @@ export type SourceForecast = {
   sun: { aboveHorizon: boolean; nextRising: string | null; nextSetting: string | null } | null;
 };
 
+/** HA にあるニュースのフィード（feedreader の event.* のエンティティ）。 */
+export type SourceFeed = {
+  entityId: string;
+  name: string;
+  /** HA で、いま使えるか */
+  available: boolean;
+};
+
+/** HA の feedreader が届けた記事（決めた所だけ。リンクは無い）。見出しと説明は、HTML のこともある。 */
+export type SourceHeadline = {
+  /** どのフィードの物か（event.* のエンティティの id） */
+  feedEntityId: string;
+  title: string;
+  description: string | null;
+  /** その記事を書いた所。分からなければ null */
+  source: string | null;
+  /** 記事の時（ISO）。分からなければ null */
+  publishedAt: string | null;
+};
+
 export type HomePorts = {
   homeAssistant: {
     /** api と HA のつながり */
@@ -46,5 +66,9 @@ export type HomePorts = {
     weatherSources(): SourceWeather[];
     /** その天気の、いまの様子と予報。出せない時は、Error で断る */
     weatherForecast(entityId: string): Promise<SourceForecast>;
+    /** HA にあるニュースのフィード（つながっていない間は、最後に知っていた物） */
+    newsFeeds(): SourceFeed[];
+    /** 記事が届いたら呼ぶ（新しい記事と、つないだ時の、フィードごとのいちばん新しい記事）。止める関数を返す */
+    onHeadlines(listener: (headlines: SourceHeadline[]) => void): () => void;
   };
 };

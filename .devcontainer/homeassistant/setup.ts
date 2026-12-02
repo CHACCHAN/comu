@@ -9,6 +9,8 @@
 //      （camera.comu_dev_camera。名前は「テスト用 カメラ」）。前の形（generic カメラ）は、消して足し直す。
 //   4. 天気（鍵の要らない Met.no の連携）を足す。HA の家の場所が入っていなければ（緯度・経度が 0）、東京にする
 //      （日の出・日の入りが、HA の家の場所から決まるため）。Met.no の連携が、もうあれば、足さない。
+//   5. ニュースのフィード（HA の feedreader の連携。Google ニュースの主なニュース）を足す。feedreader の連携が、
+//      1 つでもあれば、足さない。
 //
 // 使い方: bun .devcontainer/homeassistant/setup.ts [.env の場所]
 // トークン・パスワードは、出力にも出さない。
@@ -576,6 +578,37 @@ async function ensureWeather(token: string, socket: Socket): Promise<void> {
   log("天気（Met.no の連携。鍵は要らない）を足しました");
 }
 
+/** 開発の HA に足すニュースのフィード（Google ニュースの主なニュース。日本語・日本の版。鍵は要らない）。 */
+const DEV_FEED_URL = "https://news.google.com/rss?hl=ja&gl=JP&ceid=JP:ja";
+
+/**
+ * ニュースのフィードを、HA の feedreader の連携で足す（comu の api は、HA が知らせた記事を、ホームのニュースに出す）。
+ * 何度走らせてもよい: feedreader の連携が、もうあれば、足さない（HA の画面で足した・消した物に、触らない）。
+ */
+async function ensureNews(token: string): Promise<void> {
+  const res = await request("/api/config/config_entries/entry", { token });
+  if (!res.ok) throw new Error(`連携の一覧を読めない: HTTP ${res.status}`);
+  const entries = (await res.json()) as Array<{ domain: string }>;
+  if (entries.some((entry) => entry.domain === "feedreader")) return;
+  const form = await json<FlowStep>(
+    "/api/config/config_entries/flow",
+    { handler: "feedreader" },
+    token,
+  );
+  if (form.type !== "form") {
+    throw new Error(`フィードの連携を始められない: ${form.reason ?? form.type}`);
+  }
+  const done = await json<FlowStep>(
+    `/api/config/config_entries/flow/${form.flow_id}`,
+    { url: DEV_FEED_URL },
+    token,
+  );
+  if (done.type !== "create_entry") {
+    throw new Error(`フィードを足せない: ${done.reason ?? JSON.stringify(done.errors ?? {})}`);
+  }
+  log("ニュースのフィード（feedreader の連携。Google ニュースの主なニュース）を足しました");
+}
+
 // ---------- 全体 ----------
 
 async function main(): Promise<void> {
@@ -620,7 +653,7 @@ async function main(): Promise<void> {
     if (socket === null) throw new Error("作ったトークンを、HA が断った");
   }
 
-  // 3. 仮想のカメラ、4. 天気と、片付け
+  // 3. 仮想のカメラ、4. 天気、5. ニュースと、片付け
   try {
     await ensureCamera(apiToken as string, socket);
     try {
@@ -628,6 +661,14 @@ async function main(): Promise<void> {
     } catch (error) {
       // 天気が無くても、ほかの事（通話・カメラ）は使える。HA の画面で足せる
       log(`天気を足せませんでした: ${error instanceof Error ? error.message : error}`);
+    }
+    try {
+      await ensureNews(apiToken as string);
+    } catch (error) {
+      // ニュースが無くても、ほかの事は使える。HA の画面で足せる
+      log(
+        `ニュースのフィードを足せませんでした: ${error instanceof Error ? error.message : error}`,
+      );
     }
     await removeOldTokens(socket);
   } finally {

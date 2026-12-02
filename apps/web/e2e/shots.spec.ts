@@ -260,7 +260,7 @@ test("ホームの画面の写真を撮る", async ({ browser }) => {
   await seedRoom(admin, "キッチン");
   await seedHomeSettings(admin, {
     weatherSource: FAKE_HOME_ASSISTANT.weather.entityId,
-    newsTopics: ["google-top", "google-sports"],
+    newsSources: ["event.top_news", "event.sports_news"],
     quakeScope: "area",
     quakeInfoMinScale: 30,
   });

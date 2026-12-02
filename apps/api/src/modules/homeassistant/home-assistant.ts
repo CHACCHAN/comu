@@ -9,6 +9,9 @@
 //   少し待ってまとめて読み直す。読めない（トークンの利用者に許されていない・古い HA）時は、空のまま（カメラは使える）
 // - 天気の一覧は、同じ購読から、weather.* だけを entityId・name・available に直して持つ。予報は、頼まれるたびに
 //   HA の `weather.get_forecasts`（call_service に return_response を付ける）に尋ね、単位をそろえて渡す（weather.ts）
+// - ニュースのフィード（feedreader の event.*）も、同じ購読から一覧にする。記事は、HA の知らせ（subscribe_events の
+//   feedreader。新しい記事ごと。管理者のトークンだけ）と、フィードのエンティティの状態（いちばん新しい記事）から、
+//   決めた所だけを取り出して、onHeadlines に渡す（news.ts）。どのフィードの知らせかは、登録簿の機器の URL で見分ける
 // - 首振り（panTilt）は、登録簿を読むたびと、ONVIF のカメラが使えるようになった時に確かめ直す。
 //   ONVIF の連携のカメラ（エンティティの登録簿の platform が onvif）だけ、その設定（config entry）の診断
 //   （REST の /api/diagnostics/config_entry/<id>。管理者のトークンだけが読める）を読み、そのカメラのプロファイルに
@@ -31,12 +34,22 @@ import {
   isConnectionLost,
   subscribeEntityStates,
 } from "home-assistant-js-websocket";
+import {
+  FEEDREADER,
+  feedUrlsOf,
+  headlineOfEntity,
+  headlineOfEvent,
+  isFeed,
+  newsFeedsOf,
+} from "./news";
 import type {
   HomeAssistant,
   HomeAssistantCamera,
   HomeAssistantDevice,
   HomeAssistantErrorCode,
+  HomeAssistantFeed,
   HomeAssistantForecast,
+  HomeAssistantHeadline,
   HomeAssistantWeatherSource,
   WebRtcEvent,
   WebRtcSession,
@@ -174,6 +187,15 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
   let weatherSourcesKey = JSON.stringify(weatherSources);
   /** HA の時計（つながるたびに読む。読めなければ null） */
   let timeZone: string | null = null;
+  let newsFeeds: HomeAssistantFeed[] = [];
+  let newsFeedsKey = JSON.stringify(newsFeeds);
+  /** フィードのエンティティの、最後に見た状態（変わった時だけ、いちばん新しい記事を渡す） */
+  const feedStates = new Map<string, string>();
+  /** フィードの URL → event.* のエンティティ（登録簿から。知らせが、どのフィードの物かを見分ける） */
+  let feedUrls = new Map<string, string>();
+  /** 記事の知らせを受けられないことを、ログに書いた（受けられるようになるまで、もう書かない） */
+  let feedEventsWarned = false;
+  const headlineListeners = new Set<(headlines: HomeAssistantHeadline[]) => void>();
   const registryDelayMs = options.registryDelayMs ?? REGISTRY_DELAY_MS;
   /** 登録簿の知らせをまとめて、読み直すまでの待ち */
   let registryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -242,6 +264,71 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
     weatherSources = next;
     weatherSourcesKey = key;
     notify();
+  }
+
+  function setNewsFeeds(entities: HassEntityStates): void {
+    const next = newsFeedsOf(entities);
+    const key = JSON.stringify(next);
+    if (key === newsFeedsKey) return;
+    newsFeeds = next;
+    newsFeedsKey = key;
+    notify();
+  }
+
+  function sendHeadlines(headlines: HomeAssistantHeadline[]): void {
+    if (stopped || headlines.length === 0) return;
+    for (const listener of [...headlineListeners]) {
+      try {
+        listener(headlines.map((headline) => ({ ...headline })));
+      } catch (error) {
+        console.error("homeassistant: 記事を渡した先で、失敗した", error);
+      }
+    }
+  }
+
+  /** フィードのエンティティが変わった（新しい記事が来た）時に、そのいちばん新しい記事を渡す。初めて見た時も渡す。 */
+  function watchFeedStates(entities: HassEntityStates): void {
+    const fresh: HomeAssistantHeadline[] = [];
+    const seen = new Set<string>();
+    for (const entity of Object.values(entities)) {
+      if (!isFeed(entity)) continue;
+      seen.add(entity.entity_id);
+      if (feedStates.get(entity.entity_id) === entity.state) continue;
+      feedStates.set(entity.entity_id, entity.state);
+      const headline = headlineOfEntity(entity);
+      if (headline !== null) fresh.push(headline);
+    }
+    for (const entityId of [...feedStates.keys()]) {
+      if (!seen.has(entityId)) feedStates.delete(entityId);
+    }
+    sendHeadlines(fresh);
+  }
+
+  /** feedreader の知らせ（新しい記事ごと）を購読する。ソケットが変わるたびに、し直す。 */
+  function watchFeedEvents(conn: Connection): void {
+    conn
+      .subscribeMessage<{ data?: unknown }>(
+        (event) => {
+          if (connection !== conn) return;
+          const headline = headlineOfEvent(event?.data, feedUrls);
+          if (headline !== null) sendHeadlines([headline]);
+        },
+        { type: "subscribe_events", event_type: FEEDREADER },
+        { resubscribe: false },
+      )
+      .then(() => {
+        feedEventsWarned = false;
+      })
+      .catch((error: unknown) => {
+        if (stopped || connection !== conn || isConnectionLost(error) || feedEventsWarned) return;
+        feedEventsWarned = true;
+        const code =
+          typeof error === "object" && error !== null ? (error as { code?: unknown }).code : null;
+        console.warn(
+          `homeassistant: HA の feedreader の知らせを受けられない（${String(code ?? "?")}）。` +
+            "フィードごとに、いちばん新しい記事だけを使う",
+        );
+      });
   }
 
   /** HA の設定から、時計（time_zone）を読む。読めなくても、困らない（予報の日付を、日本の時計で数える）。 */
@@ -341,6 +428,7 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
     }
     if (!current()) return;
     registryWarned = false;
+    feedUrls = feedUrlsOf(entries[0], entries[1]);
     setDevices(devicesOf(entries[0], entries[1]));
     const onvif = onvifCamerasOf(entries[1]);
     onvifEntityIds = new Set(onvif.map((camera) => camera.entityId));
@@ -573,6 +661,7 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
       if (connection !== conn) return;
       setStatus("connected");
       watchRegistries(conn);
+      watchFeedEvents(conn);
       void readRegistries(conn);
       readTimeZone(conn);
     });
@@ -591,8 +680,11 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
       entityStates = entities;
       setCameras(entities);
       setWeatherSources(entities);
+      setNewsFeeds(entities);
+      watchFeedStates(entities);
     });
     watchRegistries(conn);
+    watchFeedEvents(conn);
     void readRegistries(conn);
     readTimeZone(conn);
     setStatus("connected");
@@ -742,6 +834,13 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
       devices.map((device) => ({ ...device, cameraEntityIds: [...device.cameraEntityIds] })),
     weatherSources: () => weatherSources.map((source) => ({ ...source })),
     weatherForecast,
+    newsFeeds: () => newsFeeds.map((feed) => ({ ...feed })),
+    onHeadlines(listener) {
+      headlineListeners.add(listener);
+      return () => {
+        headlineListeners.delete(listener);
+      };
+    },
     onChange(listener) {
       listeners.add(listener);
       return () => {

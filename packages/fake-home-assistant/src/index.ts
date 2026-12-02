@@ -4,7 +4,8 @@
 // 機器とエンティティの登録簿（config/device_registry/list・config/entity_registry/list）と、その変わりの知らせ
 // （subscribe_events の device_registry_updated・entity_registry_updated）・サービスを呼ぶ（call_service。onvif.ptz と、
 // 天気の予報 weather.get_forecasts）・HA の設定（get_config。時計の名前を読むため）。
-// 天気（weather.*）と、日の出・日の入り（sun.sun）は、渡した時だけ、エンティティに出る。
+// 天気（weather.*）と、日の出・日の入り（sun.sun）と、ニュースのフィード（feedreader の event.*）は、渡した時だけ、エンティティに出る。
+// フィードの新しい記事は、試験が publishFeed で届ける（本物と同じく、subscribe_events の feedreader の知らせで）。
 // REST は、設定（config entry）の診断（/api/diagnostics/config_entry/<id>）だけ。首振りできるカメラ（ptz がある物）は、
 // 本物の HA の ONVIF の連携のカメラのように、エンティティの登録簿と診断に出る。
 // WebRTC の答え（answer と候補）は、映す側のページ（/peer）が開いていれば、そのページが作る（本物の映像が流れる）。
@@ -76,6 +77,35 @@ export type FakeSun = {
   nextSetting: string;
 };
 
+/** フィードの記事の 1 つ（feedreader が知らせる、feedparser の記事の、comu が読む所）。 */
+export type FakeFeedEntry = {
+  title: string;
+  /** 記事の説明（HTML のこともある） */
+  summary?: string;
+  /** 書いた所（feedparser の source.title） */
+  source?: string;
+  /** 記事の時（ISO。本物は RFC 822 の字。どちらも Date.parse で読める） */
+  published?: string;
+  link?: string;
+};
+
+/**
+ * HA のニュースのフィード（feedreader の連携。event.* のエンティティと、configuration_url にフィードの URL を持つ機器）。
+ * エンティティの状態は、いちばん新しい記事が来た時（記事が無ければ unknown）。
+ */
+export type FakeFeed = {
+  /** `event.top_news` など */
+  entityId: string;
+  /** HA での名前（friendly_name。本物は、フィードの題） */
+  name: string;
+  /** フィードの URL（機器の configuration_url。知らせの feed_url） */
+  url: string;
+  /** 初めからある記事（新しい順）。エンティティは、先頭の記事を言う。省けば、無い */
+  entries?: FakeFeedEntry[];
+  /** unavailable にすると、使えないフィード */
+  state?: string;
+};
+
 /** HA の機器（デバイスの登録簿の 1 つ）。 */
 export type FakeDevice = {
   id: string;
@@ -140,6 +170,10 @@ export type FakeHomeAssistantOptions = {
   sun?: FakeSun;
   /** HA の時計（get_config の time_zone）。省けば Asia/Tokyo */
   timeZone?: string;
+  /** ニュースのフィード（feedreader）。省けば、無い */
+  feeds?: FakeFeed[];
+  /** true なら、feedreader の知らせの購読（subscribe_events）を unauthorized で断る（管理者でないトークンの代わり） */
+  denyFeedreaderEvents?: boolean;
   /** 省けば、機器は無い（エンティティの登録簿には、カメラといつもあるエンティティだけが、機器無しで入る） */
   devices?: FakeDevice[];
   /** true なら、登録簿を読む命令（config/device_registry/list・config/entity_registry/list）を unauthorized で断る */
@@ -168,7 +202,14 @@ export type FakeHomeAssistant = {
   setWeathers: (weathers: FakeWeatherEntity[]) => void;
   /** 日の出・日の入りを入れ替える（null は、無くす） */
   setSun: (sun: FakeSun | null) => void;
-  /** カメラ・天気の状態を変える（unavailable・streaming・rainy など） */
+  /** フィードを入れ替える（エンティティと、登録簿の機器）。購読している相手には、違いだけを送る */
+  setFeeds: (feeds: FakeFeed[]) => void;
+  /**
+   * フィードに、新しい記事が届いたことにする（`entries` は新しい順）。本物の feedreader と同じく、記事ごとに
+   * 知らせ（feedreader。中身に feed_url）を送り、エンティティを、いちばん新しい記事にする。
+   */
+  publishFeed: (entityId: string, entries: FakeFeedEntry[]) => void;
+  /** カメラ・天気・フィードの状態を変える（unavailable・streaming・rainy など） */
   setState: (entityId: string, state: string) => void;
   /** カメラのアクセストークンを新しくする（本物の HA は、5 分ごとにする。属性だけが変わる） */
   rotateAccessTokens: () => void;
@@ -308,6 +349,7 @@ export async function startFakeHomeAssistant(
   }
   const others = new Map<string, OtherState>();
   const weathers = new Map<string, FakeWeatherEntity>();
+  const feeds = new Map<string, FakeFeed>();
   let devices = [...(options.devices ?? [])];
   /** エンティティの登録簿の id（エンティティごとに 1 つ。変わらない） */
   const entityRegistryIds = new Map<string, string>();
@@ -319,6 +361,7 @@ export async function startFakeHomeAssistant(
   const startedAt = Date.now() / 1000;
   setWeathers(options.weathers ?? []);
   setSun(options.sun ?? null);
+  setFeeds(options.feeds ?? []);
 
   const server: Server<SocketData> = Bun.serve({
     port: options.port ?? 0,
@@ -455,6 +498,10 @@ export async function startFakeHomeAssistant(
             "invalid_format",
             "expected str for dictionary value @ data['event_type']",
           );
+        }
+        // 本物の HA は、管理者でないと、決まった知らせ（state_changed など）のほかは購読させない
+        if (eventType === "feedreader" && options.denyFeedreaderEvents) {
+          return failure(ws, id, "unauthorized", "Unauthorized");
         }
         data.subscriptions.set(id, { kind: "events", eventType: eventType ?? null });
         return result(ws, id, null);
@@ -919,6 +966,71 @@ export async function startFakeHomeAssistant(
     });
   }
 
+  /** フィードの機器の id（登録簿の機器。configuration_url にフィードの URL）。 */
+  function feedDeviceIdOf(entityId: string): string {
+    return `feed-${entityId.replace(/^event\./, "")}`;
+  }
+
+  /** 本物の feedreader の event.* のエンティティと同じ属性（いちばん新しい記事を言う）。 */
+  function feedAttributesOf(
+    feed: FakeFeed,
+    latest: FakeFeedEntry | undefined,
+  ): Record<string, unknown> {
+    return {
+      event_types: ["feedreader"],
+      event_type: latest === undefined ? null : "feedreader",
+      ...(latest === undefined
+        ? {}
+        : {
+            title: latest.title,
+            link: latest.link ?? null,
+            description: latest.summary ?? null,
+            content: null,
+          }),
+      friendly_name: feed.name,
+    };
+  }
+
+  function setFeeds(next: FakeFeed[]): void {
+    const before = registries();
+    const nextIds = new Set(next.map((feed) => feed.entityId));
+    for (const entityId of [...feeds.keys()]) {
+      if (nextIds.has(entityId)) continue;
+      feeds.delete(entityId);
+      removeOther(entityId);
+    }
+    for (const feed of next) {
+      feeds.set(feed.entityId, feed);
+      const latest = feed.entries?.[0];
+      putOther(
+        feed.entityId,
+        feed.state ?? (latest === undefined ? "unknown" : new Date(startedAt * 1000).toISOString()),
+        feedAttributesOf(feed, latest),
+      );
+    }
+    registriesChanged(before);
+  }
+
+  function publishFeed(entityId: string, entries: FakeFeedEntry[]): void {
+    const feed = feeds.get(entityId);
+    if (feed === undefined) throw new Error(`${entityId} は無い`);
+    const latest = entries[0];
+    if (latest === undefined) return;
+    for (const entry of entries) {
+      fire("feedreader", {
+        title: entry.title,
+        title_detail: { type: "text/plain", value: entry.title },
+        link: entry.link ?? null,
+        summary: entry.summary ?? "",
+        published: entry.published ?? null,
+        ...(entry.source === undefined ? {} : { source: { href: "", title: entry.source } }),
+        feed_url: feed.url,
+      });
+    }
+    // 状態は、記事が来た時（エンティティが、知らせを出した時）
+    putOther(entityId, new Date().toISOString(), feedAttributesOf(feed, latest));
+  }
+
   /** エンティティを購読している相手の全部へ、違いを送る。 */
   function publish(event: Record<string, unknown>): void {
     for (const ws of clients) {
@@ -991,11 +1103,12 @@ export async function startFakeHomeAssistant(
       }
       // 首振りできるカメラは、ONVIF の連携のカメラ（unique_id は `<MAC>#<プロファイルの token>`）
       const onvif = cameras.get(entityId)?.entity.ptz !== undefined;
+      const feed = feeds.has(entityId);
       entities.set(entityId, {
         id: registryId,
         entity_id: entityId,
         unique_id: onvif ? `${fakeMacOf(entityId)}#${FAKE_PROFILE_TOKEN}` : entityId,
-        platform: onvif ? "onvif" : "fake",
+        platform: onvif ? "onvif" : feed ? "feedreader" : "fake",
         device_id: deviceId,
         area_id: null,
         config_entry_id: onvif ? configEntryIdOf(entityId) : null,
@@ -1015,6 +1128,7 @@ export async function startFakeHomeAssistant(
       }
       for (const entityId of device.disabledEntityIds ?? []) addEntity(entityId, device.id, "user");
     }
+    for (const entityId of feeds.keys()) addEntity(entityId, feedDeviceIdOf(entityId), null);
     for (const entityId of [
       ...cameras.keys(),
       ...Object.keys(OTHER_ENTITIES),
@@ -1022,8 +1136,17 @@ export async function startFakeHomeAssistant(
     ]) {
       addEntity(entityId, null, null);
     }
+    // フィードの機器（本物の feedreader と同じく、サービスで、configuration_url にフィードの URL）
+    const feedDevices: Array<FakeDevice & { url?: string }> = [...feeds.values()].map((feed) => ({
+      id: feedDeviceIdOf(feed.entityId),
+      name: feed.name,
+      entryType: "service",
+      url: feed.url,
+      entityIds: [feed.entityId],
+    }));
+    const allDevices: Array<FakeDevice & { url?: string }> = [...devices, ...feedDevices];
     return {
-      devices: devices.map((device) => ({
+      devices: allDevices.map((device) => ({
         id: device.id,
         name: device.name,
         name_by_user: device.nameByUser ?? null,
@@ -1042,7 +1165,7 @@ export async function startFakeHomeAssistant(
         identifiers: [],
         connections: [],
         via_device_id: null,
-        configuration_url: null,
+        configuration_url: device.url ?? null,
         labels: [],
         created_at: startedAt,
         modified_at: startedAt,
@@ -1142,6 +1265,8 @@ export async function startFakeHomeAssistant(
     setDevices,
     setWeathers,
     setSun,
+    setFeeds,
+    publishFeed,
     setState,
     rotateAccessTokens,
     serviceCalls: () => structuredClone(serviceCalls),

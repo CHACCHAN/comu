@@ -33,7 +33,7 @@
 | `RoomDialog.tsx` | 「部屋を追加」／「部屋の変更」／「部屋「…」を削除しますか？」／「部屋の絵を作る」 | 部屋を足す・名前と画像を変える・削除する。LLM が使える時は、絵を作る所（下）へ進める |
 | `RoomPictureStep.tsx` | （`RoomDialog` の中身。見出しは「部屋の絵を作る」） | LLM が作った絵の候補を、格子に並べて 1 つ選ぶ・希望を書いて作り直す |
 | `HomeLayoutDialog.tsx` | 「ホームの配置を変える」 | ホームに置く物を、ます目の盤の上で、動かす・大きさを変える・外す・置き直す |
-| `HomeSettingsDialog.tsx` | 「天気・ニュース」 | 天気予報の出どころ（Home Assistant にある天気）と、ニュースの分野を選ぶ |
+| `HomeSettingsDialog.tsx` | 「天気・ニュース」 | 天気予報の出どころ（Home Assistant にある天気）と、ニュースのフィード（Home Assistant にあるフィード）を選ぶ |
 | `HomePhotosDialog.tsx` | 「写真を入れる」 | 写真立ての写真を入れる・選んで削除する・替える間隔を決める |
 | `QuakeSettingsDialog.tsx` | 「地震の知らせを決める」 | 緊急地震速報を受けるか・都道府県・地震情報の震度・速報の音。音と画面を、試せる |
 | `SoundsDialog.tsx` | 「音を変える」 | 家の音（呼び出し音など 5 つ）を、ファイルで差し替える・初めの音に戻す |
@@ -312,11 +312,12 @@ flowchart TD
 | 組 | 欄 | 選べる値 | 送る物 |
 | --- | --- | --- | --- |
 | 天気予報 | 天気の出どころ | 「選ばない（天気予報を出さない）」と、Home Assistant にある天気（`useWeatherSources` ＝ `GET /api/home/weather/sources`。HA の名前のまま。使えない物は「（いまは使えません）」を付ける）。選んである物が一覧に無ければ、その id のまま残す | `weatherSource`（HA のエンティティの id。選ばないは `null`） |
-| ニュース | ニュースの分野（`CheckChips`） | `NEWS_SOURCES` の 9 つ（主なニュース・国内・国際・ビジネス・テクノロジー・エンタメ・スポーツ・科学・健康）。いくつでも | `newsTopics`（id の並び。空なら、ニュースを出さない） |
+| ニュース | ニュースのフィード（`CheckChips`） | Home Assistant にあるフィード（`useNewsSources` ＝ `GET /api/home/news/sources`。feedreader の `event.*`。HA の名前のまま。使えない物は「（いまは使えません）」）。10 まで（`NEWS_SOURCES_MAX`）。選んであった物が一覧に無ければ、その id の札を残す（外せるように） | `newsSources`（id の並び。選んだ順。空なら、ニュースを出さない） |
 
-- 上に「天気は Home Assistant から、ニュースは Google ニュースから取って来ます。選ばなければ、何も取りに行きません。」。
-- 天気の欄の下に、選べない訳を 1 つだけ出す（`Notice`）: 一覧を取れない（`errorMessage`）／HA とつながっていない（`homeAssistant` の様子ごとの言葉。「comu は、まだ Home Assistant につながっていません。…」「Home Assistant が、comu のトークンを断りました。…」「Home Assistant に届きません。…」「Home Assistant につないでいます…」）／つながっているのに天気が 1 つも無い（「Home Assistant に、天気がありません。Home Assistant の画面で、天気の連携（Met.no など）を足してください。」）／選んである天気が一覧に無い（「選んである天気（〈id〉）が、Home Assistant に見当たりません。ほかの天気を選んでください。」）。
-- 天気の一覧は、開いている間、10 秒ごとに取り直す（HA の画面で天気を足すと、閉じずに選べる）。天気の連携そのものは、comu では足さない（HA の画面で足す）。
+- 上に「天気とニュースは、Home Assistant から取って来ます。選ばなければ、出しません。」。その下に、HA とのつながりの訳を 1 つだけ出す（`Notice`）: 一覧を取れない（`errorMessage`）／HA とつながっていない（`homeAssistant` の様子ごとの言葉。「comu は、まだ Home Assistant につながっていません。…」「Home Assistant が、comu のトークンを断りました。…」「Home Assistant に届きません。…」「Home Assistant につないでいます…」）。
+- 天気の欄の下に、選べない訳を 1 つだけ出す（`Notice`。つながっている時だけ）: 天気が 1 つも無い（「Home Assistant に、天気がありません。Home Assistant の画面で、天気の連携（Met.no など）を足してください。」）／選んである天気が一覧に無い（「選んである天気（〈id〉）が、Home Assistant に見当たりません。ほかの天気を選んでください。」）。
+- ニュースの欄の下にも、1 つだけ: 11 以上選んだ（「フィードは、10 まで選べます。」。保存しない）／フィードが 1 つも無い（「Home Assistant に、ニュースのフィードがありません。Home Assistant の画面で、フィードの連携（Feedreader）を足してください。」）／選んであるフィードが一覧に無い（「選んであるフィード（〈id〉）が、Home Assistant に見当たりません。外してください。」）。
+- 天気とフィードの一覧は、開いている間、10 秒ごとに取り直す（HA の画面で足すと、閉じずに選べる）。天気の連携とフィードそのものは、comu では足さない（HA の画面で足す）。
 - できたら「ホームに出す物を保存しました」。
 - 地震の知らせは、この画面には無い（別の画面にする、と利用者が決めた）。
 
@@ -484,7 +485,7 @@ flowchart TD
 | `RoomDialog`・`RoomPictureStep`（絵を作る） | `rooms.spec.ts` | 「部屋の名前から、絵の候補を作り、選んだ絵を、部屋の画像にできる」（4 枚・余白を切り詰めて見せる・モデルと考えさせる量は api の環境変数のまま・希望を書いて作り直す・選んで保存・4:3 の画像になる）「絵ができなかった時は、訳を言い、作り直せる。戻れば、何も変わらない」（絵でない返事・失敗・危ない物の混じった絵）「新しい部屋でも、名前を入れれば、絵を作れる。名前が無ければ、先に名前を尋ねる」「LLM の接続先が無い時は、「絵を作る」を出さない」。相手は、作り物の LLM の口（`fakeLlmRequests`・`setFakeLlmReply`） |
 | `RoomDialog`・`DeviceDialog`（ほかの画面に届く） | `realtime.spec.ts` | 「管理者が変えたことが、家族とタブレットの画面にも、読み込み直さずに出る」 |
 | `HomeLayoutDialog` | `home.spec.ts` | 「管理者は、ホームの配置を、つかんで動かせる。大きさも変えられ、家じゅうの画面が、その配置になる」（つかんで入れ替える・つまみで広げる・キーボード・外して置き直す・保存するまで変わらない・初めの配置に戻す） |
-| `HomeSettingsDialog` | `home.spec.ts` | 「管理者が、天気（Home Assistant の）とニュースの分野を選ぶと、家じゅうのホームに、天気予報とニュースが出る」（選べる天気は、作り物の HA の一覧。使えない天気には「（いまは使えません）」）。写真は `shoot.ts` の `dialog-home-settings`・`dialog-home-settings-no-weather`・`dialog-home-settings-missing`・`dialog-home-settings-unreachable` |
+| `HomeSettingsDialog` | `home.spec.ts` | 「管理者が、Home Assistant の天気とニュースのフィードを選ぶと、タブレットのホームに、天気予報とニュースが出る」（選べる天気とフィードは、作り物の HA の一覧。使えない天気には「（いまは使えません）」。見出しは、作り物の HA の feedreader から届ける）。写真は `shoot.ts` の `dialog-home-settings`・`dialog-home-settings-no-weather`・`dialog-home-settings-no-feeds`・`dialog-home-settings-missing`・`dialog-home-settings-unreachable` |
 | `HomePhotosDialog` | `home.spec.ts` | 「管理者が写真を入れると、家じゅうのホームの写真立てに出る。削除すると、消える」（まとめて入れる・開けない写真・替える間隔・選んで削除） |
 | `QuakeSettingsDialog` | `home.spec.ts` | 「緊急地震速報を受けると、タブレットの画面が赤くなって、音が鳴る。…」（設定を画面から入れる）・「管理者は、緊急地震速報の音を、聞き比べて選べる。自分で入れた音があれば、その音が鳴る」（聞く・試す・ファイルを入れる・外す） |
 | `SoundsDialog` | `sounds.spec.ts` | 「管理者が呼び出し音を入れると、呼び出されたタブレットで、その音が繰り返し鳴る。初めの音に戻すと、元の音が鳴る」「入れた音は、読み込み直しても残る。「聞く」で、その場で確かめられる」「音として開けないファイル・大きすぎるファイルは、その場で断る。音は変わらない」 |

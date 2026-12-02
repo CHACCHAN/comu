@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { adminUser, appAs, eventsDuring, resetDb, resetRedis } from "../../../test/helpers";
 import { createHome } from "./home";
+import type { SourceHeadline } from "./ports";
 import type { QuakeSocket } from "./quake";
 
 // WebSocket から届く形（id は `_id`）
@@ -29,13 +30,20 @@ const connect = () => {
   sockets.push(socket);
   return socket;
 };
-const outside = { news: async () => null };
-/** Home Assistant の代わり（天気は、ここでは確かめない）。 */
+/** Home Assistant の代わり（天気は、ここでは確かめない）。記事を届ける相手を覚える。 */
+let headlineListeners: Array<(headlines: SourceHeadline[]) => void> = [];
 const homeAssistant = {
-  status: "unconfigured" as const,
+  status: "connected" as const,
   weatherSources: () => [],
   weatherForecast: async () => {
     throw new Error("つながっていない");
+  },
+  newsFeeds: () => [{ entityId: "event.top", name: "主なニュース", available: true }],
+  onHeadlines(listener: (headlines: SourceHeadline[]) => void) {
+    headlineListeners.push(listener);
+    return () => {
+      headlineListeners = headlineListeners.filter((other) => other !== listener);
+    };
   },
 };
 
@@ -45,7 +53,8 @@ beforeEach(async () => {
   await resetDb();
   await resetRedis();
   sockets = [];
-  home = createHome({ quakeUrl: "ws://quake.test/ws", connect, outside, homeAssistant });
+  headlineListeners = [];
+  home = createHome({ quakeUrl: "ws://quake.test/ws", connect, homeAssistant });
 });
 afterEach(() => home.stop());
 
@@ -130,4 +139,41 @@ test("絞る都道府県を決めていない間は、「選んだ都道府県�
   // 決めていない: 絞れないので、知らせない（天気予報の出どころは、関わらない）
   await setSettings({ quakePlace: null, weatherSource: "weather.home" });
   expect(await eventsDuring(() => deliver({ ...EEW, _id: "eew-6" }))).toEqual([]);
+});
+
+test("動いている間は、Home Assistant から届いたニュースの記事を覚え、選んだフィードの見出しとして出す。止めると、受けない", async () => {
+  const news = () => appAs(adminUser, home.routes).request("/news");
+  await setSettings({ newsSources: ["event.top"] });
+  await home.start();
+  expect(headlineListeners).toHaveLength(1);
+  for (const listener of headlineListeners) {
+    listener([
+      {
+        feedEntityId: "event.top",
+        title: "きょうの見出し",
+        description: null,
+        source: "まる新聞",
+        publishedAt: "2026-12-02T01:00:00.000Z",
+      },
+    ]);
+  }
+  await home.settled();
+  const res = await news();
+  expect(res.status).toBe(200);
+  expect(((await res.json()) as { news: { items: unknown[] } }).news.items).toEqual([
+    {
+      title: "きょうの見出し",
+      topic: "主なニュース",
+      source: "まる新聞",
+      publishedAt: "2026-12-02T01:00:00.000Z",
+      related: [],
+    },
+  ]);
+
+  await home.stop();
+  expect(headlineListeners).toHaveLength(0);
+  // 何度始めても、受けるのは 1 つ
+  await home.start();
+  await home.start();
+  expect(headlineListeners).toHaveLength(1);
 });

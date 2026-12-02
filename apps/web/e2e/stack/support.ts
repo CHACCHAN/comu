@@ -3,10 +3,14 @@
 //   2. 試験用の IdP を起動する
 //   3. 試験の前の片付け（DB と Redis を空にする）を受ける口を開く
 //   4. 作り物の、地震の配信（WebSocket）。試験が頼んだ知らせを、つないで来た api へ流す
-//   5. 作り物の Home Assistant（カメラ。映像は、試験のブラウザで開く「作り物のカメラ」のページが送る）
+//   5. 作り物の Home Assistant（カメラ・天気・ニュースのフィード。映像は、試験のブラウザで開く「作り物のカメラ」のページが送る）
 //   6. 作り物の LLM の口（部屋の絵の候補。決まった絵を返す）
 // api の試験の道具（apps/api/test）は使わない。api の中身には、DB と Redis の外からだけ触る。
-import { type FakeCameraEntity, startFakeHomeAssistant } from "@comu/fake-home-assistant";
+import {
+  type FakeCameraEntity,
+  type FakeFeedEntry,
+  startFakeHomeAssistant,
+} from "@comu/fake-home-assistant";
 import { type FakeLlmReply, startFakeLlm } from "@comu/fake-llm";
 import { startFakeOidc } from "@comu/fake-oidc";
 import { RedisClient, SQL } from "bun";
@@ -57,6 +61,7 @@ async function resetOnce(): Promise<void> {
   homeAssistant.setCameras(HA_CAMERAS);
   homeAssistant.setDevices(FAKE_HOME_ASSISTANT.devices);
   homeAssistant.setWeathers(FAKE_HOME_ASSISTANT.weathers);
+  homeAssistant.setFeeds(FAKE_HOME_ASSISTANT.feeds);
   homeAssistant.clearServiceCalls();
   homeAssistant.failServices(false);
   llm.reset();
@@ -115,6 +120,7 @@ const homeAssistant = await startFakeHomeAssistant({
   cameras: HA_CAMERAS,
   devices: FAKE_HOME_ASSISTANT.devices,
   weathers: FAKE_HOME_ASSISTANT.weathers,
+  feeds: FAKE_HOME_ASSISTANT.feeds,
 });
 
 // 6. LLM。e2e の api は、絵を頼まれた時に、ここへ頼む
@@ -162,6 +168,16 @@ const server = Bun.serve({
       POST: async (request) => {
         const { entityId, state } = (await request.json()) as { entityId: string; state: string };
         return reply(async () => homeAssistant.setState(entityId, state));
+      },
+    },
+    // HA の feedreader が、フィードに新しい記事を見つけた事にする（api へ、知らせが届く）
+    "/home-assistant/feed": {
+      POST: async (request) => {
+        const { entityId, entries } = (await request.json()) as {
+          entityId: string;
+          entries: FakeFeedEntry[];
+        };
+        return reply(async () => homeAssistant.publishFeed(entityId, entries));
       },
     },
     // HA が受けたサービスの呼び出し（首振り）と、呼び出しを全部しくじらせる

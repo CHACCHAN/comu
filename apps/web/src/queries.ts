@@ -21,6 +21,7 @@ import {
   meResponseSchema,
   missedCallsResponseSchema,
   newsResponseSchema,
+  newsSourcesResponseSchema,
   ongoingCallsResponseSchema,
   type Principal,
   playSoundEffectResponseSchema,
@@ -77,6 +78,7 @@ const keys = {
   llm: ["llm"],
   weather: ["home-weather"],
   weatherSources: ["home-weather-sources"],
+  newsSources: ["home-news-sources"],
   news: ["home-news"],
   homePhoto: (photoId: string) => [HOME_PHOTO, photoId],
   pairing: ["pairing"],
@@ -150,6 +152,7 @@ export function useLogout() {
       client.removeQueries({ queryKey: keys.weather });
       client.removeQueries({ queryKey: keys.weatherSources });
       client.removeQueries({ queryKey: keys.news });
+      client.removeQueries({ queryKey: keys.newsSources });
     },
   });
 }
@@ -441,6 +444,17 @@ export function useWeatherSources(enabled = true) {
   });
 }
 
+/** Home Assistant にあるニュースのフィードの一覧と、HA とのつながり（管理者が、出すフィードを選ぶ）。 */
+export function useNewsSources(enabled = true) {
+  return useQuery({
+    queryKey: keys.newsSources,
+    queryFn: () => call(api.home.news.sources.$get(), newsSourcesResponseSchema),
+    enabled,
+    refetchInterval: 10_000,
+    retry: false,
+  });
+}
+
 /** 天気予報。`enabled` は、管理者が天気の出どころを選んでいる時だけ true にする。 */
 export function useWeather(enabled: boolean) {
   return useQuery({
@@ -451,7 +465,7 @@ export function useWeather(enabled: boolean) {
   });
 }
 
-/** ニュースの見出し。`enabled` は、管理者が出どころを選んでいる時だけ true にする。 */
+/** ニュースの見出し。`enabled` は、管理者がフィードを選んでいる時だけ true にする。 */
 export function useNews(enabled: boolean) {
   return useQuery({
     queryKey: keys.news,

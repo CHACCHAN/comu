@@ -145,28 +145,24 @@ const weatherPlaceIds = WEATHER_PLACES.map((place) => place.id) as [
 ];
 
 /**
- * ニュースの出どころ。見出しは、api が、Google ニュースの配っている一覧（RSS。日本語・日本）から取る。
- * 選ぶのは、どの分野の一覧か。
+ * ニュースの出どころ。Home Assistant（HA）の feedreader の連携の、フィードごとの `event.*` のエンティティの id。
+ * フィード（RSS・Atom の URL）は、HA の画面で足す。comu は、HA が届けた見出しを覚えて出す。
  */
-export const NEWS_SOURCES = [
-  { id: "google-top", name: "主なニュース" },
-  { id: "google-nation", name: "国内" },
-  { id: "google-world", name: "国際" },
-  { id: "google-business", name: "ビジネス" },
-  { id: "google-technology", name: "テクノロジー" },
-  { id: "google-entertainment", name: "エンタメ" },
-  { id: "google-sports", name: "スポーツ" },
-  { id: "google-science", name: "科学" },
-  { id: "google-health", name: "健康" },
-] as const;
-export type NewsSourceId = (typeof NEWS_SOURCES)[number]["id"];
-const newsSourceIds = NEWS_SOURCES.map((source) => source.id) as [NewsSourceId, ...NewsSourceId[]];
+export const newsSourceIdSchema = z
+  .string()
+  .max(255)
+  .regex(/^event\.[a-z0-9_]+$/);
 
-/** ニュースの分野の並び（選んだ物だけ。空は、出さない）。同じ物は、1 つまで。 */
-export const newsTopicsSchema = z
-  .array(z.enum(newsSourceIds))
-  .max(NEWS_SOURCES.length)
-  .refine((topics) => new Set(topics).size === topics.length, { message: "同じ分野が 2 つある" });
+/** 選べるフィードの数の上限。 */
+export const NEWS_SOURCES_MAX = 10;
+
+/** ニュースの出どころの並び（選んだ物だけ。空は、出さない）。同じ物は、1 つまで。 */
+export const newsSourcesSchema = z
+  .array(newsSourceIdSchema)
+  .max(NEWS_SOURCES_MAX)
+  .refine((sources) => new Set(sources).size === sources.length, {
+    message: "同じフィードが 2 つある",
+  });
 
 /**
  * 地震の知らせ（緊急地震速報・地震情報）を、どこの物まで受けるか。
@@ -260,7 +256,7 @@ export const weatherSourceIdSchema = z
 export const updateHomeSettingsRequestSchema = z
   .object({
     weatherSource: weatherSourceIdSchema.nullable().optional(),
-    newsTopics: newsTopicsSchema.optional(),
+    newsSources: newsSourcesSchema.optional(),
     photoSeconds: homePhotoSecondsSchema.optional(),
     quakeScope: quakeScopeSchema.optional(),
     /**
@@ -293,7 +289,8 @@ export const homeSchema = z.object({
     }),
   ),
   settings: z.object({
-    newsTopics: z.array(z.string()),
+    /** ニュースの出どころ（HA の feedreader の `event.*` のエンティティの id）。空は、選んでいない */
+    newsSources: z.array(z.string()),
     photoSeconds: z.number().int(),
     quakeScope: z.string(),
     quakeInfoMinScale: z.number().int().nullable(),
@@ -333,6 +330,12 @@ export const weatherSourcesResponseSchema = z.object({
     }),
   ),
 });
+
+/**
+ * `GET /api/home/news/sources` の返事（管理者だけ）。Home Assistant（HA）にあるニュースのフィード
+ * （feedreader の連携の `event.*`）の一覧。形は、天気の一覧と同じ。
+ */
+export const newsSourcesResponseSchema = weatherSourcesResponseSchema;
 
 /**
  * `GET /api/home/weather` の返事。天気の種類は、WMO の番号（`code`）で渡す（言葉と絵は、画面が決める。
@@ -384,27 +387,30 @@ export const weatherResponseSchema = z.object({
 });
 
 /**
- * `GET /api/home/news` の返事。見出しと、同じ出来事のほかの見出し（選んだ分野を、順に混ぜて並べる）。
- * 分野を 1 つも選んでいなければ 404 `news_not_set`、取れなければ 502 `news_unavailable`。
+ * `GET /api/home/news` の返事。Home Assistant の feedreader が届けた見出しを、api が覚えておいた物（選んだフィードを、
+ * 順に混ぜて、新しい物から並べる）。まだ 1 つも届いていなければ、`items` は空。
+ * フィードを 1 つも選んでいなければ 404 `news_not_set`。
  */
 export const newsResponseSchema = z.object({
   news: z.object({
+    /** どこから来たか（いまは、いつも「Home Assistant」） */
     sourceName: z.string(),
     items: z.array(
       z.object({
         title: z.string(),
-        /** 分野の名前（「国内」など）。 */
+        /** フィードの名前（HA での名前。「主なニュース」など）。 */
         topic: z.string(),
         /** その記事を書いた所（新聞・放送局の名前）。分からなければ null。 */
         source: z.string().nullable(),
         publishedAt: z.iso.datetime().nullable(),
         /**
-         * 同じ出来事を、ほかの所が伝えた見出し（見出しを押した時に出す）。
-         * Google ニュースの一覧には、記事の説明の文も画像も無いので、出せるのは、これだけ。
+         * 同じ出来事を、ほかの所が伝えた見出し（見出しを押した時に出す）。Google ニュースのフィードは、記事の説明に、
+         * これを並べている（説明の文も画像も無い）。ほかのフィードでは、無い。
          */
         related: z.array(z.object({ title: z.string(), source: z.string().nullable() })).optional(),
       }),
     ),
+    /** いちばん新しい見出しを覚えた時（無ければ、答えた時） */
     fetchedAt: z.iso.datetime(),
   }),
 });
@@ -464,5 +470,6 @@ export type HomeResponse = z.infer<typeof homeResponseSchema>;
 export type WeatherSourcesResponse = z.infer<typeof weatherSourcesResponseSchema>;
 export type Weather = z.infer<typeof weatherResponseSchema>["weather"];
 export type WeatherResponse = z.infer<typeof weatherResponseSchema>;
+export type NewsSourcesResponse = z.infer<typeof newsSourcesResponseSchema>;
 export type News = z.infer<typeof newsResponseSchema>["news"];
 export type NewsResponse = z.infer<typeof newsResponseSchema>;
