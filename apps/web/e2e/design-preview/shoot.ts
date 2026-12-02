@@ -497,6 +497,12 @@ const memberCallsTwo = callOf({
   callees: [{ who: "living" }, { who: "kids" }],
 });
 const kitchenCallsLiving = callOf({ caller: { who: "kitchen" }, callees: [{ who: "living" }] });
+/** 人（スマホ・パソコンの画面）への呼び出し。 */
+const kitchenCallsMember = callOf({ caller: { who: "kitchen" }, callees: [{ who: "member" }] });
+const kitchenTalksToMember = callOf({
+  caller: { who: "kitchen" },
+  callees: [{ who: "member", state: "joined" }],
+});
 const kitchenTalksToLiving = callOf({
   caller: { who: "kitchen" },
   callees: [{ who: "living", state: "joined" }],
@@ -1126,6 +1132,29 @@ const SCENES: Scene[] = [
     deviceToken: true,
     push: [callMessage(memberCallsTwo)],
     act: (page) => page.getByRole("button", { name: "出る" }).waitFor(),
+  },
+  {
+    // 人（クライアント）が呼ばれた。のれんは出さず、ふつうの Web の形
+    name: "call-incoming-to-user",
+    path: "/",
+    api: apiFor(member, { "GET /api/calls/current": { body: { call: kitchenCallsMember } } }),
+    push: [callMessage(kitchenCallsMember)],
+    act: (page) => page.getByRole("button", { name: "出る" }).waitFor(),
+  },
+  {
+    name: "call-talking-user",
+    path: "/",
+    api: apiFor(member, {
+      "GET /api/calls/current": { body: { call: kitchenCallsMember } },
+      [ANSWER]: joined(kitchenTalksToMember, {
+        remotes: [{ id: PARTY.kitchen, speaking: true }],
+      }),
+    }),
+    push: [callMessage(kitchenCallsMember)],
+    act: async (page) => {
+      await open("出る")(page);
+      await page.getByRole("button", { name: "切る", exact: true }).waitFor();
+    },
   },
   {
     name: "call-incoming-large",

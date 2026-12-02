@@ -7,6 +7,7 @@
  *   舞台（.call-stage）   … 呼び出している・通話中・放送。映像が見やすい、暗めの地。押す所は、下の段に大きく
  *   地（.call-ground）    … 終わった知らせ。ふつうの地に、カードを 1 枚
  *
+ * クライアント（`/ui`。ふつうの Web の形）では、のれんの布・皿の輪・「出る」の光を出さない（下の「クライアント」）。
  * くり返す動きは、1 画面に 3 種類まで（のれんの揺れ・皿の輪・「出る」の光／灯りの息・声の棒）。
  * 動かすのは transform と opacity だけ。
  * `@layer components` の中に書くので、動きを減らす設定の端末では、index.css の決まり（animation: none）が勝って止まる。
@@ -96,6 +97,28 @@
   /* のれんの上では、輪を、のれんに映える色にする */
   .call-noren .call-wave {
     border-color: var(--noren-ring);
+  }
+
+  /*
+   * クライアント（ふつうの Web の形。`html[data-side="client"]`）: のれんの布は出さず（CallLayer・call-parts の `client:`）、
+   * 字は地の字。皿の輪と「出る」の光は、出さない（動きは控えめ。鳴っていることは、残りの時間と言葉で分かる）。
+   * 暗い時の、のれんの上の皿の塗り替えも、元に戻す（布が無いので、ふつうの地の上の皿）。
+   */
+  :root[data-side="client"] .call-noren {
+    --noren-ink: var(--color-ink);
+  }
+
+  :root[data-side="client"] .call-noren .call-dish {
+    --color-well: inherit;
+    --color-surface: inherit;
+    --color-sun-wash: inherit;
+    --color-ink: inherit;
+    --color-frame: inherit;
+    --color-line-strong: inherit;
+  }
+
+  :root[data-side="client"] :is(.call-wave, .call-halo) {
+    display: none;
   }
 
   /* 「出る」の後ろで、やさしく広がる光。ボタンそのものは動かさない（押す所がずれない） */
