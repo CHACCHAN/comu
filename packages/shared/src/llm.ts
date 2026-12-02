@@ -5,6 +5,8 @@ import { roomNameSchema } from "./rooms";
 export const ROOM_PICTURE_COUNT = 4;
 /** 「どんな絵にするか」の希望の、長さの上限（字）。 */
 export const ROOM_PICTURE_HINT_MAX = 60;
+/** 絵を頼める回数（家じゅうで、1 時間に。1 回で `ROOM_PICTURE_COUNT` 枚）。越えると 429 `llm_too_many`。 */
+export const ROOM_PICTURE_REQUESTS_PER_HOUR = 20;
 /** 絵 1 枚（SVG の字）の、長さの上限。 */
 export const ROOM_PICTURE_SVG_MAX = 20_000;
 

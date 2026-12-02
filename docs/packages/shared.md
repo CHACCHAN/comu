@@ -230,6 +230,7 @@ api の `llm` モジュール（[llm](../api/modules/llm.md)）と、管理の�
 | 出している物 | 型 | 使う所 |
 | --- | --- | --- |
 | `ROOM_PICTURE_COUNT` | — | 1 度に作る、絵の候補の数（4） |
+| `ROOM_PICTURE_REQUESTS_PER_HOUR` | — | 絵を頼める回数（家じゅうで、1 時間に 20 回。越えると 429 `llm_too_many`） |
 | `ROOM_PICTURE_HINT_MAX` | — | 希望（どんな絵にするか）の長さの上限（60 字）。画面の欄の `maxLength` も、これ |
 | `ROOM_PICTURE_SVG_MAX` | — | 絵 1 枚（SVG）の長さの上限（20,000 字） |
 | `llmStatusResponseSchema` | `LlmStatusResponse` | `GET /api/llm`（`{ llm: { available } }`。接続先が入れてあるか） |

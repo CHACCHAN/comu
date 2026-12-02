@@ -264,7 +264,7 @@ flowchart TD
 - 「これにする」（主役。候補がある時だけ出る）: 選んだ絵を、`prepareRoomPicture`（`room-image.ts`）が、画像（WebP か JPEG）に焼き、`RoomDialog` の `ImageChoice` を `new` にして、元の中身に戻る。**ここでは保存しない**（「保存する」で、写真と同じ `PUT /api/rooms/:id/image` に送る）。
 - 「作り直す」: 同じ名前（と、いまの希望）で、もう一度頼む。作っている間は、押せない（待っている印）。
 - 「戻る」: 何も選ばずに、元の中身に戻る。
-- うまくいかなかった時は、`Notice`（赤）で訳を言う: api の `llm_failed`・`llm_timeout`・`llm_no_picture`・`llm_unavailable`（`messages.ts`）、候補が 1 枚も使えなかった時、選んだ絵を画像にできなかった時。どれも、「作り直す」は押せる。
+- うまくいかなかった時は、`Notice`（赤）で訳を言う: api の `llm_failed`・`llm_timeout`・`llm_no_picture`・`llm_unavailable`・`llm_too_many`（1 時間に頼める回数を越えた。`messages.ts`）、候補が 1 枚も使えなかった時、選んだ絵を画像にできなかった時。どれも、「作り直す」は押せる。
 - 頼むのは、「絵を作る」と「作り直す」を押した時だけ（開いただけ・描き直しただけでは、頼まない。頼むたびに、LLM の費用がかかる）。最初の 1 回は、`RoomDialog` の `startDrawing` が頼む（`RoomPictureStep` の中の effect からは頼まない。開発の StrictMode で、2 度頼まないように）。
 
 ### 「ホームの配置を変える」（`HomeLayoutDialog.tsx`）

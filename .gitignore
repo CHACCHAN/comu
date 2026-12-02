@@ -23,3 +23,6 @@ playwright-report/
 .devcontainer/data/
 
 comu-release.keystore
+
+# 作業役（エージェント）が使う git worktree の置き場
+.claude/worktrees/

@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import { type FakeLlm, fakePicture, startFakeLlm } from "@comu/fake-llm";
 import {
   errorResponseSchema,
@@ -7,12 +7,15 @@ import {
   ROOM_PICTURE_COUNT,
   roomPicturesResponseSchema,
 } from "@comu/shared";
-import { adminUser, appAs, devicePrincipal, memberUser } from "../../../test/helpers";
+import { adminUser, appAs, devicePrincipal, memberUser, resetRedis } from "../../../test/helpers";
 import { completionsUrl } from "./chat";
 import { createLlm, type LlmOptions } from "./index";
 
 const MODEL = "comu-test-model";
 const started: FakeLlm[] = [];
+
+// 頼んだ回数（Redis）を、試験ごとに忘れる
+beforeEach(resetRedis);
 
 afterEach(async () => {
   for (const fake of started.splice(0)) await fake.stop();
@@ -96,6 +99,18 @@ test("鍵が無ければ、Authorization を付けない。希望が無ければ
     expect(request.messages[1]?.content).not.toContain("希望");
     expect(request.effort).toBeNull();
   }
+});
+
+test("1 時間に頼める回数を越えると、LLM に頼まずに断る", async () => {
+  const { fake, draw } = start({ hourlyLimit: 2 });
+  expect((await draw({ name: "寝室" })).status).toBe(200);
+  // 本文のおかしな頼みは、数えない
+  expect((await draw({})).status).toBe(400);
+  expect((await draw({ name: "寝室" })).status).toBe(200);
+  const refused = await draw({ name: "寝室" });
+  expect(refused.status).toBe(429);
+  expect(await codeOf(refused)).toBe("llm_too_many");
+  expect(fake.requests()).toHaveLength(ROOM_PICTURE_COUNT * 2);
 });
 
 test("どれだけ考えさせるかを入れてあれば、頼みに付ける", async () => {
