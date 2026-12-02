@@ -14,6 +14,7 @@ export type {
   HomeAssistantForecast,
   HomeAssistantForecastEntry,
   HomeAssistantHeadline,
+  HomeAssistantSwitch,
   HomeAssistantWeatherSource,
   WebRtcEvent,
   WebRtcSession,

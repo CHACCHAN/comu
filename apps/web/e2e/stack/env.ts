@@ -13,8 +13,10 @@ export const SUPPORT_PORT = 3102;
  * 映像は、試験のブラウザで開く「作り物のカメラ」のページ（`/peer`）が、WebRTC で送る。
  * `hlsOnly` は、WebRTC で映せないカメラ（HA が断る）。`living` は、首振りできて、元の向きへも戻せる。`hlsOnly` も首振りできるが、
  * 押している間だけ動く物（ContinuousMove だけ）で、元の向きへは戻せない（どちらも、e2e/stack/support.ts で、ONVIF の PTZ を付ける）。
- * `devices` は、HA の機器（デバイスの登録簿）。カメラの無い機器（`otherDevices`）は、管理の一覧に、置けない物として出る。
- * サービス（天気予報）と、止めてある機器は、出ない。
+ * `switches` は、照明とスイッチ（部屋に置けて、点ける・消すことができる。初めは、どちらも消えている。
+ * 片付けのたびに、消えている形に戻る）。
+ * `devices` は、HA の機器（デバイスの登録簿）。カメラも照明もスイッチも無い機器（`otherDevices`）は、管理の一覧に、
+ * 置けない物として出る。サービス（天気予報）と、止めてある機器は、出ない。
  */
 export const FAKE_HOME_ASSISTANT = {
   port: 3103,
@@ -24,10 +26,15 @@ export const FAKE_HOME_ASSISTANT = {
     entrance: { entityId: "camera.entrance", name: "玄関のカメラ" },
     hlsOnly: { entityId: "camera.old_camera", name: "古いカメラ" },
   },
-  /** カメラの無い機器（一覧には出るが、置けない） */
+  /** 照明とスイッチ（HA の light.*・switch.*。それぞれ、同じ名前の機器にある） */
+  switches: {
+    light: { entityId: "light.living_room", name: "リビングの照明" },
+    fan: { entityId: "switch.fan", name: "扇風機" },
+  },
+  /** カメラも照明もスイッチも無い機器（一覧には出るが、置けない） */
   otherDevices: {
-    lamp: { name: "リビングの照明", detail: "Fake 電球 A1" },
     thermometer: { name: "温度計", detail: "Fake TH-1" },
+    motion: { name: "玄関のセンサー", detail: "Fake MS-1" },
   },
   /** 一覧に出ない機器 */
   hiddenDevices: { service: "天気予報", disabled: "止めてある機器" },
@@ -51,7 +58,14 @@ export const FAKE_HOME_ASSISTANT = {
       name: "リビングの照明",
       manufacturer: "Fake",
       model: "電球 A1",
-      entityIds: ["light.fake_lamp"],
+      entityIds: ["light.living_room"],
+    },
+    {
+      id: "device-fan",
+      name: "扇風機",
+      manufacturer: "Fake",
+      model: "FAN-1",
+      entityIds: ["switch.fan"],
     },
     {
       id: "device-thermometer",
@@ -59,6 +73,13 @@ export const FAKE_HOME_ASSISTANT = {
       manufacturer: "Fake",
       model: "TH-1",
       entityIds: ["sensor.fake_temperature"],
+    },
+    {
+      id: "device-motion",
+      name: "玄関のセンサー",
+      manufacturer: "Fake",
+      model: "MS-1",
+      entityIds: ["binary_sensor.entrance_motion"],
     },
     { id: "device-forecast", name: "天気予報", entryType: "service" as const, entityIds: [] },
     { id: "device-off", name: "止めてある機器", disabled: true, entityIds: [] },

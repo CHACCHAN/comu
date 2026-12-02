@@ -24,8 +24,10 @@
 | --- | --- |
 | `index.ts` | 出口。`createSwitches`・型 `SwitchesOptions`・`SwitchPorts`・`SourceSwitch` |
 | `ports.ts` | ほかのモジュールに頼む事（HA の照明とスイッチ・点ける・消す）と、断る時の訳 |
-| `routes.ts` | `createSwitches(options)`。HTTP の道（下） |
+| `routes.ts` | `createSwitches(options)`。HTTP の道（下）と、`start()`・`stop()`（HA を見る・見るのをやめる） |
 | `routes.test.ts` | 試験（手で書いた HA の代わり） |
+
+`apps/api/src/app.ts` が、`createSwitches({ homeAssistant: … })` で 1 つ作り、`/api/switches` に載せる。ports の中身は、[homeassistant](homeassistant.md) の同じ名前の物（`onChange` だけは、`onSwitchesChange`）。作った時から HA を見ている。`stopApp()` で `stop()`、その後の `startApp()` で `start()`（また見始める。試験で、api を止めて、また始めるため）。
 
 ## 外との約束
 
@@ -37,10 +39,8 @@
 | --- | --- |
 | `status` | api と HA のつながり（`HomeAssistantStatus`） |
 | `switches()` | HA にある照明とスイッチ（`{ entityId, name, available, on }`） |
-| `onChange(listener)` | つながりか、照明とスイッチ（一覧・点いているか）が変わった時に呼ぶ |
-| `turn(entityId, on)` | 点ける・消す。HA が受け取るのを待つ。断る時は `code` を持つ Error（`home_assistant_unavailable`・`switch_not_in_home_assistant`・`switch_failed`） |
-
-**まだ、中身を渡していない**（`app.ts` につないでいない。`homeassistant` の側に、`light.*`・`switch.*` の一覧と `light.turn_on` などを足してから。2026-12-02）。
+| `onChange(listener)` | つながりか、照明とスイッチ（一覧・点いているか）が変わった時に呼ぶ。`app.ts` は、`homeassistant` の `onSwitchesChange` を渡す（カメラやホームの `onChange` とは別。点ける・消すたびに、カメラやホームの画面を取り直させないため） |
+| `turn(entityId, on)` | 点ける・消す。HA が受け取るのを待つ（10 秒まで）。断る時は `code` を持つ Error（`home_assistant_unavailable`・`switch_not_in_home_assistant`・`switch_failed`。HA で使えない物も `switch_failed`） |
 
 ### HTTP の道（`/api/switches` の下）
 
@@ -53,7 +53,7 @@
 | `POST /` | 管理者 | 部屋に置く（`{ name, roomId, entityId }`。HA にある物だけ） |
 | `PATCH /:id` | 管理者 | 名前・部屋を変える（置く物そのものを替える時は、外して置き直す） |
 | `DELETE /:id` | 管理者 | 外す |
-| `POST /:id/state` | 送り主のある全部 | 点ける・消す（`{ on }`）。HA が受け取るのを待ってから、いまの様子を返す |
+| `POST /:id/state` | 送り主のある全部 | 点ける・消す（`{ on }`）。HA が受け取るのを待ってから、いまの様子を返す（HA は、状態が変わった知らせを、受け取った答えより先に送るので、返す `on` は、もう新しい。後から変わる物は、`switches.changed` で届く）。HA を 10 秒まで待つので、Bun が黙った頼みを切る長さを、20 秒に延ばす（`allowSlowReply`） |
 
 失敗の `code`: `switch_not_found`（404）・`switch_not_in_home_assistant`（422）・`switch_failed`（502）・`home_assistant_unavailable`（503）・`switch_already_placed`（409。1 つの物は、1 つの部屋にだけ）・`room_not_found`（400）。
 
@@ -69,21 +69,26 @@
 
 - **HA に触るのは `homeassistant` だけ。** ここは、ports で頼む（`cameras` と同じ形）。
 - **`available` と `on` は、HA の様子から、その時に付ける**（テーブルには置かない）。HA につながっていない・HA が使えないと言う物は、`available: false`・`on: false`。
+- **HA の様子が変わるたびに `switches.changed`**（点いた・消えた、も）。家じゅうの画面が `GET /api/switches` を取り直す。知らせは、照明とスイッチだけの物（`onSwitchesChange`）なので、カメラやホームの画面は、取り直さない。
 
 ## 試験
 
 | ファイル | 確かめる事 |
 | --- | --- |
-| `routes.test.ts` | 管理者が置き、誰でも一覧を見られる（知らせが出る）／置けるのは管理者だけ・HA に無い物・つながっていない時・置いてある物・無い部屋は断る／名前と部屋を変え、外せる・残っている部屋は消せない／誰でも点ける・消すことができ、HA に頼む／HA が断った訳を返す／つながっていない・使えない物は `available: false`／HA の様子が変わると知らせる（止めた後は、知らせない）／HA にある物の一覧（管理者だけ。置いてある物に id） |
+| `routes.test.ts` | 管理者が置き、誰でも一覧を見られる（知らせが出る）／置けるのは管理者だけ・HA に無い物・つながっていない時・置いてある物・無い部屋は断る／名前と部屋を変え、外せる・残っている部屋は消せない／誰でも点ける・消すことができ、HA に頼む／HA が断った訳を返す／つながっていない・使えない物は `available: false`／HA の様子が変わると知らせる（止めた後は、知らせない。`start()` で、また知らせる）／HA にある物の一覧（管理者だけ。置いてある物に id） |
+| `src/switches.acceptance.test.ts`（api の直下） | `app.ts` を通した通し。試験の準備の作り物の HA の照明を、管理者が置き、家族とタブレットが消す・点ける。HA まで届き、タブレットの画面に `switches` の `changed` が届く |
+
+HA との本当のやり取り（`light.turn_on` などを呼ぶ・一覧を作る・知らせる）は、[homeassistant](homeassistant.md) の試験が、作り物の HA を相手に確かめる。
 
 ## つながり
 
-- [homeassistant](homeassistant.md) — HA とのつながり（照明とスイッチの口は、これから）
+- [homeassistant](homeassistant.md) — HA とのつながり（照明とスイッチの一覧・`onSwitchesChange`・`turn`）
 - [cameras](cameras.md) — 同じ形の、部屋に置く HA の物
+- [fake-home-assistant](../../packages/fake-home-assistant.md) — 試験と e2e の作り物の HA（照明とスイッチ・`light.turn_on` など）
 - [開発計画](../../plan.md) の 7 章（フェーズ 5）
 
 ## まだの事
 
-- `homeassistant` の側（`light.*`・`switch.*` の一覧と、点ける・消す）と、`app.ts` へのつなぎ。
-- 画面（管理の「端末を追加」→「Home Assistant の機器」で置く・部屋の面で点ける・消す。キオスクとクライアント）。
-- 作り物の HA（`packages/fake-home-assistant`）と、e2e。
+- 画面（管理の「端末を追加」→「Home Assistant の機器」で置く・部屋の面で点ける・消す。キオスクとクライアント）と、それを確かめる e2e。e2e の作り物の HA には、照明 `light.living_room`（「リビングの照明」）とスイッチ `switch.fan`（「扇風機」）が、もう入っている（[画面を通した試験](../../web/e2e.md)）。
+- `GET /sources` の物に、どの HA の機器の物か（機器の id）は付けていない。管理の「Home Assistant の機器」の一覧で、機器ごとにまとめる時に要るなら、足す。
+- 本物の HA の照明とスイッチでは、まだ試していない（作り物の HA で確かめている）。

@@ -13,13 +13,17 @@ export type SourceCamera = {
   panTiltHome: boolean;
 };
 
-/** HA にある機器（電球・センサー・カメラなど）。`cameraEntityIds` は、その機器の camera.* のエンティティ。 */
+/**
+ * HA にある機器（電球・センサー・カメラなど）。`cameraEntityIds` は、その機器の camera.* のエンティティ、
+ * `switchEntityIds` は light.*・switch.* のエンティティ（照明とスイッチは、switches が部屋に置く）。
+ */
 export type SourceDevice = {
   id: string;
   name: string;
   manufacturer: string | null;
   model: string | null;
   cameraEntityIds: string[];
+  switchEntityIds: string[];
 };
 
 /** HA の WebRTC のつなぎから届く物。`error` の後は、何も届かない。 */

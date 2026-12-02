@@ -128,7 +128,7 @@ export function createCameras(options: CamerasOptions) {
       return c.json({ cameras: rows.map(toCamera) } satisfies CameraListResponse, 200);
     })
     // HA にあるカメラと、ほかの機器（管理者が、部屋に置く物を選ぶ一覧）。もう置いてあるカメラには、そのカメラの id が付く。
-    // いま置けるのはカメラだけ。カメラの無い機器は、置けない物として一覧に出す（otherDevices）
+    // いま置けるのは、カメラと、照明・スイッチ（switches の一覧）。どれも無い機器は、置けない物として一覧に出す（otherDevices）
     .get("/sources", requireAdmin, async (c) => {
       const placed = new Map(
         (await db.camera.findMany({ select: { id: true, entityId: true } })).map((row) => [
@@ -143,11 +143,16 @@ export function createCameras(options: CamerasOptions) {
         available: camera.available,
         cameraId: placed.get(camera.entityId) ?? null,
       }));
-      // カメラのある機器は、カメラの行で出ているので、入れない
+      // カメラのある機器は、カメラの行で出ているので、入れない。照明かスイッチのある機器も、置ける物なので入れない
+      // （照明とスイッチの一覧は、switches の `GET /api/switches/sources`）
       const known = new Set(cameras.map((camera) => camera.entityId));
       const otherDevices = homeAssistant
         .devices()
-        .filter((device) => !device.cameraEntityIds.some((entityId) => known.has(entityId)))
+        .filter(
+          (device) =>
+            !device.cameraEntityIds.some((entityId) => known.has(entityId)) &&
+            device.switchEntityIds.length === 0,
+        )
         .map((device) => ({ id: device.id, name: device.name, detail: deviceDetail(device) }));
       return c.json(
         { status: homeAssistant.status, sources, otherDevices } satisfies CameraSourcesResponse,

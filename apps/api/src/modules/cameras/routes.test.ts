@@ -218,7 +218,7 @@ test("置けない時は、訳を返し、何も置かない", async () => {
   expect(await db.camera.count()).toBe(0);
 });
 
-test("HA のカメラと機器の一覧は、管理者だけが読める。置いてあるカメラには、その id が付き、カメラの無い機器は別に出る", async () => {
+test("HA のカメラと機器の一覧は、管理者だけが読める。置いてあるカメラには、その id が付き、カメラも照明もスイッチも無い機器は別に出る", async () => {
   const roomId = await seedRoom();
   const added = await addCamera(roomId);
   ha.state.devices = [
@@ -229,9 +229,41 @@ test("HA のカメラと機器の一覧は、管理者だけが読める。置�
       manufacturer: "ONVIF",
       model: "IPC",
       cameraEntityIds: ["camera.living_room"],
+      switchEntityIds: [],
     },
-    { id: "dev-lamp", name: "Lamp", manufacturer: "Signify", model: " Hue ", cameraEntityIds: [] },
-    { id: "dev-plug", name: "Plug", manufacturer: null, model: null, cameraEntityIds: [] },
+    {
+      id: "dev-sensor",
+      name: "Sensor",
+      manufacturer: "Signify",
+      model: " Hue motion ",
+      cameraEntityIds: [],
+      switchEntityIds: [],
+    },
+    {
+      id: "dev-thermo",
+      name: "Thermo",
+      manufacturer: null,
+      model: null,
+      cameraEntityIds: [],
+      switchEntityIds: [],
+    },
+    // 照明かスイッチのある機器は、置ける物（switches の一覧に出る）なので、置けない機器としては出ない
+    {
+      id: "dev-lamp",
+      name: "Lamp",
+      manufacturer: "Signify",
+      model: "Hue",
+      cameraEntityIds: [],
+      switchEntityIds: ["light.lamp"],
+    },
+    {
+      id: "dev-plug",
+      name: "Plug",
+      manufacturer: null,
+      model: null,
+      cameraEntityIds: [],
+      switchEntityIds: ["switch.plug"],
+    },
     // カメラはあるが、HA の状態に出ていない（読み込まれていない）機器は、置けない機器として出る
     {
       id: "dev-gone",
@@ -239,6 +271,7 @@ test("HA のカメラと機器の一覧は、管理者だけが読める。置�
       manufacturer: null,
       model: "X1",
       cameraEntityIds: ["camera.gone"],
+      switchEntityIds: [],
     },
   ];
   const res = await routesAs(adminUser).request("/sources");
@@ -250,8 +283,8 @@ test("HA のカメラと機器の一覧は、管理者だけが読める。置�
       { entityId: "camera.entrance", name: "Entrance", available: true, cameraId: null },
     ],
     otherDevices: [
-      { id: "dev-lamp", name: "Lamp", detail: "Signify Hue" },
-      { id: "dev-plug", name: "Plug", detail: null },
+      { id: "dev-sensor", name: "Sensor", detail: "Signify Hue motion" },
+      { id: "dev-thermo", name: "Thermo", detail: null },
       { id: "dev-gone", name: "Gone Cam", detail: "X1" },
     ],
   });

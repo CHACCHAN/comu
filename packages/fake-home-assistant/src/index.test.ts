@@ -13,12 +13,14 @@ import {
 import {
   CANNED_ANSWER,
   CANNED_CANDIDATE,
+  DEFAULT_SWITCHES,
   FAKE_HA_VERSION,
   FAKE_PROFILE_TOKEN,
   type FakeDevice,
   type FakeFeed,
   type FakeHomeAssistant,
   type FakeHomeAssistantOptions,
+  type FakeSwitchEntity,
   type FakeWeatherEntity,
   startFakeHomeAssistant,
 } from "./index";
@@ -535,9 +537,9 @@ test("首振り: 無いサービス・形の違う service_data・failServices �
   const conn = await connect();
   const target = { entity_id: "camera.living_room" };
 
-  await expect(callService(conn, "light", "turn_on", {}, target)).rejects.toMatchObject({
+  await expect(callService(conn, "vacuum", "start", {}, target)).rejects.toMatchObject({
     code: "not_found",
-    message: "Service light.turn_on not found.",
+    message: "Service vacuum.start not found.",
     translation_key: "service_not_found",
   });
   await expect(callService(conn, "onvif", "goto", {}, target)).rejects.toMatchObject({
@@ -572,12 +574,189 @@ test("首振り: 無いサービス・形の違う service_data・failServices �
   await callService(conn, "onvif", "ptz", { pan: "RIGHT", move_mode: "ContinuousMove" }, target);
 
   expect(ha.serviceCalls().map((call) => `${call.domain}.${call.service}`)).toEqual([
-    "light.turn_on",
+    "vacuum.start",
     "onvif.goto",
     ...Array(9).fill("onvif.ptz"),
     "onvif.ptz",
     "onvif.ptz",
   ]);
+});
+
+// --- 照明とスイッチ ---
+
+const LAMP: FakeSwitchEntity = { entityId: "light.living_room", name: "居間の照明" };
+const FAN: FakeSwitchEntity = { entityId: "switch.fan", name: "扇風機", state: "on" };
+
+test("照明とスイッチ: 省けば light.fake_lamp だけ（点いている）。渡した物が、本物の形で、エンティティと登録簿に出る", async () => {
+  const plain = await start();
+  const fallback = watchEntities(await plain.connect());
+  await until(() => fallback() !== undefined, "全部が届く");
+  expect(Object.keys(fallback() ?? {}).filter((id) => /^(light|switch)\./.test(id))).toEqual([
+    "light.fake_lamp",
+  ]);
+  expect(fallback()?.["light.fake_lamp"]).toMatchObject({
+    state: "on",
+    attributes: { friendly_name: "照明（作り物）", color_mode: "onoff" },
+  });
+  expect(plain.ha.switches()).toEqual([
+    { entityId: "light.fake_lamp", name: "照明（作り物）", state: "on" },
+  ]);
+  expect(DEFAULT_SWITCHES).toHaveLength(1);
+
+  const { ha, connect } = await start({
+    switches: [LAMP, FAN],
+    devices: [{ id: "dev-lamp", name: "Lamp", entityIds: [LAMP.entityId] }],
+  });
+  const conn = await connect();
+  const entities = watchEntities(conn);
+  await until(() => entities()?.[FAN.entityId] !== undefined, "照明とスイッチが届く");
+  expect(entities()?.["light.fake_lamp"]).toBeUndefined();
+  // 照明は、点ける・消すだけの物（onoff）。消えている時は color_mode が無い
+  expect(entities()?.[LAMP.entityId]).toMatchObject({
+    state: "off",
+    attributes: {
+      friendly_name: "居間の照明",
+      supported_color_modes: ["onoff"],
+      color_mode: null,
+      supported_features: 0,
+    },
+  });
+  expect(entities()?.[FAN.entityId]).toMatchObject({
+    state: "on",
+    attributes: { friendly_name: "扇風機" },
+  });
+  const registry = await conn.sendMessagePromise<Record<string, unknown>[]>({
+    type: "config/entity_registry/list",
+  });
+  const byId = Object.fromEntries(
+    registry.map((entry) => [entry.entity_id, [entry.device_id, entry.platform]]),
+  );
+  expect(byId[LAMP.entityId]).toEqual(["dev-lamp", "fake"]);
+  expect(byId[FAN.entityId]).toEqual([null, "fake"]);
+  expect(byId["light.fake_lamp"]).toBeUndefined();
+  expect(ha.switches()).toEqual([
+    { entityId: "light.living_room", name: "居間の照明", state: "off" },
+    { entityId: "switch.fan", name: "扇風機", state: "on" },
+  ]);
+});
+
+test("照明とスイッチ: setSwitches・setState で、違いと、登録簿の知らせが届く", async () => {
+  const { ha, connect } = await start({ switches: [LAMP] });
+  const conn = await connect();
+  const entities = watchEntities(conn);
+  const entityEvents = await watchEvents(conn, "entity_registry_updated");
+  await until(() => entities()?.[LAMP.entityId] !== undefined, "照明が届く");
+
+  ha.setState(LAMP.entityId, "on");
+  await until(() => entities()?.[LAMP.entityId]?.state === "on", "点く");
+  expect(entities()?.[LAMP.entityId]?.attributes.color_mode).toBe("onoff");
+  ha.setState(LAMP.entityId, "unavailable");
+  await until(() => entities()?.[LAMP.entityId]?.state === "unavailable", "使えなくなる");
+
+  // 入れ替えると、状態も、渡した物（省けば off）になる
+  ha.setSwitches([{ ...LAMP, name: "リビングの照明" }, FAN]);
+  await until(() => entities()?.[FAN.entityId] !== undefined, "足したスイッチが届く");
+  expect(entities()?.[LAMP.entityId]).toMatchObject({
+    state: "off",
+    attributes: { friendly_name: "リビングの照明" },
+  });
+  await until(() => entityEvents.events.length === 1, "登録簿の知らせが届く");
+  expect(entityEvents.events[0]?.data).toEqual({ action: "create", entity_id: FAN.entityId });
+
+  ha.setSwitches([]);
+  await until(() => entities()?.[LAMP.entityId] === undefined, "消える");
+  expect(entities()?.[FAN.entityId]).toBeUndefined();
+  expect(ha.switches()).toEqual([]);
+  // カメラは、そのまま
+  expect(entities()?.[LIVING.entityId]).toBeDefined();
+});
+
+test("照明とスイッチ: turn_on・turn_off・toggle で状態が変わる。状態の知らせは、結果より先に届く", async () => {
+  const { ha, connect } = await start({ switches: [LAMP, FAN] });
+  const conn = await connect();
+  const entities = watchEntities(conn);
+  await until(() => entities()?.[FAN.entityId] !== undefined, "照明とスイッチが届く");
+
+  expect(
+    await callService(conn, "light", "turn_on", undefined, { entity_id: LAMP.entityId }),
+  ).toEqual({ context: { id: expect.any(String), parent_id: null, user_id: null } });
+  // 結果を受けた時には、もう変わっている（本物の HA も、この順で届く）
+  expect(entities()?.[LAMP.entityId]?.state).toBe("on");
+  expect(entities()?.[LAMP.entityId]?.attributes.color_mode).toBe("onoff");
+
+  await callService(conn, "switch", "turn_off", undefined, { entity_id: FAN.entityId });
+  expect(entities()?.[FAN.entityId]?.state).toBe("off");
+  await callService(conn, "switch", "toggle", { entity_id: FAN.entityId });
+  expect(entities()?.[FAN.entityId]?.state).toBe("on");
+  await callService(conn, "light", "turn_off", { transition: 1 }, { entity_id: [LAMP.entityId] });
+  expect(entities()?.[LAMP.entityId]?.state).toBe("off");
+
+  // 本物の HA と同じく、ほかのドメインの物・無い物・使えない物は、黙って飛ばし、成功を返す
+  await callService(conn, "light", "turn_on", undefined, { entity_id: FAN.entityId });
+  await callService(conn, "light", "turn_on", undefined, { entity_id: "light.nowhere" });
+  ha.setState(LAMP.entityId, "unavailable");
+  await until(() => entities()?.[LAMP.entityId]?.state === "unavailable", "使えなくなる");
+  await callService(conn, "light", "turn_on", undefined, { entity_id: LAMP.entityId });
+  await Bun.sleep(20);
+  expect(entities()?.[LAMP.entityId]?.state).toBe("unavailable");
+  expect(entities()?.[FAN.entityId]?.state).toBe("on");
+
+  expect(ha.serviceCalls()).toEqual([
+    { domain: "light", service: "turn_on", serviceData: {}, target: { entity_id: LAMP.entityId } },
+    { domain: "switch", service: "turn_off", serviceData: {}, target: { entity_id: FAN.entityId } },
+    {
+      domain: "switch",
+      service: "toggle",
+      serviceData: { entity_id: FAN.entityId },
+      target: null,
+    },
+    {
+      domain: "light",
+      service: "turn_off",
+      serviceData: { transition: 1 },
+      target: { entity_id: [LAMP.entityId] },
+    },
+    { domain: "light", service: "turn_on", serviceData: {}, target: { entity_id: FAN.entityId } },
+    {
+      domain: "light",
+      service: "turn_on",
+      serviceData: {},
+      target: { entity_id: "light.nowhere" },
+    },
+    { domain: "light", service: "turn_on", serviceData: {}, target: { entity_id: LAMP.entityId } },
+  ]);
+});
+
+test("照明とスイッチ: 無いサービス・形の違う service_data・failServices の間は、断り、状態を変えない", async () => {
+  const { ha, connect } = await start({ switches: [LAMP, FAN] });
+  const conn = await connect();
+  const entities = watchEntities(conn);
+  await until(() => entities()?.[FAN.entityId] !== undefined, "照明とスイッチが届く");
+
+  await expect(
+    callService(conn, "light", "blink", undefined, { entity_id: LAMP.entityId }),
+  ).rejects.toMatchObject({ code: "not_found", message: "Service light.blink not found." });
+  // スイッチは、target のほかに何も取らない。照明の消す時に、明るさは渡せない
+  for (const [domain, service, data] of [
+    ["switch", "turn_on", { brightness: 255 }],
+    ["light", "turn_off", { brightness: 0 }],
+    ["light", "turn_on", { on: true }],
+  ] as const) {
+    await expect(
+      callService(conn, domain, service, data, { entity_id: `${domain}.x` }),
+    ).rejects.toMatchObject({ code: "invalid_format" });
+  }
+
+  ha.failServices(true);
+  await expect(
+    callService(conn, "light", "turn_on", undefined, { entity_id: LAMP.entityId }),
+  ).rejects.toEqual({ code: "home_assistant_error", message: expect.any(String) });
+  await Bun.sleep(20);
+  expect(entities()?.[LAMP.entityId]?.state).toBe("off");
+  ha.failServices(false);
+  await callService(conn, "light", "turn_on", undefined, { entity_id: LAMP.entityId });
+  expect(entities()?.[LAMP.entityId]?.state).toBe("on");
+  expect(ha.serviceCalls()).toHaveLength(6);
 });
 
 // --- WebRTC ---

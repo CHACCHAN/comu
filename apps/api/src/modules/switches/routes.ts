@@ -16,13 +16,19 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { db, prismaErrorCode } from "../../platform/db";
 import { events } from "../../platform/events";
-import { jsonError, validate } from "../../platform/http";
+import { allowSlowReply, jsonError, validate } from "../../platform/http";
 import { type AppEnv, requireAdmin, requirePrincipal } from "../../platform/principal";
 import { SOURCE_ERROR_CODES, type SourceErrorCode, type SwitchPorts } from "./ports";
 
 const FOREIGN_KEY_VIOLATION = "P2003";
 const RECORD_NOT_FOUND = "P2025";
 const UNIQUE_VIOLATION = "P2002";
+
+/**
+ * 点ける・消すの返事を待つ長さ（秒）。HA が答えるのを、homeassistant が 10 秒まで待つので、
+ * Bun が、何も流れない頼みを 10 秒で切る前に、延ばしておく。
+ */
+const TURN_REPLY_SECONDS = 20;
 
 /** HA が断った時の、画面に返す status。 */
 const SOURCE_ERRORS = {
@@ -61,10 +67,17 @@ export type SwitchesOptions = SwitchPorts;
 export function createSwitches(options: SwitchesOptions) {
   const { homeAssistant } = options;
 
+  /** HA を見るのをやめる関数（見ていない間は null） */
+  let stopWatching: (() => void) | null = null;
+
   /** HA のつながりか、照明とスイッチ（点いているか）が変わったら、画面に取り直してもらう */
-  const stopWatching = homeAssistant.onChange(() => {
-    void events.emit("switches.changed", {}).catch(() => {});
-  });
+  function watch() {
+    if (stopWatching !== null) return;
+    stopWatching = homeAssistant.onChange(() => {
+      void events.emit("switches.changed", {}).catch(() => {});
+    });
+  }
+  watch();
 
   function toSwitch(row: SwitchRow): Switch {
     const connected = homeAssistant.status === "connected";
@@ -163,6 +176,7 @@ export function createSwitches(options: SwitchesOptions) {
         const { id } = c.req.valid("param");
         const row = await db.switch.findUnique({ where: { id } });
         if (row === null) return notFound(c);
+        allowSlowReply(c, TURN_REPLY_SECONDS);
         try {
           await homeAssistant.turn(row.entityId, c.req.valid("json").on);
         } catch (error) {
@@ -174,9 +188,14 @@ export function createSwitches(options: SwitchesOptions) {
 
   return {
     routes,
+    /** stop() の後に、また HA を見始める（作った時は、もう見ている）。 */
+    start() {
+      watch();
+    },
     /** HA を見るのをやめる。 */
     stop() {
-      stopWatching();
+      stopWatching?.();
+      stopWatching = null;
     },
   };
 }

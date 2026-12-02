@@ -48,7 +48,7 @@
 | --- | --- |
 | `status` | api と HA のつながり（`HomeAssistantStatus`: `unconfigured`・`connecting`・`connected`・`auth_failed`・`unreachable`） |
 | `cameras()` | HA にあるカメラ（`SourceCamera`: `entityId`・`name`・`available`・`panTilt`・`panTiltHome`） |
-| `devices()` | HA にある機器（`SourceDevice`: `id`・`name`・`manufacturer`・`model`・`cameraEntityIds`）。読めない時は空 |
+| `devices()` | HA にある機器（`SourceDevice`: `id`・`name`・`manufacturer`・`model`・`cameraEntityIds`・`switchEntityIds`）。読めない時は空。`switchEntityIds` は、その機器の照明とスイッチ（`light.*`・`switch.*`）で、置けない機器を選ぶのにだけ使う |
 | `onChange(listener)` | つながりか、カメラか機器の一覧が変わった時に呼ばれる。返る関数で、やめる |
 | `panTilt(entityId, direction)` | 首振り。断る時は、`code` を持つ Error |
 | `startWebRtc(entityId, offer, onEvent)` | HA の WebRTC のつなぎを始める。`onEvent` に `SourceSignal`（`answer`・`candidate`・`error`）が届く。返る物の `close()` で閉じる |
@@ -82,7 +82,7 @@ ports が断る時の `code` は、`SOURCE_ERROR_CODES` の 5 つ。`routes.ts` 
 - `GET /` の 1 台は `cameraSchema`: `id`・`name`・`roomId`・`entityId`・`available`・`panTilt`・`panTiltHome`・`createdAt`。
 - `GET /sources` の中身:
   - `sources`: HA のカメラ（`entityId`・`name`・`available`・`cameraId`）。`cameraId` は、もう comu に置いてあるカメラの id（無ければ `null`）。画面は、これで「ほかの部屋に置いたカメラ」を見分ける。
-  - `otherDevices`: HA の機器のうち、カメラの無い物（`id`・`name`・`detail`）。`detail` は、メーカーと型番をつないだ物（どちらも無ければ `null`）。カメラのある機器は、カメラの行で出ているので、入れない。
+  - `otherDevices`: HA の機器のうち、置けない物（`id`・`name`・`detail`）。`detail` は、メーカーと型番をつないだ物（どちらも無ければ `null`）。カメラのある機器は、カメラの行で出ているので、入れない。照明かスイッチ（`switchEntityIds`）のある機器も、置ける物（[switches](switches.md) の `GET /api/switches/sources`）なので、入れない（2026-12-02。前は、カメラの無い機器を全部入れていた）。
 
 ### 知らせ
 
@@ -204,7 +204,7 @@ sequenceDiagram
 | --- |
 | 管理者が、HA にあるカメラを部屋に置く。同じカメラを 2 度は置けない（409） |
 | 置けない時（HA につながっていない・HA に無い・部屋が無い・形が違う・管理者でない）は、訳を返し、何も置かない |
-| `GET /sources` は、管理者だけ。置いてあるカメラには id が付き、カメラの無い機器は `otherDevices` に出る |
+| `GET /sources` は、管理者だけ。置いてあるカメラには id が付き、カメラも照明もスイッチも無い機器は `otherDevices` に出る |
 | `GET /` は、人と端末が読める。`available` は、HA のつながりとカメラで決まる |
 | HA が変わると、`cameras.changed` を知らせる |
 | 名前と部屋だけを変える時は、HA に聞かない。カメラを替える時は、HA にあるかを確かめる |
@@ -221,6 +221,7 @@ sequenceDiagram
 ## つながり
 
 - [homeassistant](homeassistant.md) — HA とのつながり・首振りの見分け方・`camera/webrtc/offer`
+- [switches](switches.md) — 同じ形で部屋に置く、HA の照明とスイッチ
 - [api の全体](../README.md) — `app.ts` で ports を渡す所
 - [データ](../data.md) — `cameras` テーブル
 - [rooms](rooms.md) — 部屋（カメラが残っている部屋は消せない）
@@ -232,7 +233,8 @@ sequenceDiagram
 
 ## まだの事
 
-- 置けるのは、カメラだけ。HA のほかの機器（電球・センサーなど）は、`otherDevices` に「置けない物」として出すだけ。
+- HA から置けるのは、カメラと、照明・スイッチ（[switches](switches.md)）だけ。ほかの機器（センサーなど）は、`otherDevices` に「置けない物」として出すだけ。
+- `stop()` の後に、また HA を見始める口（`start()`）が無い。`stopApp()` の後の `startApp()`（受け入れ試験のファイルごと）では、`cameras.changed` を、もう出さない（`switches` は `start()` で戻る）。
 - 音は受けない。ズーム・プリセット・録画・動きの知らせは、無い。
 - HA が WebRTC で出せないカメラ（HLS だけの物）は、映らない。HA の go2rtc が、端末の画面で絵にできない形（H.265 など）で送るカメラも、映らないことがある。
 - 本物の HA とカメラでは、まだ試していない（[開発計画](../../plan.md) の 7 章「カメラ」）。

@@ -44,8 +44,9 @@ process.env.PUBLIC_ORIGIN = "https://comu.test";
 process.env.OIDC_CLIENT_ID = "comu-test";
 process.env.OIDC_CLIENT_SECRET = "comu-test-secret";
 process.env.OIDC_ADMIN_GROUP = fakeUsers.admin.groups[0];
-// Home Assistant は必ず要るので、api の全体（app.ts）は、何も無い作り物の HA につなぐ（開発の HA には、つながない）。
-// HA の働きを確かめる試験（homeassistant・cameras）は、作り物の HA か、手で書いた ports を、自分で立てる
+// Home Assistant は必ず要るので、api の全体（app.ts）は、作り物の HA につなぐ（開発の HA には、つながない）。
+// カメラも機器も無く、照明は、初めからある light.fake_lamp だけ（switches.acceptance.test.ts が使う）。
+// HA の働きを確かめる試験（homeassistant・cameras・switches）は、作り物の HA か、手で書いた ports を、自分で立てる
 const homeAssistant = await startFakeHomeAssistant({ token: "comu-test-home-assistant-token" });
 process.env.HOME_ASSISTANT_URL = homeAssistant.url;
 process.env.HOME_ASSISTANT_TOKEN = "comu-test-home-assistant-token";

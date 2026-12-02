@@ -89,8 +89,9 @@ export const cameraSourceSchema = z.object({
 });
 
 /**
- * HA にある機器のうち、部屋に置けるカメラの無い物（電球・センサーなど）。
- * いま部屋に置けるのはカメラだけだが、管理者が選ぶ一覧には、置けない物として（グレーで）出す（利用者が決めた）。
+ * HA にある機器のうち、カメラも照明もスイッチも無い物（センサーなど）。
+ * 部屋には置けないが、管理者が選ぶ一覧には、置けない物として（グレーで）出す（利用者が決めた）。
+ * 照明とスイッチのある機器は、ここには入らない（`GET /api/switches/sources` で、置ける物として出る）。
  */
 export const homeAssistantDeviceSchema = z.object({
   /** HA の機器（デバイスの登録簿）の id */
@@ -106,7 +107,7 @@ export const cameraSourcesResponseSchema = z.object({
   status: homeAssistantStatusSchema,
   /** HA にあるカメラ（置ける物） */
   sources: z.array(cameraSourceSchema),
-  /** HA にある、カメラの無い機器（いまは置けない）。HA のトークンが、機器の登録簿を読めない時は空 */
+  /** HA にある、カメラも照明もスイッチも無い機器（置けない）。HA のトークンが、機器の登録簿を読めない時は空 */
   otherDevices: z.array(homeAssistantDeviceSchema),
 });
 

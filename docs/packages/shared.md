@@ -189,7 +189,7 @@
 | `cameraPanTiltRequestSchema` | `CameraPanTiltRequest` | `POST /api/cameras/:id/pan-tilt` の本文（`direction`） |
 | `HOME_ASSISTANT_STATUSES`・`homeAssistantStatusSchema` | `HomeAssistantStatus` | api と HA のつながり（`unconfigured`・`connecting`・`connected`・`auth_failed`・`unreachable`） |
 | `cameraSourceSchema` | `CameraSource` | HA にあるカメラ（`entityId`・`name`・`available`・`cameraId`） |
-| `homeAssistantDeviceSchema` | `HomeAssistantDevice` | HA にある、カメラの無い機器（`id`・`name`・`detail`）。一覧に、置けない物として出す |
+| `homeAssistantDeviceSchema` | `HomeAssistantDevice` | HA にある、カメラも照明もスイッチも無い機器（`id`・`name`・`detail`）。一覧に、置けない物として出す（照明とスイッチは `GET /api/switches/sources` で出る） |
 | `cameraSourcesResponseSchema` | `CameraSourcesResponse` | `GET /api/cameras/sources`（管理者だけ。`status`・`sources`・`otherDevices`） |
 | `iceCandidateSchema` | `IceCandidate` | WebRTC の ICE の候補（ブラウザの `RTCIceCandidateInit` と同じ形） |
 | `CAMERA_SDP_MAX_LENGTH` | — | SDP の長さの上限（64 KiB） |

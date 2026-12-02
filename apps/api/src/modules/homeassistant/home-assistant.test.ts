@@ -7,6 +7,7 @@ import {
   type FakeForecast,
   type FakeHomeAssistant,
   type FakeHomeAssistantOptions,
+  type FakeSwitchEntity,
   type FakeWeatherEntity,
   startFakeHomeAssistant,
 } from "@comu/fake-home-assistant";
@@ -16,6 +17,7 @@ import type {
   HomeAssistantCamera,
   HomeAssistantDevice,
   HomeAssistantHeadline,
+  HomeAssistantSwitch,
   WebRtcEvent,
 } from "./types";
 
@@ -280,6 +282,35 @@ test("HA が止まっても、最後の一覧を持ち、HA が戻れば、つ�
   await until(() => home.cameras().length === 1, "新しい一覧が届く");
 });
 
+test("stop の後に start で、また、つなぎ始める。止めていない時の start は、何もしない", async () => {
+  const ha = await startHa({ switches: [{ entityId: "light.porch", name: "玄関" }] });
+  const { home, changes } = await connected(ha);
+  await home.start();
+  await Bun.sleep(50);
+  expect(ha.connections).toBe(1);
+
+  home.stop();
+  await until(() => ha.connections === 0, "切れる");
+  const before = changes.length;
+  // 初めのつなぎを試し終えるまで待つ
+  await home.start();
+  expect(home.status).toBe("connected");
+  expect(ha.connections).toBe(1);
+  expect(changes.slice(before).map((change) => change.status)).toContain("connected");
+  // また始めた後も、一覧の変わりが届き、頼み事もできる
+  ha.setState(GATE.entityId, "unavailable");
+  await until(() => home.cameras().some((camera) => !camera.available), "unavailable が届く");
+  await home.turn("light.porch", true);
+  expect(ha.switches()[0]?.state).toBe("on");
+
+  // URL の無い物は、また始めても、つながない
+  const unconfigured = createHomeAssistant({ retryMs: RETRY_MS });
+  cleanups.push(() => unconfigured.stop());
+  unconfigured.stop();
+  await unconfigured.start();
+  expect(unconfigured.status).toBe("unconfigured");
+});
+
 // --- 機器 ---
 
 const LIVING_DEVICE: FakeDevice = {
@@ -311,12 +342,18 @@ async function withDevices(devices: FakeDevice[], count = devices.length) {
   return { ha, ...side };
 }
 
-test("機器: 登録簿から作る。サービス・止めてある機器・止めてあるカメラは入れず、名前を選ぶ", async () => {
+test("機器: 登録簿から作る。サービス・止めてある機器・止めてあるカメラと照明は入れず、名前を選ぶ", async () => {
   const { home, changes } = await withDevices(
     [
       LIVING_DEVICE,
       GATE_DEVICE,
-      { id: "dev-lamp", name: "照明", entityIds: ["light.fake_lamp"] },
+      {
+        id: "dev-lamp",
+        name: "照明",
+        entityIds: ["light.fake_lamp", "switch.lamp_power", "sensor.lamp_power"],
+        // 止めてある照明のエンティティは、入れない
+        disabledEntityIds: ["light.lamp_night"],
+      },
       { id: "dev-sun", name: "Sun", entryType: "service", entityIds: ["sensor.sun"] },
       { id: "dev-old", name: "Old Cam", disabled: true, entityIds: ["camera.old"] },
       { id: "dev-blank", name: " ", entityIds: [] },
@@ -326,13 +363,21 @@ test("機器: 登録簿から作る。サービス・止めてある機器・止
 
   // 名前は name_by_user → name → 型番 → id の順（空白だけの物は、無いとする）。名前の順に並べる
   expect(home.devices()).toEqual([
-    { id: "dev-blank", name: "dev-blank", manufacturer: null, model: null, cameraEntityIds: [] },
+    {
+      id: "dev-blank",
+      name: "dev-blank",
+      manufacturer: null,
+      model: null,
+      cameraEntityIds: [],
+      switchEntityIds: [],
+    },
     {
       id: "dev-gate",
       name: "G-200",
       manufacturer: null,
       model: "G-200",
       cameraEntityIds: ["camera.gate"],
+      switchEntityIds: [],
     },
     {
       id: "dev-living",
@@ -340,8 +385,16 @@ test("機器: 登録簿から作る。サービス・止めてある機器・止
       manufacturer: "Acme",
       model: "C-1",
       cameraEntityIds: ["camera.living_room", "camera.living_wide"],
+      switchEntityIds: [],
     },
-    { id: "dev-lamp", name: "照明", manufacturer: null, model: null, cameraEntityIds: [] },
+    {
+      id: "dev-lamp",
+      name: "照明",
+      manufacturer: null,
+      model: null,
+      cameraEntityIds: [],
+      switchEntityIds: ["light.fake_lamp", "switch.lamp_power"],
+    },
   ]);
   // カメラは、機器とは別に、いつもどおり届く
   expect(home.cameras().map((camera) => camera.entityId)).toEqual([
@@ -352,16 +405,18 @@ test("機器: 登録簿から作る。サービス・止めてある機器・止
   expect(JSON.stringify(changes)).not.toContain("config_entries");
   // 渡した一覧を書き換えても、中は変わらない
   home.devices()[0]?.cameraEntityIds.push("camera.nowhere");
+  home.devices()[0]?.switchEntityIds.push("light.nowhere");
   expect(home.devices()[0]?.cameraEntityIds).toEqual([]);
+  expect(home.devices()[0]?.switchEntityIds).toEqual([]);
 });
 
 test("機器: 一覧が変わった時にだけ、1 度知らせる。登録簿の知らせが続いても、まとめて読む", async () => {
   const { ha, home, changes } = await withDevices([LIVING_DEVICE, GATE_DEVICE]);
   const seen = changes.length;
 
-  // 一覧に出ない所だけが変わった（カメラでないエンティティ・止めてあるカメラ・機器に入っていないカメラ）
+  // 一覧に出ない所だけが変わった（カメラでも照明でもスイッチでもないエンティティ・止めてあるカメラ・機器に入っていないカメラ）
   ha.setDevices([
-    { ...LIVING_DEVICE, entityIds: [...LIVING_DEVICE.entityIds, "switch.living_privacy"] },
+    { ...LIVING_DEVICE, entityIds: [...LIVING_DEVICE.entityIds, "binary_sensor.living_door"] },
     { ...GATE_DEVICE, disabledEntityIds: ["camera.gate_sub"] },
   ]);
   ha.setCameras([LIVING, GATE, { entityId: "camera.yard", name: "庭" }]);
@@ -461,6 +516,177 @@ test("機器: stop の後は、登録簿の知らせが来ても読まず、知�
   await Bun.sleep(REGISTRY_DELAY_MS * 5);
   expect(changes).toHaveLength(before);
   expect(home.devices()[0]?.id).toBe("dev-living");
+});
+
+// --- 照明とスイッチ ---
+
+const LAMP: FakeSwitchEntity = { entityId: "light.living_room", name: "居間の照明" };
+const FAN: FakeSwitchEntity = { entityId: "switch.fan", name: "扇風機", state: "on" };
+
+/** 照明とスイッチの知らせ（onSwitchesChange）が来るたびに、その時の様子を残す。 */
+function watchSwitches(home: HomeAssistant) {
+  const seen: { status: string; switches: HomeAssistantSwitch[] }[] = [];
+  home.onSwitchesChange(() => seen.push({ status: home.status, switches: home.switches() }));
+  return seen;
+}
+
+/** 照明かスイッチの、いまの様子（`点いている`・`消えている`・`使えない`）。 */
+function switchState(home: HomeAssistant, entityId: string): string | undefined {
+  const item = home.switches().find((candidate) => candidate.entityId === entityId);
+  if (item === undefined) return undefined;
+  return item.available ? (item.on ? "点いている" : "消えている") : "使えない";
+}
+
+/** 照明とスイッチのある HA につなぎ、一覧が届くまで待つ。 */
+async function withSwitches(switches: FakeSwitchEntity[]) {
+  const ha = await startHa({ switches });
+  const side = await connected(ha);
+  await until(() => side.home.switches().length === switches.length, "照明とスイッチが届く");
+  return { ha, ...side };
+}
+
+test("照明とスイッチ: light.*・switch.* だけを、名前の順の一覧にする。属性は出さない", async () => {
+  const { home, changes } = await withSwitches([
+    LAMP,
+    FAN,
+    { entityId: "light.porch", name: "", state: "unavailable" },
+    { entityId: "switch.heater", name: "ヒーター", state: "unknown" },
+  ]);
+  // friendly_name が無い（空の）物は、エンティティを名前にする。使えない物は、点いていない
+  expect(home.switches()).toEqual([
+    { entityId: "light.porch", name: "light.porch", available: false, on: false },
+    { entityId: "switch.heater", name: "ヒーター", available: false, on: false },
+    { entityId: "light.living_room", name: "居間の照明", available: true, on: false },
+    { entityId: "switch.fan", name: "扇風機", available: true, on: true },
+  ]);
+  const exposed = JSON.stringify([home.switches(), home.cameras(), changes]);
+  for (const hidden of ["color_mode", "supported", "sensor."]) {
+    expect(exposed).not.toContain(hidden);
+  }
+  // カメラの一覧には入らない
+  expect(home.cameras().map((camera) => camera.entityId)).toEqual([
+    "camera.living_room",
+    "camera.gate",
+  ]);
+  // 渡した一覧を書き換えても、中は変わらない
+  const copy = home.switches();
+  copy.pop();
+  if (copy[0] !== undefined) copy[0].on = true;
+  expect(home.switches()).toHaveLength(4);
+  expect(home.switches()[0]?.on).toBe(false);
+});
+
+test("照明とスイッチ: 一覧（点いているか・使えるか・名前・増減）か、つながりが変わった時にだけ、onSwitchesChange で知らせる。onChange では知らせない", async () => {
+  const { ha, home, changes } = await withSwitches([LAMP, FAN]);
+  const seen = watchSwitches(home);
+  const before = changes.length;
+
+  ha.setState(LAMP.entityId, "on");
+  await until(() => seen.length === 1, "点いたことを知らせる");
+  expect(switchState(home, LAMP.entityId)).toBe("点いている");
+  ha.setState(FAN.entityId, "unavailable");
+  await until(() => seen.length === 2, "使えなくなったことを知らせる");
+  expect(seen[1]?.switches.map((item) => `${item.entityId}:${item.available}:${item.on}`)).toEqual([
+    "light.living_room:true:true",
+    "switch.fan:false:false",
+  ]);
+  // 消えた物と、名前の変わった物（HA は、変わった物ごとに知らせることがある）
+  ha.setSwitches([{ ...LAMP, name: "リビング", state: "on" }]);
+  await until(
+    () =>
+      seen
+        .at(-1)
+        ?.switches.map((item) => item.name)
+        .join() === "リビング",
+    "名前と増減を知らせる",
+  );
+  expect(home.switches()).toEqual([
+    { entityId: "light.living_room", name: "リビング", available: true, on: true },
+  ]);
+  const renamed = seen.length;
+
+  // カメラが変わっても、照明とスイッチの知らせは来ない。照明とスイッチが変わっても、onChange は来ない
+  ha.setState(GATE.entityId, "unavailable");
+  await until(() => changes.length === before + 1, "カメラが変わったことを知らせる");
+  await Bun.sleep(REGISTRY_DELAY_MS * 5);
+  expect(seen).toHaveLength(renamed);
+  expect(changes).toHaveLength(before + 1);
+
+  // つながりが変わった時は、両方に知らせる。つなぎ直しても、一覧が同じなら、それだけ
+  ha.dropConnections();
+  await until(() => seen.length === renamed + 2 && home.status === "connected", "つなぎ直す");
+  await Bun.sleep(REGISTRY_DELAY_MS * 5);
+  expect(seen.slice(renamed).map((change) => change.status)).toEqual(["unreachable", "connected"]);
+  expect(seen.at(-1)?.switches).toEqual(home.switches());
+
+  // 知らせた先が失敗しても、ほかの先には知らせる。stop の後は、知らせない
+  home.onSwitchesChange(() => {
+    throw new Error("知らせた先の失敗");
+  });
+  ha.setState(LAMP.entityId, "off");
+  await until(() => seen.length === renamed + 3, "ほかの先に知らせる");
+  home.stop();
+  ha.setState(LAMP.entityId, "on");
+  await Bun.sleep(50);
+  expect(seen).toHaveLength(renamed + 3);
+});
+
+test("照明とスイッチ: turn で、HA の light.turn_on・switch.turn_off を呼ぶ。返った時には、一覧も変わっている", async () => {
+  const { ha, home } = await withSwitches([LAMP, FAN]);
+  const seen = watchSwitches(home);
+
+  await home.turn(LAMP.entityId, true);
+  expect(switchState(home, LAMP.entityId)).toBe("点いている");
+  await home.turn(FAN.entityId, false);
+  expect(switchState(home, FAN.entityId)).toBe("消えている");
+  // 同じ様子にしても、HA には頼む（HA の様子は変わらないので、知らせは来ない）
+  await home.turn(FAN.entityId, false);
+  const lamp = { entity_id: LAMP.entityId };
+  const fan = { entity_id: FAN.entityId };
+  expect(ha.serviceCalls()).toEqual([
+    { domain: "light", service: "turn_on", serviceData: {}, target: lamp },
+    { domain: "switch", service: "turn_off", serviceData: {}, target: fan },
+    { domain: "switch", service: "turn_off", serviceData: {}, target: fan },
+  ]);
+  expect(ha.switches().map((item) => item.state)).toEqual(["on", "off"]);
+  await Bun.sleep(20);
+  expect(seen).toHaveLength(2);
+});
+
+test("照明とスイッチ: 無い物・使えない物・つながっていない HA は、HA に頼まずに断る。HA が断ったら switch_failed", async () => {
+  const unconfigured = createHomeAssistant({ retryMs: RETRY_MS });
+  cleanups.push(() => unconfigured.stop());
+  expect(await failureOf(unconfigured.turn(LAMP.entityId, true))).toBe(
+    "home_assistant_unavailable",
+  );
+
+  const { ha, home } = await withSwitches([LAMP, { ...FAN, state: "unavailable" }]);
+  expect(await failureOf(home.turn("light.nowhere", true))).toBe("switch_not_in_home_assistant");
+  // カメラは、照明でもスイッチでもない
+  expect(await failureOf(home.turn(LIVING.entityId, true))).toBe("switch_not_in_home_assistant");
+  // HA は、使えない物への呼び出しを、黙って飛ばす（成功を返す）ので、頼まずに断る
+  expect(await failureOf(home.turn(FAN.entityId, true))).toBe("switch_failed");
+  expect(ha.serviceCalls()).toEqual([]);
+
+  ha.failServices(true);
+  const refused = await home.turn(LAMP.entityId, true).catch((error) => error);
+  expect(refused).toBeInstanceOf(HomeAssistantError);
+  expect(refused.code).toBe("switch_failed");
+  expect(refused.message).toContain("home_assistant_error");
+  expect(switchState(home, LAMP.entityId)).toBe("消えている");
+  // 断るのをやめれば、また点けられる
+  ha.failServices(false);
+  await home.turn(LAMP.entityId, true);
+  expect(switchState(home, LAMP.entityId)).toBe("点いている");
+  expect(ha.serviceCalls()).toHaveLength(2);
+
+  await ha.stop();
+  await until(() => home.status === "unreachable", "unreachable");
+  // 最後の一覧は持つが、操作できない
+  expect(home.switches()).toHaveLength(2);
+  expect(await failureOf(home.turn(LAMP.entityId, false))).toBe("home_assistant_unavailable");
+  home.stop();
+  expect(await failureOf(home.turn(LAMP.entityId, false))).toBe("home_assistant_unavailable");
 });
 
 // --- 首振り ---

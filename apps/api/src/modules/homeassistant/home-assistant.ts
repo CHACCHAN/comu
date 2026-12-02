@@ -1,4 +1,4 @@
-// HA とのつながり（つなぎ続ける・カメラの一覧・WebRTC のつなぎの取り次ぎ・首振り）。
+// HA とのつながり（つなぎ続ける・カメラの一覧・WebRTC のつなぎの取り次ぎ・首振り・照明とスイッチ）。
 // - HA が無い・届かない・トークンを断られた時も、api は止めない（ここから外へ例外を出さない）。トークンは、ログに書かない
 // - 初めてつながるまでは、自分で間を空けてつなぎ直す。つながった後は、ライブラリのつなぎ直しに任せる
 //   （ライブラリは、トークンを断られると、やめる。その時は、また自分でつなぎ直す）
@@ -7,6 +7,10 @@
 // - 機器の一覧は、機器とエンティティの登録簿（config/device_registry/list・config/entity_registry/list）から作る。
 //   つながるたびに読み、登録簿が変わった知らせ（device_registry_updated・entity_registry_updated）が来たら、
 //   少し待ってまとめて読み直す。読めない（トークンの利用者に許されていない・古い HA）時は、空のまま（カメラは使える）
+// - 照明とスイッチの一覧は、同じ購読から、light.*・switch.* だけを entityId・name・available・on に直して持つ。
+//   変わった時は、onChange でなく onSwitchesChange で知らせる（点ける・消すたびに、カメラやホームを取り直させない）。
+//   点ける・消すは、HA のサービス（light.turn_on・switch.turn_off など）を呼ぶ。HA は、使えない物・無い物への
+//   呼び出しを、黙って飛ばして成功を返すので、頼む前に、一覧で確かめて断る
 // - 天気の一覧は、同じ購読から、weather.* だけを entityId・name・available に直して持つ。予報は、頼まれるたびに
 //   HA の `weather.get_forecasts`（call_service に return_response を付ける）に尋ね、単位をそろえて渡す（weather.ts）
 // - ニュースのフィード（feedreader の event.*）も、同じ購読から一覧にする。記事は、HA の知らせ（subscribe_events の
@@ -50,6 +54,7 @@ import type {
   HomeAssistantFeed,
   HomeAssistantForecast,
   HomeAssistantHeadline,
+  HomeAssistantSwitch,
   HomeAssistantWeatherSource,
   WebRtcEvent,
   WebRtcSession,
@@ -71,7 +76,7 @@ const RETRY_MS = { first: 1_000, max: 30_000 } as const;
 const AUTH_RETRY_MS = 60_000;
 /** offer を送ってから、HA の結果を待つ長さ。 */
 const OFFER_TIMEOUT_MS = 10_000;
-/** HA で、カメラが使えない状態。 */
+/** HA で、カメラ・照明・スイッチが使えない状態。 */
 const UNAVAILABLE_STATES = new Set(["unavailable", "unknown"]);
 /** 登録簿が変わった知らせから、読み直すまでの長さ（続けて来る知らせを、1 度の読み直しにまとめる）。 */
 const REGISTRY_DELAY_MS = 500;
@@ -101,6 +106,10 @@ const CONTINUOUS_MOVE_SPEED = 0.5;
 const CONTINUOUS_MOVE_SECONDS = 0.3;
 /** 元の向きへ戻る速さ（0〜1）。遠くから戻ることもあるので、1 歩の時より速くする。 */
 const HOME_MOVE_SPEED = 1;
+/** 点ける・消すを頼んでから、HA の結果を待つ長さ（HA は、照明やスイッチが受け取るまで答えない）。 */
+const TURN_TIMEOUT_MS = 10_000;
+/** 照明とスイッチ（HA のドメイン）。 */
+const SWITCH_DOMAINS = ["light", "switch"] as const;
 
 export class HomeAssistantError extends Error {
   readonly code: HomeAssistantErrorCode;
@@ -181,6 +190,10 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
   let camerasKey = JSON.stringify(cameras);
   let devices: HomeAssistantDevice[] = [];
   let devicesKey = JSON.stringify(devices);
+  let switches: HomeAssistantSwitch[] = [];
+  let switchesKey = JSON.stringify(switches);
+  /** 照明とスイッチ（点いているか）か、つながりが変わった時に知らせる先（onChange とは別） */
+  const switchListeners = new Set<() => void>();
   /** 最後に届いた、エンティティの全部（天気のいまの様子・日の出を読む。外へは、そのままでは出さない） */
   let entityStates: HassEntityStates = {};
   let weatherSources: HomeAssistantWeatherSource[] = [];
@@ -216,8 +229,17 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
   let retryMs = retry.first;
 
   function notify(): void {
+    call(listeners);
+  }
+
+  function notifySwitches(): void {
+    call(switchListeners);
+  }
+
+  /** 知らせる先を、全部呼ぶ（1 つが失敗しても、ほかは呼ぶ）。止めた後は、呼ばない。 */
+  function call(targets: Set<() => void>): void {
     if (stopped) return;
-    for (const listener of [...listeners]) {
+    for (const listener of [...targets]) {
       try {
         listener();
       } catch (error) {
@@ -238,6 +260,7 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
       console.log("homeassistant: HA に、つながった");
     }
     notify();
+    notifySwitches();
   }
 
   function setCameras(entities: HassEntityStates): void {
@@ -255,6 +278,16 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
     );
     if (back && connection !== null) readRegistriesLater(connection);
     refreshCameras();
+  }
+
+  /** 照明とスイッチの一覧を作り直す。一覧（名前・使えるか・点いているか）が変わった時だけ、知らせる。 */
+  function setSwitches(entities: HassEntityStates): void {
+    const next = switchesOf(entities);
+    const key = JSON.stringify(next);
+    if (key === switchesKey) return;
+    switches = next;
+    switchesKey = key;
+    notifySwitches();
   }
 
   function setWeatherSources(entities: HassEntityStates): void {
@@ -549,6 +582,50 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
     }
   }
 
+  // --- 照明とスイッチ ---
+
+  async function turn(entityId: string, on: boolean): Promise<void> {
+    const conn = connection;
+    if (stopped || conn === null || status !== "connected") {
+      throw new HomeAssistantError("home_assistant_unavailable", "HA につながっていない");
+    }
+    const target = switches.find((candidate) => candidate.entityId === entityId);
+    if (target === undefined) {
+      throw new HomeAssistantError("switch_not_in_home_assistant", `HA に ${entityId} が無い`);
+    }
+    // HA は、使えない物への turn_on・turn_off を、黙って飛ばして成功を返す。頼む前に断る
+    if (!target.available) {
+      throw new HomeAssistantError("switch_failed", `${entityId} は、HA で使えない`);
+    }
+    const domain = entityId.slice(0, entityId.indexOf("."));
+    const service = on ? "turn_on" : "turn_off";
+    try {
+      await withTimeout(
+        callService(conn, domain, service, undefined, { entity_id: entityId }),
+        TURN_TIMEOUT_MS,
+        () => undefined,
+      );
+    } catch (error) {
+      if (isConnectionLost(error) || (error instanceof TimeoutError && status !== "connected")) {
+        throw new HomeAssistantError(
+          "home_assistant_unavailable",
+          `${domain}.${service}（${entityId}）の途中で、HA とのつながりが切れた`,
+        );
+      }
+      if (error instanceof TimeoutError) {
+        throw new HomeAssistantError(
+          "switch_failed",
+          `HA が ${domain}.${service}（${entityId}）に答えない`,
+        );
+      }
+      const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
+      throw new HomeAssistantError(
+        "switch_failed",
+        `HA が ${domain}.${service}（${entityId}）を断った（${String(code ?? "?")}）: ${String(message ?? "")}`,
+      );
+    }
+  }
+
   // --- 天気 ---
 
   async function weatherForecast(entityId: string): Promise<HomeAssistantForecast> {
@@ -679,6 +756,7 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
       if (connection !== conn) return;
       entityStates = entities;
       setCameras(entities);
+      setSwitches(entities);
       setWeatherSources(entities);
       setNewsFeeds(entities);
       watchFeedStates(entities);
@@ -831,7 +909,19 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
     },
     cameras: () => cameras.map((camera) => ({ ...camera })),
     devices: () =>
-      devices.map((device) => ({ ...device, cameraEntityIds: [...device.cameraEntityIds] })),
+      devices.map((device) => ({
+        ...device,
+        cameraEntityIds: [...device.cameraEntityIds],
+        switchEntityIds: [...device.switchEntityIds],
+      })),
+    switches: () => switches.map((item) => ({ ...item })),
+    onSwitchesChange(listener) {
+      switchListeners.add(listener);
+      return () => {
+        switchListeners.delete(listener);
+      };
+    },
+    turn,
     weatherSources: () => weatherSources.map((source) => ({ ...source })),
     weatherForecast,
     newsFeeds: () => newsFeeds.map((feed) => ({ ...feed })),
@@ -849,6 +939,14 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
     },
     startWebRtc,
     panTilt,
+    async start() {
+      if (!stopped) return;
+      stopped = false;
+      retryMs = retry.first;
+      if (!configured) return;
+      status = "connecting";
+      await dial();
+    },
     stop() {
       if (stopped) return;
       endSessions(null, "api が HA とのつながりを閉じた");
@@ -883,18 +981,50 @@ function camerasOf(
     .sort((a, b) => a.name.localeCompare(b.name, "ja") || a.entityId.localeCompare(b.entityId));
 }
 
+/** HA のエンティティから、照明とスイッチの一覧を作る（名前の順）。属性は、名前のほかは読まない。 */
+function switchesOf(entities: HassEntityStates): HomeAssistantSwitch[] {
+  return Object.values(entities)
+    .filter((entity) => isSwitchEntity(entity.entity_id))
+    .map((entity) => {
+      const friendlyName: unknown = entity.attributes.friendly_name;
+      const available = !UNAVAILABLE_STATES.has(entity.state);
+      return {
+        entityId: entity.entity_id,
+        name:
+          typeof friendlyName === "string" && friendlyName.trim() !== ""
+            ? friendlyName
+            : entity.entity_id,
+        available,
+        on: available && entity.state === "on",
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, "ja") || a.entityId.localeCompare(b.entityId));
+}
+
+/** 照明かスイッチのエンティティ（light.*・switch.*）か。 */
+function isSwitchEntity(entityId: string): boolean {
+  return SWITCH_DOMAINS.some((domain) => entityId.startsWith(`${domain}.`));
+}
+
 /**
  * 機器とエンティティの登録簿から、機器の一覧を作る（名前の順）。サービスと、止めてある機器は入れない。
- * 使うのは、決めた所（id・名前・作り手・型番と、カメラのエンティティ）だけ。ほかは外へ出さない。
+ * 使うのは、決めた所（id・名前・作り手・型番と、カメラ・照明・スイッチのエンティティ）だけ。ほかは外へ出さない。
  */
 function devicesOf(deviceEntries: unknown, entityEntries: unknown): HomeAssistantDevice[] {
   const camerasByDevice = new Map<string, string[]>();
+  const switchesByDevice = new Map<string, string[]>();
   for (const entry of recordsOf(entityEntries)) {
     const entityId = entry.entity_id;
     const deviceId = entry.device_id;
-    if (typeof entityId !== "string" || !entityId.startsWith("camera.")) continue;
-    if (typeof deviceId !== "string" || (entry.disabled_by ?? null) !== null) continue;
-    camerasByDevice.set(deviceId, [...(camerasByDevice.get(deviceId) ?? []), entityId]);
+    if (typeof entityId !== "string" || typeof deviceId !== "string") continue;
+    if ((entry.disabled_by ?? null) !== null) continue;
+    const byDevice = entityId.startsWith("camera.")
+      ? camerasByDevice
+      : isSwitchEntity(entityId)
+        ? switchesByDevice
+        : null;
+    if (byDevice === null) continue;
+    byDevice.set(deviceId, [...(byDevice.get(deviceId) ?? []), entityId]);
   }
   const devices: HomeAssistantDevice[] = [];
   for (const entry of recordsOf(deviceEntries)) {
@@ -908,6 +1038,7 @@ function devicesOf(deviceEntries: unknown, entityEntries: unknown): HomeAssistan
       manufacturer: textOf(entry.manufacturer),
       model,
       cameraEntityIds: (camerasByDevice.get(id) ?? []).sort(),
+      switchEntityIds: (switchesByDevice.get(id) ?? []).sort(),
     });
   }
   return devices.sort((a, b) => a.name.localeCompare(b.name, "ja") || a.id.localeCompare(b.id));
