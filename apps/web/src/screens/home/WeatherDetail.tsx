@@ -41,7 +41,7 @@ export function WeatherDetail({ weather }: { weather: Weather }) {
 
   return (
     <>
-      <TileHeading icon={<WeatherIcon />} aside="Open-Meteo">
+      <TileHeading icon={<WeatherIcon />} aside="Home Assistant">
         {weather.placeName}の天気
       </TileHeading>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-5 pb-5 [@container_(max-width:30rem)]:px-4">
@@ -205,7 +205,7 @@ export function WeatherDetail({ weather }: { weather: Weather }) {
 
         <p className="shrink-0 text-center text-base text-ink-soft">
           {sun.length > 0 && `${label}の${sun.join("・")}　`}
-          Open-Meteo の予報（{agoText(Date.parse(weather.fetchedAt))}に取りました）
+          Home Assistant の予報（{agoText(Date.parse(weather.fetchedAt))}に取りました）
         </p>
       </div>
     </>

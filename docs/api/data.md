@@ -43,6 +43,7 @@
 | `HomePhoto`（`home_photos`） | `home` | ホームの写真立てに出す写真 |
 | `Device`（`devices`） | `devices` | ペアリング済みの端末（タブレット） |
 | `Camera`（`cameras`） | `cameras` | 部屋に置いたカメラ（HA のエンティティ） |
+| `Switch`（`switches`） | `switches` | 部屋に置いた照明とスイッチ（HA のエンティティ） |
 | `Call`（`calls`） | `calls` | 通話 1 回 |
 | `CallParticipant`（`call_participants`） | `calls` | 通話の中の 1 人（1 台） |
 
@@ -69,7 +70,7 @@
 | `RoomImage.updatedAt` | 画像の「版」の元（入れ替えると変わる） |
 
 - `RoomImage` → `Room` は `onDelete: Cascade`（部屋を消すと、画像も消える）。
-- `Room` には `devices`・`cameras`・`image` の関連が書いてあるが、**`devices` と `cameras` は外部キーのためだけ**。`rooms` のコードからは辿らない（辿ると、ほかのモジュールの表を読むことになる）。
+- `Room` には `devices`・`cameras`・`switches`・`image` の関連が書いてあるが、**`devices`・`cameras`・`switches` は外部キーのためだけ**。`rooms` のコードからは辿らない（辿ると、ほかのモジュールの表を読むことになる）。
 
 #### `Sound`・`SoundEffect`（持ち主: `sounds`）
 
@@ -89,12 +90,12 @@
 | --- | --- |
 | `HomeBoard.id` | いつも `1`（家じゅうで同じ配置なので、行は 1 つ） |
 | `layout`（JSON） | 置いてある物の並び（`packages/shared` の `homeLayoutSchema`） |
-| `weatherPlace` | 家のある場所（`WEATHER_PLACES` の id）。`NULL` は、選んでいない |
-| `newsTopics` | ニュースの分野（`NEWS_SOURCES` の id の並び）。空は、出さない（家の外へ尋ねない） |
+| `weatherSource` | 天気予報の出どころ（Home Assistant の天気のエンティティの id。`weather.…`）。`NULL` は、選んでいない（天気予報を出さない） |
+| `newsSources` | ニュースのフィード（HA の feedreader の `event.*` のエンティティの id の並び。選んだ順）。空は、出さない |
 | `photoSeconds` | 写真立ての、1 枚を出しておく秒数（初めは 20） |
 | `quakeScope` | 地震の知らせを、どこの物まで受けるか（`QUAKE_SCOPES`）。`off` は、受けない（家の外へ、つながない） |
 | `quakeInfoMinScale` | 地震情報を知らせる、いちばん小さい震度。`NULL` は、知らせない |
-| `quakePlace` | 地震の知らせを絞る都道府県。`NULL` の間は、`weatherPlace` の都道府県で絞る（前の版の設定のため） |
+| `quakePlace` | 地震の知らせを絞る都道府県（`WEATHER_PLACES` の id）。`NULL` は、決めていない（前の版の `weatherPlace` は、migration `20261202140000_home_weather_source` が、`NULL` の家に写してから消した） |
 | `quakeAlarmSound` | 緊急地震速報の音（`QUAKE_ALARM_SOUNDS` の id か、`custom`＝家の音の `alarm`）。初めは `two-tone` |
 | `HomePhoto.contentType`・`bytes`・`createdAt` | 形式・写真そのもの・入れた時 |
 
@@ -112,6 +113,7 @@
 | `dimBrightness` | 暗くした時の明るさ（%。初めは 1） |
 | `tapSound` | 画面のボタンを押した時に、音を鳴らす（初めは `true`） |
 | `callVolume` | 通話の音量（%。初めは 80）。アプリ（APK）が、通話が始まった時に合わせる |
+| `appVersion` | 端末のアプリ（APK）が名乗った版（User-Agent の `ComuTablet/<版>`）。`NULL` は、まだ名乗っていない（ブラウザで開いている・古いアプリ）。違う版で来た時に書き直し、消さない |
 | `lastSeenAt` | 最後につながった時（端末トークンで api を呼んだ時に、60 秒に 1 度まで書く。最後の WebSocket が切れた時にも書く） |
 
 `room` の関連は、外部キーのためだけ（`devices` のコードからは辿らない。「その部屋があるか」は、外部キーが断った時のエラー `P2003` で知る）。
@@ -125,6 +127,16 @@
 | `entityId`（一意） | Home Assistant のカメラのエンティティ（`camera.living_room` など）。一意なので、1 台のカメラは 1 つの部屋にだけ置ける |
 
 カメラのパスワード・IP は、ここには無い（HA が持つ）。
+
+#### `Switch`（持ち主: `switches`）
+
+| 列 | 何か |
+| --- | --- |
+| `name` | 画面に出る名前 |
+| `roomId` → `Room`（`onDelete: Restrict`） | 置いてある部屋。**照明やスイッチが残っている部屋は消せない** |
+| `entityId`（一意） | Home Assistant の照明かスイッチのエンティティ（`light.living_room`・`switch.fan` など）。1 つの物は、1 つの部屋にだけ置ける |
+
+点いているか・使えるかは、ここには置かない（HA に尋ねる）。詳しくは [switches](modules/switches.md)。
 
 #### `Call`・`CallParticipant`（持ち主: `calls`）
 
@@ -155,6 +167,7 @@ erDiagram
   rooms ||--o| room_images : "1 部屋に 1 枚（Cascade）"
   rooms ||--o{ devices : "roomId（Restrict）"
   rooms ||--o{ cameras : "roomId（Restrict）"
+  rooms ||--o{ switches : "roomId（Restrict）"
   calls ||--o{ call_participants : "callId（Cascade）"
   users
   sounds
@@ -164,7 +177,7 @@ erDiagram
 ```
 
 - `call_participants.deviceId`・`userId`・`roomId` は、ただの UUID（外部キーではない）。
-- モジュールをまたぐ外部キーは `devices.roomId` と `cameras.roomId` の 2 つだけ。どちらも `Restrict` で、`rooms` は「消せなかった」（`P2003`）を 409 `room_in_use` にして返す。
+- モジュールをまたぐ外部キーは `devices.roomId`・`cameras.roomId`・`switches.roomId` の 3 つだけ。どれも `Restrict` で、`rooms` は「消せなかった」（`P2003`）を 409 `room_in_use` にして返す。
 
 ### migration の一覧
 
@@ -182,10 +195,14 @@ erDiagram
 | `20261130065344_sound_effects_call_volume` | `sound_effects` を作る。`devices` に `callVolume`（初めは 80）を足す |
 | `20261130105903_home_assistant_cameras` | `cameras` を作る（`entityId` は一意・`roomId` は `rooms` への外部キー・Restrict） |
 | `20261130161113_missed_call_dismissed` | `call_participants` に `dismissedAt` を足す |
+| `20261202120000_device_app_version` | `devices` に `appVersion` を足す |
+| `20261202130000_switches` | `switches` を作る（`entityId` は一意・`roomId` は `rooms` への外部キー・Restrict） |
+| `20261202140000_home_weather_source` | `home_board` に `weatherSource` を足し、`weatherPlace` を消す（`quakePlace` が `NULL` の家には、先に写す） |
+| `20261202140100_home_news_sources` | `home_board` に `newsSources`（並び）を足し、`newsTopics` を消す（Google ニュースの分野は、HA のフィードに写せないので、選び直し） |
 
 ### Redis の鍵
 
-全部の鍵は、モジュールの名前で始まる（`auth:`・`devices:`・`realtime:`・`home:`）。`calls`・`cameras`・`homeassistant`・`rooms`・`sounds` は、Redis を使わない。
+全部の鍵は、モジュールの名前で始まる（`auth:`・`devices:`・`realtime:`・`home:`・`llm:`）。`calls`・`cameras`・`homeassistant`・`rooms`・`sounds`・`switches` は、Redis を使わない。
 
 | 鍵 | 型 | 中身 | 期限 | 持ち主（ファイル） |
 | --- | --- | --- | --- | --- |
@@ -200,6 +217,8 @@ erDiagram
 | `realtime:presence:instance:<api の id>` | ハッシュ | 相手 → その api で開いている数 | 無い（同上） | `realtime`（`presence.ts`） |
 | `realtime:revoked:<端末の id>` | 文字列 | `1`（消された端末の印。消される前にもらった切符を断るため） | 60 秒（切符の期限の 2 倍と、在席を書く間隔の 4 倍の、長い方） | `realtime`（`presence.ts`） |
 | `home:quake:<知らせの id>` | 文字列 | `1`（同じ地震の知らせを、もう送った印。`SET … NX`） | 15 分 | `home`（`home.ts`） |
+| `home:news:<フィードの event.* の id>` | ハッシュ | 項目は見出しの字、値は JSON（`title`・`topic`・`source`・`publishedAt`・`related`・`at`）。HA から届いた記事。フィードごとに 40 まで | 3 日（新しい記事が届くたびに延びる。3 日を過ぎた項目も、その時に消す） | `home`（`news.ts`） |
+| `llm:requests:<時（1 時間ごとの番号）>` | 文字列（数） | その 1 時間に LLM へ頼んだ回数（家じゅうで。`INCR`）。上限（`LLM_REQUESTS_PER_HOUR`）を越えたら断る | 2 時間 | `llm`（`limit.ts`） |
 
 pub/sub のチャンネル（鍵ではない）:
 
@@ -298,6 +317,4 @@ Redis の 15 番は e2e が使うので、`COMU_TEST_SLOT` は 13 まで（`test
 ## まだの事
 
 - セッションの中の利用者（名前・管理者かどうか）は、ログインした時の写し。IdP でグループを外しても、`users.isAdmin` も Redis のセッションも、次のログインまで変わらない。→ [開発計画](../plan.md) の 7 章「分かっていて、まだ直していないこと」
-- `home_board.quakePlace` が `NULL` の間は `weatherPlace` で絞る、という前の版のための読み替えが残っている。
-- ホームの天気・ニュースの設定（`weatherPlace`・`newsTopics`）は、Home Assistant を窓口にする（2026-12-01 に決まった。まだ作っていない）時に、形が変わる（HA から貰った一覧から、管理者が選ぶ形になる）。→ [開発計画](../plan.md) の 9 章
 - 地震の知らせは、HA を通さず、タブレットのアプリが直に受け取る形にすると決まった（2026-12-01。まだ作っていない）。いまは、api の `home` が受けて、`home:quake:<id>`（Redis）で「同じ知らせを 1 度だけ」にしている。作り替えた後に、この鍵と `home_board.quake*` がどうなるかは、まだ決まっていない。→ [開発計画](../plan.md) の 9 章

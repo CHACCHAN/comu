@@ -68,12 +68,12 @@
 | `oidc.adminGroup` | `comu-admins` | このグループの利用者を、comu の管理者にする（ID トークンの `groups`） |
 | `livekit.url` | 空（**必須**） | api から見た LiveKit（クラスタの中の名前） |
 | `livekit.publicUrl` | 空（**必須**） | 端末から見た LiveKit（`wss://…`） |
-| `homeAssistant.url` | 空 | api から見た Home Assistant。入れなければ、api は HA につながない（カメラを足せない）。入れる時は、秘密の `HOME_ASSISTANT_TOKEN` も要る |
+| `homeAssistant.url` | 空 | api から見た Home Assistant。**必ず要る**（天気・ニュース・カメラの窓口。空なら、テンプレートが止まる）。秘密の `HOME_ASSISTANT_TOKEN` も要る |
 | `llm.url`・`llm.model` | 空 | api から見た LiteLLM（OpenAI と同じ形の API。`…/v1` まで書いてもよい）と、そこに登録してあるモデルの名前。**両方を入れた時だけ**、api が LLM を使う（管理の「部屋の変更」に「絵を作る」が出る）。LiteLLM は、このチャートの外に、別に入れる |
 | `llm.effort` | 空 | モデルに、どれだけ考えさせるか（`low`・`medium`・`high`・`max` など。使える値は、モデルと LiteLLM が決める）。空なら、入れない（モデルの既定） |
 | `secret.existingSecret` | 空 | 先に作ってある Secret の名前。入れると、`secret.values` は使わない |
 | `secret.values.databaseUrl`・`oidcClientSecret`・`livekitApiKey`・`livekitApiSecret` | 空（`existingSecret` が空なら **必須**） | チャートが Secret を作る時の値。**値は、Helm のリリース情報にも残る** |
-| `secret.values.homeAssistantToken` | 空 | HA の「長期間有効なアクセストークン」。`homeAssistant.url` を入れる時だけ要る（その時は必須） |
+| `secret.values.homeAssistantToken` | 空 | HA の「長期間有効なアクセストークン」（管理者の物。ニュースの記事の知らせを受けるのに要る）。必須（`secret.existingSecret` を使う時は、そちらに `HOME_ASSISTANT_TOKEN`） |
 | `secret.values.llmApiKey` | 空 | LiteLLM の鍵。`llm.url` を入れ、LiteLLM に鍵が要る時だけ |
 | `migration.enabled` | `true` | api を起こす前に、migration を流す |
 | `extraEnv` | `[]` | そのほかの環境変数（`[{ name, value }]`） |
@@ -98,7 +98,7 @@
 | `OIDC_CLIENT_SECRET` | `secret.values.oidcClientSecret` | `api` |
 | `LIVEKIT_API_KEY` | `secret.values.livekitApiKey` | `api`（LiveKit の側の `keys` と同じ組） |
 | `LIVEKIT_API_SECRET` | `secret.values.livekitApiSecret` | `api`（32 文字以上） |
-| `HOME_ASSISTANT_TOKEN` | `secret.values.homeAssistantToken` | `api`（`homeAssistant.url` を入れる時だけ） |
+| `HOME_ASSISTANT_TOKEN` | `secret.values.homeAssistantToken` | `api` |
 | `LLM_API_KEY` | `secret.values.llmApiKey` | `api`（`llm.url` と `llm.model` を入れ、LiteLLM に鍵が要る時だけ。無くてもよいキー＝`optional`） |
 
 `secret.existingSecret` を使う時は、同じキーの Secret を、先に作っておく（`LLM_API_KEY` は、無くてもよい）。
@@ -114,7 +114,7 @@
 | `OIDC_CLIENT_SECRET` | Secret |
 | `LIVEKIT_URL`・`LIVEKIT_PUBLIC_URL` | `livekit.*` |
 | `LIVEKIT_API_KEY`・`LIVEKIT_API_SECRET` | Secret |
-| `HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` | `homeAssistant.url` を入れた時だけ（トークンは Secret） |
+| `HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` | いつも（`homeAssistant.url`。トークンは Secret） |
 | `LLM_BASE_URL`・`LLM_MODEL`・`LLM_API_KEY`・`LLM_EFFORT` | `llm.url` と `llm.model` の両方を入れた時だけ（鍵は Secret。Secret にキーが無ければ、入らない。`LLM_EFFORT` は、`llm.effort` も入れた時だけ） |
 | そのほか | `extraEnv` |
 
@@ -130,7 +130,7 @@
   - comu の入口（Ingress。HTTPS）。
   - LiveKit の合図（`livekit.publicUrl`）と、映像・音声の口（[開発計画](../plan.md#6-技術) では、UDP 1 つと控えの TCP を、MetalLB の専用の IP で LAN に出す）。
   - カメラを使う時は、Home Assistant の go2rtc の WebRTC の口（8555。TCP と UDP）。映像は、HA から端末へ直に流れ、api も Ingress も通らない。
-- **家の外へ出る通信**: 管理者が、管理の画面で「天気・ニュース・地震」を選んだ時だけ、api が `api.open-meteo.com`・`news.google.com`・`api.p2pquake.net`（WebSocket）へ、HTTPS（443）でつなぐ。選ばなければ、外へは出ない。外へ出る通信を絞っている所では、この 3 つを通す。
+- **家の外へ出る通信**: 管理者が、管理の画面で「地震」を受けるにした時だけ、api が `api.p2pquake.net`（WebSocket）へ、HTTPS（443）でつなぐ。選ばなければ、外へは出ない。外へ出る通信を絞っている所では、これを通す。天気予報とニュースは、Home Assistant から取る（外へ尋ねるのは、HA の天気の連携と feedreader。2026-12-02 に Open-Meteo と Google ニュースから載せ替えた）。
 
 ## 動き
 
@@ -204,7 +204,7 @@ sequenceDiagram
 - **api は、`/tmp` のほかにファイルを書かない。** ここで `readOnlyRootFilesystem` にしているので、書くと落ちる。
 - **uid は、イメージと合わせる**（1000）。イメージの利用者を変えたら、ここも変える。
 - **版は、リリースのタグが元。** `Chart.yaml` の `version`・`appVersion` は、手で上げない（リリースの workflow が、`helm package --version --app-version` で入れる）。
-- **`ci/test-values.yaml` は、値を足したら一緒に足す。** CI は、この値でしか、テンプレートを通さない。分かれ道（`homeAssistant.url`・`networkPolicy.enabled`）は、通る側に倒してある。
+- **`ci/test-values.yaml` は、値を足したら一緒に足す。** CI は、この値でしか、テンプレートを通さない。分かれ道（`llm.url`・`networkPolicy.enabled`）は、通る側に倒してある。
 
 ## 試験
 
@@ -231,6 +231,6 @@ helm template comu helm/comu -f helm/comu/ci/test-values.yaml
 ## まだの事
 
 - **k3s には、まだ入れていない。** infrastructure の側の作業（ロール `k3s_comu`・OIDC クライアント・LiveKit・LiveKit 用の IP・DNS・NetworkPolicy の表）は、あちらのリポジトリで行う（[開発計画](../plan.md#6-技術)）。
-- **Home Assistant を、comu に必ず要る物にする**（2026-12-01 に決まった。**まだ作っていない** → [開発計画](../plan.md#9-決まったこと決めてほしいこと)）。いまは、`homeAssistant.url` を入れなくても動く。作る時は、`homeAssistant.url` と `HOME_ASSISTANT_TOKEN` が「必須」になり、`values.yaml` の「家の外へ出る通信」の説明（api が、天気・ニュースへ直につなぐ）も変わる。地震の知らせは、タブレットのアプリが直に受ける形に変わる（これも、まだ作っていない）。
+- **地震の知らせは、タブレットのアプリが直に受ける形に変わる**（2026-12-01 に決まった。まだ作っていない → [開発計画](../plan.md#9-決まったこと決めてほしいこと)）。そうなれば、`values.yaml` の「家の外へ出る通信」（api が P2P地震情報へつなぐ）も変わる。Home Assistant は、必須にした（2026-12-02。`homeAssistant.url` と `HOME_ASSISTANT_TOKEN`）。
 - **Home Assistant の WebRTC の口の出し方は、決まっていない。** `values.yaml` と [リリース](../release.md) は「LiveKit と同じく hostNetwork など」と書き、[開発計画](../plan.md#6-技術) は、LiveKit の映像・音声を「MetalLB の専用 IP」で出すと書いている。どちらにするかは、infrastructure の側で決める。
 - チャートのアイコンは無い（`helm lint` が、知らせだけ出す）。

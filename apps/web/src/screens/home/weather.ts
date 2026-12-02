@@ -1,4 +1,4 @@
-// 天気の番号（WMO の天気コード。api が、Open-Meteo から受けたまま渡す）を、画面の言葉と絵の種類に直す。
+// 天気の番号（WMO の天気コード。api が、Home Assistant の天気の言葉から直して渡す）を、画面の言葉と絵の種類に直す。
 import { WEEKDAYS } from "../../time";
 
 /** 絵の種類。 */

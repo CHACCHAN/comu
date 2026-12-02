@@ -8,7 +8,7 @@
 受け持つ事:
 
 - api の `homeassistant` モジュール（公式の `home-assistant-js-websocket`）が、本物の HA と同じ手順でつなげる相手になる。
-- 試験が、HA の側を思いどおりに変えられる口（カメラを足す・状態を変える・つなぎを切る・サービスをしくじらせる）。
+- 試験が、HA の側を思いどおりに変えられる口（カメラを足す・状態を変える・つなぎを切る・サービスをしくじらせる・フィードに記事を届ける）。
 - e2e で、**本物の映像**を流す（HA の中の go2rtc の代わりを、Chromium のページがする）。
 
 受け持たない事:
@@ -33,10 +33,13 @@
 
 | 名前 | 中身 |
 | --- | --- |
-| `startFakeHomeAssistant(options)` | 起動する。`options`（`FakeHomeAssistantOptions`）: `port`（省けば 0＝空いている所）・`hostname`（省けば `127.0.0.1`）・`token`（受け付ける、長く使えるアクセストークン。必須）・`haVersion`（省けば `FAKE_HA_VERSION`）・`cameras`・`devices`・`denyRegistry`・`denyDiagnostics` |
+| `startFakeHomeAssistant(options)` | 起動する。`options`（`FakeHomeAssistantOptions`）: `port`（省けば 0＝空いている所）・`hostname`（省けば `127.0.0.1`）・`token`（受け付ける、長く使えるアクセストークン。必須）・`haVersion`（省けば `FAKE_HA_VERSION`）・`cameras`・`devices`・`denyRegistry`・`denyDiagnostics`・`weathers`（天気。省けば無い）・`sun`（日の出・日の入り。省けば無い）・`timeZone`（`get_config` の時計。省けば `Asia/Tokyo`）・`feeds`（ニュースのフィード。省けば無い）・`denyFeedreaderEvents`（`feedreader` の知らせの購読を、管理者でないトークンの時のように断る） |
 | `FakeHomeAssistant`（返る物） | 下の「試験が HA を変える口」 |
 | `FakeCameraEntity` | カメラ 1 台: `entityId`・`name`・`state`（省けば `idle`）・`webrtc`（省けば true。false は、HLS だけのカメラ）・`ptz`（`"relative"`＝RelativeMove・ContinuousMove・AbsoluteMove ができる／`"continuous"`＝ContinuousMove だけ／省けば、首振りできず、ONVIF でもない） |
 | `FakeDevice` | HA の機器（デバイスの登録簿の 1 つ）: `id`・`name`・`nameByUser`・`manufacturer`・`model`・`entryType`（`"service"`＝天気などのサービス）・`disabled`・`entityIds`・`disabledEntityIds` |
+| `FakeWeatherEntity` | 天気 1 つ（`weather.*`）: `entityId`・`name`・`condition`（状態。省けば `sunny`。`unavailable` もできる）・`temperature`（省けば 15）・`daily`・`hourly`（省けば、いまから数えた決まった予報。`null` は、出せない天気）・`twiceDaily`（昼と夜。省けば、出せない） |
+| `FakeFeed`・`FakeFeedEntry` | ニュースのフィード 1 つ（feedreader の連携）: `entityId`（`event.*`）・`name`・`url`（機器の `configuration_url` と、知らせの `feed_url`）・`entries`（初めからある記事。新しい順。省けば無い）・`state`（`unavailable` もできる）。記事は `title`・`summary`・`source`・`published`・`link` |
+| `FakeForecast`・`FakeSun` | 予報の 1 つ（本物の `weather.get_forecasts` の答えと同じ形。単位は ℃・mm・km/h）・`sun.sun`（`state`・`nextRising`・`nextSetting`） |
 | `FakeIceCandidate`・`FakeServiceCall`・`FakeWebRtcSession` | ICE の候補・呼ばれたサービス・WebRTC のつなぎの記録の型 |
 | `FAKE_HA_VERSION` | 名乗る HA の版（`2026.11.0`） |
 | `FAKE_PROFILE_TOKEN` | 首振りできるカメラの、ただ 1 つの profile の token（`profile_1`） |
@@ -60,15 +63,18 @@ WebSocket の命令（`/api/websocket`）:
 | --- | --- |
 | 認証（`auth_required` → `auth` → `auth_ok`／`auth_invalid`） | トークンが `options.token` と同じなら通す。違えば `auth_invalid` を送って閉じる |
 | `supported_features`・`ping` | 結果 `null`／`pong` |
-| `subscribe_entities` | 初めに全部（カメラと、いつもあるエンティティ `light.fake_lamp`・`sensor.fake_temperature`）を、本物と同じ縮めた形（`a`＝足した）で送り、後は違いだけ（`c`＝変わった・`r`＝消えた）を送る |
-| `subscribe_events`・`unsubscribe_events` | 知らせの購読。登録簿の `device_registry_updated`・`entity_registry_updated` を、変わった 1 つごとに送る（`action` は `create`・`update`・`remove`。`update` の `changes` には、前の値） |
-| `config/device_registry/list`・`config/entity_registry/list` | 機器とエンティティの登録簿（本物と同じ形）。`denyRegistry` なら `unauthorized` で断る。首振りできるカメラは、`platform` が `onvif`、`unique_id` が `<MAC>#profile_1`、`config_entry_id` が付く |
+| `subscribe_entities` | 初めに全部（カメラ・天気・`sun.sun`・フィードの `event.*` と、いつもあるエンティティ `light.fake_lamp`・`sensor.fake_temperature`）を、本物と同じ縮めた形（`a`＝足した）で送り、後は違いだけ（`c`＝変わった・`r`＝消えた）を送る |
+| `subscribe_events`・`unsubscribe_events` | 知らせの購読。登録簿の `device_registry_updated`・`entity_registry_updated` を、変わった 1 つごとに送る（`action` は `create`・`update`・`remove`。`update` の `changes` には、前の値）。`feedreader` は、`publishFeed` の記事ごとに 1 つ（本物と同じく、feedparser の記事に `feed_url` を付けた形）。`denyFeedreaderEvents` なら、`feedreader` の購読だけを `unauthorized` で断る |
+| `config/device_registry/list`・`config/entity_registry/list` | 機器とエンティティの登録簿（本物と同じ形）。`denyRegistry` なら `unauthorized` で断る。首振りできるカメラは、`platform` が `onvif`、`unique_id` が `<MAC>#profile_1`、`config_entry_id` が付く。フィードは、本物の feedreader と同じく、エンティティの `platform` が `feedreader`、機器（`feed-<名前>`。サービス）の `configuration_url` がフィードの URL |
+| `get_config` | HA の設定。comu が読むのは `time_zone`（`options.timeZone`）だけ。ほかは、形を保つための決まった値（作り物の家。緯度・経度は東京の都庁のあたり） |
 | `camera/capabilities` | `frontend_stream_types`（`web_rtc` か `hls`）・`two_way_audio: false` |
 | `camera/webrtc/get_client_config` | `iceServers` は空・`getCandidatesUpfront: false` |
 | `camera/webrtc/offer` | 本物と同じ順で送る: 結果 → `session` → `answer` → `candidate`。無いカメラは `not_found`、WebRTC で映せないカメラは `webrtc_offer_failed` で断る |
 | `camera/webrtc/candidate` | api から届いた候補を、記録して、映す側のページへ渡す。知らないつなぎは `not_found` |
-| `call_service` | あるのは `onvif.ptz` だけ（ほかは `not_found`＝`service_not_found`）。`service_data` を、本物の HA の決まり（`pan`・`tilt`・`zoom`・`move_mode` の選べる値、`distance`・`speed`・`continuous_duration` は 0〜1、余計な鍵は断る）で確かめる。呼ばれた物は、断った物も記録に残す |
+| `call_service` | あるのは `onvif.ptz` と `weather.get_forecasts` だけ（ほかは `not_found`＝`service_not_found`）。`onvif.ptz` は、`service_data` を、本物の HA の決まり（`pan`・`tilt`・`zoom`・`move_mode` の選べる値、`distance`・`speed`・`continuous_duration` は 0〜1、余計な鍵は断る）で確かめる。`weather.get_forecasts` は、本物と同じく `return_response: true` が要り、`type`（`daily`・`hourly`・`twice_daily`）を確かめ、`{ context, response: { <エンティティ>: { forecast } } }` を返す（無い天気・出せない種類は `home_assistant_error`）。呼ばれた物は、断った物も記録に残す |
 | ほか | `unknown_command` |
+
+フィードの `event.*` の属性は、本物と同じく `event_types: ["feedreader"]`・`event_type` と、いちばん新しい記事の `title`・`link`・`description`・`content`。状態は、いちばん新しい記事が来た時（記事が無ければ `unknown`）。
 
 カメラの属性は、本物と同じ物を入れてある（`access_token`・`entity_picture`・`friendly_name`・`supported_features`・`frontend_stream_type`）。api が、これを外へ出さないことを確かめるため。
 
@@ -79,10 +85,13 @@ WebSocket の命令（`/api/websocket`）:
 | `url`・`port`・`peerUrl` | HA の URL（`http://127.0.0.1:<port>`。api の `HOME_ASSISTANT_URL` に渡す）と、映す側のページの URL |
 | `setCameras(cameras)` | カメラを入れ替える。購読している相手へ、違いだけを送る |
 | `setDevices(devices)` | 機器を入れ替える。登録簿の知らせを送る |
-| `setState(entityId, state)` | カメラの状態を変える（`unavailable`・`streaming` など） |
+| `setState(entityId, state)` | カメラ・天気・フィードの状態を変える（`unavailable`・`streaming`・`rainy` など） |
+| `setWeathers(weathers)`・`setSun(sun)` | 天気・日の出と日の入りを入れ替える（`null` は、無くす）。購読している相手へ、違いだけを送る |
+| `setFeeds(feeds)` | ニュースのフィードを入れ替える（エンティティと機器。登録簿の知らせも送る） |
+| `publishFeed(entityId, entries)` | HA の feedreader が、フィードに新しい記事を見つけた事にする（新しい順）。記事ごとに `feedreader` の知らせを送り、エンティティの状態と属性を、いちばん新しい記事にする |
 | `rotateAccessTokens()` | カメラのアクセストークンを新しくする（本物は、5 分ごとにする。属性だけが変わる） |
 | `serviceCalls()`・`clearServiceCalls()` | 呼ばれたサービスの記録と、その片付け |
-| `failServices(on)` | true の間、サービスを `home_assistant_error` で断る |
+| `failServices(on)` | true の間、サービス（`onvif.ptz`・`weather.get_forecasts`）を `home_assistant_error` で断る |
 | `sessions()`・`openSessions` | WebRTC のつなぎの記録（閉じた物も）と、開いている数 |
 | `failSession(sessionId, message?)` | HA の側でカメラが止まったことにする（相手へ `error` を送り、映す側のページのつなぎを閉じる） |
 | `connections`・`peers` | 認証を通った相手（api）の数・つないでいる映す側のページの数 |
@@ -123,7 +132,7 @@ sequenceDiagram
 | api の `homeassistant` の試験（`apps/api/src/modules/homeassistant/home-assistant.test.ts`） | 試験ごとに `startFakeHomeAssistant` | 空いている所・試験専用のトークン |
 | e2e（`apps/web/e2e/stack/support.ts`） | 一式を起こす時に 1 度。e2e の api は、環境変数 `HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` で、ここへつなぐ | 3103 番（`127.0.0.1`）。値は `apps/web/e2e/stack/env.ts` の `FAKE_HOME_ASSISTANT` |
 
-e2e の中身（`FAKE_HOME_ASSISTANT`）: カメラは 3 台 — `camera.living_room`（「リビングのカメラ」。首振りでき、元の向きへも戻せる＝`ptz: "relative"`）・`camera.entrance`（「玄関のカメラ」）・`camera.old_camera`（「古いカメラ」。WebRTC で映せず、首振りは `continuous` だけ）。機器は 6 つ（カメラの機器 2 つ・カメラの無い機器 2 つ・サービス 1 つ・止めてある機器 1 つ）。試験ごとの片付け（`/reset`）で、カメラと機器を初めの形に戻し、サービスの記録を空にする。
+e2e の中身（`FAKE_HOME_ASSISTANT`）: カメラは 3 台 — `camera.living_room`（「リビングのカメラ」。首振りでき、元の向きへも戻せる＝`ptz: "relative"`）・`camera.entrance`（「玄関のカメラ」）・`camera.old_camera`（「古いカメラ」。WebRTC で映せず、首振りは `continuous` だけ）。機器は 6 つ（カメラの機器 2 つ・カメラの無い機器 2 つ・サービス 1 つ・止めてある機器 1 つ）。天気は 2 つ — `weather.chiba`（「千葉」）・`weather.backyard`（「庭の観測所」。使えない＝`unavailable`）。試験ごとの片付け（`/reset`）で、カメラ・機器・天気を初めの形に戻し、サービスの記録を空にする。
 
 e2e の試験は、作り物の HA を、片付けの口（`http://127.0.0.1:3102`）越しに変える: `/home-assistant`（様子）・`/home-assistant/state`・`/home-assistant/service-calls`・`/home-assistant/fail-services`・`/home-assistant/fail-sessions`。呼ぶのは `apps/web/e2e/support.ts` の `setHomeAssistantCameraState`・`failHomeAssistantSessions`・`openCameraPeer` など。
 
@@ -147,6 +156,8 @@ e2e の試験は、作り物の HA を、片付けの口（`http://127.0.0.1:310
 - エンティティの購読（全部 → 違いだけ）・カメラのできること・WebRTC の設定
 - 登録簿（機器が無い時・本物の形・`denyRegistry`・`setDevices` の知らせ）
 - 首振り（登録簿で ONVIF のカメラになる・診断の形・診断の 401／404／403・`setCameras` での知らせ・`call_service` の答えと記録・断る時）
+- 天気（エンティティと `sun.sun` が出る・`setWeathers` の知らせ・`get_config`・`weather.get_forecasts` の答えと、`return_response` が無い・無い天気・出せない種類を断る）
+- ニュース（フィードのエンティティ・機器・登録簿が本物の形・`publishFeed` で知らせとエンティティが変わる・`denyFeedreaderEvents` で購読を断る）
 - WebRTC（ページが無い時の決まった答え・購読をやめると閉じる・無いカメラ／映せないカメラ・`failSession`・ページがある時の取り次ぎ）
 - `dropConnections`（つなぎが閉じ、ライブラリがつなぎ直す）・`stop`
 
@@ -163,6 +174,6 @@ e2e の試験は、作り物の HA を、片付けの口（`http://127.0.0.1:310
 
 ## まだの事
 
-- **Home Assistant を、comu に必ず要る物にし、天気・ニュースなども HA を窓口にして取る**（2026-12-01 に決まった。**まだ作っていない** → [開発計画](../plan.md#9-決まったこと決めてほしいこと)）。いまの作り物が持つのは、カメラに要る所だけ。載せ替える時は、`weather.*` などのエンティティや、それを読む命令を、ここに足す事になる。地震の知らせは、HA を通さない（タブレットのアプリが直に受け取る。同じ 9 章）。
+- **Home Assistant を、comu に必ず要る物にし、ニュースなども HA を窓口にして取る**（2026-12-01 に決まった → [開発計画](../plan.md#9-決まったこと決めてほしいこと)）。天気（`weather.*`・`sun.sun`・`weather.get_forecasts`・`get_config`）とニュース（feedreader の `event.*`・`feedreader` の知らせ）は足した。HA が必ず要る物になったので、api の試験の準備（`apps/api/test/setup.ts`）も、何も無い作り物の HA を起こす。地震の知らせは、HA を通さない（タブレットのアプリが直に受け取る。同じ 9 章）。
 - 音（`two_way_audio`）・ズーム・プリセットは無い（`onvif.ptz` の `zoom`・`preset` は、形を確かめるだけで、何も動かない）。
 - 映す側のページは 1 つの絵しか送らない。どのカメラの offer にも、同じ絵で答える。

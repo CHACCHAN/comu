@@ -131,7 +131,8 @@ jobs:
           tags: comu:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      # LiveKit と OIDC は、起こすだけなら相手がいなくてよい（通話とログインの時に、初めてつなぐ）。値は試験専用
+      # LiveKit・OIDC・Home Assistant は、起こすだけなら相手がいなくてよい（通話・ログインの時に、初めてつなぐ。
+      # HA は、届かない間、つなぎ直し続けるだけ）。値は試験専用
       - name: migration を流し、起こして、api と画面が返るのを確かめる
         run: |
           cat > image.env <<'EOF'
@@ -145,6 +146,8 @@ jobs:
           LIVEKIT_PUBLIC_URL=ws://localhost:7880
           LIVEKIT_API_KEY=cikey
           LIVEKIT_API_SECRET=comu-ci-secret-not-for-production-0000
+          HOME_ASSISTANT_URL=http://localhost:9
+          HOME_ASSISTANT_TOKEN=comu-ci-not-a-real-token
           HOME=/tmp
           EOF
           run="docker run --network host --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --env-file image.env"

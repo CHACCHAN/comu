@@ -1,6 +1,6 @@
 // タブレットのホーム（家の入口の画面。掲示板）: 時計・天気予報・ニュース・写真・いまの様子。配置と中身は、管理者が決める。
 // スマホ・パソコン（クライアント）のホームは、すぐ呼べる一覧で、掲示板は出さない（client-home.spec.ts）。
-// 家の外のサービスには、試験では尋ねない（home-support.ts）。
+// 天気予報は、画面が api に尋ねた所で代える（home-support.ts）。ニュースは、作り物の HA の feedreader から、api を通して届ける。
 import type { Locator, Page } from "@playwright/test";
 import {
   COUNT_TONES,
@@ -13,12 +13,13 @@ import {
   heard,
   japanHour,
   mockOutside,
+  publishFeed,
   quakeInfo,
   seedHomeSettings,
   sendQuake,
   tones,
 } from "./home-support";
-import { MEDIA_BROWSER_ARGS, ORIGIN } from "./stack/env";
+import { FAKE_HOME_ASSISTANT, MEDIA_BROWSER_ARGS, ORIGIN } from "./stack/env";
 import {
   callButton,
   closeDialog,
@@ -105,7 +106,7 @@ test("タブレットのホームは、送らずに全部が見える。スマ�
   await test.step("選ぶまでは、天気予報もニュースも出さない（家の外には、何も尋ねない）", async () => {
     await expect(tile(tablet, "天気予報")).toContainText("天気予報は、まだ出していません");
     // タブレットからは変えられないので、管理の案内ではなく、待つように言う
-    await expect(tile(tablet, "天気予報")).toContainText("管理者が場所を選ぶと、ここに出ます。");
+    await expect(tile(tablet, "天気予報")).toContainText("管理者が天気を選ぶと、ここに出ます。");
     await expect(tile(tablet, "ニュース")).toContainText("ニュースは、まだ出していません");
     await expect(tile(tablet, "写真")).toContainText("写真は、まだありません");
     await expect(tile(tablet, "写真")).toContainText("管理者が写真を入れると、ここに順に出ます。");
@@ -140,11 +141,11 @@ test("タブレットのホームは、送らずに全部が見える。スマ�
   });
 });
 
-test("管理者が、家のある所とニュースの分野を選ぶと、タブレットのホームに、天気予報とニュースが出る", async ({
+test("管理者が、Home Assistant の天気とニュースのフィードを選ぶと、タブレットのホームに、天気予報とニュースが出る", async ({
   page: admin,
   browser,
 }) => {
-  const askedByAdmin = await mockOutside(admin);
+  const askedByAdmin = await mockOutside(admin, { realNews: true });
   await login(admin, "admin");
   const room = await seedRoom(admin, TABLET.room);
   let askedByTablet = { weather: 0, news: 0 };
@@ -154,7 +155,7 @@ test("管理者が、家のある所とニュースの分野を選ぶと、タ�
     { name: TABLET.name, room },
     {
       prepare: async (page) => {
-        askedByTablet = await mockOutside(page);
+        askedByTablet = await mockOutside(page, { realNews: true });
       },
     },
   );
@@ -162,17 +163,53 @@ test("管理者が、家のある所とニュースの分野を選ぶと、タ�
   expect(askedByAdmin).toEqual({ weather: 0, news: 0 });
   expect(askedByTablet).toEqual({ weather: 0, news: 0 });
 
-  await test.step("場所と分野を選んで、保存する", async () => {
+  await test.step("Home Assistant にある天気と、ニュースのフィードを選んで、保存する", async () => {
     const dialog = await openHomeDialog(admin, "天気・ニュース");
-    await expect(dialog.getByLabel("家のある所（天気予報）")).toHaveValue("none");
-    await dialog.getByLabel("家のある所（天気予報）").selectOption({ label: "千葉" });
+    const source = dialog.getByLabel("天気の出どころ");
+    await expect(source).toHaveValue("none");
+    // HA にある天気が並ぶ。HA で使えない物は、そう言う
+    await expect(source.getByRole("option")).toHaveText([
+      "選ばない（天気予報を出さない）",
+      "千葉",
+      "庭の観測所（いまは使えません）",
+    ]);
+    await source.selectOption({ label: "千葉" });
+    // ニュースは、HA にあるフィード（feedreader）が並ぶ
+    const feeds = dialog.getByRole("group", { name: "ニュースのフィード" });
+    await expect(feeds.getByRole("checkbox")).toHaveCount(3);
     await dialog.getByRole("checkbox", { name: "主なニュース" }).check();
     await dialog.getByRole("checkbox", { name: "スポーツ" }).check();
     await dialog.getByRole("button", { name: "保存する" }).click();
     await expect(admin.getByText("ホームに出す物を保存しました")).toBeVisible();
   });
 
-  await test.step("タブレットのホームに、読み込み直さなくても出る", async () => {
+  await test.step("ニュースは、HA から見出しが届くまでは、まだ届いていないと言う。届くと、読み込み直さなくても出る", async () => {
+    const news = tile(tablet, "ニュース");
+    await expect(news).toContainText("見出しは、まだ届いていません", SOON);
+    await publishFeed("event.top_news", [
+      {
+        title: "駅前の図書館が、あす開館 - まちの新聞",
+        source: "まちの新聞",
+        summary:
+          '<ol><li><a href="https://news.example.test/a">駅前の図書館が、あす開館</a>&nbsp;&nbsp;<font color="#6f6f6f">まちの新聞</font></li><li><a href="https://news.example.test/b">新しい図書館、あす午前 9 時に開館</a>&nbsp;&nbsp;<font color="#6f6f6f">ひがし放送</font></li></ol>',
+        published: new Date(Date.now() - 30 * 60_000).toISOString(),
+      },
+    ]);
+    await publishFeed("event.sports_news", [
+      { title: "地元の高校が、全国大会へ", source: "スポーツ通信" },
+    ]);
+    // 選んでいないフィードの記事は、出ない
+    await publishFeed("event.world_news", [{ title: "遠い国の選挙" }]);
+    await expect(news).toContainText("駅前の図書館が、あす開館", SOON);
+    await expect(news).toContainText("主なニュース・まちの新聞");
+    await expect(news).toContainText("Home Assistant");
+    await expect(news.getByRole("list", { name: "続きの見出し" })).toContainText(
+      "地元の高校が、全国大会へ",
+    );
+    await expect(news).not.toContainText("遠い国の選挙");
+  });
+
+  await test.step("タブレットのホームに、天気予報も、読み込み直さなくても出る", async () => {
     const weather = tile(tablet, "天気予報");
     await expect(weather.getByRole("heading", { name: "千葉の天気" })).toBeVisible(SOON);
     await expect(weather).toContainText("いまの気温 18°");
@@ -180,14 +217,6 @@ test("管理者が、家のある所とニュースの分野を選ぶと、タ�
     await expect(weather).toContainText("最高 20° / 最低 11°");
     await expect(weather).toContainText("雨 10%");
     await expect(weather.getByRole("list", { name: "これからの予報" })).toContainText("あす");
-
-    const news = tile(tablet, "ニュース");
-    await expect(news).toContainText("駅前の図書館が、あす開館", SOON);
-    await expect(news).toContainText("主なニュース・まちの新聞");
-    await expect(news).toContainText("Google ニュース");
-    await expect(news.getByRole("list", { name: "続きの見出し" })).toContainText(
-      "地元の高校が、全国大会へ",
-    );
   });
 
   await test.step("管理者の画面は、家の外には尋ねない（掲示板が無い）。開き直すと、選んだ物が入っている", async () => {
@@ -197,7 +226,7 @@ test("管理者が、家のある所とニュースの分野を選ぶと、タ�
     expect(askedByAdmin).toEqual({ weather: 0, news: 0 });
 
     const dialog = await openHomeDialog(admin, "天気・ニュース");
-    await expect(dialog.getByLabel("家のある所（天気予報）")).toHaveValue("chiba");
+    await expect(dialog.getByLabel("天気の出どころ")).toHaveValue("weather.chiba");
     await expect(dialog.getByRole("checkbox", { name: "主なニュース" })).toBeChecked();
     await expect(dialog.getByRole("checkbox", { name: "スポーツ" })).toBeChecked();
     await expect(dialog.getByRole("checkbox", { name: "国際" })).not.toBeChecked();
@@ -206,7 +235,7 @@ test("管理者が、家のある所とニュースの分野を選ぶと、タ�
   await test.step("選ぶのをやめると、出なくなる", async () => {
     const dialog = admin.getByRole("dialog", { name: "天気・ニュース" });
     await dialog
-      .getByLabel("家のある所（天気予報）")
+      .getByLabel("天気の出どころ")
       .selectOption({ label: "選ばない（天気予報を出さない）" });
     await dialog.getByRole("checkbox", { name: "主なニュース" }).uncheck();
     await dialog.getByRole("checkbox", { name: "スポーツ" }).uncheck();
@@ -328,8 +357,8 @@ test("タブレットのホームの面を押すと、その面だけが、ホ�
   await login(admin, "admin");
   const room = await seedRoom(admin, TABLET.room);
   await seedHomeSettings(admin, {
-    weatherPlace: "chiba",
-    newsTopics: ["google-top", "google-sports"],
+    weatherSource: FAKE_HOME_ASSISTANT.weather.entityId,
+    newsSources: ["event.top_news", "event.sports_news"],
   });
   for (const [width, height] of [
     [640, 480],
@@ -376,7 +405,7 @@ test("タブレットのホームの面を押すと、その面だけが、ホ�
     await expectFills(tablet, "天気予報");
     await expectNoScroll(tablet);
     await expect(places(tablet)).toBeVisible();
-    await expect(tile(tablet, "天気予報")).toContainText("Open-Meteo の予報");
+    await expect(tile(tablet, "天気予報")).toContainText("Home Assistant の予報");
   });
 
   await test.step("広げた天気予報では、日を選んで、時間ごとの予報を見られる", async () => {
@@ -415,7 +444,7 @@ test("タブレットのホームの面を押すと、その面だけが、ホ�
     await expectNoScroll(tablet);
     await expect(weather.getByText("晴れ", { exact: true }).first()).toBeInViewport({ ratio: 1 });
     await expect(tomorrow.getByRole("rowheader", { name: /^風/ })).toBeInViewport({ ratio: 1 });
-    await expect(weather.getByText(/Open-Meteo の予報/)).toBeInViewport({ ratio: 1 });
+    await expect(weather.getByText(/Home Assistant の予報/)).toBeInViewport({ ratio: 1 });
     await expect(places(tablet)).toBeInViewport();
   });
 

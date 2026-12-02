@@ -28,10 +28,12 @@ import {
   type Device,
   type Home,
   type News,
+  type NewsSourcesResponse,
   type Person,
   type Room,
   type SoundEffect,
   type Weather,
+  type WeatherSourcesResponse,
 } from "@comu/shared";
 import { type BrowserContext, chromium, type Page, type Route } from "@playwright/test";
 import { createServer } from "vite";
@@ -207,8 +209,8 @@ const PHOTO = [
 const home: Home = {
   layout: DEFAULT_HOME_LAYOUT,
   settings: {
-    weatherPlace: "tokyo",
-    newsTopics: ["google-top", "google-nation", "google-science"],
+    weatherSource: "weather.tokyo",
+    newsSources: ["event.top_news", "event.nation_news", "event.science_news"],
     photoSeconds: 20,
     quakeScope: "area",
     quakeInfoMinScale: 30,
@@ -255,6 +257,16 @@ const forecast = [
   { code: 0, max: 15.6, min: 5.1, rainChance: 0 },
   { code: 2, max: 14.8, min: 6.9, rainChance: 20 },
 ].map((day, index) => ({ date: japanDate(index), ...day, sunrise: "06:31", sunset: "16:28" }));
+/** Home Assistant にある天気（管理の「天気・ニュース」で選ぶ）。 */
+const weatherSources: WeatherSourcesResponse = {
+  homeAssistant: "connected",
+  sources: [
+    { id: "weather.tokyo", name: "東京", available: true },
+    { id: "weather.forecast_home", name: "Forecast Home", available: true },
+    { id: "weather.backyard", name: "庭の観測所", available: false },
+  ],
+};
+
 const weather: Weather = {
   placeName: "東京",
   current: { temperature: 14.6, code: 1, isDay: true },
@@ -273,9 +285,20 @@ const weather: Weather = {
   ),
   fetchedAt: iso(5 * MIN),
 };
+/** Home Assistant にあるニュースのフィード（feedreader。管理の「天気・ニュース」で選ぶ）。 */
+const newsSources: NewsSourcesResponse = {
+  homeAssistant: "connected",
+  sources: [
+    { id: "event.top_news", name: "主なニュース", available: true },
+    { id: "event.nation_news", name: "国内", available: true },
+    { id: "event.science_news", name: "科学", available: true },
+    { id: "event.sports_news", name: "スポーツ", available: true },
+    { id: "event.town_news", name: "まちの知らせ", available: false },
+  ],
+};
 /** 作りものの見出し（どれも、この道具のための作り話）。 */
 const news: News = {
-  sourceName: "Google ニュース",
+  sourceName: "Home Assistant",
   items: [
     {
       title: "駅前の図書館が新しくなり、あすから夜 9 時まで開館",
@@ -356,6 +379,7 @@ function apiFor(principal: unknown, overrides: Api = {}): Api {
     "GET /api/home": { body: { home } },
     "GET /api/home/weather": { body: { weather } },
     "GET /api/home/news": { body: { news } },
+    "GET /api/home/news/sources": { body: newsSources },
     ...Object.fromEntries(
       PHOTO.map((id, index) => [
         `GET /api/home/photos/${id}`,
@@ -979,6 +1003,15 @@ const SCENES: Scene[] = [
   },
 
   { name: "tablet-home", path: "/", api: apiFor(tablet), deviceToken: true },
+  {
+    // ニュースのフィードを選んだが、見出しが、まだ 1 つも届いていない時
+    name: "tablet-home-news-empty",
+    path: "/",
+    api: apiFor(tablet, {
+      "GET /api/home/news": { body: { news: { ...news, items: [] } } },
+    }),
+    deviceToken: true,
+  },
   // クライアントの「設定」と、キオスクの「その他」（文字サイズ・画面の色・色合い）
   { name: "settings-member", path: "/", api: apiFor(member), act: go("設定") },
   { name: "more-tablet", path: "/", api: apiFor(tablet), deviceToken: true, act: go("その他") },
@@ -1461,6 +1494,68 @@ const SCENES: Scene[] = [
       await manageThen("端末を追加")(page);
       await page.getByRole("button", { name: "Home Assistant の機器", exact: true }).click();
     },
+  },
+  {
+    // 天気・ニュース: Home Assistant にある天気から選ぶ
+    name: "dialog-home-settings",
+    path: "/",
+    api: apiFor(admin, { "GET /api/home/weather/sources": { body: weatherSources } }),
+    act: manageThen("天気・ニュース"),
+  },
+  {
+    // HA に、天気がまだ無い時
+    name: "dialog-home-settings-no-weather",
+    path: "/",
+    api: apiFor(admin, {
+      "GET /api/home/weather/sources": {
+        body: { homeAssistant: "connected", sources: [] },
+      },
+    }),
+    act: manageThen("天気・ニュース"),
+  },
+  {
+    // HA に、ニュースのフィードがまだ無い時（選んであった物は、札だけ残る）
+    name: "dialog-home-settings-no-feeds",
+    path: "/",
+    api: apiFor(admin, {
+      "GET /api/home/weather/sources": { body: weatherSources },
+      "GET /api/home/news/sources": { body: { homeAssistant: "connected", sources: [] } },
+    }),
+    act: manageThen("天気・ニュース"),
+  },
+  {
+    // 選んである天気（weather.tokyo）と、フィードの 1 つ（event.science_news）が、HA から消えた時
+    name: "dialog-home-settings-missing",
+    path: "/",
+    api: apiFor(admin, {
+      "GET /api/home/weather/sources": {
+        body: {
+          homeAssistant: "connected",
+          sources: weatherSources.sources.filter((source) => source.id !== "weather.tokyo"),
+        },
+      },
+      "GET /api/home/news/sources": {
+        body: {
+          homeAssistant: "connected",
+          sources: newsSources.sources.filter((source) => source.id !== "event.science_news"),
+        },
+      },
+    }),
+    act: manageThen("天気・ニュース"),
+  },
+  {
+    // HA に届かない時
+    name: "dialog-home-settings-unreachable",
+    path: "/",
+    api: apiFor(admin, {
+      "GET /api/home/weather/sources": {
+        body: { homeAssistant: "unreachable", sources: weatherSources.sources },
+      },
+      "GET /api/home/news/sources": {
+        body: { homeAssistant: "unreachable", sources: newsSources.sources },
+      },
+    }),
+    act: manageThen("天気・ニュース"),
   },
   {
     name: "dialog-edit-quake",

@@ -10,6 +10,11 @@ export type {
   HomeAssistantCamera,
   HomeAssistantDevice,
   HomeAssistantErrorCode,
+  HomeAssistantFeed,
+  HomeAssistantForecast,
+  HomeAssistantForecastEntry,
+  HomeAssistantHeadline,
+  HomeAssistantWeatherSource,
   WebRtcEvent,
   WebRtcSession,
 } from "./types";

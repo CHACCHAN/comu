@@ -4,12 +4,20 @@ import {
   CANNED_ANSWER,
   type FakeCameraEntity,
   type FakeDevice,
+  type FakeForecast,
   type FakeHomeAssistant,
   type FakeHomeAssistantOptions,
+  type FakeWeatherEntity,
   startFakeHomeAssistant,
 } from "@comu/fake-home-assistant";
 import { createHomeAssistant, HomeAssistantError } from "./home-assistant";
-import type { HomeAssistant, HomeAssistantCamera, HomeAssistantDevice, WebRtcEvent } from "./types";
+import type {
+  HomeAssistant,
+  HomeAssistantCamera,
+  HomeAssistantDevice,
+  HomeAssistantHeadline,
+  WebRtcEvent,
+} from "./types";
 
 const TOKEN = "comu-test-home-assistant-token";
 const RETRY_MS = 20;
@@ -828,4 +836,283 @@ test("stop で、つながりを閉じ、開いていたつなぎを error で�
     "home_assistant_unavailable",
   );
   home.stop();
+});
+
+// --- 天気 ---
+
+const DAILY: FakeForecast[] = [
+  {
+    datetime: "2026-12-02T03:00:00+00:00",
+    condition: "rainy",
+    temperature: 14.5,
+    templow: 6,
+    precipitation: 3.2,
+    wind_speed: 18,
+    humidity: 70,
+  },
+  { datetime: "2026-12-03T03:00:00+00:00", condition: "sunny", temperature: 12, templow: 4 },
+];
+const HOURLY: FakeForecast[] = [
+  {
+    datetime: "2026-12-02T01:00:00+00:00",
+    condition: "cloudy",
+    temperature: 9.5,
+    precipitation: 0,
+    precipitation_probability: 20,
+    wind_speed: 7.2,
+  },
+];
+const HOME_WEATHER: FakeWeatherEntity = {
+  entityId: "weather.home",
+  name: "家の天気",
+  condition: "partlycloudy",
+  temperature: 11.5,
+  daily: DAILY,
+  hourly: HOURLY,
+};
+const SUN = {
+  state: "below_horizon" as const,
+  nextRising: "2026-12-02T21:33:00+00:00",
+  nextSetting: "2026-12-03T07:28:00+00:00",
+};
+
+test("天気: weather.* を、名前の順の一覧にする。増減・名前・使えるかが変わった時にだけ知らせる", async () => {
+  const ha = await startHa({
+    weathers: [
+      HOME_WEATHER,
+      { entityId: "weather.away", name: "いなか", condition: "unavailable" },
+    ],
+  });
+  const { home, changes } = connect(ha.url);
+  await until(() => home.weatherSources().length === 2, "天気の一覧が届く");
+  expect(home.weatherSources()).toEqual([
+    { entityId: "weather.away", name: "いなか", available: false },
+    { entityId: "weather.home", name: "家の天気", available: true },
+  ]);
+  // カメラの一覧には、入らない
+  expect(home.cameras().map((camera) => camera.entityId)).toEqual([LIVING.entityId, GATE.entityId]);
+
+  // 天気の言葉（状態）が変わっただけでは、知らせない。使えなくなったら、知らせる
+  const seen = changes.length;
+  ha.setState("weather.home", "rainy");
+  ha.setState("weather.home", "unavailable");
+  await until(() => changes.length === seen + 1, "使えなくなったことを知らせる");
+  expect(home.weatherSources()[1]).toMatchObject({ available: false });
+
+  ha.setWeathers([HOME_WEATHER]);
+  await until(() => home.weatherSources().length === 1, "減ったことを知らせる");
+  expect(home.weatherSources()).toEqual([
+    { entityId: "weather.home", name: "家の天気", available: true },
+  ]);
+});
+
+test("天気: 予報は、頼まれた時に HA に尋ね（日ごとと時間ごと）、単位をそろえて渡す。属性は出さない", async () => {
+  const ha = await startHa({ weathers: [HOME_WEATHER], sun: SUN, timeZone: "Asia/Tokyo" });
+  const { home } = connect(ha.url);
+  await until(() => home.weatherSources().length === 1, "天気の一覧が届く");
+  // 一覧を読むだけでは、予報を尋ねない
+  expect(ha.serviceCalls()).toEqual([]);
+
+  // 時計の名前は、つながった後に、別に読む（届くまでは null）
+  let forecast = await home.weatherForecast("weather.home");
+  for (let tries = 0; tries < 100 && forecast.timeZone === null; tries++) {
+    await Bun.sleep(5);
+    forecast = await home.weatherForecast("weather.home");
+  }
+  expect(forecast).toEqual({
+    entityId: "weather.home",
+    name: "家の天気",
+    timeZone: "Asia/Tokyo",
+    current: { condition: "partlycloudy", temperature: 11.5 },
+    daily: [
+      {
+        datetime: "2026-12-02T03:00:00+00:00",
+        condition: "rainy",
+        temperature: 14.5,
+        templow: 6,
+        precipitationProbability: null,
+        precipitation: 3.2,
+        windSpeed: 5,
+      },
+      {
+        datetime: "2026-12-03T03:00:00+00:00",
+        condition: "sunny",
+        temperature: 12,
+        templow: 4,
+        precipitationProbability: null,
+        precipitation: null,
+        windSpeed: null,
+      },
+    ],
+    hourly: [
+      {
+        datetime: "2026-12-02T01:00:00+00:00",
+        condition: "cloudy",
+        temperature: 9.5,
+        templow: null,
+        precipitationProbability: 20,
+        precipitation: 0,
+        windSpeed: 2,
+      },
+    ],
+    sun: {
+      aboveHorizon: false,
+      nextRising: "2026-12-02T21:33:00+00:00",
+      nextSetting: "2026-12-03T07:28:00+00:00",
+    },
+  });
+  expect(JSON.stringify(forecast)).not.toContain("attribution");
+  const calls = ha.serviceCalls().slice(-2);
+  expect(
+    calls.map((call) => `${call.domain}.${call.service}:${call.serviceData.type}`).sort(),
+  ).toEqual(["weather.get_forecasts:daily", "weather.get_forecasts:hourly"]);
+  expect(calls[0]?.target).toEqual({ entity_id: "weather.home" });
+});
+
+test("天気: 出せる予報だけを尋ねる。日の出（sun.sun）が無ければ null", async () => {
+  const ha = await startHa({ weathers: [{ ...HOME_WEATHER, hourly: null }] });
+  const { home } = connect(ha.url);
+  await until(() => home.weatherSources().length === 1, "天気の一覧が届く");
+  const forecast = await home.weatherForecast("weather.home");
+  expect(forecast.daily).toHaveLength(2);
+  expect(forecast.hourly).toEqual([]);
+  expect(forecast.sun).toBeNull();
+  expect(ha.serviceCalls().map((call) => call.serviceData.type)).toEqual(["daily"]);
+});
+
+test("天気: 無い天気・天気でないエンティティ・つながっていない HA・HA が断った時は、訳を付けて断る", async () => {
+  const unconfigured = createHomeAssistant({ retryMs: RETRY_MS });
+  cleanups.push(() => unconfigured.stop());
+  expect(unconfigured.weatherSources()).toEqual([]);
+  expect(await failureOf(unconfigured.weatherForecast("weather.home"))).toBe(
+    "home_assistant_unavailable",
+  );
+
+  const ha = await startHa({ weathers: [HOME_WEATHER] });
+  const { home } = connect(ha.url);
+  await until(() => home.weatherSources().length === 1, "天気の一覧が届く");
+  expect(await failureOf(home.weatherForecast("weather.nowhere"))).toBe(
+    "weather_not_in_home_assistant",
+  );
+  expect(await failureOf(home.weatherForecast(LIVING.entityId))).toBe(
+    "weather_not_in_home_assistant",
+  );
+  expect(ha.serviceCalls()).toEqual([]);
+
+  ha.failServices(true);
+  const refused = await home.weatherForecast("weather.home").catch((error) => error);
+  expect(refused).toBeInstanceOf(HomeAssistantError);
+  expect(refused.code).toBe("weather_forecast_failed");
+  expect(refused.message).toContain("home_assistant_error");
+  ha.failServices(false);
+  expect((await home.weatherForecast("weather.home")).daily).toHaveLength(2);
+
+  // HA が止まっても、最後の一覧は持つ。予報は、断る
+  await ha.stop();
+  await until(() => home.status === "unreachable", "切れたことに気づく");
+  expect(home.weatherSources()).toHaveLength(1);
+  expect(await failureOf(home.weatherForecast("weather.home"))).toBe("home_assistant_unavailable");
+});
+
+// --- ニュースのフィード（feedreader） ---
+
+const TOP_FEED = {
+  entityId: "event.top_news",
+  name: "主なニュース",
+  url: "https://news.example/top.xml",
+  entries: [{ title: "前からある記事", summary: "<p>説明</p>", link: "https://news.example/a" }],
+};
+const SPORTS_FEED = {
+  entityId: "event.sports",
+  name: "スポーツ",
+  url: "https://news.example/sports.xml",
+};
+
+/** 届いた記事を集める。 */
+function collectHeadlines(home: HomeAssistant) {
+  const headlines: HomeAssistantHeadline[] = [];
+  home.onHeadlines((batch) => headlines.push(...batch));
+  return headlines;
+}
+
+test("ニュース: feedreader のフィードを、名前の順の一覧にし、つながると、いちばん新しい記事を渡す", async () => {
+  const ha = await startHa({ feeds: [TOP_FEED, { ...SPORTS_FEED, state: "unavailable" }] });
+  const { home, changes } = connect(ha.url);
+  const headlines = collectHeadlines(home);
+  await until(() => home.newsFeeds().length === 2, "フィードの一覧が届く");
+  expect(home.newsFeeds()).toEqual([
+    { entityId: "event.sports", name: "スポーツ", available: false },
+    { entityId: "event.top_news", name: "主なニュース", available: true },
+  ]);
+  await until(() => headlines.length === 1, "いちばん新しい記事が届く");
+  // 決めた所だけ（リンクは渡さない）。エンティティからは、書いた所と時は分からない
+  expect(headlines).toEqual([
+    {
+      feedEntityId: "event.top_news",
+      title: "前からある記事",
+      description: "<p>説明</p>",
+      source: null,
+      publishedAt: null,
+    },
+  ]);
+  // 使えるようになると、一覧が変わったことを知らせる
+  const seen = changes.length;
+  ha.setState("event.sports", "unknown");
+  await until(() => changes.length > seen, "使えるようになったことを知らせる");
+  expect(home.newsFeeds()[0]).toMatchObject({ available: true });
+});
+
+test("ニュース: 新しい記事は、HA の知らせから 1 つずつ届く（どのフィードかは、機器の URL で見分ける）", async () => {
+  const ha = await startHa({ feeds: [TOP_FEED, SPORTS_FEED], devices: [LIVING_DEVICE] });
+  const { home } = connect(ha.url);
+  const headlines = collectHeadlines(home);
+  await until(() => home.devices().length === 1, "登録簿を読む");
+  await until(() => headlines.length === 1, "前からある記事が届く");
+  headlines.length = 0;
+
+  ha.publishFeed("event.sports", [
+    {
+      title: "新しい記事",
+      summary: "<ol><li>関わりのある記事</li></ol>",
+      source: "作り物新聞",
+      published: "Tue, 02 Dec 2026 01:00:00 GMT",
+      link: "https://news.example/b",
+    },
+    { title: "その前の記事" },
+  ]);
+  await until(() => headlines.length === 3, "知らせの 2 つと、エンティティの 1 つが届く");
+  expect(headlines).toContainEqual({
+    feedEntityId: "event.sports",
+    title: "新しい記事",
+    description: "<ol><li>関わりのある記事</li></ol>",
+    source: "作り物新聞",
+    publishedAt: "2026-12-02T01:00:00.000Z",
+  });
+  expect(headlines).toContainEqual({
+    feedEntityId: "event.sports",
+    title: "その前の記事",
+    description: null,
+    source: null,
+    publishedAt: null,
+  });
+  expect(headlines.filter((headline) => headline.title === "新しい記事")).toHaveLength(2);
+  expect(JSON.stringify(headlines)).not.toContain("https://news.example/b");
+});
+
+test("ニュース: 知らせを受けられないトークンでも、いちばん新しい記事は届く。ログは 1 行だけ", async () => {
+  const ha = await startHa({ feeds: [TOP_FEED], denyFeedreaderEvents: true });
+  const { home } = connect(ha.url);
+  const headlines = collectHeadlines(home);
+  await until(() => headlines.length === 1, "前からある記事が届く");
+  await until(
+    () => logs[1]?.mock.calls.some((call) => String(call[0]).includes("feedreader")) ?? false,
+    "受けられないことをログに書く",
+  );
+  ha.publishFeed("event.top_news", [{ title: "新しい記事" }, { title: "その前の記事" }]);
+  await until(() => headlines.length === 2, "エンティティから、いちばん新しい記事が届く");
+  expect(headlines[1]).toMatchObject({ title: "新しい記事", feedEntityId: "event.top_news" });
+  await Bun.sleep(50);
+  expect(headlines).toHaveLength(2);
+  const warned = logs[1]?.mock.calls.filter((call) => String(call[0]).includes("feedreader"));
+  expect(warned).toHaveLength(1);
 });

@@ -50,7 +50,7 @@ export function weatherReply() {
 /** ニュースの返事（api の `GET /api/home/news` の形）。 */
 export const NEWS = {
   news: {
-    sourceName: "Google ニュース",
+    sourceName: "Home Assistant",
     items: [
       {
         title: "駅前の図書館が、あす開館",
@@ -81,11 +81,14 @@ export const NEWS = {
 };
 
 /**
- * 家の外のサービス（天気予報・ニュース）の代わり。試験では、本物の Open-Meteo や Google ニュースには尋ねない:
- * 画面が api に尋ねた所で、決めた返事を返す（api が外に尋ねる所は、api の試験が、作り物の相手で確かめている）。
- * 返るのは、画面が尋ねた回数。
+ * 天気予報とニュース（どちらも Home Assistant から）の代わり。画面が api に尋ねた所で、決めた返事を返す
+ * （api が HA に尋ねる所は、api の試験が、作り物の HA で確かめている）。返るのは、画面が尋ねた回数。
+ * `realNews` にすると、ニュースは api の本物を通す（作り物の HA の `publishFeed` で、見出しを届ける）。
  */
-export async function mockOutside(page: Page): Promise<{ weather: number; news: number }> {
+export async function mockOutside(
+  page: Page,
+  { realNews = false }: { realNews?: boolean } = {},
+): Promise<{ weather: number; news: number }> {
   const asked = { weather: 0, news: 0 };
   await page.route("**/api/home/weather", (route) => {
     asked.weather += 1;
@@ -93,9 +96,21 @@ export async function mockOutside(page: Page): Promise<{ weather: number; news: 
   });
   await page.route("**/api/home/news", (route) => {
     asked.news += 1;
-    return route.fulfill({ json: NEWS });
+    return realNews ? route.continue() : route.fulfill({ json: NEWS });
   });
   return asked;
+}
+
+/** 作り物の HA の feedreader が、フィードに新しい記事を見つけた事にする（新しい順。api へ知らせが届く）。 */
+export async function publishFeed(
+  entityId: string,
+  entries: Array<{ title: string; summary?: string; source?: string; published?: string }>,
+): Promise<void> {
+  const response = await fetch(`${SUPPORT_URL}/home-assistant/feed`, {
+    method: "POST",
+    body: JSON.stringify({ entityId, entries }),
+  });
+  if (!response.ok) throw new Error(`フィードに記事を届けられない: ${await response.text()}`);
 }
 
 /** 管理者としてログイン済みのページから、ホームの設定を変える（設定の画面は、home.spec.ts が確かめている）。 */

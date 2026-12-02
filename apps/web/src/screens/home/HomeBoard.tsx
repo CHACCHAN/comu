@@ -122,8 +122,10 @@ export function HomeBoard({
 
   const content: Record<HomeWidgetKind, (full: boolean) => ReactNode> = {
     clock: (full) => <ClockWidget owner={owner} full={full} />,
-    weather: (full) => <WeatherWidget chosen={settings.weatherPlace !== null} full={full} />,
-    news: (full) => <NewsWidget chosen={settings.newsTopics.length > 0} full={full} />,
+    weather: (full) => (
+      <WeatherWidget chosen={(settings.weatherSource ?? null) !== null} full={full} />
+    ),
+    news: (full) => <NewsWidget chosen={settings.newsSources.length > 0} full={full} />,
     photos: (full) => <PhotoWidget photos={photos} seconds={settings.photoSeconds} full={full} />,
     now: (full) => <NowPanel calling={calling} full={full} />,
   };

@@ -19,12 +19,13 @@ const schema = z.object({
   LIVEKIT_API_KEY: z.string().min(1),
   LIVEKIT_API_SECRET: z.string().min(32),
   /**
-   * api から見た Home Assistant（例: http://homeassistant:8123）。カメラは、HA にある物を部屋に置く。
-   * URL かトークンの片方でも無ければ、HA にはつながない（カメラを足せない。開発では、HA でトークンを作るまで）。
+   * api から見た Home Assistant（例: http://homeassistant:8123）。必ず要る（利用者が決めた。2026-12-01）:
+   * comu は、家の外・家の中の物（天気・ニュース・カメラ）を、HA を窓口にして取る。無ければ、api は起きない。
+   * HA が止まっている・届かない間は、api は動き続け、つなぎ直し続ける（画面は「Home Assistant に届きません」）。
    */
-  HOME_ASSISTANT_URL: z.url().optional(),
-  /** HA の「長期間有効なアクセストークン」。api だけが持ち、画面には渡さない。 */
-  HOME_ASSISTANT_TOKEN: z.string().min(1).optional(),
+  HOME_ASSISTANT_URL: z.url(),
+  /** HA の「長期間有効なアクセストークン」（管理者の物。ニュースの記事の知らせを受けるのに要る）。api だけが持ち、画面には渡さない。 */
+  HOME_ASSISTANT_TOKEN: z.string().min(1),
   /** 呼び出してから、誰も出ないまま通話を終えるまでの秒数（試験で短くする時だけ変える）。 */
   CALL_RING_SECONDS: z.coerce.number().int().positive().default(CALL_RING_SECONDS),
   /**

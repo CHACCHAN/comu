@@ -33,7 +33,7 @@
 | `RoomDialog.tsx` | 「部屋を追加」／「部屋の変更」／「部屋「…」を削除しますか？」／「部屋の絵を作る」 | 部屋を足す・名前と画像を変える・削除する。LLM が使える時は、絵を作る所（下）へ進める |
 | `RoomPictureStep.tsx` | （`RoomDialog` の中身。見出しは「部屋の絵を作る」） | LLM が作った絵の候補を、格子に並べて 1 つ選ぶ・希望を書いて作り直す |
 | `HomeLayoutDialog.tsx` | 「ホームの配置を変える」 | ホームに置く物を、ます目の盤の上で、動かす・大きさを変える・外す・置き直す |
-| `HomeSettingsDialog.tsx` | 「天気・ニュース」 | 天気予報の場所と、ニュースの分野を選ぶ |
+| `HomeSettingsDialog.tsx` | 「天気・ニュース」 | 天気予報の出どころ（Home Assistant にある天気）と、ニュースのフィード（Home Assistant にあるフィード）を選ぶ |
 | `HomePhotosDialog.tsx` | 「写真を入れる」 | 写真立ての写真を入れる・選んで削除する・替える間隔を決める |
 | `QuakeSettingsDialog.tsx` | 「地震の知らせを決める」 | 緊急地震速報を受けるか・都道府県・地震情報の震度・速報の音。音と画面を、試せる |
 | `SoundsDialog.tsx` | 「音を変える」 | 家の音（呼び出し音など 5 つ）を、ファイルで差し替える・初めの音に戻す |
@@ -311,11 +311,13 @@ flowchart TD
 
 | 組 | 欄 | 選べる値 | 送る物 |
 | --- | --- | --- | --- |
-| 天気予報 | 家のある所（天気予報） | 「選ばない（天気予報を出さない）」と、`WEATHER_PLACES` の 47 か所（「札幌（北海道）」。市と都道府県が同じ名前なら、市だけ） | `weatherPlace`（id。選ばないは `null`） |
-| ニュース | ニュースの分野（`CheckChips`） | `NEWS_SOURCES` の 9 つ（主なニュース・国内・国際・ビジネス・テクノロジー・エンタメ・スポーツ・科学・健康）。いくつでも | `newsTopics`（id の並び。空なら、ニュースを出さない） |
+| 天気予報 | 天気の出どころ | 「選ばない（天気予報を出さない）」と、Home Assistant にある天気（`useWeatherSources` ＝ `GET /api/home/weather/sources`。HA の名前のまま。使えない物は「（いまは使えません）」を付ける）。選んである物が一覧に無ければ、その id のまま残す | `weatherSource`（HA のエンティティの id。選ばないは `null`） |
+| ニュース | ニュースのフィード（`CheckChips`） | Home Assistant にあるフィード（`useNewsSources` ＝ `GET /api/home/news/sources`。feedreader の `event.*`。HA の名前のまま。使えない物は「（いまは使えません）」）。10 まで（`NEWS_SOURCES_MAX`）。選んであった物が一覧に無ければ、その id の札を残す（外せるように） | `newsSources`（id の並び。選んだ順。空なら、ニュースを出さない） |
 
-- 上に「選ぶと、comu のサーバーが、家の外のサービスから取って来ます。選ばなければ、外には何も尋ねません。」。
-  欄の下に、尋ねる相手（Open-Meteo・Google ニュース）と、送る物（市の緯度・経度だけ）が書いてある。
+- 上に「天気とニュースは、Home Assistant から取って来ます。選ばなければ、出しません。」。その下に、HA とのつながりの訳を 1 つだけ出す（`Notice`）: 一覧を取れない（`errorMessage`）／HA とつながっていない（`homeAssistant` の様子ごとの言葉。「comu は、まだ Home Assistant につながっていません。…」「Home Assistant が、comu のトークンを断りました。…」「Home Assistant に届きません。…」「Home Assistant につないでいます…」）。
+- 天気の欄の下に、選べない訳を 1 つだけ出す（`Notice`。つながっている時だけ）: 天気が 1 つも無い（「Home Assistant に、天気がありません。Home Assistant の画面で、天気の連携（Met.no など）を足してください。」）／選んである天気が一覧に無い（「選んである天気（〈id〉）が、Home Assistant に見当たりません。ほかの天気を選んでください。」）。
+- ニュースの欄の下にも、1 つだけ: 11 以上選んだ（「フィードは、10 まで選べます。」。保存しない）／フィードが 1 つも無い（「Home Assistant に、ニュースのフィードがありません。Home Assistant の画面で、フィードの連携（Feedreader）を足してください。」）／選んであるフィードが一覧に無い（「選んであるフィード（〈id〉）が、Home Assistant に見当たりません。外してください。」）。
+- 天気とフィードの一覧は、開いている間、10 秒ごとに取り直す（HA の画面で足すと、閉じずに選べる）。天気の連携とフィードそのものは、comu では足さない（HA の画面で足す）。
 - できたら「ホームに出す物を保存しました」。
 - 地震の知らせは、この画面には無い（別の画面にする、と利用者が決めた）。
 
@@ -369,8 +371,8 @@ flowchart TD
 | 受ける知らせ | 地震情報（起きた地震の震度）（「受けない」の時は出ない） | 知らせない・震度 1 から〜震度 7 から（`QUAKE_SCALES` の 9 つ） | `quakeInfoMinScale`（数。知らせないは `null`） |
 | 緊急地震速報の音 | ラジオ（`ChoiceRow`） | `QUAKE_ALARM_SOUNDS` の 4 つ（ピポッ・ピーポー・ブザー・鐘）と「自分で入れた音」 | `quakeAlarmSound`（id か `custom`） |
 
-- 初めの値: 都道府県は `settings.quakePlace`。まだ決めていない間（前の版の設定）は、天気予報の場所から始める。音は、保存してある物か、`DEFAULT_QUAKE_ALARM_SOUND`（`two-tone`）。
-- 都道府県は、天気予報の場所とは別に覚える。絞る時に、ここで選んだ物を `quakePlace` として送る。
+- 初めの値: 都道府県は `settings.quakePlace`（決めていなければ、選んでいない）。音は、保存してある物か、`DEFAULT_QUAKE_ALARM_SOUND`（`two-tone`）。
+- 絞る時に、ここで選んだ都道府県を `quakePlace` として送る（前の版の「天気の場所」は、migration で `quakePlace` に写してある）。
 - 音の行の右の「聞く」（鳴っている間は「止める」）: `previewAlarm` が、この画面だけで、本番と同じ音を少しの間鳴らす。ほかの音を鳴らす時・閉じる時・保存する時は、止める。
   「自分で入れた音」の行の「聞く」は、ファイルが入っている時だけ出る。
 - 「自分で入れた音のファイル」: 「音のファイルを入れる」（入っていれば「ほかのファイルにする」）と「入れた音を外す」。
@@ -436,7 +438,7 @@ flowchart TD
 - **画像を `<img src>` に、api の URL で直に書かない。** `useRoomImage`・`useHomePhoto` が、画面の中の URL（`blob:`）にして渡す（`queries.ts` に訳がある: タブレットのアプリは、端末トークンのヘッダを付けないと取れない）。
   その場で見せる URL（部屋の画像の見本）は、選び直した時・閉じた時に、`URL.revokeObjectURL` で手放す。
 - **同じファイルを、続けて選び直せるように、選んだ後で `event.target.value = ""` にする。**（ファイルを選ぶ所の全部）
-- **知らない値で壊れない。** 新しい api が知らない物を返しても、出さないだけにする（`knownHomeWidgets`・地震の `safeParse`・天気の `placeOf`）。
+- **知らない値で壊れない。** 新しい api が知らない物を返しても、出さないだけにする（`knownHomeWidgets`・地震の `safeParse`・天気の出どころは、一覧に無くても、選んだまま見せる）。
   選択肢に無い数は、その数を選択肢に足す（`withCurrent`）。
 - **言葉を変える時は、先に e2e を見る。** 欄のラベル・ボタンの名前・知らせの文言は、e2e がそのまま見ている（`grep -rn "その文言" apps/web/e2e/*.ts`）。
 - **見た目は `ui/` に、ここは並べるだけ**（スキル `comu-screen`）。まだ、そうなっていない所は「まだの事」。
@@ -483,7 +485,7 @@ flowchart TD
 | `RoomDialog`・`RoomPictureStep`（絵を作る） | `rooms.spec.ts` | 「部屋の名前から、絵の候補を作り、選んだ絵を、部屋の画像にできる」（4 枚・余白を切り詰めて見せる・モデルと考えさせる量は api の環境変数のまま・希望を書いて作り直す・選んで保存・4:3 の画像になる）「絵ができなかった時は、訳を言い、作り直せる。戻れば、何も変わらない」（絵でない返事・失敗・危ない物の混じった絵）「新しい部屋でも、名前を入れれば、絵を作れる。名前が無ければ、先に名前を尋ねる」「LLM の接続先が無い時は、「絵を作る」を出さない」。相手は、作り物の LLM の口（`fakeLlmRequests`・`setFakeLlmReply`） |
 | `RoomDialog`・`DeviceDialog`（ほかの画面に届く） | `realtime.spec.ts` | 「管理者が変えたことが、家族とタブレットの画面にも、読み込み直さずに出る」 |
 | `HomeLayoutDialog` | `home.spec.ts` | 「管理者は、ホームの配置を、つかんで動かせる。大きさも変えられ、家じゅうの画面が、その配置になる」（つかんで入れ替える・つまみで広げる・キーボード・外して置き直す・保存するまで変わらない・初めの配置に戻す） |
-| `HomeSettingsDialog` | `home.spec.ts` | 「管理者が、家のある所とニュースの分野を選ぶと、家じゅうのホームに、天気予報とニュースが出る」 |
+| `HomeSettingsDialog` | `home.spec.ts` | 「管理者が、Home Assistant の天気とニュースのフィードを選ぶと、タブレットのホームに、天気予報とニュースが出る」（選べる天気とフィードは、作り物の HA の一覧。使えない天気には「（いまは使えません）」。見出しは、作り物の HA の feedreader から届ける）。写真は `shoot.ts` の `dialog-home-settings`・`dialog-home-settings-no-weather`・`dialog-home-settings-no-feeds`・`dialog-home-settings-missing`・`dialog-home-settings-unreachable` |
 | `HomePhotosDialog` | `home.spec.ts` | 「管理者が写真を入れると、家じゅうのホームの写真立てに出る。削除すると、消える」（まとめて入れる・開けない写真・替える間隔・選んで削除） |
 | `QuakeSettingsDialog` | `home.spec.ts` | 「緊急地震速報を受けると、タブレットの画面が赤くなって、音が鳴る。…」（設定を画面から入れる）・「管理者は、緊急地震速報の音を、聞き比べて選べる。自分で入れた音があれば、その音が鳴る」（聞く・試す・ファイルを入れる・外す） |
 | `SoundsDialog` | `sounds.spec.ts` | 「管理者が呼び出し音を入れると、呼び出されたタブレットで、その音が繰り返し鳴る。初めの音に戻すと、元の音が鳴る」「入れた音は、読み込み直しても残る。「聞く」で、その場で確かめられる」「音として開けないファイル・大きすぎるファイルは、その場で断る。音は変わらない」 |
@@ -536,7 +538,7 @@ e2e の道具（`apps/web/e2e/support.ts`）: `openManage`・`openAddDevice(page
 - **見た目の class が残る所。** `HomeLayoutDialog.tsx`（盤・物・点線の枠。その場の値 `border-[0.09rem]` など）と `HomePhotosDialog.tsx`（写真のます・選んだ印・写真が無い時の点線の枠）。
   `RoomDialog.tsx` の `RoomPreview` にも、面と角丸の class がある。2026-12-01 に数えた時は、`HomeLayoutDialog.tsx` 25・`HomePhotosDialog.tsx` 24・ほかは 6 以下（`bash .claude/skills/comu-screen/scripts/visual-classes.sh manage`）。
 - **`Button` の中の絵の大きさ。** `big` のほかは、ここで `className="size-5 shrink-0"` のように書いている。
-- **写真の無い様子。** `shoot.ts` に、音・効果音・天気とニュース・ホームの配置・写真・カメラの変更のダイアログの場面が無い（`shoot.ts` の写真と検査では、確かめていない）。
+- **写真の無い様子。** `shoot.ts` に、音・効果音・ホームの配置・写真・カメラの変更のダイアログの場面が無い（`shoot.ts` の写真と検査では、確かめていない）。
 - **効かない `data-autofocus`。** `AddDeviceDialog.tsx` の番号の欄（上の「踏みやすい穴」）。
 - **古い注釈。** `CameraDialog.tsx` の頭の注釈は、つなぐ先（IP・ポート・アカウント）を変えると書いているが、いま変えられるのは、名前・部屋・HA のカメラだけ。
   `HomePhotosDialog.tsx` の `PhotoCell` の注釈は「青い枠」と書いているが、色は `frame`。

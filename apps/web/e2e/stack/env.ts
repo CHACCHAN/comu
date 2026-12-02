@@ -63,6 +63,25 @@ export const FAKE_HOME_ASSISTANT = {
     { id: "device-forecast", name: "天気予報", entryType: "service" as const, entityIds: [] },
     { id: "device-off", name: "止めてある機器", disabled: true, entityIds: [] },
   ],
+  /** 天気（weather.*）。管理の「天気・ニュース」で選べる。予報は、作り物の HA の決まった物。`weather` は、使える 1 つ */
+  weather: { entityId: "weather.chiba", name: "千葉" },
+  weathers: [
+    { entityId: "weather.chiba", name: "千葉" },
+    { entityId: "weather.backyard", name: "庭の観測所", condition: "unavailable" },
+  ],
+  /**
+   * ニュースのフィード（feedreader の event.*）。管理の「天気・ニュース」で選べる。初めは、記事が無い
+   * （試験が `publishFeed` で届ける）。URL は、どこにも尋ねない作り物
+   */
+  feeds: [
+    { entityId: "event.top_news", name: "主なニュース", url: "https://news.example.test/top.xml" },
+    {
+      entityId: "event.sports_news",
+      name: "スポーツ",
+      url: "https://news.example.test/sports.xml",
+    },
+    { entityId: "event.world_news", name: "国際", url: "https://news.example.test/world.xml" },
+  ],
   /** 作り物のカメラのページが描く大きさ */
   width: 320,
   height: 180,

@@ -36,7 +36,7 @@ services:
       # livekit.yaml の keys と同じ値（開発専用）
       LIVEKIT_API_KEY: devkey
       LIVEKIT_API_SECRET: comu-dev-secret-not-for-production-000
-      # api から見た Home Assistant（トークン HOME_ASSISTANT_TOKEN は .env。無い間は、HA にはつながない）
+      # api から見た Home Assistant（トークン HOME_ASSISTANT_TOKEN は .env。必ず要る。無い間は、api が起きない）
       HOME_ASSISTANT_URL: http://homeassistant:8123
     # COMU_DEV_HOST_IP・PUBLIC_ORIGIN・LIVEKIT_PUBLIC_URL・OIDC_*・HOME_ASSISTANT_TOKEN
     env_file: ../.env

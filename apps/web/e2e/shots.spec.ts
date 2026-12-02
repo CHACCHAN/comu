@@ -259,8 +259,8 @@ test("ホームの画面の写真を撮る", async ({ browser }) => {
   const room = await seedRoom(admin, "リビング");
   await seedRoom(admin, "キッチン");
   await seedHomeSettings(admin, {
-    weatherPlace: "chiba",
-    newsTopics: ["google-top", "google-sports"],
+    weatherSource: FAKE_HOME_ASSISTANT.weather.entityId,
+    newsSources: ["event.top_news", "event.sports_news"],
     quakeScope: "area",
     quakeInfoMinScale: 30,
   });

@@ -140,5 +140,5 @@ CI の `image` の仕事が、作ったイメージを、チャートと同じ�
 ## まだの事
 
 - **`manifests` に、`packages/fake-onvif-camera/package.json` を写していない。** `bun.lock` には、このワークスペースが載っている（依存は無い）。ほかの作り物（`fake-oidc`・`fake-home-assistant`・`fake-llm`）は写してある。このままでも `bun install --frozen-lockfile` は通る（2026-12-01 に、`build` と `runtime-deps` の段まで作って確かめた）。依存を持たせた時は、通らなくなるかもしれないので、その時に `COPY packages/fake-onvif-camera/package.json packages/fake-onvif-camera/` を足す。
-- **Home Assistant を、comu に必ず要る物にする**（2026-12-01 に決まった。**まだ作っていない** → [開発計画](../plan.md#9-決まったこと決めてほしいこと)）。イメージそのものは変わらないが、起こすのに要る環境変数（`HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN`）が増え、CI の `image` の仕事の起こし方も変わる。
+- Home Assistant は、必ず要る物にした（2026-12-02）。イメージそのものは変わらないが、起こすのに `HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` が要る（CI の `image` の仕事も渡している）。
 - イメージの中に、健康を確かめる命令（`HEALTHCHECK`）は書いていない。確かめるのは、チャートの probe。

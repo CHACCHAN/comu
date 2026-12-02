@@ -7,6 +7,11 @@
 // - 機器の一覧は、機器とエンティティの登録簿（config/device_registry/list・config/entity_registry/list）から作る。
 //   つながるたびに読み、登録簿が変わった知らせ（device_registry_updated・entity_registry_updated）が来たら、
 //   少し待ってまとめて読み直す。読めない（トークンの利用者に許されていない・古い HA）時は、空のまま（カメラは使える）
+// - 天気の一覧は、同じ購読から、weather.* だけを entityId・name・available に直して持つ。予報は、頼まれるたびに
+//   HA の `weather.get_forecasts`（call_service に return_response を付ける）に尋ね、単位をそろえて渡す（weather.ts）
+// - ニュースのフィード（feedreader の event.*）も、同じ購読から一覧にする。記事は、HA の知らせ（subscribe_events の
+//   feedreader。新しい記事ごと。管理者のトークンだけ）と、フィードのエンティティの状態（いちばん新しい記事）から、
+//   決めた所だけを取り出して、onHeadlines に渡す（news.ts）。どのフィードの知らせかは、登録簿の機器の URL で見分ける
 // - 首振り（panTilt）は、登録簿を読むたびと、ONVIF のカメラが使えるようになった時に確かめ直す。
 //   ONVIF の連携のカメラ（エンティティの登録簿の platform が onvif）だけ、その設定（config entry）の診断
 //   （REST の /api/diagnostics/config_entry/<id>。管理者のトークンだけが読める）を読み、そのカメラのプロファイルに
@@ -24,18 +29,41 @@ import {
   createConnection,
   createLongLivedTokenAuth,
   ERR_INVALID_AUTH,
+  getConfig,
   type HassEntityStates,
   isConnectionLost,
   subscribeEntityStates,
 } from "home-assistant-js-websocket";
+import {
+  FEEDREADER,
+  feedUrlsOf,
+  headlineOfEntity,
+  headlineOfEvent,
+  isFeed,
+  newsFeedsOf,
+} from "./news";
 import type {
   HomeAssistant,
   HomeAssistantCamera,
   HomeAssistantDevice,
   HomeAssistantErrorCode,
+  HomeAssistantFeed,
+  HomeAssistantForecast,
+  HomeAssistantHeadline,
+  HomeAssistantWeatherSource,
   WebRtcEvent,
   WebRtcSession,
 } from "./types";
+import {
+  currentOf,
+  type ForecastKind,
+  forecastEntriesOf,
+  forecastKindsOf,
+  nameOf,
+  sunOf,
+  unitsOf,
+  weatherSourcesOf,
+} from "./weather";
 
 /** つなげない時、つなぎ直すまでの長さ（失敗するたびに倍。上限まで）。 */
 const RETRY_MS = { first: 1_000, max: 30_000 } as const;
@@ -51,6 +79,8 @@ const REGISTRY_DELAY_MS = 500;
 const REGISTRY_EVENTS = ["device_registry_updated", "entity_registry_updated"] as const;
 /** HA の診断を読むのを、待つ長さ。 */
 const DIAGNOSTICS_TIMEOUT_MS = 10_000;
+/** 予報（weather.get_forecasts）を頼んでから、HA の結果を待つ長さ。 */
+const FORECAST_TIMEOUT_MS = 10_000;
 /** 首振りを頼んでから、HA の結果を待つ長さ（ContinuousMove は、止めるまで答えない）。 */
 const PAN_TILT_TIMEOUT_MS = 10_000;
 /**
@@ -151,6 +181,21 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
   let camerasKey = JSON.stringify(cameras);
   let devices: HomeAssistantDevice[] = [];
   let devicesKey = JSON.stringify(devices);
+  /** 最後に届いた、エンティティの全部（天気のいまの様子・日の出を読む。外へは、そのままでは出さない） */
+  let entityStates: HassEntityStates = {};
+  let weatherSources: HomeAssistantWeatherSource[] = [];
+  let weatherSourcesKey = JSON.stringify(weatherSources);
+  /** HA の時計（つながるたびに読む。読めなければ null） */
+  let timeZone: string | null = null;
+  let newsFeeds: HomeAssistantFeed[] = [];
+  let newsFeedsKey = JSON.stringify(newsFeeds);
+  /** フィードのエンティティの、最後に見た状態（変わった時だけ、いちばん新しい記事を渡す） */
+  const feedStates = new Map<string, string>();
+  /** フィードの URL → event.* のエンティティ（登録簿から。知らせが、どのフィードの物かを見分ける） */
+  let feedUrls = new Map<string, string>();
+  /** 記事の知らせを受けられないことを、ログに書いた（受けられるようになるまで、もう書かない） */
+  let feedEventsWarned = false;
+  const headlineListeners = new Set<(headlines: HomeAssistantHeadline[]) => void>();
   const registryDelayMs = options.registryDelayMs ?? REGISTRY_DELAY_MS;
   /** 登録簿の知らせをまとめて、読み直すまでの待ち */
   let registryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -210,6 +255,92 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
     );
     if (back && connection !== null) readRegistriesLater(connection);
     refreshCameras();
+  }
+
+  function setWeatherSources(entities: HassEntityStates): void {
+    const next = weatherSourcesOf(entities);
+    const key = JSON.stringify(next);
+    if (key === weatherSourcesKey) return;
+    weatherSources = next;
+    weatherSourcesKey = key;
+    notify();
+  }
+
+  function setNewsFeeds(entities: HassEntityStates): void {
+    const next = newsFeedsOf(entities);
+    const key = JSON.stringify(next);
+    if (key === newsFeedsKey) return;
+    newsFeeds = next;
+    newsFeedsKey = key;
+    notify();
+  }
+
+  function sendHeadlines(headlines: HomeAssistantHeadline[]): void {
+    if (stopped || headlines.length === 0) return;
+    for (const listener of [...headlineListeners]) {
+      try {
+        listener(headlines.map((headline) => ({ ...headline })));
+      } catch (error) {
+        console.error("homeassistant: 記事を渡した先で、失敗した", error);
+      }
+    }
+  }
+
+  /** フィードのエンティティが変わった（新しい記事が来た）時に、そのいちばん新しい記事を渡す。初めて見た時も渡す。 */
+  function watchFeedStates(entities: HassEntityStates): void {
+    const fresh: HomeAssistantHeadline[] = [];
+    const seen = new Set<string>();
+    for (const entity of Object.values(entities)) {
+      if (!isFeed(entity)) continue;
+      seen.add(entity.entity_id);
+      if (feedStates.get(entity.entity_id) === entity.state) continue;
+      feedStates.set(entity.entity_id, entity.state);
+      const headline = headlineOfEntity(entity);
+      if (headline !== null) fresh.push(headline);
+    }
+    for (const entityId of [...feedStates.keys()]) {
+      if (!seen.has(entityId)) feedStates.delete(entityId);
+    }
+    sendHeadlines(fresh);
+  }
+
+  /** feedreader の知らせ（新しい記事ごと）を購読する。ソケットが変わるたびに、し直す。 */
+  function watchFeedEvents(conn: Connection): void {
+    conn
+      .subscribeMessage<{ data?: unknown }>(
+        (event) => {
+          if (connection !== conn) return;
+          const headline = headlineOfEvent(event?.data, feedUrls);
+          if (headline !== null) sendHeadlines([headline]);
+        },
+        { type: "subscribe_events", event_type: FEEDREADER },
+        { resubscribe: false },
+      )
+      .then(() => {
+        feedEventsWarned = false;
+      })
+      .catch((error: unknown) => {
+        if (stopped || connection !== conn || isConnectionLost(error) || feedEventsWarned) return;
+        feedEventsWarned = true;
+        const code =
+          typeof error === "object" && error !== null ? (error as { code?: unknown }).code : null;
+        console.warn(
+          `homeassistant: HA の feedreader の知らせを受けられない（${String(code ?? "?")}）。` +
+            "フィードごとに、いちばん新しい記事だけを使う",
+        );
+      });
+  }
+
+  /** HA の設定から、時計（time_zone）を読む。読めなくても、困らない（予報の日付を、日本の時計で数える）。 */
+  function readTimeZone(conn: Connection): void {
+    getConfig(conn).then(
+      (config) => {
+        if (connection === conn && typeof config.time_zone === "string") {
+          timeZone = config.time_zone;
+        }
+      },
+      () => undefined,
+    );
   }
 
   function setPanTiltModes(next: Map<string, PanTiltWay>): void {
@@ -297,6 +428,7 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
     }
     if (!current()) return;
     registryWarned = false;
+    feedUrls = feedUrlsOf(entries[0], entries[1]);
     setDevices(devicesOf(entries[0], entries[1]));
     const onvif = onvifCamerasOf(entries[1]);
     onvifEntityIds = new Set(onvif.map((camera) => camera.entityId));
@@ -417,6 +549,67 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
     }
   }
 
+  // --- 天気 ---
+
+  async function weatherForecast(entityId: string): Promise<HomeAssistantForecast> {
+    const conn = connection;
+    if (stopped || conn === null || status !== "connected") {
+      throw new HomeAssistantError("home_assistant_unavailable", "HA につながっていない");
+    }
+    const entity = entityId.startsWith("weather.") ? entityStates[entityId] : undefined;
+    if (entity === undefined) {
+      throw new HomeAssistantError("weather_not_in_home_assistant", `HA に ${entityId} が無い`);
+    }
+    const units = unitsOf(entity);
+    const kinds = forecastKindsOf(entity);
+    const ask = async (kind: ForecastKind | null) => {
+      if (kind === null) return [];
+      const result = await withTimeout(
+        conn.sendMessagePromise({
+          type: "call_service",
+          domain: "weather",
+          service: "get_forecasts",
+          service_data: { type: kind },
+          target: { entity_id: entityId },
+          return_response: true,
+        }),
+        FORECAST_TIMEOUT_MS,
+        () => undefined,
+      );
+      return forecastEntriesOf(result, entityId, kind, units);
+    };
+    try {
+      const [daily, hourly] = await Promise.all([
+        ask(kinds.daily),
+        ask(kinds.hourly ? "hourly" : null),
+      ]);
+      return {
+        entityId,
+        name: nameOf(entity),
+        timeZone,
+        current: currentOf(entity, units),
+        daily,
+        hourly,
+        sun: sunOf(entityStates),
+      };
+    } catch (error) {
+      if (isConnectionLost(error) || (error instanceof TimeoutError && status !== "connected")) {
+        throw new HomeAssistantError("home_assistant_unavailable", "HA とのつながりが切れた");
+      }
+      if (error instanceof TimeoutError) {
+        throw new HomeAssistantError(
+          "weather_forecast_failed",
+          `HA が ${entityId} の予報に答えない`,
+        );
+      }
+      const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
+      throw new HomeAssistantError(
+        "weather_forecast_failed",
+        `HA が ${entityId} の予報を出せない（${String(code ?? "?")}）: ${String(message ?? "")}`,
+      );
+    }
+  }
+
   // --- つなぎ続ける ---
 
   function dialLater(delayMs: number): void {
@@ -468,7 +661,9 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
       if (connection !== conn) return;
       setStatus("connected");
       watchRegistries(conn);
+      watchFeedEvents(conn);
       void readRegistries(conn);
+      readTimeZone(conn);
     });
     // ライブラリが、つなぎ直すのをやめた（トークンを断られた）。自分でつなぎ直す
     conn.addEventListener("reconnect-error", (_conn, error) => {
@@ -481,10 +676,17 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
       dialLater(invalidAuth ? retry.auth : retry.first);
     });
     subscribeEntityStates(conn, (entities) => {
-      if (connection === conn) setCameras(entities);
+      if (connection !== conn) return;
+      entityStates = entities;
+      setCameras(entities);
+      setWeatherSources(entities);
+      setNewsFeeds(entities);
+      watchFeedStates(entities);
     });
     watchRegistries(conn);
+    watchFeedEvents(conn);
     void readRegistries(conn);
+    readTimeZone(conn);
     setStatus("connected");
   }
 
@@ -630,6 +832,15 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
     cameras: () => cameras.map((camera) => ({ ...camera })),
     devices: () =>
       devices.map((device) => ({ ...device, cameraEntityIds: [...device.cameraEntityIds] })),
+    weatherSources: () => weatherSources.map((source) => ({ ...source })),
+    weatherForecast,
+    newsFeeds: () => newsFeeds.map((feed) => ({ ...feed })),
+    onHeadlines(listener) {
+      headlineListeners.add(listener);
+      return () => {
+        headlineListeners.delete(listener);
+      };
+    },
     onChange(listener) {
       listeners.add(listener);
       return () => {

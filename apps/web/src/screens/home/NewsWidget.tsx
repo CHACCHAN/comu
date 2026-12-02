@@ -13,7 +13,8 @@ const TURN_MS = 12_000;
 
 /**
  * ニュースの見出し。1 つを大きく出し、しばらくすると次の見出しに替わる。下に、続きの見出しを 2 つまで、1 行ずつ並べる。
- * 管理者が出どころを選ぶまでは、出さない（家の外へ尋ねない）。取れない時は、そのことを言う。
+ * 見出しは、Home Assistant のフィード（feedreader）が届けた物を、api が覚えてある物。管理者がフィードを選ぶまでは、出さない。
+ * まだ 1 つも届いていない時・取れない時は、そのことを言う。
  */
 export function NewsWidget({
   chosen,
@@ -28,7 +29,11 @@ export function NewsWidget({
     <section aria-label="ニュース" className={TILE}>
       {!chosen ? (
         <TileNote icon={<NewsIcon />} title="ニュースは、まだ出していません">
-          管理者が分野を選ぶと、ここに出ます。
+          管理者がニュースを選ぶと、ここに出ます。
+        </TileNote>
+      ) : news.data?.items.length === 0 ? (
+        <TileNote icon={<NewsIcon />} title="見出しは、まだ届いていません">
+          新しい記事が届くと、ここに出ます。
         </TileNote>
       ) : news.data ? (
         full ? (
@@ -111,8 +116,8 @@ function Headlines({ news }: { news: News }) {
 
 /**
  * 広げた時: 見出しの全部を並べる。上の札で、分野を絞れる。
- * 見出しを押すと、その下に、中身が開く（1 度に 1 つ）: いつの記事かと、同じ出来事を、ほかの所が伝えた見出し。
- * Google ニュースの一覧には、記事の説明の文も画像も無い。記事のページは、開かない（壁のタブレットで、外のページは開かない）。
+ * 見出しを押すと、その下に、中身が開く（1 度に 1 つ）: いつの記事かと、同じ出来事を、ほかの所が伝えた見出し
+ * （Google ニュースのフィードが、記事の説明に並べている物）。記事のページは、開かない（壁のタブレットで、外のページは開かない）。
  */
 function AllHeadlines({ news }: { news: News }) {
   const topics = [...new Set(news.items.map((item) => item.topic))];

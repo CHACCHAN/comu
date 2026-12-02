@@ -11,7 +11,7 @@ import { TILE, TILE_FOOT, TileHeading, TileNote } from "./widgets";
 
 /**
  * 天気予報。いまの天気と気温、きょうの最高・最低・雨の確率。面が高い時は、あす・あさっても出す。
- * 管理者が場所を選ぶまでは、出さない（家の外へ尋ねない）。取れない時は、そのことを言う。
+ * 管理者が天気の出どころ（Home Assistant の天気）を選ぶまでは、出さない。取れない時は、そのことを言う。
  */
 export function WeatherWidget({
   chosen,
@@ -26,7 +26,7 @@ export function WeatherWidget({
     <section aria-label="天気予報" className={TILE}>
       {!chosen ? (
         <TileNote icon={<WeatherIcon />} title="天気予報は、まだ出していません">
-          管理者が場所を選ぶと、ここに出ます。
+          管理者が天気を選ぶと、ここに出ます。
         </TileNote>
       ) : weather.data ? (
         full ? (

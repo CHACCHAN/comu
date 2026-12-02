@@ -176,8 +176,10 @@ flowchart TD
 | `useRoomImage(room)` | `["room-image", id, version]` | `GET /api/rooms/:id/image?v=` | `blob:` の URL を返す。`imageVersion` が null の部屋では取らない。版が同じなら中身も同じ（`staleTime` は無限）。入れ替えた時は、新しい物が読めるまで、前の画像を出しておく |
 | `useRoomImageOf(roomId)` | 同じ | 同じ | 部屋の id だけが分かっている所（通話の相手）で使う |
 | `useHome(enabled)` | `["home"]` | `GET /api/home` | 配置・設定・写真の一覧。60 秒ごと |
-| `useWeather(enabled)` | `["home-weather"]` | `GET /api/home/weather` | 5 分ごと。`staleTime` 60 秒。`retry: false`。管理者が場所を選んでいる時だけ `enabled` |
-| `useNews(enabled)` | `["home-news"]` | `GET /api/home/news` | 同じ（分野を選んでいる時だけ） |
+| `useWeather(enabled)` | `["home-weather"]` | `GET /api/home/weather` | 5 分ごと。`staleTime` 60 秒。`retry: false`。管理者が出どころを選んでいる時だけ `enabled` |
+| `useWeatherSources(enabled)` | `["home-weather-sources"]` | `GET /api/home/weather/sources`（管理者だけ） | 10 秒ごと。`retry: false`。「天気・ニュース」を開いている間だけ使う |
+| `useNewsSources(enabled)` | `["home-news-sources"]` | `GET /api/home/news/sources`（管理者だけ） | 10 秒ごと。`retry: false`。「天気・ニュース」を開いている間だけ使う |
+| `useNews(enabled)` | `["home-news"]` | `GET /api/home/news` | 天気と同じ（フィードを選んでいる時だけ） |
 | `useHomePhoto(photoId)` | `["home-photo", id]` | `GET /api/home/photos/:id` | `blob:` の URL。写真は入れ替わらない（`staleTime` は無限） |
 | `useSounds(enabled)` | `["sounds"]` | `GET /api/sounds` | 管理者が音を入れた所の一覧。60 秒ごと |
 | `useSoundEffects(enabled)` | `["sound-effects"]` | `GET /api/sounds/effects` | 60 秒ごと |
@@ -188,7 +190,7 @@ flowchart TD
 
 | フック | 道 | 終わった後 |
 | --- | --- | --- |
-| `useLogout()` | `POST /api/auth/logout` | `["me"]` を `null` にし、部屋・端末・人・通話・不在着信・ホーム・天気・ニュースの問い合わせを捨てる |
+| `useLogout()` | `POST /api/auth/logout` | `["me"]` を `null` にし、部屋・端末・人・通話・不在着信・ホーム・天気（と、その出どころの一覧）・ニュース（と、フィードの一覧）の問い合わせを捨てる |
 | `useSaveRoom()` | `POST /api/rooms`（`id` なし）・`PATCH /api/rooms/:id`（`id` あり） | `rooms` を取り直す |
 | `useSaveRoomImage()` | `PUT /api/rooms/:id/image`（本文は画像そのもの）・`DELETE …/image`（`image` が null） | 送ったばかりの画像を、鍵 `room-image` に入れておく（取り直さない）。`rooms` を取り直す |
 | `useDeleteRoom()` | `DELETE /api/rooms/:id` | `rooms`・`devices` |
