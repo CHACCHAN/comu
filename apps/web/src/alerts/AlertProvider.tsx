@@ -231,6 +231,7 @@ function EewScreen({
   }, []);
 
   const mine = alert.areas.filter((area) => area.mine);
+  const mineRange = mine[0] ? scaleRangeText(mine[0].scaleFrom, mine[0].scaleTo) : null;
   const shown = alert.areas.slice(0, MAX_AREAS);
   const more = alert.areas.length - shown.length;
 
@@ -244,14 +245,15 @@ function EewScreen({
         onClose();
       }}
       className={cx(
-        "fixed inset-0 m-0 flex h-dvh max-h-none w-full max-w-none flex-col items-center justify-center gap-5 overflow-y-auto p-6 text-center outline-none",
+        // 入りきらない時は、上から見せて、送れるようにする（まん中に寄せたままだと、上が切れて、送っても見えない）
+        "fixed inset-0 m-0 flex h-dvh max-h-none w-full max-w-none flex-col items-center justify-center-safe gap-3 overflow-y-auto p-4 text-center outline-none sm:gap-5 sm:p-6",
         alert.cancelled
           ? "bg-surface text-ink backdrop:bg-surface"
           : "bg-danger text-on-danger backdrop:bg-danger",
       )}
     >
       {trial && (
-        <p className="rounded-full bg-on-danger px-5 py-2 font-display font-extrabold text-danger">
+        <p className="text-balance rounded-md bg-on-danger px-5 py-2 font-display font-extrabold text-danger">
           これは、試しの表示です。地震は、起きていません。
         </p>
       )}
@@ -260,36 +262,42 @@ function EewScreen({
         緊急地震速報
       </p>
       {alert.cancelled ? (
-        <p className="max-w-[26em] font-display text-xl font-extrabold">
+        <p className="max-w-[26em] text-balance font-display text-xl font-extrabold">
           さきほどの緊急地震速報は、取り消されました。
         </p>
       ) : (
         <>
           <p className="font-display text-2xl font-extrabold sm:text-3xl">
-            強い揺れに、警戒してください
+            <span className="inline-block">強い揺れに、</span>
+            <span className="inline-block">警戒してください</span>
           </p>
-          {mine.length > 0 && (
-            <p className="flex flex-wrap items-center justify-center gap-x-2 rounded-md bg-on-danger px-5 py-3 font-display text-xl font-extrabold text-danger md:text-3xl">
-              <PinIcon className="size-[1.1em] shrink-0" />
-              {mine[0]?.name}
-              {mine.length > 1 && " など"}
-              {(() => {
-                const range = mine[0] && scaleRangeText(mine[0].scaleFrom, mine[0].scaleTo);
-                return range ? `　${range}` : "";
-              })()}
+          {mine[0] && (
+            // 地域の名前と、震度の間でだけ、折り返す
+            <p className="rounded-md bg-on-danger px-5 py-3 font-display text-xl font-extrabold leading-snug text-danger md:text-3xl md:leading-snug">
+              <span className="inline-block">
+                <PinIcon className="mr-2 inline size-[1.1em] align-[-0.2em]" />
+                {mine[0].name}
+                {mine.length > 1 && " など"}
+              </span>
+              {mineRange !== null && (
+                <>
+                  {"　"}
+                  <span className="inline-block">{mineRange}</span>
+                </>
+              )}
             </p>
           )}
           {alert.hypocenter !== null && <p className="text-lg">震源: {alert.hypocenter}</p>}
           {shown.length > 0 && (
             <ul
               aria-label="強い揺れが予想される地域"
-              className="flex max-w-[60rem] flex-wrap items-center justify-center gap-2.5"
+              className="flex max-w-[60rem] flex-wrap items-center justify-center gap-2 sm:gap-2.5"
             >
               {shown.map((area) => (
                 <li
                   key={area.name}
                   className={cx(
-                    "flex min-h-11 items-center gap-2 rounded-sm border-[0.14rem] px-4 py-1 font-display text-lg font-extrabold",
+                    "flex min-h-10 items-center gap-2 rounded-sm border-[0.14rem] px-3 py-0.5 font-display text-base font-extrabold sm:min-h-11 sm:px-4 sm:py-1 sm:text-lg",
                     // この家のある地域は、塗った札に「ここ」の印（色だけで見分けさせない）
                     area.mine
                       ? "border-on-danger bg-on-danger pl-2 text-danger"
@@ -297,7 +305,7 @@ function EewScreen({
                   )}
                 >
                   {area.mine && (
-                    <span className="flex items-center gap-1 rounded-[0.5rem] bg-danger px-2 py-0.5 text-base text-on-danger">
+                    <span className="flex items-center gap-1 rounded-sm bg-danger px-2 text-base text-on-danger">
                       <PinIcon className="size-5 shrink-0" />
                       ここ
                     </span>
@@ -312,11 +320,11 @@ function EewScreen({
           )}
         </>
       )}
-      <Button size="lg" className="mt-2" onClick={onClose}>
+      <Button size="lg" className="sm:mt-2" onClick={onClose}>
         <CloseIcon />
         閉じる
       </Button>
-      <p className="max-w-[40em] text-sm opacity-85">
+      <p className="max-w-[40em] text-pretty text-sm opacity-85">
         気象庁の緊急地震速報（警報）を、P2P地震情報から受けています。届くのが遅れる・届かないことがあります。
       </p>
     </dialog>
@@ -366,53 +374,59 @@ function QuakeBanner({
         role="status"
         className="pointer-events-auto w-full border-lamp border-b-[0.3rem] bg-lamp-wash shadow-[var(--shadow-raised)]"
       >
-        <div className="page-gutter mx-auto flex w-full max-w-[80rem] items-start gap-4 py-3 md:gap-5 md:py-4">
+        {/*
+          スマホ: 上の段に「！」・いつどこで・閉じる。その下に、震度と津波の 1 行を、幅いっぱいに（帯を低くする）
+          広い画面: 「！」の右に、全部を縦に並べる
+        */}
+        <div className="page-gutter mx-auto grid w-full max-w-[80rem] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3 md:items-start md:gap-x-5 md:gap-y-1.5 md:py-4">
           {/* 「！」は、灯りの色の字を、濃い茶の丸に載せる（明るい時も暗い時も、はっきり見える） */}
-          <span className="mt-0.5 flex size-12 shrink-0 animate-hop items-center justify-center rounded-full bg-on-lamp text-lamp ring-[0.2rem] ring-lamp md:size-14">
-            <BangIcon className="size-7 md:size-8" />
+          <span className="flex size-11 shrink-0 animate-hop items-center justify-center rounded-full bg-on-lamp text-lamp ring-[0.2rem] ring-lamp md:row-span-2 md:mt-0.5 md:size-14">
+            <BangIcon className="size-6 md:size-8" />
           </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className="flex min-w-0 flex-col gap-1.5">
             {trial && (
               <p className="self-start rounded-sm bg-surface px-3 py-0.5 font-display text-sm font-extrabold md:text-base">
                 これは、試しの表示です。地震は、起きていません。
               </p>
             )}
-            <p className="font-display text-lg font-extrabold leading-snug md:text-2xl md:leading-snug">
+            <p className="text-pretty font-display text-lg font-extrabold leading-snug md:text-2xl md:leading-snug">
               <span className="sr-only">地震情報: </span>
               {quakeHeadline(alert)}
             </p>
-            <p className="font-bold leading-snug text-ink-soft md:text-xl md:leading-snug">
-              {quakeDetail(alert)}
-            </p>
-            {tsunami !== null && (
-              <p
-                className={cx(
-                  "mt-1 flex items-center gap-3 self-start rounded-md px-4 py-2 font-display text-xl font-extrabold leading-snug md:text-3xl md:leading-snug",
-                  tone === "warn" ? "bg-danger text-on-danger" : "bg-surface text-ink",
-                )}
-              >
-                {tone === "safe" ? (
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-frame text-on-frame md:size-11">
-                    <CheckIcon className="size-6 md:size-7" />
-                  </span>
-                ) : (
-                  <AlertIcon className="size-8 shrink-0 md:size-10" />
-                )}
-                {tsunami}
-              </p>
-            )}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="地震情報を閉じる"
-            className="pressable flex min-h-touch shrink-0 items-center gap-1.5 rounded-full bg-surface px-3 font-display font-extrabold hover:bg-key-low active:bg-key-low md:min-h-touch-lg md:px-5 md:text-lg"
+            className="pressable flex size-12 shrink-0 items-center justify-center gap-1.5 self-start rounded-full bg-surface font-display font-extrabold hover:bg-key-low active:bg-key-low md:h-auto md:min-h-touch-lg md:w-auto md:px-5 md:text-lg"
           >
             <CloseIcon className="size-6 shrink-0" />
-            <span aria-hidden="true" className="max-md:hidden">
+            <span aria-hidden="true" className="hidden md:inline">
               閉じる
             </span>
           </button>
+          <div className="col-span-3 flex min-w-0 flex-col gap-2 md:col-span-1 md:col-start-2 md:gap-1.5">
+            <p className="text-pretty font-bold leading-snug text-ink-soft md:text-xl md:leading-snug">
+              {quakeDetail(alert)}
+            </p>
+            {tsunami !== null && (
+              <p
+                className={cx(
+                  "flex items-center gap-3 self-start rounded-md px-4 py-2 font-display text-lg font-extrabold leading-snug md:mt-1 md:text-3xl md:leading-snug",
+                  tone === "warn" ? "bg-danger text-on-danger" : "bg-surface text-ink",
+                )}
+              >
+                {tone === "safe" ? (
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-frame text-on-frame md:size-11">
+                    <CheckIcon className="size-5 md:size-7" />
+                  </span>
+                ) : (
+                  <AlertIcon className="size-8 shrink-0 md:size-10" />
+                )}
+                <span className="text-balance">{tsunami}</span>
+              </p>
+            )}
+          </div>
         </div>
       </PopIn>
     </div>

@@ -12,7 +12,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 /**
  * 通話の音量（STREAM_VOICE_CALL）を決める。画面からは `CallAudio.setVolume({ percent })`
- * （apps/web/src/call-volume.ts だけが呼ぶ）。
+ * （apps/web/src/kiosk/call-volume.ts だけが呼ぶ）。
  *
  * Android の Chromium（WebView）は、マイクを開くと、エコーを消すために、端末を「通話」の状態にする
  * （AudioManager.MODE_IN_COMMUNICATION）。声はスピーカーから出るが、音量は「通話の音量」になり、

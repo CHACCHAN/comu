@@ -78,8 +78,11 @@ export function Plate({
   return (
     <span
       className={cx(
-        "max-w-full rounded-[0.4em] bg-plate font-display font-extrabold text-on-plate leading-snug",
+        // 名前は折らない（長い名前は、板の中で「…」にする）
+        "max-w-full overflow-hidden text-ellipsis whitespace-nowrap rounded-[0.4em] bg-plate font-display font-extrabold text-on-plate leading-snug",
         "inset-shadow-[0_-0.1em_0_0_color-mix(in_srgb,var(--color-plate)_72%,black)]",
+        // クライアント（ふつうの Web の形）では、平らな四角い札
+        "client:rounded-none client:inset-shadow-none",
         lamp === undefined ? "inline-block" : "inline-flex items-center gap-[0.45em]",
         SIZE[size],
         className,
@@ -93,7 +96,11 @@ export function Plate({
           <Lamp state={lamp} />
         </span>
       )}
-      {lamp === undefined ? children : <span className="min-w-0">{children}</span>}
+      {lamp === undefined ? (
+        children
+      ) : (
+        <span className="min-w-0 overflow-hidden text-ellipsis">{children}</span>
+      )}
     </span>
   );
 }

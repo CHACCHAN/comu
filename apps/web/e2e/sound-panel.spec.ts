@@ -9,6 +9,7 @@ import {
   closeDialog,
   deviceCard,
   expect,
+  expectNoManage,
   login,
   makeWav,
   openManage,
@@ -16,7 +17,6 @@ import {
   openRoom,
   openSoundDialog,
   openTablet,
-  places,
   seedRoom,
   soundButton,
   soundDialog,
@@ -82,7 +82,7 @@ test("タブレットを開いて「音を鳴らす」から選ぶと、その�
   const phone = await openPage(browser, "phone");
   await login(phone, "member");
   await openRoom(phone, "リビング");
-  await expect(deviceCard(phone, LIVING.name)).toHaveAccessibleDescription("呼べます");
+  await expect(deviceCard(phone, LIVING.name)).toHaveAccessibleDescription("呼べる");
 
   const panel = await openSoundPanel(phone, LIVING);
 
@@ -194,6 +194,6 @@ test("管理者が入れた効果音を、タブレットから、ほかの部�
 
 test("家族の利用者には、効果音を入れる所は出ない", async ({ page }) => {
   await login(page, "member");
-  await expect(places(page).getByRole("button", { name: "管理" })).toHaveCount(0);
+  await expectNoManage(page);
   await expect(page.getByRole("button", { name: "効果音を入れる" })).toHaveCount(0);
 });

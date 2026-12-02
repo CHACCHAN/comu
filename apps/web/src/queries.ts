@@ -16,6 +16,7 @@ import {
   type HomeLayout,
   homeResponseSchema,
   listPeopleResponseSchema,
+  llmStatusResponseSchema,
   type MissedCall,
   meResponseSchema,
   missedCallsResponseSchema,
@@ -24,8 +25,11 @@ import {
   type Principal,
   playSoundEffectResponseSchema,
   type Room,
+  type RoomPicture,
+  type RoomPicturesRequest,
   realtimeTicketResponseSchema,
   roomListResponseSchema,
+  roomPicturesResponseSchema,
   roomResponseSchema,
   type Sound,
   type SoundEffect,
@@ -69,6 +73,7 @@ const keys = {
   sounds: ["sounds"],
   soundEffects: ["sound-effects"],
   home: ["home"],
+  llm: ["llm"],
   weather: ["home-weather"],
   news: ["home-news"],
   homePhoto: (photoId: string) => [HOME_PHOTO, photoId],
@@ -369,6 +374,41 @@ export function useRoomImageOf(roomId: string | null | undefined): string | unde
   return useRoomImage(roomId ? rooms?.find((room) => room.id === roomId) : undefined);
 }
 
+// --- LLM（部屋の絵の候補） ---
+
+/**
+ * LLM が使えるか（管理者だけ。api に、接続先が入れてあるか）。「絵を作る」を出すかを決める。
+ * 分からない間・古い api（この口が無い）では、undefined（出さない）。
+ */
+export function useLlmAvailable(enabled = true): boolean | undefined {
+  const { data } = useQuery({
+    queryKey: keys.llm,
+    queryFn: async () => (await call(api.llm.$get(), llmStatusResponseSchema)).llm.available,
+    enabled,
+    // 接続先は、api を起こし直すまで変わらない
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  return data;
+}
+
+/**
+ * 部屋の絵の候補を、LLM に作らせる（管理者）。何も保存しない。時間がかかる（長い時は 1 分ほど）。
+ * `fit` は、返ってきた絵（SVG）を、渡す前に整える仕事（余白を切り詰める。画面の側の物）。
+ */
+export function useRoomPictures(fit?: (svg: string) => Promise<string>) {
+  return useMutation({
+    mutationFn: async (request: RoomPicturesRequest): Promise<RoomPicture[]> => {
+      const { pictures } = await call(
+        api.llm["room-pictures"].$post({ json: request }),
+        roomPicturesResponseSchema,
+      );
+      if (fit === undefined) return pictures;
+      return Promise.all(pictures.map(async (picture) => ({ svg: await fit(picture.svg) })));
+    },
+  });
+}
+
 // --- ホームの画面（配置・設定・写真・天気・ニュース） ---
 
 /** ホームの画面の全部（配置・設定・写真の一覧）。変わるたびに、合図（`changed` の `home`）で取り直す。 */
@@ -631,7 +671,7 @@ export async function fetchRealtimeTicket(): Promise<string | null> {
   }
 }
 
-/** 送り主を確かめ直す。端末が削除されていれば、`fetchMe` がトークンを捨て、入口の画面に戻る。 */
+/** 送り主を確かめ直す。端末が削除されていれば、`fetchMe` がトークンを捨て、キオスクは登録の番号に戻る。 */
 export function recheckMe(client: QueryClient): Promise<void> {
   return client.invalidateQueries({ queryKey: keys.me });
 }

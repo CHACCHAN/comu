@@ -40,8 +40,19 @@ homeAssistant:
   # api から見た HA（例: http://home-assistant.home-assistant.svc.cluster.local:8123）
   url: ""
 
+# LLM（部屋の絵の候補を作る）。窓口は LiteLLM（OpenAI と同じ形の API。このチャートの外に、別に入れる）。
+# url と model の両方を入れた時だけ、api が LLM を使う（管理の「部屋の変更」に「絵を作る」が出る）。
+# 鍵の要る LiteLLM なら、secret の llmApiKey も入れる。つなぐのは api だけで、鍵は端末には渡さない。
+llm:
+  # api から見た LiteLLM（例: http://litellm.litellm.svc.cluster.local:4000。`…/v1` まで書いてもよい）
+  url: ""
+  # LiteLLM に登録してある、モデルの名前
+  model: ""
+  # どれだけ考えさせるか（low・medium・high・max など。使える値は、モデルと LiteLLM が決める）。空なら、モデルの既定
+  effort: ""
+
 # 秘密の値。キーは DATABASE_URL・OIDC_CLIENT_SECRET・LIVEKIT_API_KEY・LIVEKIT_API_SECRET の 4 つ
-# （と、homeAssistant.url を入れる時は HOME_ASSISTANT_TOKEN）。
+# （と、homeAssistant.url を入れる時は HOME_ASSISTANT_TOKEN、LiteLLM に鍵が要る時は LLM_API_KEY）。
 secret:
   # 先に作ってある Secret を使う時は、その名前。入れると、下の values は使わない
   existingSecret: ""
@@ -56,6 +67,8 @@ secret:
     # HA の「長期間有効なアクセストークン」（HA の画面の、利用者のプロフィール →「セキュリティ」で作る）。
     # homeAssistant.url を入れる時だけ要る。api だけが使い、端末には渡さない
     homeAssistantToken: ""
+    # LiteLLM の鍵。llm.url を入れ、LiteLLM に鍵が要る時だけ。api だけが使い、端末には渡さない
+    llmApiKey: ""
 
 # api を起こす前に、DB の migration（prisma migrate deploy）を流す
 migration:

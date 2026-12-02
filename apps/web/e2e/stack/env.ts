@@ -67,6 +67,17 @@ export const FAKE_HOME_ASSISTANT = {
   width: 320,
   height: 180,
 };
+/**
+ * 作り物の LLM の口（e2e/stack/support.ts が起こす。@comu/fake-llm。LiteLLM の代わり）。e2e の api は、ここへ頼む。
+ * 頼まれるたびに、決まった絵（SVG）を順に返す。鍵が違う頼みは、断る。
+ */
+export const FAKE_LLM = {
+  port: 3104,
+  apiKey: "comu-e2e-llm-key",
+  model: "comu-e2e-model",
+  effort: "low",
+};
+export const FAKE_LLM_URL = `http://127.0.0.1:${FAKE_LLM.port}`;
 export const FAKE_HOME_ASSISTANT_URL = `http://127.0.0.1:${FAKE_HOME_ASSISTANT.port}`;
 /** ブラウザが開く入口。api と IdP も、Vite のプロキシ越しにここから届く。 */
 export const ORIGIN = `http://localhost:${WEB_PORT}`;
@@ -136,6 +147,10 @@ export function apiEnv(env: Record<string, string | undefined>): Record<string, 
     OIDC_ADMIN_GROUP: idp.adminGroup,
     HOME_ASSISTANT_URL: FAKE_HOME_ASSISTANT_URL,
     HOME_ASSISTANT_TOKEN: FAKE_HOME_ASSISTANT.token,
+    LLM_BASE_URL: FAKE_LLM_URL,
+    LLM_API_KEY: FAKE_LLM.apiKey,
+    LLM_MODEL: FAKE_LLM.model,
+    LLM_EFFORT: FAKE_LLM.effort,
     // 映像・音声: 試験のブラウザも開発コンテナの中で動くので、LiveKit にはサービス名で直接つなぐ
     // （開発の入口の URL は、コンテナの中からは届かない）。api からの接続先と鍵は、コンテナの環境変数のまま
     LIVEKIT_PUBLIC_URL: E2E_LIVEKIT_URL,

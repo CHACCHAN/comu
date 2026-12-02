@@ -3,16 +3,14 @@ import { useId } from "react";
 import type { useStartCall } from "../../calls/CallProvider";
 import { ACTIVITY_WORDS } from "../../calls/ongoing";
 import { errorMessage } from "../../messages";
+import { STATUS_WORDS } from "../../status-words";
 import { Button } from "../../ui/Button";
 import { MegaphoneIcon, PhoneIcon, PinIcon, SpeakerIcon } from "../../ui/icons";
 import { Notice } from "../../ui/Notice";
-import { DeviceWell } from "../room-parts";
-import { DeviceCard, StatusChip, StatusLamp, StatusWord } from "./card-parts";
+import { ObjectCard } from "../../ui/ObjectCard";
+import { StatusChip, StatusLamp, StatusWord } from "../../ui/Status";
 import { TabletPicture } from "./device-pictures";
 import { callReasonOf, canSoundOf, offlineSinceShort, type TabletState } from "./tablet-state";
-
-/** 狭い画面では、ボタンを 1 段小さくして、横いっぱいにする。 */
-const PHONE_BUTTON = "max-md:min-h-touch-lg max-md:w-full max-md:text-xl max-md:[--depth:0.34rem]";
 
 /**
  * 部屋の面の、タブレット 1 台の大きなカード。絵（画面に部屋の絵）・名前・いまの様子の大きな 1 言と、
@@ -36,7 +34,7 @@ export function TabletCard({
   calling: ReturnType<typeof useStartCall>;
   /** 「呼ぶ」が、この面の主役（黄）か。 */
   honey: boolean;
-  /** 「呼べます」の灯りが、息をするか（この面でいちばん見てほしい灯り）。 */
+  /** 「呼べる」の灯りが、息をするか（この面でいちばん見てほしい灯り）。 */
   breathe: boolean;
   wide: boolean;
   onSound: () => void;
@@ -49,19 +47,13 @@ export function TabletCard({
   const lit = state.kind === "callable" || state.kind === "activity" || state.kind === "self";
 
   return (
-    <DeviceCard
+    <ObjectCard
       nameId={nameId}
       statusId={statusId}
       name={device.name}
       wide={wide}
-      well={
-        <DeviceWell
-          kind="tablet"
-          lit={lit}
-          className={wide ? "h-40 w-full md:h-56 lg:h-full lg:min-h-80" : "h-40 w-full md:h-56"}
-          picture={<TabletPicture roomName={room.name} lit={lit} className="h-28 md:h-40" />}
-        />
-      }
+      lit={lit}
+      picture={<TabletPicture roomName={room.name} lit={lit} className="h-[56%] md:h-[70%]" />}
       status={
         <TabletStatus
           state={state}
@@ -74,9 +66,9 @@ export function TabletCard({
         <>
           <Button
             variant={honey ? "primary" : "secondary"}
-            size="xl"
+            size="big"
             shine={honey}
-            className={`flex-[1.6] px-5! ${PHONE_BUTTON}`}
+            className="flex-[1.6]"
             aria-label={`「${device.name}」を呼び出す`}
             busy={pending}
             disabled={!canCall || calling.busy}
@@ -87,19 +79,19 @@ export function TabletCard({
               })
             }
           >
-            {!pending && <PhoneIcon className="size-8 shrink-0 md:size-10" />}
+            {!pending && <PhoneIcon />}
             {/* 押したら、すぐに言葉が変わる（通話の画面が出るまでの間） */}
             {pending ? "呼んでいます" : "呼ぶ"}
           </Button>
           <Button
-            size="xl"
-            className={`flex-1 px-5! ${PHONE_BUTTON}`}
+            size="big"
+            className="flex-1"
             aria-label={`「${device.name}」で音を鳴らす`}
             // 鳴らせるのは、つながっているほかのタブレット。通話の途中でも鳴らせる
             disabled={!canSoundOf(state)}
             onClick={onSound}
           >
-            <SpeakerIcon className="size-8 shrink-0 md:size-10" />音
+            <SpeakerIcon />音
           </Button>
         </>
       }
@@ -124,7 +116,7 @@ function TabletStatus({
       return (
         <StatusWord id="callable">
           <StatusLamp state="lit" breathe={breathe} />
-          呼べます
+          {STATUS_WORDS.callable}
         </StatusWord>
       );
     case "activity":
@@ -142,22 +134,22 @@ function TabletStatus({
       return (
         <StatusWord id="self">
           <StatusChip tone="plate" icon={<PinIcon />}>
-            この端末
+            {STATUS_WORDS.thisDevice}
           </StatusChip>
         </StatusWord>
       );
     case "offline":
       return (
-        <StatusWord id="offline" after={since}>
+        <StatusWord id="offline" quiet after={since}>
           <StatusLamp state="off" />
-          <span className="text-ink-soft">つながらない</span>
+          {STATUS_WORDS.offline}
         </StatusWord>
       );
     case "unknown":
       return (
-        <StatusWord id="unknown">
+        <StatusWord id="unknown" quiet>
           <StatusLamp state="dim" />
-          <span className="text-ink-soft">分かりません</span>
+          {STATUS_WORDS.unknown}
         </StatusWord>
       );
     case "waiting":

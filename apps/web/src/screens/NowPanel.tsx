@@ -1,19 +1,22 @@
 import { useEffect, useState } from "react";
 import { useCallView, type useStartCall } from "../calls/CallProvider";
-import { ACTIVITY_WORDS, type Activity } from "../calls/ongoing";
+import type { Activity } from "../calls/ongoing";
 import { useDevices, useRooms } from "../queries";
 import { ConnectionNotice } from "../realtime/ConnectionNotice";
 import { type Presence, useConnectionLost, usePresence } from "../realtime/RealtimeProvider";
 import { cx } from "../ui/cx";
 import { Dialog } from "../ui/Dialog";
-import { ChevronRightIcon, PhoneIcon, PulseIcon } from "../ui/icons";
-import { Presence as Appear, Item, Roll, Stagger, Swap } from "../ui/motion";
-import { Lamp, Plate, type PlateLamp } from "../ui/Plate";
-import { TILE, TileHeading } from "./home/widgets";
+import { PhoneIcon, PulseIcon } from "../ui/icons";
+import { ListRow } from "../ui/ListRow";
+import { Presence as Appear, Roll, Stagger } from "../ui/motion";
+import { Plate } from "../ui/Plate";
+import { StatusLamp, StatusWord } from "../ui/Status";
+import { StatusPill } from "../ui/StatusPill";
+import { TILE, TILE_FOOT, TileHeading } from "./home/widgets";
 import {
   ActivityChip,
-  LampDot,
   OngoingCalls,
+  SUBHEADING,
   useActivity,
   useOngoingSummary,
   WhoText,
@@ -21,27 +24,23 @@ import {
 
 const TITLE = "いまの様子";
 
-/** 何も起きていない時の一言（「いまは だれも通話していません」）。言葉の切れ目でだけ、折り返す（「いませ／ん」と切らない）。 */
+/** 何も起きていない時の一言。言葉の切れ目でだけ、折り返す。 */
 function QuietWords() {
   return (
     <>
-      <span className="inline-block">いまは だれも</span>
-      <span className="inline-block">通話していません</span>
+      <span className="inline-block">通話は</span> <span className="inline-block">ありません</span>
     </>
   );
 }
 
+// 端末の一覧の言葉は、「です・ます」（e2e が、この言葉で確かめている）
 const WORDS: Record<Presence, string> = {
   online: "つながっています",
   offline: "つながっていません",
   unknown: "いまは分かりません",
 };
 
-const LAMP: Record<Presence, PlateLamp> = {
-  online: "lit",
-  offline: "unlit",
-  unknown: "unknown",
-};
+const LAMP = { online: "lit", offline: "off", unknown: "dim" } as const;
 
 type Row = {
   id: string;
@@ -78,35 +77,34 @@ function useNow(): { rows: Row[] | null; online: number; lost: boolean } {
 
 /** 端末の行の並び。様子が変わると、灯りが点き（消え）、行が上（下）へ滑る。 */
 function Rows({ rows, lost }: { rows: Row[]; lost: boolean }) {
-  if (rows.length === 0) return <p className="text-lg text-ink-soft">まだ端末がありません。</p>;
+  if (rows.length === 0) return <p className="text-ink-soft">まだ端末がありません。</p>;
   return (
-    <Stagger as="ul" aria-label="端末" className="flex flex-col gap-1">
+    <Stagger as="ul" aria-label="端末" className="flex flex-col gap-2">
       {rows.map((row) => (
-        <Item key={row.id} as="li" className="flex items-center gap-3.5 py-2">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-well text-2xl text-ink-soft">
-            <Lamp state={LAMP[row.presence]} />
-          </span>
-          <span className="flex min-w-0 flex-col items-start gap-1">
-            <span className="font-display text-xl font-extrabold leading-snug">{row.name}</span>
-            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg leading-snug text-ink-soft">
-              {row.roomName && <Plate className="text-base!">{row.roomName}</Plate>}
+        <ListRow
+          key={row.id}
+          title={row.name}
+          off={row.presence !== "online"}
+          detail={
+            // 部屋の表札と、いまの様子。入らなければ、様子を次の行へ回す
+            <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              {row.roomName && <Plate>{row.roomName}</Plate>}
               {/* サーバーに聞いている間（つながった直後）は、何も言わない */}
-              {(row.presence !== "unknown" || lost) && (
+              {(row.presence !== "unknown" || lost) &&
                 // 通話の途中の端末は、「つながっています」の代わりに、していることを言う
-                <Swap
-                  id={row.activity ?? row.presence}
-                  className={cx(
-                    row.activity !== null
-                      ? "font-bold text-ink"
-                      : row.presence === "online" && "text-ink",
-                  )}
-                >
-                  {row.activity !== null ? ACTIVITY_WORDS[row.activity] : WORDS[row.presence]}
-                </Swap>
-              )}
+                (row.activity !== null ? (
+                  <StatusWord id={row.activity}>
+                    <ActivityChip activity={row.activity} />
+                  </StatusWord>
+                ) : (
+                  <StatusWord id={row.presence}>
+                    <StatusLamp state={LAMP[row.presence]} />
+                    {WORDS[row.presence]}
+                  </StatusWord>
+                ))}
             </span>
-          </span>
-        </Item>
+          }
+        />
       ))}
     </Stagger>
   );
@@ -148,11 +146,13 @@ function Count({
 /** 通話が無い時の、静かな 1 行。 */
 function Quiet() {
   return (
-    <p className="flex items-center gap-3 text-xl font-bold text-ink-soft">
-      <LampDot off />
-      <span>
-        <QuietWords />
-      </span>
+    <p className="text-ink-soft">
+      <StatusWord id="quiet">
+        <StatusLamp state="off" />
+        <span>
+          <QuietWords />
+        </span>
+      </StatusWord>
     </p>
   );
 }
@@ -164,7 +164,7 @@ function QuietPicture() {
       <span className="flex size-18 shrink-0 items-center justify-center rounded-full bg-well [&>svg]:size-9">
         <PhoneIcon />
       </span>
-      <p className="font-display text-xl font-bold leading-snug @max-[13rem]:text-lg @max-[12rem]:text-base">
+      <p className="font-display text-xl font-bold leading-snug @max-[13rem]:text-lg">
         <QuietWords />
       </p>
     </div>
@@ -195,12 +195,14 @@ function NowDetail({ calling, columns = false }: { calling?: Calling; columns?: 
         <section aria-label="端末の様子" className="flex flex-col gap-2">
           <h3
             className={cx(
-              "flex items-baseline justify-between gap-3 border-line border-t-[0.09rem] pt-4 font-display text-xl font-extrabold text-ink-soft",
+              SUBHEADING,
+              TILE_FOOT,
+              "flex items-baseline justify-between gap-3",
               columns && "md:border-t-0 md:pt-0",
             )}
           >
             つながっている端末
-            <Count online={online} total={rows.length} lost={lost} className="text-xl text-ink" />
+            <Count online={online} total={rows.length} lost={lost} className="text-ink" />
           </h3>
           <Rows rows={rows} lost={lost} />
         </section>
@@ -238,8 +240,9 @@ export function NowPanel({
           <OngoingCalls calling={calling} showHeading={false} breathe />
           {first === null && !lost && <QuietPicture />}
           {rows && rows.length > 0 && (
-            <p className="mt-auto flex shrink-0 flex-col gap-1 border-line border-t-[0.09rem] pt-4">
-              <span className="font-display text-xl font-extrabold text-ink-soft @max-[16rem]:text-lg">
+            <p className={cx(TILE_FOOT, "mt-auto flex shrink-0 flex-col gap-1")}>
+              {/* 細い面でも、1 行に収める */}
+              <span className="whitespace-nowrap font-display text-xl font-extrabold text-ink-soft @max-[16rem]:text-lg @max-[13rem]:text-base">
                 つながっている端末
               </span>
               {/* 右下の「広げる」の印に、かからないように */}
@@ -254,7 +257,7 @@ export function NowPanel({
 
 /**
  * 「いまの様子」の 1 行の札（部屋の画面の下の帯・スマホのホームの上）。
- * 通話があれば、息をする灯りと「キッチン と はるか」と「通話中」の札。無ければ、静かに「いまは だれも通話していません」。
+ * 通話があれば、息をする灯りと「キッチン と はるか」と「通話中」の札。無ければ、静かに「通話は ありません」。
  * 押すと、くわしく開く（ダイアログ「いまの様子」: 続いている通話と「参加する」・端末の様子）。
  * サーバーとつながっていない間は、札の代わりに、その知らせを出す（古い様子を見せない）。
  * 通話の画面が出たら（「参加する」で入った時など）、開いていたダイアログは閉じる。
@@ -273,42 +276,26 @@ export function NowPill({ calling, className }: { calling?: Calling; className?:
       {lost ? (
         <ConnectionNotice className={className} />
       ) : (
-        <button
-          type="button"
+        <StatusPill
+          lit={first !== null}
           aria-haspopup="dialog"
           onClick={() => {
             calling?.clearFailure();
             setOpen(true);
           }}
-          className={cx(
-            "pressable flex min-h-touch-lg min-w-0 items-center gap-3.5 rounded-full border-[0.09rem] border-line bg-surface py-2 pr-3 pl-6 text-left font-display shadow-ledge",
-            className,
-          )}
+          className={className}
+          aside={
+            first && (
+              <>
+                {more > 0 && <span className="text-ink-soft">ほか {more}</span>}
+                <ActivityChip activity={first.activity} />
+              </>
+            )
+          }
         >
           <span className="sr-only">{TITLE}：</span>
-          {first ? (
-            <>
-              <LampDot breathe />
-              <span className="line-clamp-2 min-w-0 text-xl font-extrabold leading-snug max-md:text-lg">
-                <WhoText who={first.who} />
-              </span>
-              {more > 0 && (
-                <span className="shrink-0 text-lg font-bold whitespace-nowrap text-ink-soft">
-                  ほか {more}
-                </span>
-              )}
-              <ActivityChip activity={first.activity} className="ml-auto" />
-            </>
-          ) : (
-            <>
-              <LampDot off className="text-ink-soft" />
-              <span className="line-clamp-2 min-w-0 text-xl font-bold leading-snug text-ink-soft max-md:text-lg">
-                <QuietWords />
-              </span>
-              <ChevronRightIcon className="ml-auto size-6 shrink-0 text-ink-soft" />
-            </>
-          )}
-        </button>
+          {first ? <WhoText who={first.who} /> : <QuietWords />}
+        </StatusPill>
       )}
       <Appear>
         {open && (

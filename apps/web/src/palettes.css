@@ -1,0 +1,241 @@
+/*
+ * 色合い（茶のほかの物）。scripts/palettes.ts が作る。手で直さない（直す時は、道具の数字を変えて作り直す:
+ * bun run --filter '@comu/web' palettes）。茶（index.css）を変えた時も、作り直す。
+ * 選ぶのは「その他」の「色合い」（src/ui/Theme.tsx が `html[data-palette]` に入れる。茶の時は、付けない）。
+ * 黄・灯りの橙・赤・緑（役目の色）は、どの色合いでも同じ。
+ */
+
+/* 「色合い」の選ぶ所に出す見本（濃い色・薄い色・縁）。いまの色合いが何でも、同じ色で出す */
+:root {
+  --palette-cocoa-deep: #3d2b1f;
+  --palette-cocoa-pale: #f4e6d2;
+  --palette-cocoa-edge: #a08670;
+  --palette-navy-deep: #1f3049;
+  --palette-navy-pale: #dbe9ff;
+  --palette-navy-edge: #728db5;
+  --palette-plum-deep: #39283d;
+  --palette-plum-pale: #f5e0f9;
+  --palette-plum-edge: #9c80a2;
+  --palette-gray-deep: #2e3031;
+  --palette-gray-pale: #e6e8ea;
+  --palette-gray-edge: #898c8f;
+}
+
+:root[data-palette="navy"]:not([data-theme="dark"]) {
+  --color-ground: #f5f9ff;
+  --color-ground-deep: #dbe9ff;
+  --color-surface: #ffffff;
+  --color-well: #dbe9ff;
+  --color-ink: #1a2433;
+  --color-ink-soft: #465d7e;
+  --color-line: #cadffe;
+  --color-line-strong: #728db5;
+  --color-frame: #1f3049;
+  --color-frame-deep: #0f1b2d;
+  --color-on-frame: #f5f9ff;
+  --color-frame-ink: #263a58;
+  --color-frame-wash: #dbe9ff;
+  --color-band: #1f3049;
+  --color-on-band: #f5f9ff;
+  --color-plate: #1f3049;
+  --color-on-plate: #f5f9ff;
+  --color-key: #ffffff;
+  --color-key-low: #f8fbff;
+  --color-key-edge: #1f3049;
+  --color-key-ledge: #1f3049;
+  --color-rail: #1f3049;
+  --color-rail-item: #2c4161;
+  --color-rail-edge: #3f587c;
+  --color-rail-ledge: #0f1b2d;
+  --color-on-rail: #f5f9ff;
+  --color-on-rail-soft: #c3dbff;
+  --color-rail-off: #9fbbe5;
+  --color-rail-off-line: #5a769f;
+  --color-focus: #151a23;
+  --color-scrim: rgb(26 36 51 / 0.55);
+  --color-ledge-shade: #bed6fa;
+  --color-ledge-haze: rgb(31 48 73 / 0.08);
+  --color-raised-shade: rgb(31 48 73 / 0.35);
+}
+
+:root[data-palette="navy"][data-theme="dark"] {
+  --color-ground: #151a23;
+  --color-ground-deep: #0e1219;
+  --color-surface: #1c2532;
+  --color-well: #0e1219;
+  --color-ink: #e2eeff;
+  --color-ink-soft: #a8c0e3;
+  --color-line: #364459;
+  --color-line-strong: #637b9e;
+  --color-frame: #e2eeff;
+  --color-frame-deep: #90a8cb;
+  --color-on-frame: #101f36;
+  --color-frame-ink: #e2eeff;
+  --color-frame-wash: #273343;
+  --color-band: #0e1219;
+  --color-on-band: #e2eeff;
+  --color-plate: #e2eeff;
+  --color-on-plate: #101f36;
+  --color-key: #273343;
+  --color-key-low: #222d3c;
+  --color-key-edge: #3f5068;
+  --color-key-ledge: #0b0f16;
+  --color-rail: #0e1219;
+  --color-rail-item: #1c2532;
+  --color-rail-edge: #273343;
+  --color-rail-ledge: #070a0e;
+  --color-on-rail: #e2eeff;
+  --color-on-rail-soft: #a8c0e3;
+  --color-rail-off: #829abe;
+  --color-rail-off-line: #364459;
+  --color-scrim: rgb(0 0 0 / 0.7);
+  --color-ledge-shade: #0b0f16;
+  --color-ledge-haze: rgb(0 0 0 / 0.28);
+  --color-raised-shade: rgb(0 0 0 / 0.7);
+}
+
+:root[data-palette="plum"]:not([data-theme="dark"]) {
+  --color-ground: #fdf6ff;
+  --color-ground-deep: #f5e0f9;
+  --color-surface: #ffffff;
+  --color-well: #f5e0f9;
+  --color-ink: #291f2c;
+  --color-ink-soft: #69526e;
+  --color-line: #ead5ef;
+  --color-line-strong: #9c80a2;
+  --color-frame: #39283d;
+  --color-frame-deep: #221625;
+  --color-on-frame: #fdf6ff;
+  --color-frame-ink: #45314a;
+  --color-frame-wash: #f5e0f9;
+  --color-band: #39283d;
+  --color-on-band: #fdf6ff;
+  --color-plate: #39283d;
+  --color-on-plate: #fdf6ff;
+  --color-key: #ffffff;
+  --color-key-low: #fef9ff;
+  --color-key-edge: #39283d;
+  --color-key-ledge: #39283d;
+  --color-rail: #39283d;
+  --color-rail-item: #4d3752;
+  --color-rail-edge: #654c6b;
+  --color-rail-ledge: #221625;
+  --color-on-rail: #fdf6ff;
+  --color-on-rail-soft: #e8cfee;
+  --color-rail-off: #cbaed1;
+  --color-rail-off-line: #85698c;
+  --color-focus: #1d181f;
+  --color-scrim: rgb(41 31 44 / 0.55);
+  --color-ledge-shade: #e3cbe9;
+  --color-ledge-haze: rgb(57 40 61 / 0.08);
+  --color-raised-shade: rgb(57 40 61 / 0.35);
+}
+
+:root[data-palette="plum"][data-theme="dark"] {
+  --color-ground: #1d181f;
+  --color-ground-deep: #151016;
+  --color-surface: #2a212c;
+  --color-well: #151016;
+  --color-ink: #f7e6fb;
+  --color-ink-soft: #cdb4d2;
+  --color-line: #4c3d4f;
+  --color-line-strong: #88708e;
+  --color-frame: #f7e6fb;
+  --color-frame-deep: #b59cba;
+  --color-on-frame: #28182c;
+  --color-frame-ink: #f7e6fb;
+  --color-frame-wash: #392d3b;
+  --color-band: #151016;
+  --color-on-band: #f7e6fb;
+  --color-plate: #f7e6fb;
+  --color-on-plate: #28182c;
+  --color-key: #392d3b;
+  --color-key-low: #332835;
+  --color-key-edge: #59485c;
+  --color-key-ledge: #120d13;
+  --color-rail: #151016;
+  --color-rail-item: #2a212c;
+  --color-rail-edge: #392d3b;
+  --color-rail-ledge: #0c080d;
+  --color-on-rail: #f7e6fb;
+  --color-on-rail-soft: #cdb4d2;
+  --color-rail-off: #a78fad;
+  --color-rail-off-line: #4c3d4f;
+  --color-scrim: rgb(0 0 0 / 0.7);
+  --color-ledge-shade: #120d13;
+  --color-ledge-haze: rgb(0 0 0 / 0.28);
+  --color-raised-shade: rgb(0 0 0 / 0.7);
+}
+
+:root[data-palette="gray"]:not([data-theme="dark"]) {
+  --color-ground: #f8f9fa;
+  --color-ground-deep: #e6e8ea;
+  --color-surface: #ffffff;
+  --color-well: #e6e8ea;
+  --color-ink: #222324;
+  --color-ink-soft: #5a5c5e;
+  --color-line: #dbdde0;
+  --color-line-strong: #898c8f;
+  --color-frame: #2e3031;
+  --color-frame-deep: #1a1b1c;
+  --color-on-frame: #f8f9fa;
+  --color-frame-ink: #383a3c;
+  --color-frame-wash: #e6e8ea;
+  --color-band: #2e3031;
+  --color-on-band: #f8f9fa;
+  --color-plate: #2e3031;
+  --color-on-plate: #f8f9fa;
+  --color-key: #ffffff;
+  --color-key-low: #fafbfc;
+  --color-key-edge: #2e3031;
+  --color-key-ledge: #2e3031;
+  --color-rail: #2e3031;
+  --color-rail-item: #3f4143;
+  --color-rail-edge: #55575a;
+  --color-rail-ledge: #1a1b1c;
+  --color-on-rail: #f8f9fa;
+  --color-on-rail-soft: #d7d9dc;
+  --color-rail-off: #b7babd;
+  --color-rail-off-line: #727578;
+  --color-focus: #191a1b;
+  --color-scrim: rgb(34 35 36 / 0.55);
+  --color-ledge-shade: #d2d5d7;
+  --color-ledge-haze: rgb(46 48 49 / 0.08);
+  --color-raised-shade: rgb(46 48 49 / 0.35);
+}
+
+:root[data-palette="gray"][data-theme="dark"] {
+  --color-ground: #191a1b;
+  --color-ground-deep: #111212;
+  --color-surface: #242526;
+  --color-well: #111212;
+  --color-ink: #ebedee;
+  --color-ink-soft: #bcbec1;
+  --color-line: #424345;
+  --color-line-strong: #787a7d;
+  --color-frame: #ebedee;
+  --color-frame-deep: #a4a6a9;
+  --color-on-frame: #1e1f21;
+  --color-frame-ink: #ebedee;
+  --color-frame-wash: #313233;
+  --color-band: #111212;
+  --color-on-band: #ebedee;
+  --color-plate: #ebedee;
+  --color-on-plate: #1e1f21;
+  --color-key: #313233;
+  --color-key-low: #2b2c2d;
+  --color-key-edge: #4d4f51;
+  --color-key-ledge: #0e0f0f;
+  --color-rail: #111212;
+  --color-rail-item: #242526;
+  --color-rail-edge: #313233;
+  --color-rail-ledge: #09090a;
+  --color-on-rail: #ebedee;
+  --color-on-rail-soft: #bcbec1;
+  --color-rail-off: #96999b;
+  --color-rail-off-line: #424345;
+  --color-scrim: rgb(0 0 0 / 0.7);
+  --color-ledge-shade: #0e0f0f;
+  --color-ledge-haze: rgb(0 0 0 / 0.28);
+  --color-raised-shade: rgb(0 0 0 / 0.7);
+}

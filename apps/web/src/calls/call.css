@@ -273,9 +273,10 @@
     transform: scale(1);
   }
 
+  /* 広がるのは、少しだけ（知らせは、中身を送る所の中にある。大きく広げると、その端で切れる） */
   100% {
     opacity: 0;
-    transform: scale(1.06, 1.35);
+    transform: scale(1.04, 1.2);
   }
 }
 

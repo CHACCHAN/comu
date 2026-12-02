@@ -1,4 +1,5 @@
-// 家の中で続いている通話: 誰が、どことつないでいるかが、どの画面の「いまの様子」にも出て、
+// 家の中で続いている通話: 誰が、どことつないでいるかが、どの画面にも出て（タブレットのホームと部屋の面は「いまの様子」、
+// スマホ・パソコンのホームと部屋の面は「いまの通話」）、
 // 始まっている通話には、呼ばれていない端末・人も、途中から入れる。
 import type { Page } from "@playwright/test";
 import {
@@ -19,7 +20,7 @@ import {
   STUDY,
   talking,
 } from "./call-support";
-import { expect, expectPlaying, openNow, roomPlace, test, videoOf } from "./support";
+import { callButton, expect, expectPlaying, openNow, roomPlace, test, videoOf } from "./support";
 
 /** 続いている通話の 1 行。 */
 const ongoing = (page: Page) => ongoingCalls(page).getByRole("listitem");
@@ -64,14 +65,13 @@ test("通話が始まると、どの画面にも、誰と誰が通話中かが�
       await expect(roomPlace(study, tablet.room)).toContainText("通話中");
     }
     await expect(roomPlace(study, "書斎")).toContainText("ここ");
-    // 部屋の面のタブレットのカードも、「呼べます」の代わりに、通話中と言う
+    // 部屋の面のタブレットのカードも、「呼べる」の代わりに、通話中と言う
     await expect(deviceCard(phone, KITCHEN.name)).toHaveAccessibleDescription("通話中");
     await openRoom(phone, "リビング");
     await expect(deviceCard(phone, LIVING.name)).toHaveAccessibleDescription("通話中");
     await openRoom(phone, "書斎");
-    await expect(deviceCard(phone, STUDY.name)).toHaveAccessibleDescription("呼べます");
-    // スマホでは、部屋の面の下の帯の「いまの様子」の札を押すと出る（開いたままにしておく）
-    await openNow(phone);
+    await expect(deviceCard(phone, STUDY.name)).toHaveAccessibleDescription("呼べる");
+    // スマホの部屋の面には、見出しの下に「いまの通話」が、そのまま出る
     await expect(ongoing(phone)).toHaveCount(1);
     await expect(ongoing(phone)).toContainText("キッチン と リビング");
     await expect(ongoing(phone)).toContainText("通話中");
@@ -87,7 +87,7 @@ test("通話が始まると、どの画面にも、誰と誰が通話中かが�
     await expectPlaying(videoOf(kitchen, "書斎"));
     await expectPlaying(videoOf(living, "書斎"));
     await expect(talking(kitchen)).toContainText("リビング・書斎と通話中");
-    // スマホの「いまの様子」も、3 つの部屋になる
+    // スマホの「いまの通話」も、3 つの部屋になる
     await expect(ongoing(phone)).toContainText("キッチン と リビング と 書斎");
   });
 
@@ -133,8 +133,14 @@ test("スマホの人も、タブレットどうしの通話に、途中から�
   await incoming(living).getByRole("button", { name: "出る" }).click();
   await expectPlaying(videoOf(living, "キッチン"));
 
-  // スマホのホームでは、上の「いまの様子」の札を押すと、続いている通話と「参加する」が出る
-  await openNow(phone);
+  // スマホのホームには、続いている通話と「参加する」が、そのまま出ている（札を押して開かなくてよい）
+  await expect(phone.getByRole("heading", { name: "いまの通話", level: 2 })).toBeVisible();
+  await expect(ongoing(phone)).toContainText("キッチン と リビング");
+  await expect(ongoing(phone)).toContainText("通話中");
+  // ホームのタブレットの行も、「呼べる」の代わりに、通話中と言う（呼べない）
+  for (const tablet of [KITCHEN, LIVING]) {
+    await expect(callButton(phone, tablet.name)).toBeDisabled();
+  }
   await phone.getByRole("button", { name: "キッチン と リビング の通話に参加する" }).click();
 
   await test.step("スマホに、2 つの部屋の映像が届き、タブレットには、その人の映像が届く", async () => {
@@ -150,7 +156,6 @@ test("スマホの人も、タブレットどうしの通話に、途中から�
     await expectHome(phone);
     await expect(videoOf(kitchen, MEMBER)).toHaveCount(0);
     await expectPlaying(videoOf(kitchen, "リビング"));
-    await openNow(phone);
     await expect(ongoing(phone)).toContainText("キッチン と リビング");
     await expect(joinButton(phone)).toBeVisible();
   });

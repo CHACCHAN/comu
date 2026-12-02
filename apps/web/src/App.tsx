@@ -1,14 +1,12 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { AlertProvider } from "./alerts/AlertProvider";
 import { CallProvider } from "./calls/CallProvider";
+import { ClientSide } from "./client/ClientSide";
+import { Starting, Unreachable } from "./entry/Status";
+import { KioskSide } from "./kiosk/KioskSide";
 import { createQueryClient, useMe } from "./queries";
 import { RealtimeProvider } from "./realtime/RealtimeProvider";
-import { Pair } from "./screens/Pair";
-import { Starting, Unreachable } from "./screens/Status";
-import { TabletHome } from "./screens/TabletHome";
-import { UserHome } from "./screens/UserHome";
-import { Welcome } from "./screens/Welcome";
 import { isTabletApp } from "./tablet-app";
 import { MotionRoot } from "./ui/motion";
 import { ToastProvider } from "./ui/Toast";
@@ -25,8 +23,11 @@ export function App() {
               <AlertProvider>
                 <BrowserRouter>
                   <Routes>
-                    <Route path="/" element={<Home />} />
-                    <Route path="/pair" element={<Pair />} />
+                    <Route path="/" element={<Dispatch />} />
+                    <Route path="/kiosk" element={<KioskSide />} />
+                    <Route path="/ui" element={<ClientSide />} />
+                    {/* 前の道。タブレットの登録は、キオスクの中に入った */}
+                    <Route path="/pair" element={<Navigate to="/kiosk" replace />} />
                     <Route path="*" element={<Navigate to="/" replace />} />
                   </Routes>
                 </BrowserRouter>
@@ -39,17 +40,23 @@ export function App() {
   );
 }
 
-/** 送り主によって、最初の画面を出し分ける。 */
-function Home() {
+/**
+ * 画面の側は、道で分ける（幅では分けない）。
+ *   `/kiosk` … キオスク（`kiosk/`。壁のタブレット。登録の番号も、ここ）
+ *   `/ui`    … クライアント（`client/`。スマホ・パソコン。ログインと管理も、ここ）
+ *   `/`      … 振り分けるだけ。タブレット（アプリ・端末トークンで来た）は `/kiosk`、ほかは `/ui`
+ * 道が決めるのは「どの画面を出すか」だけ。何をしてよいかは、api が送り主で決める。
+ * 両方が使う面（ホーム・部屋・人）は `screens/`、部品は `ui/`。
+ */
+function Dispatch() {
   const me = useMe();
-  // 1 度分かった送り主は、確かめ直しに失敗しても（一時的に届かなくても）そのまま使う
-  if (me.data === undefined) {
+  const location = useLocation();
+  // タブレットのアプリは、送り主を確かめる前から、行き先が決まっている
+  if (!isTabletApp && me.data === undefined) {
     if (me.isPending) return <Starting />;
     return <Unreachable error={me.error} onRetry={() => me.refetch()} />;
   }
-  if (me.data === null) {
-    // タブレットのアプリは、部屋に置く端末にしかならない。人のログインは出さず、登録の番号から始める
-    return isTabletApp ? <Navigate to="/pair" replace /> : <Welcome />;
-  }
-  return me.data.kind === "user" ? <UserHome user={me.data} /> : <TabletHome device={me.data} />;
+  const pathname = isTabletApp || me.data?.kind === "device" ? "/kiosk" : "/ui";
+  // `?login=failed` などは、持って行く
+  return <Navigate to={{ pathname, search: location.search, hash: location.hash }} replace />;
 }

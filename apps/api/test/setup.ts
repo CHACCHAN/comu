@@ -1,12 +1,13 @@
 // 試験の前に 1 度だけ走る（bunfig.toml の preload）。
 // 試験は本物の PostgreSQL・Redis を使うが、開発のデータには触らない: DB は「<元の名前>_test」、Redis は 1 番。
-// 同時に別の所でも試験を回す時は、COMU_TEST_SLOT=1〜14 を付けて DB と Redis を分ける。
+// 同時に別の所でも試験を回す時は、COMU_TEST_SLOT=1〜13 を付けて DB と Redis を分ける
+// （Redis は 1 + 番号。15 番は e2e が使うので、14 は使えない）。
 import { fakeUsers, startFakeOidc } from "@comu/fake-oidc";
 import { SQL } from "bun";
 
 const slot = Number(process.env.COMU_TEST_SLOT ?? "0");
-if (!Number.isInteger(slot) || slot < 0 || slot > 14) {
-  throw new Error("COMU_TEST_SLOT は 0〜14");
+if (!Number.isInteger(slot) || slot < 0 || slot > 13) {
+  throw new Error("COMU_TEST_SLOT は 0〜13");
 }
 
 const devDbUrl = new URL(requireEnv("DATABASE_URL"));
@@ -45,6 +46,11 @@ process.env.OIDC_ADMIN_GROUP = fakeUsers.admin.groups[0];
 // Home Assistant には、つながない（カメラの試験は、作り物の HA を、自分で立てる）
 delete process.env.HOME_ASSISTANT_URL;
 delete process.env.HOME_ASSISTANT_TOKEN;
+// LLM も同じ（試験は、作り物の口を、自分で起こして渡す）
+delete process.env.LLM_BASE_URL;
+delete process.env.LLM_MODEL;
+delete process.env.LLM_API_KEY;
+delete process.env.LLM_EFFORT;
 const idp = await startFakeOidc({
   clientId: process.env.OIDC_CLIENT_ID,
   clientSecret: process.env.OIDC_CLIENT_SECRET,

@@ -20,7 +20,7 @@ import { WIDGETS } from "./widgets";
 /** 狭い画面（縦に積む時）の、面の高さ。広い画面では、ます目が決める。 */
 const STACKED: Record<HomeWidgetKind, string> = {
   clock: "h-56",
-  weather: "h-[28rem]",
+  weather: "h-112",
   news: "h-80",
   photos: "aspect-4/3",
   // 狭い画面では、「いまの様子」は、上に 1 行の札にして出す（NowPill）
@@ -49,7 +49,7 @@ function cellOf(widget: HomeWidget): CSSProperties {
 }
 
 /**
- * ホーム（スマートホームのトップ画面）。管理者が決めた配置の通りに、時計・天気予報・ニュース・写真・いまの様子を並べる。
+ * キオスクのホーム（スマートホームのトップ画面）。管理者が決めた配置の通りに、時計・天気予報・ニュース・写真・いまの様子を並べる。
  * 見た目は静か: 大きな時計と、やわらかいカード。読み込むと、面が順に弾んで出る。
  * `fit` の時（広い画面）は、見えている広さにぴったり収め、送らずに全部が見える。
  * 狭い画面（スマホ）では、上から順に、縦に積む。「いまの様子」は、いちばん上に 1 行の札（`NowPill`）にして出す。
@@ -60,12 +60,10 @@ export function HomeBoard({
   owner,
   fit,
   calling,
-  canManage = false,
 }: {
   owner: HomeOwner;
   fit: boolean;
   calling: ReturnType<typeof useStartCall>;
-  canManage?: boolean;
 }) {
   const home = useHome();
   /** 広げている面。`keyboard` は、キーボード（面の中の「…を広げる」）で広げた時。 */
@@ -117,29 +115,16 @@ export function HomeBoard({
   if (layout.length === 0) {
     return (
       <EmptyState title="ホームに、まだ何も置いていません">
-        {canManage
-          ? "「管理」の「ホームの配置を変える」で、時計や天気予報を置けます。"
-          : "管理者が、時計や天気予報を置くと、ここに出ます。"}
+        管理者が、時計や天気予報を置くと、ここに出ます。
       </EmptyState>
     );
   }
 
   const content: Record<HomeWidgetKind, (full: boolean) => ReactNode> = {
     clock: (full) => <ClockWidget owner={owner} full={full} />,
-    weather: (full) => (
-      <WeatherWidget chosen={settings.weatherPlace !== null} canManage={canManage} full={full} />
-    ),
-    news: (full) => (
-      <NewsWidget chosen={settings.newsTopics.length > 0} canManage={canManage} full={full} />
-    ),
-    photos: (full) => (
-      <PhotoWidget
-        photos={photos}
-        seconds={settings.photoSeconds}
-        canManage={canManage}
-        full={full}
-      />
-    ),
+    weather: (full) => <WeatherWidget chosen={settings.weatherPlace !== null} full={full} />,
+    news: (full) => <NewsWidget chosen={settings.newsTopics.length > 0} full={full} />,
+    photos: (full) => <PhotoWidget photos={photos} seconds={settings.photoSeconds} full={full} />,
     now: (full) => <NowPanel calling={calling} full={full} />,
   };
 
@@ -151,13 +136,16 @@ export function HomeBoard({
         aria-label={`${WIDGETS[wide.kind].name}（広げています）`}
         className={cx("flex flex-col gap-3", fit && "min-h-0 flex-1")}
       >
-        <div className="flex shrink-0 items-center gap-4">
+        {/* 狭い時は、見出しを折らずに、次の段へ回す */}
+        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
           {/* キーボードで来た人は、ここから続けられる（指で広げた時は、枠を出さない） */}
-          <Button autoFocus={opened?.keyboard} size="lg" className="pl-5!" onClick={close}>
+          <Button autoFocus={opened?.keyboard} className="pl-4!" onClick={close}>
             <ChevronLeftIcon />
             ホームに戻る
           </Button>
-          <h2 className="font-display text-2xl font-extrabold">{WIDGETS[wide.kind].name}</h2>
+          <h2 className="whitespace-nowrap font-display text-2xl font-extrabold">
+            {WIDGETS[wide.kind].name}
+          </h2>
         </div>
         <div
           className={cx(
@@ -166,7 +154,7 @@ export function HomeBoard({
             // 引く分: 上下の余白・「ホームに戻る」の段・地震の帯・下のタブ（広い画面では、タブは無い）
             fit
               ? "flex-1"
-              : "h-[max(24rem,calc(100dvh-var(--alert-space,0px)-8.5rem-var(--spacing-bar)))] md:h-[max(24rem,calc(100dvh-var(--alert-space,0px)-9rem))]",
+              : "h-[max(24rem,calc(100dvh-var(--alert-space,0px)-7.5rem-var(--spacing-bar)))] md:h-[max(24rem,calc(100dvh-var(--alert-space,0px)-9rem))]",
           )}
         >
           {content[wide.kind](true)}

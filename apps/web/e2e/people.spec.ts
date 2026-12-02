@@ -43,7 +43,7 @@ test("タブレットから、スマホで comu を開いている人を呼び�
     await expect(peoplePlace(tablet)).toContainText("いま 1 人");
     await openPeople(tablet);
     // 管理者は、パソコンで開いている。家族は、まだ開いていない
-    await expect(personCard(tablet, ADMIN)).toContainText("いま開いています");
+    await expect(personCard(tablet, ADMIN)).toContainText("呼べる");
     await expect(personCard(tablet, MEMBER)).toHaveCount(0);
   });
 
@@ -52,7 +52,7 @@ test("タブレットから、スマホで comu を開いている人を呼び�
 
   await test.step("スマホで開くと、タブレットの並びに出る。自分の画面には、自分は出ない", async () => {
     await expect(peoplePlace(tablet)).toContainText("いま 2 人");
-    await expect(personCard(tablet, MEMBER)).toContainText("いま開いています");
+    await expect(personCard(tablet, MEMBER)).toContainText("呼べる");
     await expect(personCard(phone, ADMIN)).toBeVisible();
     await expect(personCard(phone, MEMBER)).toHaveCount(0);
   });
@@ -96,11 +96,12 @@ test("人から人へも呼び出せる。「出ない」を押すと、かけ�
   await login(admin, "admin");
   await openPeople(admin);
   await expect(peopleSection(admin)).toContainText("いまは、誰もつながっていません");
-  await expect(peoplePlace(admin)).toContainText("いません");
+  // 上の帯の「人」には、誰もいない間、数が付かない
+  await expect(peoplePlace(admin)).toHaveText("人");
 
   const phone = await openMember(browser);
   // 開くと、読み込み直さなくても、カードが出る
-  await expect(personCard(admin, MEMBER)).toContainText("いま開いています");
+  await expect(personCard(admin, MEMBER)).toContainText("呼べる");
   await callPerson(admin, MEMBER);
   await expect(outgoing(admin)).toContainText(MEMBER);
   await expect(incoming(phone)).toContainText(`${ADMIN} さん`);

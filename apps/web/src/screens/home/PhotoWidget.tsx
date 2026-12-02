@@ -14,12 +14,10 @@ import { TILE, TileNote } from "./widgets";
 export function PhotoWidget({
   photos,
   seconds,
-  canManage,
   full = false,
 }: {
   photos: Home["photos"];
   seconds: number;
-  canManage: boolean;
   /** 広げて出している時。写真の全体を出し、前・次へ、自分で送れる。 */
   full?: boolean;
 }) {
@@ -52,9 +50,7 @@ export function PhotoWidget({
     <section aria-label="写真" className={cx(TILE, count > 0 && "p-3")}>
       {count === 0 ? (
         <TileNote icon={<ImageIcon />} title="写真は、まだありません">
-          {canManage
-            ? "「管理」の「写真を入れる」から、好きな写真を入れられます。"
-            : "管理者が写真を入れると、ここに順に出ます。"}
+          管理者が写真を入れると、ここに順に出ます。
         </TileNote>
       ) : (
         // 写真は、面の中の、角の丸い窓に入れる（やわらかく見せる）

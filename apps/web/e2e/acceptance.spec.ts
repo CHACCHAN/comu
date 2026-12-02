@@ -6,9 +6,11 @@ import {
   expect,
   expectTablet,
   login,
+  openMore,
   openPage,
   openRoom,
   places,
+  readCode,
   roomPanel,
   roomPlace,
   soundButton,
@@ -28,9 +30,9 @@ for (const adminSize of ["desktop", "phone"] as const) {
     const tablet = await openPage(browser, "tablet");
 
     await test.step("管理者がログインして、部屋を追加する", async () => {
-      // ログインすると「ホーム」が出て、時計の面に、誰の画面かが出る
+      // ログインすると「ホーム」が出る。誰の画面かは、「設定」に出る
       await login(admin, "admin");
-      await expect(admin.getByText("管理者（試験用） さん")).toBeVisible();
+      await expect(await openMore(admin)).toContainText("管理者（試験用） さん");
       await addRoom(admin, "リビング");
     });
 
@@ -73,10 +75,10 @@ for (const adminSize of ["desktop", "phone"] as const) {
 
     await test.step("タブレットは、ひとりでにホームへ切り替わる", async () => {
       await expectTabletHome();
-      await expect(tablet).toHaveURL("/");
+      await expect(tablet).toHaveURL("/kiosk");
       // タブレットには、管理の操作を出さない
       await expect(tablet.getByRole("button", { name: /追加|変更|ログアウト/ })).toHaveCount(0);
-      await expect(places(tablet).getByRole("button", { name: "管理" })).toHaveCount(0);
+      await expect(places(tablet).getByRole("button", { name: /^(管理|設定)$/ })).toHaveCount(0);
     });
 
     await test.step("読み込み直しても、登録されたまま", async () => {
@@ -105,12 +107,12 @@ for (const adminSize of ["desktop", "phone"] as const) {
     });
 
     await test.step("タブレットは未登録へ戻り、読み込み直しても、そのまま", async () => {
-      await expect(
-        tablet.getByRole("link", { name: /この端末をタブレットとして登録する/ }),
-      ).toBeVisible();
-      // 使えなくなったトークンを持ち続けない: 読み込み直しても入口のまま
+      // キオスクは、登録の番号に戻る
+      await readCode(tablet);
+      // 使えなくなったトークンを持ち続けない: 読み込み直しても、登録の番号のまま
       await tablet.reload();
-      await expect(tablet.getByRole("link", { name: /^ログイン/ })).toBeVisible();
+      await readCode(tablet);
+      await expect(tablet).toHaveURL("/kiosk");
     });
   });
 }

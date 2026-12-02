@@ -14,12 +14,13 @@ import { RoomPicture } from "../../ui/RoomPicture";
 import { NowPill } from "../NowPanel";
 import { useActivity } from "../OngoingCalls";
 import { CameraCard } from "./CameraCard";
+import { roomPlanOf } from "./room-plan";
 import { SoundDialog } from "./SoundDialog";
 import { TabletCard } from "./TabletCard";
-import { tabletStateOf } from "./tablet-state";
 
 /**
- * 1 つの部屋の面（のれん＋まど）。上に部屋の表札と、端末の数。その下に、端末ごとの大きなカード
+ * キオスクの、1 つの部屋の面（のれん＋まど）。クライアントの部屋の面は、別（`client/ClientRoom.tsx`。細い線の一覧）。
+ *上に部屋の表札と、端末の数。その下に、端末ごとの大きなカード
  * （タブレットは「呼ぶ」「音」、カメラは「映す」）。下の帯に「放送・まとめて呼ぶ」と、いまの様子。
  * カードは、1 枚なら横に広く、2 枚なら横に並べ、もっと多ければます目に並べて、縦に送る（スマホでは縦に積む）。
  * この画面のタブレット自身は、先頭に置く。
@@ -32,7 +33,6 @@ export function RoomScreen({
   cameras,
   selfDeviceId,
   calling,
-  canManage,
   onOpenCamera,
   onBroadcast,
   onBack,
@@ -44,11 +44,10 @@ export function RoomScreen({
   cameras: Camera[];
   selfDeviceId?: string;
   calling: ReturnType<typeof useStartCall>;
-  canManage: boolean;
   onOpenCamera: (cameraId: string) => void;
   /** 「放送・まとめて呼ぶ」を押した時。呼べる端末が無い時は、渡さない。 */
   onBroadcast?: () => void;
-  /** 狭い画面で、部屋の一覧へ戻る（広い画面では、左のレールに部屋が並ぶので出さない）。 */
+  /** 部屋の一覧へ戻る。部屋の一覧の面がある時だけ渡す（レールに部屋が並ぶ画面では、渡さない）。 */
   onBack?: () => void;
 }) {
   const presenceOf = usePresence();
@@ -56,27 +55,15 @@ export function RoomScreen({
   const lost = useConnectionLost();
   const [sounding, setSounding] = useState<string | null>(null);
 
-  // この画面のタブレット自身を先頭に（並び替えは安定なので、ほかは元の順のまま）
-  const tablets = [...devices]
-    .sort((a, b) => Number(b.id === selfDeviceId) - Number(a.id === selfDeviceId))
-    .map((device) => ({
-      device,
-      state: tabletStateOf({
-        self: device.id === selfDeviceId,
-        presence: presenceOf(device.id),
-        activity: activityOf(device.id),
-        lost,
-      }),
-    }));
-  const callable = tablets.filter((tablet) => tablet.state.kind === "callable");
-  const roomCall = callable.length >= 2;
-  const honeyTablet = callable.length === 1 ? callable[0]?.device.id : undefined;
-  // タブレットの無い部屋では、映せる最初のカメラの「映す」が主役
-  const firstAvailable = cameras.find((camera) => camera.available)?.id;
-  const honeyCamera = devices.length === 0 ? firstAvailable : undefined;
-  // 息をする灯りは 1 つだけ: 呼べる最初のタブレット。無ければ、映せる最初のカメラ
-  const breatheTablet = callable[0]?.device.id;
-  const breatheCamera = breatheTablet === undefined ? firstAvailable : undefined;
+  // 並べ方と主役（黄）・息をする灯りは、クライアントの部屋の面と同じ決め方
+  const {
+    tablets,
+    roomCall,
+    primaryTablet: honeyTablet,
+    primaryCamera: honeyCamera,
+    lampTablet: breatheTablet,
+    lampCamera: breatheCamera,
+  } = roomPlanOf({ devices, cameras, selfDeviceId, presenceOf, activityOf, lost });
 
   const total = tablets.length + cameras.length;
   const wide = total === 1;
@@ -94,7 +81,7 @@ export function RoomScreen({
             type="button"
             onClick={onBack}
             aria-label="部屋の一覧に戻る"
-            className={cx(buttonClass({ variant: "quiet" }), "gap-1 pl-3! md:hidden")}
+            className={cx(buttonClass({ variant: "quiet" }), "gap-1 pl-3!")}
           >
             <ChevronLeftIcon className="size-6 shrink-0" />
             部屋
@@ -105,17 +92,12 @@ export function RoomScreen({
             {room.name}
           </Plate>
         </h1>
-        {total > 0 && (
-          <p className="text-lg font-bold text-ink-soft md:text-xl">
-            {countText(tablets.length, cameras.length)}
-          </p>
-        )}
         {roomCall && (
           <Button
             variant="primary"
-            size="xl"
+            size="big"
             shine
-            className="px-8! max-md:w-full md:ml-auto"
+            className="w-full md:ml-auto md:w-auto"
             aria-label={`部屋「${room.name}」を呼び出す`}
             busy={roomPending}
             disabled={calling.busy}
@@ -126,7 +108,7 @@ export function RoomScreen({
               })
             }
           >
-            {!roomPending && <PhoneIcon className="size-10 shrink-0" />}
+            {!roomPending && <PhoneIcon />}
             {roomPending ? "呼んでいます" : `${room.name} を呼ぶ`}
           </Button>
         )}
@@ -137,9 +119,7 @@ export function RoomScreen({
         <EmptyState
           title="この部屋には、まだ端末がありません"
           picture={<RoomPicture name={room.name} lit className="h-20 w-25" />}
-        >
-          {canManage ? "管理で、端末を追加できます" : undefined}
-        </EmptyState>
+        />
       ) : (
         <Stagger
           as="ul"
@@ -183,20 +163,13 @@ export function RoomScreen({
       */}
       <div className="z-10 mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-line border-t-[0.09rem] bg-ground pt-4 md:sticky md:bottom-0 md:pb-1 large-text:static! md:after:absolute md:after:inset-x-0 md:after:top-full md:after:h-6 md:after:bg-ground">
         {onBroadcast && (
-          <button
-            type="button"
-            onClick={onBroadcast}
-            className={cx(
-              buttonClass({ size: "lg" }),
-              // はちみつの縁取り（黄の塗りは、この面の主役の「呼ぶ」だけ）
-              "px-7! text-xl! max-md:w-full [--edge:var(--color-sun-deep)] [--face-low:var(--color-sun-wash)] [--face:var(--color-sun-wash)] [--ledge:var(--color-sun-deep)]",
-            )}
-          >
-            <MegaphoneIcon className="size-9 shrink-0" />
+          // 黄の塗りは、この面の主役の「呼ぶ」だけ。放送は、白いボタン
+          <Button size="lg" className="w-full md:w-auto" onClick={onBroadcast}>
+            <MegaphoneIcon className="size-7 shrink-0" />
             放送・まとめて呼ぶ
-          </button>
+          </Button>
         )}
-        <div className="min-w-0 max-md:w-full md:ml-auto">
+        <div className="w-full min-w-0 md:ml-auto md:w-auto">
           <NowPill calling={calling} />
         </div>
       </div>
@@ -213,11 +186,4 @@ export function RoomScreen({
       </Presence>
     </div>
   );
-}
-
-/** 「タブレット 1・カメラ 1」。無い物は言わない。 */
-function countText(tablets: number, cameras: number): string {
-  return [tablets > 0 && `タブレット ${tablets}`, cameras > 0 && `カメラ ${cameras}`]
-    .filter(Boolean)
-    .join("・");
 }

@@ -103,6 +103,23 @@ spec:
                   name: {{ include "comu.secretName" $ }}
                   key: HOME_ASSISTANT_TOKEN
             {{- end }}
+            {{- if and .Values.llm.url .Values.llm.model }}
+            - name: LLM_BASE_URL
+              value: {{ .Values.llm.url | quote }}
+            - name: LLM_MODEL
+              value: {{ .Values.llm.model | quote }}
+            {{- with .Values.llm.effort }}
+            - name: LLM_EFFORT
+              value: {{ . | quote }}
+            {{- end }}
+            # 鍵の要らない LiteLLM では、Secret に、このキーは無い
+            - name: LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "comu.secretName" . }}
+                  key: LLM_API_KEY
+                  optional: true
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

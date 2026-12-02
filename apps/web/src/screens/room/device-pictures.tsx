@@ -43,7 +43,7 @@ export function TabletPicture({
 
 /**
  * カメラのくぼみの四隅に置く、のぞき窓の印（押すと、ここに映像が出る）。本当の映像の静止画は無いので、絵で見せる。
- * くぼみ（`DeviceWell`）の `children` に置く。映せない間は、薄くなる。
+ * カード（`ObjectCard`）の絵の所に置く。映せない間は、薄くなる。
  */
 export function FinderCorners({ lit }: { lit: boolean }) {
   return (

@@ -6,6 +6,10 @@ import { loadDeviceToken } from "./device-token";
 import "@fontsource/m-plus-rounded-1c/500.css";
 import "@fontsource/m-plus-rounded-1c/700.css";
 import "@fontsource/m-plus-rounded-1c/800.css";
+// 角のあるゴシック（クライアント＝`/ui` の字。本文 400・強め 500・見出し 700）。丸ゴシックの兄弟で、字の幅が同じ。読むのは、使う側だけ
+import "@fontsource/m-plus-1p/400.css";
+import "@fontsource/m-plus-1p/500.css";
+import "@fontsource/m-plus-1p/700.css";
 import "./index.css";
 import { isTabletApp } from "./tablet-app";
 import { applyStoredTextSize } from "./ui/TextSize";

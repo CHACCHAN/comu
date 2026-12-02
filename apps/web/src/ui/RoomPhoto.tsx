@@ -28,3 +28,15 @@ export function RoomPhoto({
     />
   );
 }
+
+/**
+ * 部屋の画像の、小さな四角（クライアントの、線で区切る一覧の行と、管理の部屋の見出しの右）。
+ * 出すのは、管理者が画像を入れた部屋だけ（名前から選んだ絵は、ここには出さない）。飾りなので読み上げない。
+ */
+export function RoomThumb({ src }: { src: string }) {
+  return (
+    <span className="relative block size-12 shrink-0 overflow-hidden rounded-sm border border-line">
+      <RoomPhoto src={src} />
+    </span>
+  );
+}

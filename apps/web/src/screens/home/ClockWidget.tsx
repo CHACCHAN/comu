@@ -1,19 +1,17 @@
 import { WEEKDAYS } from "../../time";
 import { cx } from "../../ui/cx";
-import { greetingAt, useMinute } from "../../ui/Hero";
+import { useMinute } from "../../ui/Hero";
 import { PinIcon } from "../../ui/icons";
 import { Roll } from "../../ui/motion";
 import { Plate } from "../../ui/Plate";
 
-/** この画面が、誰の（どこの）物か。時計の上に、小さく出す。 */
-export type HomeOwner =
-  | { kind: "device"; roomName: string; deviceName: string }
-  | { kind: "user"; name: string };
+/** この画面を出しているタブレットの、部屋と名前。時計の上に、部屋を小さく出す。 */
+export type HomeOwner = { roomName: string; deviceName: string };
 
 /**
  * 時計と日付。カードにはせず、地の上に、大きな数字だけを置く（いちばん遠くから見る物なので）。
  * 数字は、面の広さいっぱいの大きさにする（面の幅と高さで決める。`cqw`・`cqh`）。分が変わると、数字がめくれる。
- * 上に、この画面が誰の物かを小さく添える: タブレットは部屋の表札（レールにも「ここ」と出ているので、小さく）、人はあいさつ。
+ * 上に、このタブレットの部屋の表札を小さく添える（レールにも「ここ」と出ているので、小さく）。
  * `full`（広げた時）は、まん中に寄せる。
  */
 export function ClockWidget({ owner, full = false }: { owner: HomeOwner; full?: boolean }) {
@@ -28,18 +26,10 @@ export function ClockWidget({ owner, full = false }: { owner: HomeOwner; full?: 
         full ? "items-center text-center" : "items-start",
       )}
     >
-      {owner.kind === "device" ? (
-        <Plate className="shrink-0">
-          <PinIcon className="mr-1.5 inline size-[1.1em] -translate-y-[0.1em]" />
-          {owner.roomName}
-        </Plate>
-      ) : (
-        // 狭い面では、あいさつと名前の間で折り返す
-        <p className="max-w-full shrink-0 font-display text-xl font-extrabold leading-snug text-ink-soft [@container_(max-width:22rem)]:text-lg">
-          <span className="inline-block">{greetingAt(now.getHours())}、</span>
-          <span className="inline-block max-w-full">{owner.name} さん</span>
-        </p>
-      )}
+      <Plate className="shrink-0">
+        <PinIcon className="mr-1.5 inline size-[1.1em] -translate-y-[0.1em]" />
+        {owner.roomName}
+      </Plate>
       <time
         dateTime={`${hours}:${minutes}`}
         className={cx("flex min-h-0 flex-col", full ? "items-center" : "items-start")}

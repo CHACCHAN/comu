@@ -24,7 +24,7 @@ test("アプリとしての名前・開く所・アイコンが、manifest に�
     name: "comu",
     short_name: "comu",
     lang: "ja",
-    start_url: "/",
+    start_url: "/ui",
     scope: "/",
     display: "standalone",
   });

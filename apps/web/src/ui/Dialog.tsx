@@ -37,6 +37,7 @@ export function Dialog({
   children,
 }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const [present, safeToRemove] = usePresence();
   /** 1 度は、前に出したか（最初に入れる欄へ行くのは、初めの 1 度だけ）。 */
@@ -56,6 +57,12 @@ export function Dialog({
     // 最初に入れる欄がある時は、そこから始める（`data-autofocus` を付けた欄）
     dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
   }, [away]);
+
+  // 見出しが変わった時（同じダイアログの中で、次の手順へ進んだ・戻った時）は、中身を、頭から見せる
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 見出しが変わるたびに、送った所を戻す
+  useEffect(() => {
+    body.current?.scrollTo({ top: 0 });
+  }, [title]);
 
   // 親が消したら、閉じる動きが終わるのを待ってから、本当に消える
   useEffect(() => {
@@ -115,7 +122,10 @@ export function Dialog({
           </button>
         </div>
         {/* 中の余白は p-5（広い画面は p-7）。端まで広げる物（下に付いたままの欄）は、この余白の分だけ外へ出す */}
-        <div className="flex min-h-0 flex-col gap-6 overflow-y-auto overscroll-contain p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-7">
+        <div
+          ref={body}
+          className="flex min-h-0 flex-col gap-6 overflow-y-auto overscroll-contain p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-7"
+        >
           {children}
         </div>
       </div>

@@ -6,12 +6,12 @@ import {
   callTablet,
   deviceCard,
   expect,
+  expectNoManage,
   login,
   makeWav,
   openManage,
   openRoom,
   openTablet,
-  places,
   seedRoom,
   test,
 } from "./support";
@@ -124,7 +124,7 @@ test("管理者が呼び出し音を入れると、呼び出されたタブレ�
 
   await test.step("呼び出されたタブレットは、入れた音を、繰り返し鳴らす", async () => {
     await openRoom(admin, TABLET.room);
-    await expect(deviceCard(admin, TABLET.name)).toHaveAccessibleDescription("呼べます");
+    await expect(deviceCard(admin, TABLET.name)).toHaveAccessibleDescription("呼べる");
     // ここまでに鳴った音（行き先を押した音）は、数えない
     await forget(tablet);
     await call();
@@ -225,6 +225,6 @@ test("音として開けないファイル・大きすぎるファイルは、�
 
 test("家族の利用者には、「音を変える」は出ない", async ({ page }) => {
   await login(page, "member");
-  await expect(places(page).getByRole("button", { name: "管理" })).toHaveCount(0);
+  await expectNoManage(page);
   await expect(page.getByRole("button", { name: "音を変える" })).toHaveCount(0);
 });

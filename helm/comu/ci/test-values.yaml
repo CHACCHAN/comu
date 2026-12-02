@@ -7,6 +7,10 @@ livekit:
   publicUrl: wss://livekit.example.com
 homeAssistant:
   url: http://home-assistant.home-assistant.svc.cluster.local:8123
+llm:
+  url: http://litellm.litellm.svc.cluster.local:4000
+  model: comu-test-model
+  effort: high
 secret:
   values:
     databaseUrl: postgresql://comu:not-a-real-password@comu-rw.comu-db.svc.cluster.local:5432/comu
@@ -14,6 +18,7 @@ secret:
     livekitApiKey: testkey
     livekitApiSecret: not-a-real-secret-0000000000000000
     homeAssistantToken: not-a-real-token
+    llmApiKey: not-a-real-key
 networkPolicy:
   enabled: true
   ingressNamespaces:

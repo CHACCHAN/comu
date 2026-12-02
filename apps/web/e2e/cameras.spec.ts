@@ -5,11 +5,13 @@
 import type { Locator, Page } from "@playwright/test";
 import { FAKE_HOME_ASSISTANT, ORIGIN } from "./stack/env";
 import {
+  cameraRows,
   closeCamera,
   closeDialog,
   deviceCard,
   deviceCards,
   expect,
+  expectNoManage,
   failHomeAssistantServices,
   failHomeAssistantSessions,
   fakeHomeAssistant,
@@ -133,9 +135,9 @@ test("管理者が、HA にあるカメラを選んで部屋に置くと、部�
     await dialog.getByRole("button", { name: "登録する" }).click();
     await expect(page.getByText(`カメラ「${LIVING.name}」を登録しました`)).toBeVisible();
     await expect(dialog).toBeHidden();
-    const cameras = roomPanel(page, "リビング").getByRole("list", { name: "カメラ" });
-    await expect(cameras.getByRole("listitem")).toContainText(LIVING.name);
-    await expect(cameras.getByRole("listitem")).toContainText(LIVING.entityId);
+    const cameras = cameraRows(page, "リビング");
+    await expect(cameras).toContainText(LIVING.name);
+    await expect(cameras).toContainText(LIVING.entityId);
   });
 
   await test.step("置いたカメラは、もう選べない", async () => {
@@ -148,13 +150,13 @@ test("管理者が、HA にあるカメラを選んで部屋に置くと、部�
 
   await test.step("部屋の面に、カメラのカードが出て、「映す」を押すと、カメラの面になり、映像が映る", async () => {
     await openRoom(page, "リビング");
-    await expect(deviceCard(page, LIVING.name)).toHaveAccessibleDescription(/^映せます/);
+    await expect(deviceCard(page, LIVING.name)).toHaveAccessibleDescription(/^映せる/);
     // 映すまでは、映像を受けない
     expect((await fakeHomeAssistant()).openSessions).toBe(0);
     const opened = await openCamera(page, "リビング", LIVING.name);
-    // カメラの面に、置いてある部屋（表札）も出る。レールは、その部屋を選んだまま
+    // カメラの面に、置いてある部屋（表札）も出る。レールは、「部屋」を選んだまま
     await expect(opened.getByText("リビング", { exact: true })).toBeVisible();
-    await expect(places(page).getByRole("button", { name: /^リビング/ })).toHaveAttribute(
+    await expect(places(page).getByRole("button", { name: "部屋", exact: true })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -188,7 +190,7 @@ test("ほかの人の画面と、部屋のタブレットでも、カメラを�
 
   const phone = await openPage(browser, "phone");
   await login(phone, "member");
-  await expect(places(phone).getByRole("button", { name: "管理" })).toHaveCount(0);
+  await expectNoManage(phone);
   const onPhone = cameraView(await openCamera(phone, "リビング", LIVING.name));
   await expectLive(onPhone);
 
@@ -210,12 +212,12 @@ test("ほかの人の画面と、部屋のタブレットでも、カメラを�
       "Home Assistant で、このカメラが使えません。",
     );
     // 部屋の面のカードも、そう言い、「映す」は押せない
-    await expect(card).toHaveAccessibleDescription("いまは映せません");
+    await expect(card).toHaveAccessibleDescription("映せない");
     await expect(watchButton(tablet, LIVING.name)).toBeDisabled();
     await expect.poll(async () => (await fakeHomeAssistant()).openSessions).toBe(0);
     await setHomeAssistantCameraState(LIVING.entityId, "idle");
     await expectLive(onPhone);
-    await expect(card).toHaveAccessibleDescription(/^映せます/);
+    await expect(card).toHaveAccessibleDescription(/^映せる/);
     await expect(watchButton(tablet, LIVING.name)).toBeEnabled();
   });
 
@@ -289,8 +291,8 @@ test("カメラの名前と HA のカメラを変え、削除する。カメラ�
     await dialog.getByLabel("カメラの名前").fill("玄関の見張り");
     await dialog.getByRole("button", { name: "保存する" }).click();
     await expect(page.getByText("カメラの変更を保存しました")).toBeVisible();
-    await expect(panel.getByRole("list", { name: "カメラ" })).toContainText("玄関の見張り");
-    await expect(panel.getByRole("list", { name: "カメラ" })).toContainText(ENTRANCE.entityId);
+    await expect(cameraRows(page, "リビング")).toContainText("玄関の見張り");
+    await expect(cameraRows(page, "リビング")).toContainText(ENTRANCE.entityId);
   });
 
   await test.step("削除すると、管理の面からも、部屋の面からも消える", async () => {
@@ -299,7 +301,7 @@ test("カメラの名前と HA のカメラを変え、削除する。カメラ�
     const confirm = page.getByRole("dialog", { name: "カメラ「玄関の見張り」を削除しますか？" });
     await confirm.getByRole("button", { name: "削除する" }).click();
     await expect(page.getByText("カメラ「玄関の見張り」を削除しました")).toBeVisible();
-    await expect(panel.getByRole("list", { name: "カメラ" })).toHaveCount(0);
+    await expect(cameraRows(page, "リビング")).toHaveCount(0);
     await openRoom(page, "リビング");
     await expect(page.getByRole("main")).toContainText("この部屋には、まだ端末がありません");
     await expect(deviceCard(page, "玄関の見張り")).toHaveCount(0);
@@ -320,8 +322,8 @@ test("首振りできるカメラは、カメラの面の十字のボタンで�
   const phone = await openPage(browser, "phone");
   await login(phone, "member");
   await openRoom(phone, "リビング");
-  await expect(deviceCard(phone, LIVING.name)).toHaveAccessibleDescription(/^映せます\s*首振り$/);
-  await expect(deviceCard(phone, ENTRANCE.name)).toHaveAccessibleDescription("映せます");
+  await expect(deviceCard(phone, LIVING.name)).toHaveAccessibleDescription(/^映せる\s*首振り$/);
+  await expect(deviceCard(phone, ENTRANCE.name)).toHaveAccessibleDescription("映せる");
 
   const screen = await openCamera(phone, "リビング", LIVING.name);
   await expectLive(cameraView(screen));

@@ -19,12 +19,12 @@ import { type CameraPlayState, playCamera } from "./webrtc";
  */
 export function CameraView({
   camera,
-  besidePad = false,
+  edgeControls = false,
   className,
 }: {
   camera: Camera;
-  /** 広い窓の右下に、首振りの台が重なる。映っていない時の言葉を、台の左に寄せる。 */
-  besidePad?: boolean;
+  /** 広い窓で、映像の 4 つの辺に、首振りの矢印が重なる。映っていない時の言葉を、矢印の内側に収める。 */
+  edgeControls?: boolean;
   className?: string;
 }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -49,7 +49,8 @@ export function CameraView({
     <figure
       aria-label={`カメラ「${camera.name}」`}
       className={cx(
-        "@container relative aspect-video w-full overflow-hidden rounded-md bg-well md:rounded-lg",
+        // 映像（16:9）と、映っていない時の言葉を、同じ所に重ねる。言葉が入らない時（狭い画面）は、窓の方が伸びる
+        "@container relative grid w-full overflow-hidden rounded-md bg-well md:rounded-lg",
         // HA でカメラが使えない間は、つながらない物と同じく、点線の縁
         !camera.available && "border-[0.15rem] border-line-strong border-dashed",
         className,
@@ -63,7 +64,7 @@ export function CameraView({
         autoPlay
         disablePictureInPicture
         className={cx(
-          "absolute inset-0 size-full bg-night object-contain transition-opacity duration-300",
+          "col-start-1 row-start-1 aspect-video w-full bg-night object-contain transition-opacity duration-300",
           playing ? "opacity-100" : "opacity-0",
         )}
       />
@@ -73,8 +74,9 @@ export function CameraView({
           key={shown}
           role="status"
           className={cx(
-            "absolute inset-0 flex animate-fade flex-col items-center justify-center gap-2 p-3 text-center @xl:gap-3 @xl:p-6",
-            besidePad && "@2xl:pr-[18.5rem]",
+            "col-start-1 row-start-1 flex animate-fade flex-col items-center justify-center gap-2 text-center @xl:gap-3",
+            "p-3 @xl:p-6",
+            edgeControls && "@2xl:p-24",
           )}
         >
           {camera.available ? (

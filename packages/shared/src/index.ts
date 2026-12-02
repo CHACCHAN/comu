@@ -4,6 +4,7 @@ export * from "./devices";
 export * from "./error";
 export * from "./health";
 export * from "./home";
+export * from "./llm";
 export * from "./pairing";
 export * from "./principal";
 export * from "./realtime";

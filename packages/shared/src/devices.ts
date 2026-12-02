@@ -32,7 +32,7 @@ export const deviceSchema = z.object({
   tapSound: z.boolean().optional(),
   /** 通話の音量（%）。古い api は返さない（その時は `DEFAULT_CALL_VOLUME`）。 */
   callVolume: callVolumeSchema.optional(),
-  /** 端末トークンで最後に api を呼んだ時刻。まだ無ければ null。 */
+  /** 最後に見えた時刻（端末トークンで api を呼んだ時と、最後の WebSocket が切れた時に書く）。まだ無ければ null。 */
   lastSeenAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
 });

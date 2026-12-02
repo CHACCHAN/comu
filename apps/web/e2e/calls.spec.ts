@@ -82,7 +82,7 @@ async function openMember(browser: Browser, tablet: { name: string; room: string
   const phone = await openPage(browser, "phone");
   await login(phone, "member");
   await openRoom(phone, tablet.room);
-  await expect(deviceCard(phone, tablet.name)).toHaveAccessibleDescription("呼べます");
+  await expect(deviceCard(phone, tablet.name)).toHaveAccessibleDescription("呼べる");
   return phone;
 }
 
@@ -137,7 +137,7 @@ test("タブレットから、別の部屋のタブレットを呼び出せる�
   if (!kitchen || !living) throw new Error("タブレットが無い");
 
   await openRoom(kitchen, "リビング");
-  await expect(deviceCard(kitchen, LIVING.name)).toHaveAccessibleDescription("呼べます");
+  await expect(deviceCard(kitchen, LIVING.name)).toHaveAccessibleDescription("呼べる");
   // 自分（この端末）には、印が付いている。「呼ぶ」は押せず、理由が出ている。音も鳴らせない
   await openRoom(kitchen, "キッチン");
   const own = deviceCard(kitchen, KITCHEN.name);
@@ -204,7 +204,7 @@ test("部屋に画像が入っていると、選ぶ所にも、呼び出しの�
 
   // 呼び出しの画面: かけてきた部屋（キッチン）の皿に、画像が載る
   await openRoom(kitchen, "リビング");
-  await expect(deviceCard(kitchen, LIVING.name)).toHaveAccessibleDescription("呼べます");
+  await expect(deviceCard(kitchen, LIVING.name)).toHaveAccessibleDescription("呼べる");
   await callTablet(kitchen, "リビング", LIVING.name);
   await expectPhotoShown(incoming(living).locator("img"));
   // かけた側の画面の、相手（リビング）には画像が無いので、絵のまま
@@ -368,7 +368,7 @@ test("同じ部屋にタブレットが 2 台あっても、タブレットを�
 
   await test.step("部屋の面に、2 台のカードが並ぶ", async () => {
     await expect(deviceCards(phone)).toHaveCount(2);
-    await expect(deviceCard(phone, LIVING.name)).toHaveAccessibleDescription("呼べます");
+    await expect(deviceCard(phone, LIVING.name)).toHaveAccessibleDescription("呼べる");
   });
 
   await test.step("2 台目を呼び出すと、2 台目だけが鳴る", async () => {
@@ -438,7 +438,7 @@ test("同じ部屋にタブレットが 2 台ある時、タブレットの画�
     await expect(cards).toHaveCount(2);
     await expect(cards.first()).toHaveAccessibleName(self.name);
     await expect(deviceCard(page, self.name)).toHaveAccessibleDescription("この端末");
-    await expect(deviceCard(page, other.name)).toHaveAccessibleDescription("呼べます");
+    await expect(deviceCard(page, other.name)).toHaveAccessibleDescription("呼べる");
     // 呼べるのは 1 台だけなので、部屋をまとめて呼ぶボタンは出ない
     await expect(
       page.getByRole("button", { name: `部屋「${LIVING.room}」を呼び出す` }),
@@ -661,7 +661,7 @@ test("通話の途中で読み込み直すと、その通話は終わり、ホ�
   await expect(incoming(tablet)).toBeVisible();
 });
 
-test("通話の途中で端末が削除されると、タブレットは入口へ戻り、相手の通話も終わる", async ({
+test("通話の途中で端末が削除されると、タブレットは登録の番号へ戻り、相手の通話も終わる", async ({
   browser,
 }) => {
   const {
@@ -683,7 +683,7 @@ test("通話の途中で端末が削除されると、タブレットは入口�
     .getByRole("button", { name: "削除する" })
     .click();
 
-  await expect(tablet.getByRole("link", { name: /^ログイン/ })).toBeVisible();
+  await expect(tablet.getByRole("heading", { name: /この番号を入れてください/ })).toBeVisible();
   await expect(tablet.getByRole("dialog")).toHaveCount(0);
   await expect(phone.getByText("通話が終わりました。")).toBeVisible(MEDIA);
   await expectHome(phone, "user");
@@ -747,7 +747,7 @@ test("つながっていないタブレット・通話中のタブレットは�
     await openRoom(phone, "書斎");
     const study = phone.getByRole("main");
     await expect(study).toContainText("この部屋には、まだ端末がありません");
-    await expect(study).not.toContainText("管理で、端末を追加できます");
+    await expect(study).not.toContainText("設定で、端末を追加できます");
     await expect(deviceCards(phone)).toHaveCount(0);
     // つながっているタブレットは、呼び出せる
     await openRoom(phone, "リビング");
@@ -800,7 +800,7 @@ test("同じ人が 2 つのタブを開いていても、通話が出るのは�
   const second = await first.context().newPage();
   await second.goto("/");
   await openRoom(second, "リビング");
-  await expect(deviceCard(second, LIVING.name)).toHaveAccessibleDescription("呼べます");
+  await expect(deviceCard(second, LIVING.name)).toHaveAccessibleDescription("呼べる");
 
   await callTablet(first, "リビング", LIVING.name);
   await expect(outgoing(first)).toBeVisible();

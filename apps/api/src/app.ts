@@ -17,6 +17,7 @@ import {
 } from "./modules/devices";
 import { createHome } from "./modules/home";
 import { createHomeAssistant } from "./modules/homeassistant";
+import { createLlm } from "./modules/llm";
 import {
   listOnlineDeviceIds,
   listOnlineUserIds,
@@ -93,6 +94,14 @@ const cameras = createCameras({ homeAssistant });
 // ホームの画面（配置・天気・ニュース・写真）と、地震の知らせ。知らせは、platform/events を通って realtime が画面へ送る
 const home = createHome({ quakeUrl: env.QUAKE_WS_URL });
 
+// 言葉のモデル（LLM）。窓口は LiteLLM（URL とモデルの名前が無ければ、使わない）。いまは、部屋の絵の候補を作るだけ
+const llm = createLlm({
+  baseUrl: env.LLM_BASE_URL,
+  model: env.LLM_MODEL,
+  apiKey: env.LLM_API_KEY,
+  effort: env.LLM_EFFORT,
+});
+
 /** 裏で動く仕事（合図・在席・通話の期限・地震の知らせ）を始める。サーバーを立てる時に 1 度呼ぶ。 */
 export async function startApp(): Promise<void> {
   await startRealtime();
@@ -132,6 +141,7 @@ const api = new Hono<AppEnv>()
   .route("/home", home.routes)
   .route("/devices", deviceRoutes)
   .route("/cameras", cameras.routes)
+  .route("/llm", llm.routes)
   .route("/pairing", pairingRoutes)
   .route("/realtime", realtimeRoutes)
   .route("/calls", calls.routes);

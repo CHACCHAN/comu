@@ -1,0 +1,145 @@
+/*
+ * クライアント（`/ui`。スマホ・パソコン）の見た目。「ふつうの Web」の形にする（利用者が頼んだ。2026-12-01。手本は mistral.ai）:
+ *   平ら（影・厚み・つやを付けない）・四角（角を丸めない）・細い線で区切る・角のあるゴシック・動きは控えめ。
+ * 部品（src/ui/）は、キオスクと同じ物を使う。ここでは、@theme の変数（字・角・影・大きさ・動き）と、押す所（.chunky）の形だけを、
+ * `html[data-side="client"]` の下で塗り替える（印は、client/ClientSide.tsx と index.html が付ける）。
+ * 色の役目（黄＝いちばんしてほしい事・緑＝出る・赤＝切る／削除・橙＝つながっている）と、色合い・明暗は、キオスクと同じ。
+ * レイヤーには入れない（Tailwind の utilities より後に効かせるため）。
+ */
+:root[data-side="client"] {
+  /* 字: 角のあるゴシック（M PLUS 1p。丸ゴシックの兄弟で、字の幅が同じ。自分のサーバーから配る） */
+  --font-sans:
+    "M PLUS 1p", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", system-ui,
+    sans-serif;
+  --font-display:
+    "M PLUS 1p", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", system-ui,
+    sans-serif;
+  /* 太さ: 見出しもボタンも、太くしすぎない */
+  --font-weight-extrabold: 700;
+  --font-weight-bold: 500;
+
+  /* 角: 丸めない（小さな面だけ、ほんの少し） */
+  --radius-sm: 0.125rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.25rem;
+  --radius-xl: 0.375rem;
+  --radius-full: 0px;
+
+  /* 動き: ばねで弾ませない。跳ねる・息をする・つやが走る、は止める */
+  --ease-spring: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-hop: none;
+  --animate-breathe: none;
+  --animate-shine: none;
+
+  /* 上の帯（行き先）の高さ */
+  --spacing-bar: 3.5rem;
+}
+
+/*
+ * 影: 厚み（台）は付けない。色合い（palettes.css）と暗い時の指定も、この色を決めているので、
+ * 印を重ねて書いて、そちらより強く効かせる。
+ */
+:root[data-side="client"][data-side][data-side][data-side] {
+  --color-ledge-shade: transparent;
+  --color-ledge-haze: transparent;
+}
+
+/* 広い画面（パソコン）: 手元で見るので、壁のタブレットほど大きくしない（押す所は 48px、字は 1 段小さく） */
+@media (width >= 48rem) {
+  :root[data-side="client"] {
+    --spacing-touch-lg: 3rem;
+    --spacing-touch-xl: 3.5rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.25rem;
+    --text-2xl: 1.5rem;
+    --text-3xl: 2rem;
+    --text-4xl: 2.75rem;
+  }
+}
+
+:root[data-side="client"] body {
+  font-weight: 400;
+}
+
+:root[data-side="client"] :is(h1, h2, h3) {
+  letter-spacing: -0.01em;
+}
+
+/*
+ * 押す所: 平らな四角。台と、つやを無くす。押している間は、沈めずに、色を変える。
+ *   白 … 細い線の枠。指すと、骨組みの色で塗りつぶす
+ *   黄（いちばんしてほしい事）… 骨組みの色の塗りつぶしに、黄の帯
+ *   骨組み・緑・赤 … 塗りつぶし
+ */
+:root[data-side="client"] .chunky {
+  margin-bottom: 0;
+  transform: none;
+  transition: color 120ms;
+}
+:root[data-side="client"] .chunky::before {
+  display: none;
+}
+:root[data-side="client"] .chunky::after {
+  background: var(--face);
+  box-shadow: inset 0 0 0 0.0625rem var(--edge);
+  filter: none;
+  transition:
+    background-color 120ms,
+    box-shadow 120ms;
+}
+:root[data-side="client"] .chunky:active:not(:disabled, [aria-disabled="true"]) {
+  transform: none;
+}
+:root[data-side="client"] .chunky:active:not(:disabled, [aria-disabled="true"])::after {
+  filter: brightness(0.92);
+}
+@media (hover: hover) {
+  :root[data-side="client"] .chunky:hover:not(:disabled, [aria-disabled="true"])::after {
+    filter: brightness(1.06);
+  }
+  :root[data-side="client"] .tone-surface:hover:not(:disabled, [aria-disabled="true"]) {
+    --face: var(--color-frame);
+    --edge: var(--color-frame);
+    color: var(--color-on-frame);
+  }
+  :root[data-side="client"] .tone-surface:hover:not(:disabled, [aria-disabled="true"])::after {
+    filter: none;
+  }
+}
+:root[data-side="client"] .tone-surface {
+  --face: var(--color-surface);
+  --edge: var(--color-line-strong);
+}
+/* いちばんしてほしい事: 骨組みの色で塗りつぶし、左の端に、黄の帯（黄の役目は、ここでも同じ） */
+:root[data-side="client"] .tone-sun {
+  --face: var(--color-frame);
+  --edge: var(--color-frame);
+  color: var(--color-on-frame);
+}
+:root[data-side="client"] .tone-sun::after {
+  box-shadow: inset 0.375rem 0 0 0 var(--color-sun);
+}
+:root[data-side="client"] .tone-frame {
+  --edge: var(--color-frame);
+}
+:root[data-side="client"] .tone-answer {
+  --edge: var(--color-answer);
+}
+:root[data-side="client"] .tone-hangup {
+  --edge: var(--color-hangup);
+}
+:root[data-side="client"] .tone-danger {
+  --edge: var(--color-danger);
+}
+:root[data-side="client"] .tone-lamp {
+  --face: var(--color-lamp-wash);
+}
+/* つやは走らせない */
+:root[data-side="client"] .shine {
+  display: none;
+}
+/* 厚みの無い押す所も、縮めない */
+:root[data-side="client"] .pressable:active:not(:disabled) {
+  transform: none;
+  opacity: 0.7;
+}

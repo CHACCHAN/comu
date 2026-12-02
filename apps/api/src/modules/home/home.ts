@@ -1,4 +1,4 @@
-// home モジュールの組み立て: ルートと、裏で動く仕事（地震の知らせを受けて、家じゅうの画面へ送る）。
+// home モジュールの組み立て: ルートと、裏で動く仕事（地震の知らせを受けて、`home.alert` に出す。画面へ送るのは `realtime` で、タブレットにだけ）。
 import { events } from "../../platform/events";
 import { redis } from "../../platform/redis";
 import { readQuakeSettings } from "./board";

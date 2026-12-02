@@ -6,7 +6,7 @@ import { cx } from "../../ui/cx";
 import { ChevronDownIcon, NewsIcon } from "../../ui/icons";
 import { Swap } from "../../ui/motion";
 import { Spinner } from "../../ui/Spinner";
-import { TILE, TileHeading, TileNote } from "./widgets";
+import { TILE, TILE_FOOT, TileChoice, TileHeading, TileNote } from "./widgets";
 
 /** 大きく出す見出しを、次へ送る間隔。 */
 const TURN_MS = 12_000;
@@ -17,11 +17,9 @@ const TURN_MS = 12_000;
  */
 export function NewsWidget({
   chosen,
-  canManage,
   full = false,
 }: {
   chosen: boolean;
-  canManage: boolean;
   /** 広げて出している時。見出しの全部を、分野で絞って読める。見出しを押すと、その出来事の中身が開く。 */
   full?: boolean;
 }) {
@@ -30,9 +28,7 @@ export function NewsWidget({
     <section aria-label="ニュース" className={TILE}>
       {!chosen ? (
         <TileNote icon={<NewsIcon />} title="ニュースは、まだ出していません">
-          {canManage
-            ? "「管理」の「天気・ニュース」で、分野を選ぶと出ます。"
-            : "管理者が分野を選ぶと、ここに出ます。"}
+          管理者が分野を選ぶと、ここに出ます。
         </TileNote>
       ) : news.data ? (
         full ? (
@@ -75,7 +71,8 @@ function Headlines({ news }: { news: News }) {
       </TileHeading>
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 pt-2 pb-5">
         <Swap id={lead.title} className="block! shrink-0">
-          <p className="line-clamp-2 font-display text-2xl font-extrabold leading-snug [@container_(min-height:20rem)]:line-clamp-3">
+          {/* 行の長さをそろえる（終わりの 1〜2 字だけが、次の行に落ちない） */}
+          <p className="line-clamp-2 text-balance font-display text-2xl font-extrabold leading-snug [@container_(min-height:20rem)]:line-clamp-3">
             {lead.title}
           </p>
           <p className="truncate pt-1 text-lg text-ink-soft">{byline(lead)}</p>
@@ -85,7 +82,10 @@ function Headlines({ news }: { news: News }) {
           // 面が低い時は、1 つだけ（もっと低ければ、出さない）
           <ul
             aria-label="続きの見出し"
-            className="hidden min-h-0 flex-1 flex-col gap-1.5 overflow-hidden border-line border-t-[0.09rem] pt-3 [@container_(min-height:15rem)]:flex"
+            className={cx(
+              TILE_FOOT,
+              "hidden min-h-0 flex-1 flex-col gap-1.5 overflow-hidden [@container_(min-height:15rem)]:flex",
+            )}
           >
             {rest.slice(0, 2).map((item, index) => (
               <li
@@ -134,20 +134,13 @@ function AllHeadlines({ news }: { news: News }) {
           className="flex shrink-0 flex-wrap gap-2 px-5 pt-3"
         >
           {[null, ...topics].map((choice) => (
-            <button
+            <TileChoice
               key={choice ?? "all"}
-              type="button"
-              aria-pressed={choice === chosen}
-              onClick={() => setTopic(choice)}
-              className={cx(
-                "pressable inline-flex min-h-touch items-center rounded-full border-[0.12rem] px-5 font-display text-lg font-extrabold transition-colors duration-150",
-                choice === chosen
-                  ? "border-frame-deep bg-frame text-on-frame"
-                  : "border-line-strong bg-surface text-ink",
-              )}
+              chosen={choice === chosen}
+              onChoose={() => setTopic(choice)}
             >
               {choice ?? "すべて"}
-            </button>
+            </TileChoice>
           ))}
         </div>
       )}
@@ -159,7 +152,7 @@ function AllHeadlines({ news }: { news: News }) {
           const open = item.title === opened;
           const related = item.related ?? [];
           return (
-            <li key={item.title} className="border-line border-b-[0.09rem] last:border-b-0">
+            <li key={item.title} className="border-line border-b last:border-b-0">
               <button
                 type="button"
                 aria-expanded={open}
@@ -167,10 +160,12 @@ function AllHeadlines({ news }: { news: News }) {
                 className="flex min-h-touch w-full items-center gap-3 py-3 text-left"
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="font-display text-xl font-extrabold leading-snug">
+                  <span className="text-pretty font-display text-lg font-extrabold leading-snug md:text-xl">
                     {item.title}
                   </span>
-                  <span className="text-lg leading-snug text-ink-soft">{byline(item)}</span>
+                  <span className="text-base leading-snug text-ink-soft md:text-lg">
+                    {byline(item)}
+                  </span>
                 </span>
                 <ChevronDownIcon
                   className={cx(
@@ -180,7 +175,7 @@ function AllHeadlines({ news }: { news: News }) {
                 />
               </button>
               {open && (
-                <div className="mb-3 flex animate-rise flex-col gap-2 rounded-md bg-well p-4 text-lg">
+                <div className="mb-3 flex animate-rise flex-col gap-2 rounded-md bg-well p-4 text-base md:text-lg">
                   {item.publishedAt !== null && (
                     <p className="text-ink-soft">
                       {dateTimeText(item.publishedAt)}

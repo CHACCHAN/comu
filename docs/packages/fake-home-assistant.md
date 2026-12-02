@@ -1,0 +1,168 @@
+# fake-home-assistant（`packages/fake-home-assistant/`）
+
+> 試験と e2e のための、作り物の Home Assistant（HA）。HA の WebSocket の API のうち、comu の api が使う所にだけ応える。
+> 映像は、ブラウザで開く「映す側のページ」（`/peer`）が、WebRTC で送る。本番でも、開発（`bun dev`）でも使わない。
+
+## 役目
+
+受け持つ事:
+
+- api の `homeassistant` モジュール（公式の `home-assistant-js-websocket`）が、本物の HA と同じ手順でつなげる相手になる。
+- 試験が、HA の側を思いどおりに変えられる口（カメラを足す・状態を変える・つなぎを切る・サービスをしくじらせる）。
+- e2e で、**本物の映像**を流す（HA の中の go2rtc の代わりを、Chromium のページがする）。
+
+受け持たない事:
+
+- 開発の HA。`bun dev` の相手は、compose が上げる本物の HA（`homeassistant`）と、作り物の ONVIF カメラ → [開発環境](../operations/devcontainer.md)・[fake-onvif-camera](fake-onvif-camera.md)。
+- api の `cameras` モジュールの試験。そちらは、手で書いた ports を使い、HA には触らない（[cameras](../api/modules/cameras.md)）。
+- HA のほかの働き（照明を点ける・自動化・履歴・REST の大部分）。
+
+## 中身
+
+| ファイル | すること |
+| --- | --- |
+| `package.json` | `@comu/fake-home-assistant`。入口は `src/index.ts`。`typecheck` と `test`。`dependencies` は無い（Bun だけで動く）。`devDependencies` の `home-assistant-js-websocket` は、自分の試験で、公式のライブラリをつなぐため |
+| `src/index.ts` | 作り物の HA。`startFakeHomeAssistant` と、型・定数 |
+| `src/peer-page.ts` | 映す側のページ（`/peer`）の HTML（`PEER_PAGE`）。動く絵（canvas）を、WebRTC で送る |
+| `src/index.test.ts` | 公式のライブラリをつないで、本物の HA のように振る舞うかを確かめる |
+| `tsconfig.json` | 型の検査 |
+
+## 外との約束
+
+### `src/index.ts` が出している物
+
+| 名前 | 中身 |
+| --- | --- |
+| `startFakeHomeAssistant(options)` | 起動する。`options`（`FakeHomeAssistantOptions`）: `port`（省けば 0＝空いている所）・`hostname`（省けば `127.0.0.1`）・`token`（受け付ける、長く使えるアクセストークン。必須）・`haVersion`（省けば `FAKE_HA_VERSION`）・`cameras`・`devices`・`denyRegistry`・`denyDiagnostics` |
+| `FakeHomeAssistant`（返る物） | 下の「試験が HA を変える口」 |
+| `FakeCameraEntity` | カメラ 1 台: `entityId`・`name`・`state`（省けば `idle`）・`webrtc`（省けば true。false は、HLS だけのカメラ）・`ptz`（`"relative"`＝RelativeMove・ContinuousMove・AbsoluteMove ができる／`"continuous"`＝ContinuousMove だけ／省けば、首振りできず、ONVIF でもない） |
+| `FakeDevice` | HA の機器（デバイスの登録簿の 1 つ）: `id`・`name`・`nameByUser`・`manufacturer`・`model`・`entryType`（`"service"`＝天気などのサービス）・`disabled`・`entityIds`・`disabledEntityIds` |
+| `FakeIceCandidate`・`FakeServiceCall`・`FakeWebRtcSession` | ICE の候補・呼ばれたサービス・WebRTC のつなぎの記録の型 |
+| `FAKE_HA_VERSION` | 名乗る HA の版（`2026.11.0`） |
+| `FAKE_PROFILE_TOKEN` | 首振りできるカメラの、ただ 1 つの profile の token（`profile_1`） |
+| `CANNED_ANSWER`・`CANNED_CANDIDATE` | 映す側のページが無い時に返す、決まった answer と候補（中身は飾り。ブラウザには渡せない） |
+
+### 応える口（本物の HA の、どこを持っているか）
+
+HTTP と WebSocket:
+
+| 口 | すること |
+| --- | --- |
+| `GET /api/websocket`（WebSocket） | HA の WebSocket の API。下の命令に応える |
+| `GET /api/diagnostics/config_entry/<id>`（REST） | 設定（config entry）の診断。`Authorization: Bearer <token>` が違えば 401、`denyDiagnostics` なら 403、無い設定は 404。首振りできるカメラについて、本物の HA の ONVIF の連携の診断と同じ形（profile の `ptz.continuous`・`relative`・`absolute`）を返す。`host`・`username`・`password` は、本物と同じく `**REDACTED**` |
+| `GET /peer` | 映す側のページ（HTML） |
+| `GET /peer/ws`（WebSocket） | 映す側のページと、作り物の HA の間の口（HA には無い、作り物だけの物） |
+| ほか | 404 |
+
+WebSocket の命令（`/api/websocket`）:
+
+| 命令 | 応え方 |
+| --- | --- |
+| 認証（`auth_required` → `auth` → `auth_ok`／`auth_invalid`） | トークンが `options.token` と同じなら通す。違えば `auth_invalid` を送って閉じる |
+| `supported_features`・`ping` | 結果 `null`／`pong` |
+| `subscribe_entities` | 初めに全部（カメラと、いつもあるエンティティ `light.fake_lamp`・`sensor.fake_temperature`）を、本物と同じ縮めた形（`a`＝足した）で送り、後は違いだけ（`c`＝変わった・`r`＝消えた）を送る |
+| `subscribe_events`・`unsubscribe_events` | 知らせの購読。登録簿の `device_registry_updated`・`entity_registry_updated` を、変わった 1 つごとに送る（`action` は `create`・`update`・`remove`。`update` の `changes` には、前の値） |
+| `config/device_registry/list`・`config/entity_registry/list` | 機器とエンティティの登録簿（本物と同じ形）。`denyRegistry` なら `unauthorized` で断る。首振りできるカメラは、`platform` が `onvif`、`unique_id` が `<MAC>#profile_1`、`config_entry_id` が付く |
+| `camera/capabilities` | `frontend_stream_types`（`web_rtc` か `hls`）・`two_way_audio: false` |
+| `camera/webrtc/get_client_config` | `iceServers` は空・`getCandidatesUpfront: false` |
+| `camera/webrtc/offer` | 本物と同じ順で送る: 結果 → `session` → `answer` → `candidate`。無いカメラは `not_found`、WebRTC で映せないカメラは `webrtc_offer_failed` で断る |
+| `camera/webrtc/candidate` | api から届いた候補を、記録して、映す側のページへ渡す。知らないつなぎは `not_found` |
+| `call_service` | あるのは `onvif.ptz` だけ（ほかは `not_found`＝`service_not_found`）。`service_data` を、本物の HA の決まり（`pan`・`tilt`・`zoom`・`move_mode` の選べる値、`distance`・`speed`・`continuous_duration` は 0〜1、余計な鍵は断る）で確かめる。呼ばれた物は、断った物も記録に残す |
+| ほか | `unknown_command` |
+
+カメラの属性は、本物と同じ物を入れてある（`access_token`・`entity_picture`・`friendly_name`・`supported_features`・`frontend_stream_type`）。api が、これを外へ出さないことを確かめるため。
+
+### 試験が HA を変える口（`FakeHomeAssistant`）
+
+| 名前 | すること |
+| --- | --- |
+| `url`・`port`・`peerUrl` | HA の URL（`http://127.0.0.1:<port>`。api の `HOME_ASSISTANT_URL` に渡す）と、映す側のページの URL |
+| `setCameras(cameras)` | カメラを入れ替える。購読している相手へ、違いだけを送る |
+| `setDevices(devices)` | 機器を入れ替える。登録簿の知らせを送る |
+| `setState(entityId, state)` | カメラの状態を変える（`unavailable`・`streaming` など） |
+| `rotateAccessTokens()` | カメラのアクセストークンを新しくする（本物は、5 分ごとにする。属性だけが変わる） |
+| `serviceCalls()`・`clearServiceCalls()` | 呼ばれたサービスの記録と、その片付け |
+| `failServices(on)` | true の間、サービスを `home_assistant_error` で断る |
+| `sessions()`・`openSessions` | WebRTC のつなぎの記録（閉じた物も）と、開いている数 |
+| `failSession(sessionId, message?)` | HA の側でカメラが止まったことにする（相手へ `error` を送り、映す側のページのつなぎを閉じる） |
+| `connections`・`peers` | 認証を通った相手（api）の数・つないでいる映す側のページの数 |
+| `dropConnections()` | 相手の WebSocket を全部切る（つなぎ直しを試す時） |
+| `stop()` | 止める |
+
+## 動き
+
+### 映像が流れるまで（e2e）
+
+```mermaid
+sequenceDiagram
+  participant S as 画面（試験のブラウザ）
+  participant A as e2e の api
+  participant H as 作り物の HA
+  participant P as 映す側のページ（/peer）
+  P->>H: /peer/ws につなぐ
+  S->>A: POST /api/cameras/:id/webrtc（offer）
+  A->>H: camera/webrtc/offer
+  H->>P: offer
+  P->>H: answer（すぐ）・candidate（見つかるたび）
+  H->>A: session → answer → candidate
+  A->>S: NDJSON（answer・candidate）
+  P-->>S: 映像（WebRTC。直に）
+```
+
+- 映す側のページは、320×180 の canvas に、色の変わる地・横へ動く棒・時刻を描き（66 ms ごと。後ろに回っても描き続けるように、`requestAnimationFrame` でなく時計で描く）、`captureStream(15)` の映像を送る。
+- ページが 2 つ以上つないでいれば、いちばん後からつないだページへ渡す。
+- **ページが開いていなければ**、HA は、決まった答え（`CANNED_ANSWER`・`CANNED_CANDIDATE`）を返す。映像は流れないが、api の取り次ぎだけを確かめるには足りる（api の試験は、この形）。
+- つなぎが閉じる（api が購読をやめた・api とのつながりが切れた）と、ページへ `close` を送り、ページが `RTCPeerConnection` を閉じる。
+- ページは、`window.fakeCamera`（`connected`・`sessions`・`total`・`connectedSessions`）と、画面の字に、様子を出す。HA とのつながりが切れると、1 秒おきにつなぎ直す。
+
+### どこで起こすか
+
+| 所 | 起こし方 | ポート・トークン |
+| --- | --- | --- |
+| 自分の試験（`src/index.test.ts`） | 試験ごとに `startFakeHomeAssistant` | 空いている所・試験専用のトークン |
+| api の `homeassistant` の試験（`apps/api/src/modules/homeassistant/home-assistant.test.ts`） | 試験ごとに `startFakeHomeAssistant` | 空いている所・試験専用のトークン |
+| e2e（`apps/web/e2e/stack/support.ts`） | 一式を起こす時に 1 度。e2e の api は、環境変数 `HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` で、ここへつなぐ | 3103 番（`127.0.0.1`）。値は `apps/web/e2e/stack/env.ts` の `FAKE_HOME_ASSISTANT` |
+
+e2e の中身（`FAKE_HOME_ASSISTANT`）: カメラは 3 台 — `camera.living_room`（「リビングのカメラ」。首振りでき、元の向きへも戻せる＝`ptz: "relative"`）・`camera.entrance`（「玄関のカメラ」）・`camera.old_camera`（「古いカメラ」。WebRTC で映せず、首振りは `continuous` だけ）。機器は 6 つ（カメラの機器 2 つ・カメラの無い機器 2 つ・サービス 1 つ・止めてある機器 1 つ）。試験ごとの片付け（`/reset`）で、カメラと機器を初めの形に戻し、サービスの記録を空にする。
+
+e2e の試験は、作り物の HA を、片付けの口（`http://127.0.0.1:3102`）越しに変える: `/home-assistant`（様子）・`/home-assistant/state`・`/home-assistant/service-calls`・`/home-assistant/fail-services`・`/home-assistant/fail-sessions`。呼ぶのは `apps/web/e2e/support.ts` の `setHomeAssistantCameraState`・`failHomeAssistantSessions`・`openCameraPeer` など。
+
+このパッケージそのものは、環境変数を読まない。
+
+## 決まりと、その訳
+
+- **本物の HA の形と順番に合わせる。** api は、公式のライブラリでつなぐので、形がずれると、試験は通るのに本物で動かない、という事が起きる。登録簿・診断・知らせ・`onvif.ptz` の答えは、本物の HA の形を写してある（コードの中の説明に「本物の HA と同じ」とある所）。例: 本物は、`RelativeMove`・`AbsoluteMove` に `speed` が無いと、カメラへ送る前に HA の中でしくじる（HA 2026.11 で確かめた、とコードにある）ので、作り物も同じに `unknown_error` で断る。
+- **本物と同じく、首振りできないカメラへの `onvif.ptz` にも、成功を返す**（本物は、ログに書くだけ）。「首振りできるか」は、api が、登録簿と診断から自分で見分ける。
+- **つながりが切れたら、その相手の購読を全部忘れる**（本物の HA と同じ）。WebRTC のつなぎも閉じる。
+- **`hostname` は、言わなければ `127.0.0.1`。** 試験の物を、LAN に出さない。
+- **api は、作り物のための近道を持たない。** e2e の api も、ふつうの環境変数（`HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN`）でつなぐだけ。
+- **e2e で映像を確かめる時は、先に `openCameraPeer` を呼ぶ。** 開いていないと、決まった answer が返り、画面は映らない。
+- コンテナの中の Chromium は、`--disable-features=WebRtcHideLocalIpsWithMdns` が無いと、WebRTC の相手への道が見つからない（e2e の `MEDIA_BROWSER_ARGS`）。
+
+## 試験
+
+`src/index.test.ts`（`bun test`。公式の `home-assistant-js-websocket` をつないで確かめる）:
+
+- 認証（正しいトークンは通り、HA の版を名乗る。間違いは断る）・知らない命令
+- エンティティの購読（全部 → 違いだけ）・カメラのできること・WebRTC の設定
+- 登録簿（機器が無い時・本物の形・`denyRegistry`・`setDevices` の知らせ）
+- 首振り（登録簿で ONVIF のカメラになる・診断の形・診断の 401／404／403・`setCameras` での知らせ・`call_service` の答えと記録・断る時）
+- WebRTC（ページが無い時の決まった答え・購読をやめると閉じる・無いカメラ／映せないカメラ・`failSession`・ページがある時の取り次ぎ）
+- `dropConnections`（つなぎが閉じ、ライブラリがつなぎ直す）・`stop`
+
+回し方: `bun run test`（全部）か、`packages/fake-home-assistant` で `bun test`。
+
+## つながり
+
+- [homeassistant](../api/modules/homeassistant.md) — api の、HA とのつながり（ここを相手に試す）
+- [cameras](../api/modules/cameras.md) — 部屋に置いたカメラ・映像の取り次ぎ・首振り
+- [カメラの映像](../web/cameras.md) — 画面の側の WebRTC
+- [画面を通した試験](../web/e2e.md) — `cameras.spec.ts`・`stack/support.ts`・`openCameraPeer`
+- [fake-onvif-camera](fake-onvif-camera.md) — 開発の、本物の HA に足す、作り物のカメラ（こちらとは、使う所が違う）
+- [開発環境](../operations/devcontainer.md) — 開発の本物の HA と go2rtc
+
+## まだの事
+
+- **Home Assistant を、comu に必ず要る物にし、天気・ニュースなども HA を窓口にして取る**（2026-12-01 に決まった。**まだ作っていない** → [開発計画](../plan.md#9-決まったこと決めてほしいこと)）。いまの作り物が持つのは、カメラに要る所だけ。載せ替える時は、`weather.*` などのエンティティや、それを読む命令を、ここに足す事になる。地震の知らせは、HA を通さない（タブレットのアプリが直に受け取る。同じ 9 章）。
+- 音（`two_way_audio`）・ズーム・プリセットは無い（`onvif.ptz` の `zoom`・`preset` は、形を確かめるだけで、何も動かない）。
+- 映す側のページは 1 つの絵しか送らない。どのカメラの offer にも、同じ絵で答える。

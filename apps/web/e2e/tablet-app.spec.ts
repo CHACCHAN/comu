@@ -61,7 +61,7 @@ const DIM_AFTER_MS = 3 * 60_000;
 const DIMMEST = 0.01;
 /** 暗くしている間の、真っ黒な画面。 */
 const darkScreen = (page: Page) => page.getByRole("dialog", { name: /^暗くしています/ });
-/** 端末の設定の明るさのまま、の印（src/screen-brightness.ts と同じ）。 */
+/** 端末の設定の明るさのまま、の印（src/kiosk/screen-brightness.ts と同じ）。 */
 const SYSTEM_BRIGHTNESS = -1;
 
 /** 管理者の画面で部屋を作り、アプリを初めて起動して、登録を済ませる。 */
@@ -97,7 +97,7 @@ async function openMember(browser: Browser): Promise<Page> {
   const phone = await openPage(browser, "phone");
   await login(phone, "member");
   await openRoom(phone, TABLET.room);
-  await expect(deviceCard(phone, TABLET.name)).toHaveAccessibleDescription("呼べます");
+  await expect(deviceCard(phone, TABLET.name)).toHaveAccessibleDescription("呼べる");
   return phone;
 }
 
@@ -110,7 +110,7 @@ test("アプリを初めて開くと、登録の番号から始まる。人の�
   await readCode(app);
   // アプリは、サーバーの画面を開いている（origin は、サーバーと同じ）
   expect(new URL(app.url()).origin).toBe(ORIGIN);
-  expect(new URL(app.url()).pathname).toBe("/pair");
+  expect(new URL(app.url()).pathname).toBe("/kiosk");
   await expect(app.getByRole("link", { name: /^ログイン/ })).toHaveCount(0);
   await expect(app.getByRole("link", { name: "やめる" })).toHaveCount(0);
   // つなぐ先を間違えていても、ここから直せる
@@ -125,7 +125,7 @@ test("アプリで登録すると、ホームになり、つながっている�
   // 合図（WebSocket）がつながり、在席が付く
   await expect(deviceRow(admin, TABLET.room, TABLET.name)).toContainText("つながっています");
   await openRoom(admin, TABLET.room);
-  await expect(deviceCard(admin, TABLET.name)).toHaveAccessibleDescription("呼べます");
+  await expect(deviceCard(admin, TABLET.name)).toHaveAccessibleDescription("呼べる");
 
   expect(device.storage.get(TOKEN_KEY)).toEqual(expect.any(String));
   // WebView のデータ（消されることがある）には置かない

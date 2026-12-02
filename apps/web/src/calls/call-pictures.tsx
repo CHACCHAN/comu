@@ -45,6 +45,10 @@ const DISH_SIZE = {
   lg: "size-[clamp(6rem,calc(100dvh-34rem),12rem)] border-[0.4rem]",
   md: "size-24 border-[0.3rem] md:size-28",
   sm: "size-13 border-[0.2rem]",
+  /** 相手の様子の並び。スマホでは行の左の小さな皿（`sm`）、広い画面では大きな皿（`md`）。 */
+  party: "size-13 border-[0.2rem] sm:size-24 sm:border-[0.3rem] md:size-28",
+  /** 映像の無い窓が、いくつも並ぶ時。スマホでは言葉の左の小さな皿（`sm`）、広い画面では大きな皿。 */
+  tile: "size-13 border-[0.2rem] md:size-28 md:border-[0.3rem]",
 } as const;
 
 /**

@@ -21,6 +21,10 @@ const MESSAGES: Record<string, string> = {
   camera_cannot_pan_tilt: "このカメラは、首振りできません。",
   camera_pan_tilt_failed:
     "カメラを動かせませんでした。Home Assistant で、カメラが動くかを確かめてください。",
+  llm_unavailable: "絵を作る働きは、いま使えません。サーバーに、LLM の接続先が入っていません。",
+  llm_failed: "絵を作れませんでした。サーバーの、LLM の設定を確かめてください。",
+  llm_timeout: "絵を作るのに、時間がかかりすぎました。少し待ってから、もう一度試してください。",
+  llm_no_picture: "使える絵が、できませんでした。もう一度「作り直す」を押してください。",
   room_not_found: "その部屋が見つかりません。ほかの人が削除したかもしれません。",
   file_too_large: "ファイルが大きすぎます。もっと小さい物を選んでください。",
   unsupported_sound: "この音は使えません。MP3 か WAV の音を選んでください。",

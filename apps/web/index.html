@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#fff8ec" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1e1914" media="(prefers-color-scheme: dark)" />
     <script>
-      // 画面の色（自動・明・暗）を、最初に描く前に当てる（明るい地が一瞬見えないように）。src/ui/Theme.tsx と同じ決まり
+      // 画面の色（自動・明・暗）と色合いを、最初に描く前に当てる（明るい地が一瞬見えないように）。src/ui/Theme.tsx と同じ決まり
       (() => {
         var choice = null;
         try {
@@ -17,6 +17,16 @@
           choice === "dark" ||
           (choice !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.dataset.theme = dark ? "dark" : "light";
+        // 色合い（茶のほかの物）。茶の時は、付けない
+        var palette = null;
+        try {
+          palette = localStorage.getItem("comu.palette");
+        } catch {}
+        if (palette === "navy" || palette === "plum" || palette === "gray") {
+          document.documentElement.dataset.palette = palette;
+        }
+        // クライアント（/ui）の見た目の印。src/client/ClientSide.tsx と同じ決まり
+        if (location.pathname === "/ui") document.documentElement.dataset.side = "client";
       })();
     </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

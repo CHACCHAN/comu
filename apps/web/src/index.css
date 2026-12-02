@@ -1,6 +1,13 @@
 @import "tailwindcss";
 /* 通話の画面だけの動きと形（src/calls/）。色・字・角丸の決まりは、このファイルの @theme にある物を使う */
 @import "./calls/call.css";
+/* 色合い（茶のほかの物）。scripts/palettes.ts が作る */
+@import "./palettes.css";
+/* クライアント（/ui）の見た目（ふつうの Web の形）。`html[data-side="client"]` の下だけに効く */
+@import "./client.css";
+
+/* クライアントの時だけ効かせる class（`client:md:min-h-16` のように書く）。部品（src/ui/）の中で、形を少し変える時に使う */
+@custom-variant client (:root[data-side="client"] &);
 
 /*
  * comu の見た目の決まり（デザイントークン）。方向は「のれん＋まど」（利用者が決めた）:
@@ -151,7 +158,9 @@
   --color-ledge-shade: #e3d2ba;
   --color-ledge-haze: rgb(61 43 31 / 0.08);
   --color-raised-shade: rgb(61 43 31 / 0.35);
-  /* 台: カードの下に見える厚み */
+  /* カードの下の縁（うすい線。押せる物の「台」と見分けられる薄さ） */
+  --shadow-card: 0 0.125rem 0 0 var(--color-ledge-shade);
+  /* 台: 押せる面の下に見える厚み */
   --shadow-ledge:
     0 0.375rem 0 0 var(--color-ledge-shade), 0 0.875rem 1.75rem var(--color-ledge-haze);
   /* 青い札（選んであるタブ）の台 */

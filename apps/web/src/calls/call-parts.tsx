@@ -123,11 +123,18 @@ export function TopBar({ aside, children }: { aside?: ReactNode; children: React
   );
 }
 
-/** 中身。上の段と下の段の間の、残りの高さを全部使う。場面が変わった時は、短く寄ってくる。 */
+/**
+ * 中身。上の段と下の段の間の、残りの高さを全部使う。場面が変わった時は、短く寄ってくる。
+ * 入りきらない時（小さいスマホ・文字サイズ「大」・知らせがいくつも出た時）は、中身だけを送る
+ * （下の段の「切る」は、いつも見えている）。
+ */
 export function Scene({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <div
-      className={cx("call-scene page-gutter flex min-h-0 w-full flex-1 flex-col py-3", className)}
+      className={cx(
+        "call-scene page-gutter flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain py-3",
+        className,
+      )}
     >
       {children}
     </div>
@@ -136,11 +143,13 @@ export function Scene({ className, children }: { className?: string; children: R
 
 /**
  * 下の段。左にマイクと映像の丸いキー、右に赤い「切る」。押す所は、どの場面でも同じ所。
- * 狭いスマホで「切る」の言葉が横に入りきらない時は、「切る」だけが次の行へ回って、幅いっぱいになる。
+ * スマホでも 1 行に収める（キーの下の言葉と「切る」の言葉を、短くしてある。間と余白は、
+ * 文字サイズ「大」の 360px の幅で、3 字の「やめる」「終える」まで 1 行に入る大きさ）。
+ * それでも入りきらない時は、「切る」だけが次の行へ回って、幅いっぱいになる。
  */
 export function Dock({ children }: { children: ReactNode }) {
   return (
-    <footer className="call-dock page-gutter flex shrink-0 flex-wrap items-end gap-3 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] md:gap-6 md:pb-6">
+    <footer className="call-dock page-gutter flex shrink-0 flex-wrap items-end gap-2 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] md:gap-6 md:pb-6">
       {children}
     </footer>
   );
@@ -299,7 +308,7 @@ const STATE_LAMP: Record<CallParticipant["state"], PlateLamp> = {
  * 通話の相手（受ける側）と、それぞれの様子。色ではなく、言葉で言う。
  * 様子が変わると、皿が 1 度弾み、名札の灯りが点き（消え）、言葉が入れ替わる。
  *   `rows`   縦に並べる（横の面の中）
- *   `dishes` 皿を大きく並べる（呼び出している時）
+ *   `dishes` 皿を大きく並べる（呼び出している時）。スマホでは、`rows` と同じ形
  */
 export function Party({
   call,
@@ -318,9 +327,10 @@ export function Party({
     <ul
       aria-label="相手の様子"
       className={cx(
-        layout === "rows"
-          ? "flex w-full flex-col gap-2"
-          : "grid w-full grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] md:gap-4",
+        // 皿を並べるのは、広い画面だけ。スマホでは、どちらも 1 列の行（言葉が折れない幅を取る）
+        "flex w-full flex-col gap-2",
+        layout === "dishes" &&
+          "sm:grid sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] sm:gap-3 md:gap-4",
       )}
     >
       {shown.map((participant) => (
@@ -354,10 +364,8 @@ function PartyRow({
   return (
     <li
       className={cx(
-        "rounded-md bg-on-band/10",
-        layout === "rows"
-          ? "flex items-center gap-3 px-3 py-2.5"
-          : "flex flex-col items-center gap-2.5 rounded-lg px-3 py-5 text-center",
+        "flex items-center gap-3 rounded-md bg-on-band/10 px-3 py-2.5",
+        layout === "dishes" && "sm:flex-col sm:gap-2.5 sm:rounded-lg sm:py-5 sm:text-center",
       )}
     >
       {/* 様子が変わるたびに作り直して（key）、1 度だけ弾ませる */}
@@ -365,15 +373,15 @@ function PartyRow({
         <Dish
           room={participant.roomName}
           roomId={participant.roomId}
-          size={layout === "rows" ? "sm" : "md"}
+          size={layout === "rows" ? "sm" : "party"}
           lit={state === "joined"}
           dim={gone}
         />
       </span>
       <span
         className={cx(
-          "flex min-w-0 flex-col gap-1",
-          layout === "rows" ? "items-start" : "items-center",
+          "flex min-w-0 flex-col items-start gap-1",
+          layout === "dishes" && "sm:items-center",
         )}
       >
         {participant.roomName ? (
@@ -386,7 +394,7 @@ function PartyRow({
         {showDevice && <span className="text-base leading-snug">{participant.name}</span>}
         <span
           className={cx(
-            "text-lg leading-snug",
+            "text-base leading-snug md:text-lg",
             state === "joined" ? "font-extrabold" : "text-on-band/75",
           )}
         >
@@ -496,7 +504,12 @@ function SpeakingRing({ on }: { on: boolean }) {
   );
 }
 
-/** 相手 1 人の映像。カメラやマイクが入っていない時は、そのことを言葉で出す。声が出ている間は、縁が灯りの色になる。 */
+/**
+ * 相手 1 人の映像。カメラやマイクが入っていない時は、そのことを言葉で出す。声が出ている間は、縁が灯りの色になる。
+ * 名札と「マイクは入っていません」は、スマホでは、左上に積む（右下には、こちらの映り方が重なる）。
+ * 広い画面では、名札は左上、「マイクは入っていません」は左下。
+ * 映像が無い時の中身（皿と言葉）は、窓の高さに数える（窓が低くても、言葉が切れない）。
+ */
 export function RemoteTile({
   participant,
   remote,
@@ -506,24 +519,62 @@ export function RemoteTile({
   participant: CallParticipant;
   remote: RemoteMedia | undefined;
   className?: string;
-  /** 名前を、画面の上で別に出している時。 */
+  /** 名前を、画面の上で別に出している時（相手が 1 人で、窓が大きい時）。 */
   hideName?: boolean;
 }) {
   const name = participant.roomName ?? participant.name;
   const speaking = remote?.speaking === true;
+  const micOff = remote !== undefined && !remote.micOn;
   return (
-    <figure aria-label={name} className={cx(TILE, "relative min-h-40 animate-pop", className)}>
-      {remote?.video ? (
-        <Video track={remote.video} label={`${name}の映像`} />
-      ) : (
-        // 映像が無い間は、部屋の皿を代わりに出す
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-4 pt-16 text-center">
+    <figure
+      aria-label={name}
+      className={cx(TILE, "relative flex min-h-40 animate-pop flex-col", className)}
+    >
+      {remote?.video && <Video track={remote.video} label={`${name}の映像`} />}
+      <SpeakingRing on={speaking} />
+      {(!hideName || micOff) && (
+        <div className="relative flex flex-col items-start gap-1.5 p-3 md:static md:p-0">
+          {!hideName && (
+            <figcaption className="flex max-w-full items-center md:absolute md:top-4 md:left-4 md:max-w-[calc(100%-2rem)]">
+              {participant.roomName ? (
+                <Plate size="lg" className="md:text-2xl!">
+                  {participant.roomName}
+                </Plate>
+              ) : (
+                <Chip>{participant.name} さん</Chip>
+              )}
+            </figcaption>
+          )}
+          {micOff && (
+            <p className="flex md:absolute md:bottom-4 md:left-4">
+              <Chip>
+                <MicIcon off className="size-5 shrink-0" />
+                マイクは入っていません
+              </Chip>
+            </p>
+          )}
+        </div>
+      )}
+      {!remote?.video && (
+        // 映像が無い間は、部屋の皿を代わりに出す。窓がいくつも並ぶスマホでは、皿を小さくして、言葉の左に置く
+        <div
+          className={cx(
+            "relative flex flex-1 items-center justify-center p-4 text-center md:flex-col md:gap-4",
+            hideName ? "flex-col gap-4" : "gap-3 pt-0 md:pt-16",
+          )}
+        >
           <Dish
             room={participant.roomName}
             roomId={participant.roomId}
+            size={hideName ? "md" : "tile"}
             lit={remote !== undefined}
           />
-          <p className="flex items-center gap-2.5 text-lg md:text-xl">
+          <p
+            className={cx(
+              "flex items-center gap-2.5 md:text-xl",
+              hideName ? "text-lg" : "text-base leading-snug",
+            )}
+          >
             {remote === undefined ? (
               <>
                 <Spinner />
@@ -538,30 +589,10 @@ export function RemoteTile({
           </p>
         </div>
       )}
-      <SpeakingRing on={speaking} />
-      {!hideName && (
-        <figcaption className="absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-2 md:top-4 md:left-4">
-          {participant.roomName ? (
-            <Plate size="lg" className="md:text-2xl!">
-              {participant.roomName}
-            </Plate>
-          ) : (
-            <Chip>{participant.name} さん</Chip>
-          )}
-        </figcaption>
-      )}
       {speaking && (
         <span className="absolute top-3 right-3 flex size-11 animate-pop items-center justify-center rounded-full bg-lamp text-xl text-on-lamp shadow-raised md:top-4 md:right-4">
           <VoiceBars />
         </span>
-      )}
-      {remote !== undefined && !remote.micOn && (
-        <p className="absolute bottom-3 left-3 md:bottom-4 md:left-4">
-          <Chip>
-            <MicIcon off className="size-5 shrink-0" />
-            マイクは入っていません
-          </Chip>
-        </p>
       )}
     </figure>
   );
@@ -633,7 +664,8 @@ export function SelfTile({
 // --- 押す所 ---
 
 /**
- * マイクと映像の、止める・入れる。押すと何が起きるかを、キーの下に書く。
+ * マイクと映像の、止める・入れる。押すと何が起きるかを、キーの下に書く（読み上げの名前も、その言葉）。
+ * スマホでは、キーの下の言葉は、何のキーかだけ（「マイク」「映像」）。入り切りは、面の色と、印の斜めの線で分かる。
  * 「切る」は、通話を切ることだけに使う（取り違えないように、マイクと映像は「止める」）。
  */
 export function InputToggles({ media, session }: { media: MediaSnapshot; session: MediaSession }) {
@@ -644,6 +676,7 @@ export function InputToggles({ media, session }: { media: MediaSnapshot; session
       <RoundKey
         state={media.mic}
         ready={ready}
+        short="マイク"
         word={(on) => (on ? "マイクを止める" : "マイクを入れる")}
         icon={(off) => <MicIcon off={off} className="size-8 shrink-0 md:size-11" />}
         onChange={(on) => void session.setMic(on)}
@@ -651,6 +684,7 @@ export function InputToggles({ media, session }: { media: MediaSnapshot; session
       <RoundKey
         state={media.camera}
         ready={ready}
+        short="映像"
         word={(on) => (on ? "映像を止める" : "カメラを入れる")}
         icon={(off) => <CameraIcon off={off} className="size-8 shrink-0 md:size-11" />}
         onChange={(on) => void session.setCamera(on)}
@@ -659,16 +693,20 @@ export function InputToggles({ media, session }: { media: MediaSnapshot; session
   );
 }
 
-/** 丸いキー。丸い面に印、下に言葉。止めてある時は、灯りの色の面になる（言葉でも言う）。 */
+/** 丸いキー。丸い面に印、下に言葉。止めてある時は、灯りの色の面になり、印に斜めの線が入る。 */
 function RoundKey({
   state,
   ready,
+  short,
   word,
   icon,
   onChange,
 }: {
   state: InputState;
   ready: boolean;
+  /** スマホで、キーの下に出す言葉（何のキーか）。 */
+  short: string;
+  /** 押すと何が起きるか（読み上げの名前。広い画面では、キーの下にも出す）。 */
   word: (on: boolean) => string;
   icon: (off: boolean) => ReactNode;
   onChange: (on: boolean) => void;
@@ -679,13 +717,14 @@ function RoundKey({
     <button
       type="button"
       disabled={!ready || state === "starting"}
+      aria-label={word(on)}
       onClick={() => onChange(!on)}
-      className="call-key flex w-[5.75rem] select-none flex-col items-center gap-1.5 font-display text-sm font-extrabold leading-tight [touch-action:manipulation] disabled:opacity-50 md:w-44 md:gap-2.5 md:text-xl"
+      className="call-key flex w-16 select-none flex-col items-center gap-1 whitespace-nowrap font-display text-sm font-extrabold leading-tight [touch-action:manipulation] disabled:opacity-50 md:w-44 md:gap-2.5 md:text-xl"
     >
       <span
         aria-hidden="true"
         className={cx(
-          "chunky flex size-[4.25rem] items-center justify-center rounded-full [--depth:0.32rem] md:size-24 md:[--depth:0.4rem]",
+          "chunky flex size-16 items-center justify-center rounded-full [--depth:0.32rem] md:size-24 md:[--depth:0.4rem]",
           off ? "tone-lamp" : "tone-surface",
         )}
       >
@@ -694,39 +733,54 @@ function RoundKey({
           {icon(off)}
         </span>
       </span>
-      <span className="text-balance">{word(on)}</span>
+      <span className="md:hidden">{short}</span>
+      <span className="hidden md:inline">{word(on)}</span>
     </button>
   );
 }
 
-/** 赤い「切る」（やめる・放送を終える・聞くのをやめる）。下の段の右に、いちばん大きく置く。 */
+/**
+ * 赤い「切る」（やめる・放送を終える・聞くのをやめる）。下の段の右に、いちばん大きく置く。
+ * 言葉が長い物は、スマホでは `short`（「終える」）を出す（読み上げの名前は、どの幅でも、長い方）。
+ */
 export function HangUp({
   onClick,
   big = false,
+  short,
   children,
 }: {
   onClick: () => void;
   /** 呼び出しをやめる時（押し間違えて呼んだ時に、すぐ押せるように、もっと大きく）。 */
   big?: boolean;
-  children: ReactNode;
+  /** スマホで出す、短い言葉。 */
+  short?: string;
+  children: string;
 }) {
   return (
     <Button
       variant="hangup"
       size="xl"
+      aria-label={short === undefined ? undefined : children}
       onClick={onClick}
       className={cx(
         // 言葉は折り返さない（入りきらない時は、下の段の次の行へ回る）
-        "ml-auto flex-1 gap-2! whitespace-nowrap px-4! text-xl! sm:flex-none sm:gap-3! sm:px-5! sm:text-2xl! md:gap-4! md:px-10! md:text-3xl!",
+        "ml-auto flex-1 gap-1.5! whitespace-nowrap px-2! text-xl! sm:flex-none sm:gap-3! sm:px-5! sm:text-2xl! md:gap-4! md:px-10! md:text-3xl!",
         big
           ? "h-[min(7rem,13dvh)] sm:min-w-[24rem] md:text-4xl!"
           : "h-[min(6rem,12dvh)] sm:min-w-[18rem]",
       )}
     >
       <PhoneDownIcon
-        className={cx("size-8 shrink-0", big ? "sm:size-10 md:size-12" : "sm:size-9 md:size-11")}
+        className={cx("size-6 shrink-0", big ? "sm:size-10 md:size-12" : "sm:size-9 md:size-11")}
       />
-      {children}
+      {short === undefined ? (
+        children
+      ) : (
+        <>
+          <span className="sm:hidden">{short}</span>
+          <span className="hidden sm:inline">{children}</span>
+        </>
+      )}
     </Button>
   );
 }
@@ -736,27 +790,30 @@ export function HangUp({
 /**
  * 人が出るのを待たずに、ひとりでに出た時の知らせ。カメラとマイクが入ることを、見落とせない大きさで出し続ける
  * （静かに見るだけ、はできない決まり）。出た時に、光の輪が 3 回広がる。
+ * 言葉は、「、」の後ろでだけ折る。言葉の幅（8 字ぶん）が取れない時（文字サイズ「大」の狭いスマホ）は、印の下へ回る。
  */
 export function AutoAnswered() {
   return (
     <p
       role="status"
-      className="relative flex w-full animate-pop items-center gap-4 rounded-lg bg-lamp px-4 py-3 text-on-lamp sm:px-5"
+      className="relative flex w-full animate-pop flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-lamp px-4 py-3 text-on-lamp sm:gap-x-4 sm:px-5"
     >
       <span aria-hidden="true" className="call-flash" />
       <span
         aria-hidden="true"
-        className="flex shrink-0 items-center gap-1 rounded-full bg-on-lamp px-3.5 py-2.5 text-lamp"
+        className="flex shrink-0 items-center gap-1 rounded-full bg-on-lamp px-2.5 py-2 text-lamp sm:px-3.5 sm:py-2.5"
       >
-        <CameraIcon className="size-7 shrink-0" />
-        <MicIcon className="size-7 shrink-0" />
+        <CameraIcon className="size-6 shrink-0 sm:size-7" />
+        <MicIcon className="size-6 shrink-0 sm:size-7" />
       </span>
-      <span className="flex min-w-0 flex-col">
+      <span className="flex min-w-[12rem] flex-1 flex-col">
         <span className="font-display text-xl font-extrabold leading-snug md:text-2xl">
-          呼び出しに、自動で出ました。
+          <span className="inline-block">呼び出しに、</span>
+          <span className="inline-block">自動で出ました。</span>
         </span>
         <span className="font-bold leading-snug md:text-lg">
-          この端末のカメラとマイクが入ります。
+          <span className="inline-block">この端末のカメラと</span>
+          <span className="inline-block">マイクが入ります。</span>
         </span>
       </span>
     </p>
@@ -781,7 +838,8 @@ export function MediaNotices({
   const shown = auto || media.link === "reconnecting" || media.audioBlocked || noMic || noCamera;
   if (!shown) return null;
   return (
-    <div className="flex flex-col items-start gap-2 pb-3">
+    // ひとりでに出た知らせの、光の輪（外へ広がる）の分だけ、上を空ける（中身を送る所の端で、切れないように）
+    <div className={cx("flex flex-col items-start gap-2 pb-3", auto && "pt-4")}>
       {auto && <AutoAnswered />}
       {media.link === "reconnecting" && (
         <p role="status" className={NOTICE}>

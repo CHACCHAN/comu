@@ -4,7 +4,7 @@ import type { useStartCall } from "../calls/CallProvider";
 import { errorMessage } from "../messages";
 import { useDevices, useDismissMissedCalls, useMissedCalls } from "../queries";
 import { Button } from "../ui/Button";
-import { cx } from "../ui/cx";
+import { Callout } from "../ui/Callout";
 import { CheckIcon, PhoneIcon } from "../ui/icons";
 import { PopIn, Presence } from "../ui/motion";
 import { Notice } from "../ui/Notice";
@@ -15,7 +15,8 @@ const WHERE = "missed-call";
 
 /**
  * 出られなかった呼び出し（不在着信）の知らせ。ホームのいちばん上に出す（無ければ、何も出さない）。
- * いちばん新しい 1 件を大きく出し、ほかにもあれば「ほかに N 件」とだけ添える。
+ * 見出しは「出られなかった呼び出し」。その下に、いちばん新しい 1 件の、かけてきた相手（部屋は表札）と、いつか。
+ * ほかにもあれば「ほかに N 件」とだけ添える。
  *   呼び返す … かけてきた端末か人を呼ぶ（呼び始めたら、知らせを片付ける）。その端末が無くなっていれば出さない
  *   見ました … 知らせを片付ける（見えていた物まで。その後に来た物は残る）
  * 片付けると、同じ人のほかの画面からも消える（サーバーが覚えている）。
@@ -37,49 +38,53 @@ export function MissedCalls({
     <Presence>
       {latest !== undefined && (
         <PopIn key="missed" className={className}>
-          <section
+          <Callout
+            as="section"
+            // 見出しは、言葉の切れ目で折るために分けてある。名前は、ひと続きの言葉で付ける
             aria-label="出られなかった呼び出し"
-            className="flex flex-col gap-4 rounded-lg border-[0.15rem] border-sun bg-sun-wash p-4 shadow-ledge md:flex-row md:items-center md:gap-6 md:p-5"
-          >
-            <div className="flex min-w-0 flex-1 items-center gap-4">
-              <span
-                aria-hidden="true"
-                className="flex size-16 shrink-0 animate-wiggle items-center justify-center rounded-full bg-sun text-on-sun md:size-20"
-              >
-                <PhoneIcon className="size-9 md:size-11" />
-              </span>
-              <div className="flex min-w-0 flex-col gap-1">
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-display text-xl font-extrabold text-ink md:text-2xl">
+            tone="sun"
+            badge={<PhoneIcon />}
+            badgeMotion="animate-wiggle"
+            title={
+              <>
+                <span className="inline-block">出られなかった</span>
+                <span className="inline-block">呼び出し</span>
+              </>
+            }
+            detail={
+              <>
+                <span className="max-w-full">
                   <Caller call={latest} />
-                  <span>から 呼び出しがありました</span>
-                </p>
-                <p className="text-lg text-ink-soft md:text-xl">
+                  {/* 読み上げでは、文で言う（「キッチンから 呼び出しがありました」） */}
+                  <span className="sr-only">から 呼び出しがありました</span>
+                </span>
+                <span className="whitespace-nowrap">
                   {whenOf(latest.at)}
                   {missed.length > 1 && `・ほかに ${missed.length - 1} 件`}
-                </p>
-              </div>
-            </div>
-            <div className="flex shrink-0 gap-3 max-md:flex-col">
-              <CallBack
-                call={latest}
-                devices={devices}
-                calling={calling}
-                onStarted={() => dismiss.mutate(latest.at)}
-              />
-              <Button
-                variant="secondary"
-                size="lg"
-                className={cx("max-md:w-full")}
-                onClick={() => {
-                  calling.clearFailure();
-                  dismiss.mutate(latest.at);
-                }}
-              >
-                <CheckIcon className="size-6 shrink-0" />
-                見ました
-              </Button>
-            </div>
-          </section>
+                </span>
+              </>
+            }
+            actions={
+              <>
+                <CallBack
+                  call={latest}
+                  devices={devices}
+                  calling={calling}
+                  onStarted={() => dismiss.mutate(latest.at)}
+                />
+                <Button
+                  size="lg"
+                  onClick={() => {
+                    calling.clearFailure();
+                    dismiss.mutate(latest.at);
+                  }}
+                >
+                  <CheckIcon className="size-6 shrink-0" />
+                  見ました
+                </Button>
+              </>
+            }
+          />
           {failure !== null && (
             <div className="mt-3">
               <Notice tone="danger">
@@ -134,7 +139,6 @@ function CallBack({
     <Button
       variant="primary"
       size="lg"
-      className="max-md:w-full"
       busy={pending}
       disabled={calling.busy}
       onClick={async () => {

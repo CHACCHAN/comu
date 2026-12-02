@@ -1,4 +1,5 @@
-// ホーム（家の入口の画面）: 時計・天気予報・ニュース・写真・いまの様子。配置と中身は、管理者が決める。
+// タブレットのホーム（家の入口の画面。掲示板）: 時計・天気予報・ニュース・写真・いまの様子。配置と中身は、管理者が決める。
+// スマホ・パソコン（クライアント）のホームは、すぐ呼べる一覧で、掲示板は出さない（client-home.spec.ts）。
 // 家の外のサービスには、試験では尋ねない（home-support.ts）。
 import type { Locator, Page } from "@playwright/test";
 import {
@@ -19,13 +20,14 @@ import {
 } from "./home-support";
 import { MEDIA_BROWSER_ARGS, ORIGIN } from "./stack/env";
 import {
+  callButton,
   closeDialog,
   drawPng,
   expect,
+  expectNoManage,
   expectPhotoShown,
   login,
   makeWav,
-  nowPill,
   openHome,
   openManage,
   openMore,
@@ -79,7 +81,7 @@ async function openHomeDialog(admin: Page, name: string) {
   return dialog;
 }
 
-test("ホームは、広い画面では、送らずに全部が見える。スマホでは、縦に並ぶ", async ({
+test("タブレットのホームは、送らずに全部が見える。スマホ・パソコンのホームには、掲示板を出さない", async ({
   page: admin,
   browser,
 }) => {
@@ -87,36 +89,29 @@ test("ホームは、広い画面では、送らずに全部が見える。ス�
   const room = await seedRoom(admin, TABLET.room);
   const tablet = await openTablet(browser, admin, { name: TABLET.name, room });
 
-  await test.step("ログインすると、ホームから始まる。時計・天気予報・ニュース・写真・いまの様子が、1 画面に収まる", async () => {
-    await expect(places(admin).getByRole("button", { name: "ホーム" })).toHaveAttribute(
+  await test.step("タブレットは、ホームから始まる。時計・天気予報・ニュース・写真・いまの様子が、1 画面に収まる。時計の面に、どの部屋の端末かが出る", async () => {
+    await expect(places(tablet).getByRole("button", { name: "ホーム" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    await expect(tile(admin, "時計")).toContainText("管理者（試験用） さん");
-    for (const name of ["時計", "天気予報", "ニュース", "写真"]) {
-      await expect(tile(admin, name)).toBeInViewport({ ratio: 1 });
-    }
-    await expect(nowTile(admin)).toBeInViewport();
-    await expectNoScroll(admin);
-  });
-
-  await test.step("選ぶまでは、天気予報もニュースも出さない（家の外には、何も尋ねない）", async () => {
-    await expect(tile(admin, "天気予報")).toContainText("天気予報は、まだ出していません");
-    await expect(tile(admin, "天気予報")).toContainText("「管理」の「天気・ニュース」");
-    await expect(tile(admin, "ニュース")).toContainText("ニュースは、まだ出していません");
-    await expect(tile(admin, "写真")).toContainText("写真は、まだありません");
-  });
-
-  await test.step("タブレットでも、1 画面に収まる。時計の面に、どの部屋の端末かが出る", async () => {
     await expect(tile(tablet, "時計")).toContainText(TABLET.room);
     for (const name of ["時計", "天気予報", "ニュース", "写真"]) {
       await expect(tile(tablet, name)).toBeInViewport({ ratio: 1 });
     }
     await expect(nowTile(tablet)).toBeInViewport();
     await expectNoScroll(tablet);
-    // 管理者でない画面には、管理の案内を出さない
+  });
+
+  await test.step("選ぶまでは、天気予報もニュースも出さない（家の外には、何も尋ねない）", async () => {
+    await expect(tile(tablet, "天気予報")).toContainText("天気予報は、まだ出していません");
+    // タブレットからは変えられないので、管理の案内ではなく、待つように言う
     await expect(tile(tablet, "天気予報")).toContainText("管理者が場所を選ぶと、ここに出ます。");
-    // 文字サイズを「大」にしても、収まったまま
+    await expect(tile(tablet, "ニュース")).toContainText("ニュースは、まだ出していません");
+    await expect(tile(tablet, "写真")).toContainText("写真は、まだありません");
+    await expect(tile(tablet, "写真")).toContainText("管理者が写真を入れると、ここに順に出ます。");
+  });
+
+  await test.step("文字サイズを「大」にしても、収まったまま", async () => {
     await (await openMore(tablet)).getByRole("radio", { name: "大" }).check();
     await closeDialog(tablet);
     await expectNoScroll(tablet);
@@ -125,17 +120,17 @@ test("ホームは、広い画面では、送らずに全部が見える。ス�
     }
   });
 
-  await test.step("スマホでは、「いまの様子」が上に 1 行の札になり、面は縦に並ぶ", async () => {
+  await test.step("パソコンとスマホのホームは、すぐ呼べる一覧。掲示板（時計・天気予報・ニュース・写真）は出ない", async () => {
     const phone = await openPage(browser, "phone");
     await login(phone, "member");
-    await expect(nowPill(phone)).toBeVisible();
-    await expect(nowPill(phone)).toHaveAttribute("aria-haspopup", "dialog");
-    await expect(nowTile(phone)).toHaveCount(0);
-    const clock = await boxOf(tile(phone, "時計"));
-    const weather = await boxOf(tile(phone, "天気予報"));
-    const news = await boxOf(tile(phone, "ニュース"));
-    expect(weather.y).toBeGreaterThanOrEqual(clock.y + clock.height);
-    expect(news.y).toBeGreaterThanOrEqual(weather.y + weather.height);
+    for (const page of [admin, phone]) {
+      await openHome(page);
+      await expect(callButton(page, TABLET.name)).toBeVisible();
+      for (const name of ["時計", "天気予報", "ニュース", "写真"]) {
+        await expect(tile(page, name)).toHaveCount(0);
+      }
+      await expect(nowTile(page)).toHaveCount(0);
+    }
     // 横には、はみ出さない
     expect(
       await phone.evaluate(
@@ -145,7 +140,7 @@ test("ホームは、広い画面では、送らずに全部が見える。ス�
   });
 });
 
-test("管理者が、家のある所とニュースの分野を選ぶと、家じゅうのホームに、天気予報とニュースが出る", async ({
+test("管理者が、家のある所とニュースの分野を選ぶと、タブレットのホームに、天気予報とニュースが出る", async ({
   page: admin,
   browser,
 }) => {
@@ -195,10 +190,11 @@ test("管理者が、家のある所とニュースの分野を選ぶと、家�
     );
   });
 
-  await test.step("管理者のホームにも出る。開き直すと、選んだ物が入っている", async () => {
+  await test.step("管理者の画面は、家の外には尋ねない（掲示板が無い）。開き直すと、選んだ物が入っている", async () => {
     await openHome(admin);
-    await expect(tile(admin, "天気予報")).toContainText("千葉の天気");
-    await expect(tile(admin, "ニュース")).toContainText("駅前の図書館が、あす開館");
+    await admin.reload();
+    await expect(admin.getByRole("heading", { name: "ホーム", level: 1 })).toBeAttached();
+    expect(askedByAdmin).toEqual({ weather: 0, news: 0 });
 
     const dialog = await openHomeDialog(admin, "天気・ニュース");
     await expect(dialog.getByLabel("家のある所（天気予報）")).toHaveValue("chiba");
@@ -221,7 +217,7 @@ test("管理者が、家のある所とニュースの分野を選ぶと、家�
   });
 });
 
-test("管理者は、ホームの配置を、つかんで動かせる。大きさも変えられ、家じゅうの画面が、その配置になる", async ({
+test("管理者は、ホームの配置を、つかんで動かせる。大きさも変えられ、タブレットの画面が、その配置になる", async ({
   page: admin,
   browser,
 }) => {
@@ -309,12 +305,6 @@ test("管理者は、ホームの配置を、つかんで動かせる。大き�
       )
       .toBeGreaterThan(0);
     await expectNoScroll(tablet);
-
-    await openHome(admin);
-    expect((await boxOf(tile(admin, "時計"))).x).toBeGreaterThan(
-      (await boxOf(tile(admin, "写真"))).x,
-    );
-    await expectNoScroll(admin);
   });
 
   await test.step("「初めの配置に戻す」で、元の並びに戻せる", async () => {
@@ -331,11 +321,10 @@ test("管理者は、ホームの配置を、つかんで動かせる。大き�
   });
 });
 
-test("ホームの面を押すと、その面だけが、ホームいっぱいに広がる。行き先（レール・下のタブ）は、そのまま", async ({
+test("タブレットのホームの面を押すと、その面だけが、ホームいっぱいに広がる。行き先（レール）は、そのまま", async ({
   page: admin,
   browser,
 }) => {
-  await mockOutside(admin);
   await login(admin, "admin");
   const room = await seedRoom(admin, TABLET.room);
   await seedHomeSettings(admin, {
@@ -353,6 +342,12 @@ test("ホームの面を押すと、その面だけが、ホームいっぱい�
     });
     expect(posted.status()).toBe(201);
   }
+  const tablet = await openTablet(
+    browser,
+    admin,
+    { name: TABLET.name, room },
+    { prepare: mockOutside },
+  );
   const back = (page: Page) => page.getByRole("button", { name: "ホームに戻る" });
   const opened = (page: Page, name: string) =>
     page.getByRole("region", { name: `${name}（広げています）` });
@@ -371,21 +366,21 @@ test("ホームの面を押すと、その面だけが、ホームいっぱい�
   };
 
   await test.step("天気予報を押すと、天気予報だけになる。レールは、出たまま", async () => {
-    await expect(tile(admin, "天気予報")).toContainText("千葉");
-    await tile(admin, "天気予報").click();
-    await expect(opened(admin, "天気予報")).toBeVisible();
+    await expect(tile(tablet, "天気予報")).toContainText("千葉");
+    await tile(tablet, "天気予報").click();
+    await expect(opened(tablet, "天気予報")).toBeVisible();
     for (const name of ["時計", "ニュース", "写真"]) {
-      await expect(tile(admin, name)).toBeHidden();
+      await expect(tile(tablet, name)).toBeHidden();
     }
-    await expect(nowTile(admin)).toBeHidden();
-    await expectFills(admin, "天気予報");
-    await expectNoScroll(admin);
-    await expect(places(admin)).toBeVisible();
-    await expect(tile(admin, "天気予報")).toContainText("Open-Meteo の予報");
+    await expect(nowTile(tablet)).toBeHidden();
+    await expectFills(tablet, "天気予報");
+    await expectNoScroll(tablet);
+    await expect(places(tablet)).toBeVisible();
+    await expect(tile(tablet, "天気予報")).toContainText("Open-Meteo の予報");
   });
 
   await test.step("広げた天気予報では、日を選んで、時間ごとの予報を見られる", async () => {
-    const weather = tile(admin, "天気予報");
+    const weather = tile(tablet, "天気予報");
     const days = weather.getByRole("group", { name: "日を選ぶ" });
     await expect(days.getByRole("button")).toHaveCount(4);
     await expect(days.getByRole("button", { name: /^きょう/ })).toHaveAttribute(
@@ -417,27 +412,27 @@ test("ホームの面を押すと、その面だけが、ホームいっぱい�
     await expect(tomorrow.getByRole("cell", { name: "弱い雨" }).first()).toBeAttached();
     await expect(weather).toContainText("あすの日の出 6:30・日の入り 16:28");
     // 広げたままで、画面は送らない。いまの気温から、表の下の行まで、送らずに見える
-    await expectNoScroll(admin);
+    await expectNoScroll(tablet);
     await expect(weather.getByText("晴れ", { exact: true }).first()).toBeInViewport({ ratio: 1 });
     await expect(tomorrow.getByRole("rowheader", { name: /^風/ })).toBeInViewport({ ratio: 1 });
     await expect(weather.getByText(/Open-Meteo の予報/)).toBeInViewport({ ratio: 1 });
-    await expect(places(admin)).toBeInViewport();
+    await expect(places(tablet)).toBeInViewport();
   });
 
   await test.step("「ホームに戻る」で、元の配置に戻る", async () => {
-    await back(admin).click();
-    await expectBoard(admin);
-    await expectNoScroll(admin);
+    await back(tablet).click();
+    await expectBoard(tablet);
+    await expectNoScroll(tablet);
   });
 
   await test.step("ニュースを広げると、見出しの全部が並び、分野で絞れる", async () => {
-    await tile(admin, "ニュース").click();
-    await expect(opened(admin, "ニュース")).toBeVisible();
-    await expectFills(admin, "ニュース");
-    const list = tile(admin, "ニュース").getByRole("list", { name: "見出し", exact: true });
+    await tile(tablet, "ニュース").click();
+    await expect(opened(tablet, "ニュース")).toBeVisible();
+    await expectFills(tablet, "ニュース");
+    const list = tile(tablet, "ニュース").getByRole("list", { name: "見出し", exact: true });
     const headlines = list.locator(":scope > li");
     await expect(headlines).toHaveCount(3);
-    const topics = admin.getByRole("group", { name: "分野で絞る" });
+    const topics = tablet.getByRole("group", { name: "分野で絞る" });
     await expect(topics.getByRole("button", { name: "すべて" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -461,7 +456,7 @@ test("ホームの面を押すと、その面だけが、ホームいっぱい�
       "駅前に図書館 本は 30 万冊",
     ]);
     // 記事のページへは、行けない（外のページは開かない）
-    await expect(tile(admin, "ニュース").getByRole("link")).toHaveCount(0);
+    await expect(tile(tablet, "ニュース").getByRole("link")).toHaveCount(0);
     // ほかの見出しを押すと、そちらが開き、前のは閉じる
     const sunny = list.getByRole("button", { name: /週末は、広い範囲で晴れ/ });
     await sunny.click();
@@ -473,91 +468,54 @@ test("ホームの面を押すと、その面だけが、ホームいっぱい�
     await sunny.click();
     await expect(sunny).toHaveAttribute("aria-expanded", "false");
     // Esc でも、戻る
-    await admin.keyboard.press("Escape");
-    await expectBoard(admin);
+    await tablet.keyboard.press("Escape");
+    await expectBoard(tablet);
   });
 
   await test.step("写真を広げると、写真の全体が出て、前・次へ、自分で送れる", async () => {
-    await tile(admin, "写真").click();
-    await expect(opened(admin, "写真")).toBeVisible();
-    await expectFills(admin, "写真");
-    const shown = tile(admin, "写真").getByRole("img", { name: /^写真（3 枚のうち/ });
+    await tile(tablet, "写真").click();
+    await expect(opened(tablet, "写真")).toBeVisible();
+    await expectFills(tablet, "写真");
+    const shown = tile(tablet, "写真").getByRole("img", { name: /^写真（3 枚のうち/ });
     await expect(shown).toHaveAccessibleName("写真（3 枚のうち 1 枚目）");
-    await expect(tile(admin, "写真")).toContainText("1 / 3");
-    await admin.getByRole("button", { name: "次の写真" }).click();
-    await expect(tile(admin, "写真")).toContainText("2 / 3");
+    await expect(tile(tablet, "写真")).toContainText("1 / 3");
+    await tablet.getByRole("button", { name: "次の写真" }).click();
+    await expect(tile(tablet, "写真")).toContainText("2 / 3");
     await expect(shown).toHaveAccessibleName("写真（3 枚のうち 2 枚目）");
-    await admin.getByRole("button", { name: "前の写真" }).click();
-    await admin.getByRole("button", { name: "前の写真" }).click();
-    await expect(tile(admin, "写真")).toContainText("3 / 3");
-    await expectNoScroll(admin);
-    await back(admin).click();
-    await expectBoard(admin);
+    await tablet.getByRole("button", { name: "前の写真" }).click();
+    await tablet.getByRole("button", { name: "前の写真" }).click();
+    await expect(tile(tablet, "写真")).toContainText("3 / 3");
+    await expectNoScroll(tablet);
+    await back(tablet).click();
+    await expectBoard(tablet);
   });
 
   await test.step("キーボードでも、広げられる（面の中の「…を広げる」）", async () => {
-    await admin.getByRole("button", { name: "時計を広げる" }).focus();
-    await admin.keyboard.press("Enter");
-    await expect(opened(admin, "時計")).toBeVisible();
-    await expectFills(admin, "時計");
+    await tablet.getByRole("button", { name: "時計を広げる" }).focus();
+    await tablet.keyboard.press("Enter");
+    await expect(opened(tablet, "時計")).toBeVisible();
+    await expectFills(tablet, "時計");
     // 「ホームに戻る」から続けられ、戻ると、元いた所に戻る
-    await expect(back(admin)).toBeFocused();
-    await admin.keyboard.press("Escape");
-    await expectBoard(admin);
-    await expect(admin.getByRole("button", { name: "時計を広げる" })).toBeFocused();
+    await expect(back(tablet)).toBeFocused();
+    await tablet.keyboard.press("Escape");
+    await expectBoard(tablet);
+    await expect(tablet.getByRole("button", { name: "時計を広げる" })).toBeFocused();
   });
 
   await test.step("「いまの様子」の中のボタンは、その働きをする（面は広がらない）。ほかの所を押すと、広がる", async () => {
-    await nowTile(admin).click();
-    await expect(opened(admin, "いまの様子")).toBeVisible();
-    await expect(admin.getByText("つながっている端末")).toBeVisible();
-    await back(admin).click();
-    await expectBoard(admin);
+    await nowTile(tablet).click();
+    await expect(opened(tablet, "いまの様子")).toBeVisible();
+    await expect(tablet.getByText("つながっている端末")).toBeVisible();
+    await back(tablet).click();
+    await expectBoard(tablet);
   });
 
   await test.step("ほかの行き先へ行って戻ると、元の配置から始まる", async () => {
-    await tile(admin, "天気予報").click();
-    await expect(opened(admin, "天気予報")).toBeVisible();
-    await openPeople(admin);
-    await openHome(admin);
-    await expectBoard(admin);
-  });
-
-  await test.step("タブレットでも広げられる。スマホでは、広げた面が、見えている高さを使う", async () => {
-    const tablet = await openTablet(
-      browser,
-      admin,
-      { name: TABLET.name, room },
-      { prepare: mockOutside },
-    );
-    await tile(tablet, "ニュース").click();
-    await expect(opened(tablet, "ニュース")).toBeVisible();
-    await expectFills(tablet, "ニュース");
-    await expectNoScroll(tablet);
-    await expect(places(tablet)).toBeVisible();
-    await back(tablet).click();
+    await tile(tablet, "天気予報").click();
+    await expect(opened(tablet, "天気予報")).toBeVisible();
+    await openPeople(tablet);
+    await openHome(tablet);
     await expectBoard(tablet);
-
-    const phone = await openPage(browser, "phone");
-    await mockOutside(phone);
-    await login(phone, "member");
-    // 下の方にある面を広げても、広げた面は、上から見える。戻ると、元の所に戻る（送られるのは、中身の所）
-    const scrolled = () => phone.getByRole("main").evaluate((main) => main.scrollTop);
-    await tile(phone, "ニュース").scrollIntoViewIfNeeded();
-    await phone.getByRole("main").hover();
-    await phone.mouse.wheel(0, 400);
-    await expect.poll(scrolled).toBeGreaterThan(100);
-    const before = await scrolled();
-    await tile(phone, "ニュース").click();
-    await expect(opened(phone, "ニュース")).toBeVisible();
-    await expect(tile(phone, "時計")).toBeHidden();
-    await expect(back(phone)).toBeInViewport({ ratio: 1 });
-    const box = await boxOf(tile(phone, "ニュース"));
-    expect(box.height).toBeGreaterThanOrEqual(24 * 16 - 1);
-    await expect(places(phone)).toBeVisible();
-    await back(phone).click();
-    await expect(tile(phone, "時計")).toBeAttached();
-    await expect.poll(scrolled).toBe(before);
   });
 });
 
@@ -633,7 +591,9 @@ test("管理者が写真を入れると、家じゅうのホームの写真立�
   });
 });
 
-test("押した時に、小さな音が鳴る。タブレットは、端末の設定で切れる", async ({ browser }) => {
+test("キオスクでは、押した時に、小さな音が鳴る（端末の設定で切れる）。クライアントでは、鳴らない", async ({
+  browser,
+}) => {
   const admin = await openPage(browser, "desktop");
   await admin.addInitScript(COUNT_TONES);
   await login(admin, "admin");
@@ -653,10 +613,13 @@ test("押した時に、小さな音が鳴る。タブレットは、端末の�
     await roomHeading(tablet, TABLET.room).click();
     await tablet.waitForTimeout(300);
     expect(await tones(tablet)).toBe(0);
+  });
 
+  await test.step("スマホ・パソコン（クライアント）では、押しても鳴らない", async () => {
     await forgetTones(admin);
     await openManage(admin);
-    await expect.poll(() => tones(admin)).toBeGreaterThan(0);
+    await admin.waitForTimeout(300);
+    expect(await tones(admin)).toBe(0);
   });
 
   await test.step("「端末の変更」で切ると、そのタブレットでは鳴らなくなる", async () => {
@@ -721,8 +684,7 @@ test("緊急地震速報を受けると、タブレットの画面が赤くな�
     await expect(admin.getByText("地震の知らせを保存しました")).toBeVisible();
     await expectQuakeFeedOpen();
     // 天気予報の場所は、選んでいないまま
-    await openHome(admin);
-    await expect(tile(admin, "天気予報")).toContainText("天気予報は、まだ出していません");
+    await expect(tile(tablet, "天気予報")).toContainText("天気予報は、まだ出していません");
   });
 
   const event = `e2e-${Date.now()}`;
@@ -1031,8 +993,15 @@ test("管理者は、緊急地震速報の音を、聞き比べて選べる。�
 
 test("家族の利用者には、ホームの設定は出ない。api も断る", async ({ page }) => {
   await login(page, "member");
-  await expect(places(page).getByRole("button", { name: "管理" })).toHaveCount(0);
-  await expect(tile(page, "写真")).toContainText("管理者が写真を入れると、ここに順に出ます。");
+  await expectNoManage(page);
+  for (const name of [
+    "天気・ニュース",
+    "ホームの配置を変える",
+    "写真を入れる",
+    "地震の知らせを決める",
+  ]) {
+    await expect(page.getByRole("button", { name })).toHaveCount(0);
+  }
   const origin = new URL(page.url()).origin;
   const refused = await page.request.patch("/api/home/settings", {
     headers: { Origin: origin },

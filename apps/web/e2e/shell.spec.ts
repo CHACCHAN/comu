@@ -1,8 +1,10 @@
-// 画面の枠: 行き先（広い画面は左のレール、スマホは下のタブ）・「その他」（文字サイズ・画面の色）・「いまの様子」。
+// 画面の枠: 行き先（クライアントは上の帯、キオスクは左のレール）・文字サイズと画面の色（クライアントは「設定」、キオスクは「その他」）・キオスクの「いまの様子」。
 import {
+  closeMore,
   expect,
   isPhone,
   login,
+  moreDialog,
   openManage,
   openMore,
   openNow,
@@ -19,7 +21,7 @@ import {
   test,
 } from "./support";
 
-test("管理者は、左のレールで、ホーム・部屋・人・管理を行き来する。変える操作は「管理」にだけ出る。読み込み直しても、選んでいた所のまま", async ({
+test("管理者は、上の帯で、ホーム・部屋・人・設定を行き来する。変える操作は「設定」にだけ出る。読み込み直しても、選んでいた所のまま", async ({
   page,
 }) => {
   await login(page, "admin");
@@ -27,36 +29,42 @@ test("管理者は、左のレールで、ホーム・部屋・人・管理を�
   await page.reload();
   const nav = places(page);
   const home = nav.getByRole("button", { name: "ホーム", exact: true });
-  const living = roomPlace(page, "リビング");
+  const rooms = nav.getByRole("button", { name: "部屋", exact: true });
   const people = nav.getByRole("button", { name: /^人/ });
-  const manage = nav.getByRole("button", { name: "管理", exact: true });
+  const settings = nav.getByRole("button", { name: "設定", exact: true });
 
-  // ログインすると、ホームから始まる。レールには、ホーム・部屋・人・管理と、いちばん下に「その他」
+  // ログインすると、ホームから始まる。行き先は 4 つ（部屋は 1 つずつ並ばない。「管理」と「その他」は、「設定」の中）
+  await expect(nav.getByRole("button")).toHaveText([/^ホーム$/, /^部屋$/, /^人/, /^設定$/]);
   await expect(home).toHaveAttribute("aria-current", "page");
-  await expect(living).toContainText("端末なし");
-  await expect(nav.getByRole("button", { name: "その他", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /追加|変更|削除/ })).toHaveCount(0);
 
-  await test.step("部屋を押すと、その部屋の面になる。端末の無い部屋には、管理者にだけ、追加する所を案内する", async () => {
-    await openRoom(page, "リビング");
-    await expect(living).toHaveAttribute("aria-current", "page");
+  await test.step("「部屋」の一覧から部屋を押すと、その部屋の面になる。端末の無い部屋には、管理者にだけ、追加する所を案内する", async () => {
+    await openRooms(page);
+    await expect(rooms).toHaveAttribute("aria-current", "page");
+    await expect(roomPlace(page, "リビング")).toHaveAccessibleDescription("端末なし");
+    await roomPlace(page, "リビング").click();
+    await expect(roomHeading(page, "リビング")).toBeVisible();
+    // 部屋の面も、「部屋」の中
+    await expect(rooms).toHaveAttribute("aria-current", "page");
     await expect(home).not.toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("main")).toContainText("この部屋には、まだ端末がありません");
-    await expect(page.getByRole("main")).toContainText("管理で、端末を追加できます");
+    await expect(page.getByRole("main")).toContainText("設定で、端末を追加できます");
     await expect(page.getByRole("button", { name: /追加|変更|削除/ })).toHaveCount(0);
-    // 広い画面には、部屋の一覧へ戻るボタンは無い（部屋は、レールに並んでいる）
-    await expect(page.getByRole("button", { name: "部屋の一覧に戻る" })).toHaveCount(0);
   });
 
-  await test.step("読み込み直しても、同じ部屋のまま", async () => {
+  await test.step("読み込み直しても、同じ部屋のまま。「部屋」で、一覧に戻れる", async () => {
     await page.reload();
     await expect(roomHeading(page, "リビング")).toBeVisible();
-    await expect(living).toHaveAttribute("aria-current", "page");
+    await expect(rooms).toHaveAttribute("aria-current", "page");
+    await page.getByRole("button", { name: "部屋の一覧に戻る" }).click();
+    await expect(page.getByRole("heading", { name: "部屋", exact: true, level: 1 })).toBeVisible();
+    await expect(roomPlace(page, "リビング")).toBeVisible();
   });
 
-  await test.step("「管理」にだけ、変える操作が出る", async () => {
+  await test.step("「設定」にだけ、変える操作が出る", async () => {
     await openManage(page);
-    await expect(manage).toHaveAttribute("aria-current", "page");
-    await expect(living).not.toHaveAttribute("aria-current", "page");
+    await expect(settings).toHaveAttribute("aria-current", "page");
+    await expect(rooms).not.toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("button", { name: "部屋を追加" })).toBeVisible();
     await expect(page.getByRole("button", { name: "端末を追加" })).toBeVisible();
     await expect(page.getByRole("button", { name: "部屋「リビング」を変更" })).toBeVisible();
@@ -78,7 +86,7 @@ test("管理者は、左のレールで、ホーム・部屋・人・管理を�
   });
 });
 
-test("スマホでは、下のタブで行き先を選ぶ。部屋は、「部屋」のタブの一覧から開き、戻るで一覧に戻る", async ({
+test("スマホでも、上の帯の同じ 4 つで行き先を選ぶ。部屋は、「部屋」の一覧から開き、戻るで一覧に戻る", async ({
   browser,
 }) => {
   const admin = await openPage(browser, "desktop");
@@ -91,8 +99,8 @@ test("スマホでは、下のタブで行き先を選ぶ。部屋は、「部�
   await login(phone, "member");
   expect(isPhone(phone)).toBe(true);
   const tabs = places(phone);
-  // 管理者でない人には、「管理」は無い
-  await expect(tabs.getByRole("button")).toHaveText([/^ホーム$/, /^部屋$/, /^人/, /^その他$/]);
+  // 管理者でない人にも、同じ 4 つ（「設定」の中身が違う）
+  await expect(tabs.getByRole("button")).toHaveText([/^ホーム$/, /^部屋$/, /^人/, /^設定$/]);
   await expect(tabs.getByRole("button", { name: "ホーム" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -112,25 +120,70 @@ test("スマホでは、下のタブで行き先を選ぶ。部屋は、「部�
   await expect(phone.getByRole("heading", { name: "部屋", exact: true, level: 1 })).toBeVisible();
 });
 
-test("文字サイズを「大」にすると、画面の全部が大きくなり、開き直しても覚えている", async ({
+test("タブレットでは、左のレールに、ホーム・部屋（1 つずつ）・人と、いちばん下に「その他」が並ぶ。「設定」は無い", async ({
+  browser,
+}) => {
+  const admin = await openPage(browser, "desktop");
+  await login(admin, "admin");
+  const living = await seedRoom(admin, "リビング");
+  await seedRoom(admin, "書斎");
+  const tablet = await openTablet(browser, admin, { name: "リビングのタブレット", room: living });
+  const nav = places(tablet);
+
+  await expect(nav.getByRole("button")).toHaveText([
+    /^ホーム$/,
+    /^リビング/,
+    /^書斎/,
+    /^人/,
+    /^その他$/,
+  ]);
+  await expect(nav.getByRole("button", { name: "ホーム", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(roomPlace(tablet, "リビング")).toContainText("ここ");
+  await expect(roomPlace(tablet, "書斎")).toContainText("端末なし");
+
+  await test.step("レールの部屋を押すと、その部屋の面になる。広い画面には、一覧へ戻るボタンは無い（部屋は、レールに並んでいる）", async () => {
+    await openRoom(tablet, "書斎");
+    await expect(roomPlace(tablet, "書斎")).toHaveAttribute("aria-current", "page");
+    await expect(tablet.getByRole("main")).toContainText("この部屋には、まだ端末がありません");
+    // 追加する所の案内は、管理者の画面にだけ（タブレットからは、変えられない）
+    await expect(tablet.getByRole("main")).not.toContainText("設定で、端末を追加できます");
+    await expect(tablet.getByRole("button", { name: "部屋の一覧に戻る" })).toHaveCount(0);
+    await expect(tablet.getByRole("button", { name: /追加|変更|削除/ })).toHaveCount(0);
+  });
+
+  await test.step("読み込み直しても、同じ部屋のまま", async () => {
+    await tablet.reload();
+    await expect(roomHeading(tablet, "書斎")).toBeVisible();
+    await expect(roomPlace(tablet, "書斎")).toHaveAttribute("aria-current", "page");
+  });
+});
+
+test("「設定」の文字サイズを「大」にすると、画面の全部が大きくなり、開き直しても覚えている", async ({
   page,
 }) => {
   await login(page, "member");
-  await openPeople(page);
   const rootSize = () =>
     page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).fontSize));
-  const headingHeight = async () =>
-    (await page.getByRole("heading", { name: "つながっている人", level: 1 }).boundingBox())
-      ?.height ?? 0;
+  const heading = page.getByRole("heading", { name: "設定", exact: true, level: 1 });
+  const headingHeight = async () => (await heading.boundingBox())?.height ?? 0;
 
   const standard = await rootSize();
-  const standardHeading = await headingHeight();
   const sizes = (await openMore(page)).getByRole("radiogroup", { name: "文字サイズ" });
+  const standardHeading = await headingHeight();
+  await expect(sizes.getByRole("radio")).toHaveCount(2);
   await expect(sizes.getByRole("radio", { name: "標準" })).toBeChecked();
 
   await sizes.getByRole("radio", { name: "大" }).check();
   expect(await rootSize()).toBeCloseTo(standard * 1.2, 1);
   expect(await headingHeight()).toBeGreaterThan(standardHeading * 1.1);
+
+  await test.step("ほかの行き先（人）も、大きい", async () => {
+    await openPeople(page);
+    expect(await rootSize()).toBeCloseTo(standard * 1.2, 1);
+  });
 
   await page.reload();
   // 選んでいた行き先（人）のまま、大きいまま
@@ -146,7 +199,7 @@ test("文字サイズを「大」にすると、画面の全部が大きくな�
   await expect(last.getByRole("radio", { name: "標準" })).toBeChecked();
 });
 
-test("「その他」の画面の色で、「暗」「明」を選べる。開き直しても覚えている。「自動」は、端末の明暗の設定に従う", async ({
+test("「設定」の画面の色で、「暗」「明」を選べる。開き直しても覚えている。「自動」は、端末の明暗の設定に従う", async ({
   browser,
 }) => {
   const page = await openPage(browser, "desktop", "light");
@@ -191,29 +244,131 @@ test("「その他」の画面の色で、「暗」「明」を選べる。開�
   });
 });
 
-test("「いまの様子」に、つながっている端末が出る。部屋の面とスマホでは、札を押すと、端末ごとの様子が開く", async ({
+test("「設定」の色合いで、茶・紺・紫・灰を選べる。開き直しても覚えている。明るい時も、暗い時も、その色合いになる", async ({
+  browser,
+}) => {
+  const page = await openPage(browser, "phone", "light");
+  await login(page, "member");
+  const html = page.locator("html");
+  const stored = () => page.evaluate(() => localStorage.getItem("comu.palette"));
+  const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const bar = page.locator('meta[name="theme-color"]').first();
+  const palettes = async () => (await openMore(page)).getByRole("radiogroup", { name: "色合い" });
+
+  // 初めは「茶」（クリームの地）
+  let palette = await palettes();
+  await expect(palette.getByRole("radio")).toHaveCount(4);
+  await expect(palette.getByRole("radio", { name: "茶" })).toBeChecked();
+  expect(await ground()).toBe("rgb(255, 248, 236)");
+
+  await test.step("「紺」を選ぶと、すぐに色が替わり、読み込み直しても、そのまま", async () => {
+    await palette.getByRole("radio", { name: "紺" }).check();
+    await expect(html).toHaveAttribute("data-palette", "navy");
+    expect(await stored()).toBe("navy");
+    const navy = await ground();
+    expect(navy).not.toBe("rgb(255, 248, 236)");
+    // スマホのブラウザの帯も、同じ色になる
+    await expect(bar).toHaveAttribute("content", /^#/);
+    await expect(bar).not.toHaveAttribute("content", "#fff8ec");
+
+    await page.reload();
+    await expect(html).toHaveAttribute("data-palette", "navy");
+    expect(await ground()).toBe(navy);
+    palette = await palettes();
+    await expect(palette.getByRole("radio", { name: "紺" })).toBeChecked();
+  });
+
+  await test.step("暗い時も、その色合いの、暗い色になる（茶の暗い色とは違う）", async () => {
+    const theme = moreDialog(page).getByRole("radiogroup", { name: "画面の色" });
+    await theme.getByRole("radio", { name: "暗" }).check();
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    const navyDark = await ground();
+    await palette.getByRole("radio", { name: "茶" }).check();
+    await expect(html).not.toHaveAttribute("data-palette");
+    expect(await ground()).toBe("rgb(30, 25, 20)");
+    expect(navyDark).not.toBe("rgb(30, 25, 20)");
+    await theme.getByRole("radio", { name: "明" }).check();
+  });
+
+  await test.step("「紫」「灰」も選べる。「茶」に戻すと、初めの色に戻る", async () => {
+    await palette.getByRole("radio", { name: "紫" }).check();
+    await expect(html).toHaveAttribute("data-palette", "plum");
+    await palette.getByRole("radio", { name: "灰" }).check();
+    await expect(html).toHaveAttribute("data-palette", "gray");
+    await palette.getByRole("radio", { name: "茶" }).check();
+    await expect(html).not.toHaveAttribute("data-palette");
+    expect(await stored()).toBe("cocoa");
+    expect(await ground()).toBe("rgb(255, 248, 236)");
+  });
+});
+
+test("タブレットの「その他」でも、文字サイズ・画面の色・色合いを選べる。開き直しても覚えている。ログアウトは無い", async ({
+  browser,
+}) => {
+  const admin = await openPage(browser, "desktop");
+  await login(admin, "admin");
+  const living = await seedRoom(admin, "リビング");
+  const tablet = await openTablet(browser, admin, { name: "リビングのタブレット", room: living });
+  const html = tablet.locator("html");
+  const rootSize = () =>
+    tablet.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).fontSize));
+  const standard = await rootSize();
+
+  const more = await openMore(tablet);
+  await expect(more).toContainText("この端末");
+  await expect(more).toContainText("リビングのタブレット");
+  await expect(more.getByRole("button", { name: "ログアウト" })).toHaveCount(0);
+
+  await more
+    .getByRole("radiogroup", { name: "文字サイズ" })
+    .getByRole("radio", { name: "大" })
+    .check();
+  expect(await rootSize()).toBeCloseTo(standard * 1.2, 1);
+  await more
+    .getByRole("radiogroup", { name: "画面の色" })
+    .getByRole("radio", { name: "暗" })
+    .check();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await more.getByRole("radiogroup", { name: "色合い" }).getByRole("radio", { name: "紺" }).check();
+  await expect(html).toHaveAttribute("data-palette", "navy");
+  await closeMore(tablet);
+
+  await tablet.reload();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(html).toHaveAttribute("data-palette", "navy");
+  expect(await rootSize()).toBeCloseTo(standard * 1.2, 1);
+  const again = await openMore(tablet);
+  await expect(
+    again.getByRole("radiogroup", { name: "文字サイズ" }).getByRole("radio", { name: "大" }),
+  ).toBeChecked();
+  await expect(
+    again.getByRole("radiogroup", { name: "画面の色" }).getByRole("radio", { name: "暗" }),
+  ).toBeChecked();
+  await expect(
+    again.getByRole("radiogroup", { name: "色合い" }).getByRole("radio", { name: "紺" }),
+  ).toBeChecked();
+});
+
+test("キオスクの「いまの様子」に、つながっている端末が出る。ホームには面で、部屋の面では、札を押すと、端末ごとの様子が開く", async ({
   browser,
 }) => {
   const admin = await openPage(browser, "desktop");
   await login(admin, "admin");
   const living = await seedRoom(admin, "リビング");
   const kitchen = await seedRoom(admin, "キッチン");
+  const study = await seedRoom(admin, "書斎");
   await seedDevice(admin, { name: "キッチンのタブレット", room: kitchen });
   const tablet = await openTablet(browser, admin, { name: "リビングのタブレット", room: living });
 
-  await test.step("広い画面のホームでは、「いまの様子」の面に、つながっている台数が出る", async () => {
-    await admin.reload();
-    const now = admin.getByRole("region", { name: "いまの様子" });
-    await expect(now).toContainText("2 台のうち 1 台");
-    // タブレットのホームにも出る
+  await test.step("ホームでは、「いまの様子」の面に、つながっている台数が出る", async () => {
     await expect(tablet.getByRole("region", { name: "いまの様子" })).toContainText(
       "2 台のうち 1 台",
     );
   });
 
   await test.step("部屋の面の下の帯の札を押すと、端末ごとの様子が開く", async () => {
-    await openRoom(admin, "リビング");
-    const dialog = await openNow(admin);
+    await openRoom(tablet, "キッチン");
+    const dialog = await openNow(tablet);
     const devices = dialog.getByRole("region", { name: "端末の様子" });
     await expect(devices).toContainText("2 台のうち 1 台");
     await expect(
@@ -222,23 +377,15 @@ test("「いまの様子」に、つながっている端末が出る。部屋�
     await expect(
       devices.getByRole("listitem").filter({ hasText: "キッチンのタブレット" }),
     ).toContainText("つながっていません");
-  });
 
-  await test.step("スマホでは、ホームの上に札があり、押すと開く", async () => {
-    const phone = await openPage(browser, "phone");
-    await login(phone, "member");
-    const dialog = await openNow(phone);
-    const devices = dialog.getByRole("region", { name: "端末の様子" });
-    await expect(
-      devices.getByRole("listitem").filter({ hasText: "リビングのタブレット" }),
-    ).toContainText("つながっています");
-
-    await test.step("タブレットを閉じると、開き直さなくても変わる", async () => {
-      await tablet.close();
-      await expect(
-        devices.getByRole("listitem").filter({ hasText: "リビングのタブレット" }),
-      ).toContainText("つながっていません");
-      await expect(devices).toContainText("2 台のうち 0 台");
+    await test.step("ほかのタブレットがつながる・閉じると、開き直さなくても変わる", async () => {
+      const other = await openTablet(browser, admin, { name: "書斎のタブレット", room: study });
+      const row = devices.getByRole("listitem").filter({ hasText: "書斎のタブレット" });
+      await expect(row).toContainText("つながっています");
+      await expect(devices).toContainText("3 台のうち 2 台");
+      await other.close();
+      await expect(row).toContainText("つながっていません");
+      await expect(devices).toContainText("3 台のうち 1 台");
     });
   });
 });

@@ -81,7 +81,7 @@ test("入れてある設定で立ち上がると、すぐにつなぐ。止め�
   expect(open()).toHaveLength(0);
 });
 
-test("緊急地震速報が届くと、家じゅうの画面へ、1 度だけ送る（同じ物が 2 度届いても）", async () => {
+test("緊急地震速報が届くと、`home.alert` を、1 度だけ出す（同じ物が 2 度届いても）", async () => {
   await setSettings({ quakeScope: "area", weatherPlace: "chiba" });
   const seen = await eventsDuring(async () => {
     await deliver({ code: 555, _id: "peers", areas: [] });

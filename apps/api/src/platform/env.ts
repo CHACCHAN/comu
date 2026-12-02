@@ -32,6 +32,20 @@ const schema = z.object({
    * つなぐのは、管理者が「地震の知らせ」を入れている間だけ。試験では、作り物の口に向ける。
    */
   QUAKE_WS_URL: z.url().default("wss://api.p2pquake.net/v2/ws"),
+  /**
+   * api から見た LLM の窓口（LiteLLM。OpenAI と同じ形の API。例: http://litellm:4000）。部屋の絵の候補を作るのに使う。
+   * URL かモデルの名前の片方でも無ければ、LLM は使わない（画面に「絵を作る」が出ない）。
+   */
+  LLM_BASE_URL: z.url().optional(),
+  /** LiteLLM に登録してある、モデルの名前。 */
+  LLM_MODEL: z.string().min(1).optional(),
+  /** LiteLLM の鍵。api だけが持ち、画面には渡さない。鍵の要らない LiteLLM なら、無くてよい。 */
+  LLM_API_KEY: z.string().min(1).optional(),
+  /**
+   * モデルに、どれだけ考えさせるか（`reasoning_effort` として送る。例: low・medium・high・max）。
+   * 使える値は、モデルと LiteLLM が決める。無ければ、送らない（モデルの既定）。
+   */
+  LLM_EFFORT: z.string().min(1).optional(),
   /** ビルド済みの画面（apps/web/dist）の場所。本番のイメージが入れる。あれば、api が画面も配る（開発では Vite が配る）。 */
   WEB_DIST: z.string().min(1).optional(),
 });

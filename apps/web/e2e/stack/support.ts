@@ -4,11 +4,13 @@
 //   3. 試験の前の片付け（DB と Redis を空にする）を受ける口を開く
 //   4. 作り物の、地震の配信（WebSocket）。試験が頼んだ知らせを、つないで来た api へ流す
 //   5. 作り物の Home Assistant（カメラ。映像は、試験のブラウザで開く「作り物のカメラ」のページが送る）
+//   6. 作り物の LLM の口（部屋の絵の候補。決まった絵を返す）
 // api の試験の道具（apps/api/test）は使わない。api の中身には、DB と Redis の外からだけ触る。
 import { type FakeCameraEntity, startFakeHomeAssistant } from "@comu/fake-home-assistant";
+import { type FakeLlmReply, startFakeLlm } from "@comu/fake-llm";
 import { startFakeOidc } from "@comu/fake-oidc";
 import { RedisClient, SQL } from "bun";
-import { apiEnv, FAKE_HOME_ASSISTANT, idp, SUPPORT_PORT, stores } from "./env";
+import { apiEnv, FAKE_HOME_ASSISTANT, FAKE_LLM, idp, SUPPORT_PORT, stores } from "./env";
 
 const { database, devDatabaseUrl, databaseUrl, redisUrl } = stores(process.env);
 
@@ -56,6 +58,7 @@ async function resetOnce(): Promise<void> {
   homeAssistant.setDevices(FAKE_HOME_ASSISTANT.devices);
   homeAssistant.clearServiceCalls();
   homeAssistant.failServices(false);
+  llm.reset();
 }
 
 const RESET_TRIES = 5;
@@ -112,6 +115,9 @@ const homeAssistant = await startFakeHomeAssistant({
   devices: FAKE_HOME_ASSISTANT.devices,
 });
 
+// 6. LLM。e2e の api は、絵を頼まれた時に、ここへ頼む
+const llm = startFakeLlm({ port: FAKE_LLM.port, apiKey: FAKE_LLM.apiKey });
+
 // 4. 地震の配信。api は、管理者が「受ける」にした時だけ、ここ（`QUAKE_WS_URL`）へつなぎに来る
 const QUAKE_TOPIC = "quake";
 let quakeListeners = 0;
@@ -162,6 +168,14 @@ const server = Bun.serve({
       POST: async (request) => {
         const { on } = (await request.json()) as { on: boolean };
         return reply(async () => homeAssistant.failServices(on));
+      },
+    },
+    // LLM が受けた頼みと、返事の仕方（絵でない字・失敗・返事をしない）
+    "/llm/requests": () => Response.json(llm.requests()),
+    "/llm/reply": {
+      POST: async (request) => {
+        const { mode } = (await request.json()) as { mode: FakeLlmReply };
+        return reply(async () => llm.reply(mode));
       },
     },
     "/home-assistant/fail-sessions": {

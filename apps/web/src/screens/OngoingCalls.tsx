@@ -15,13 +15,17 @@ import { errorMessage } from "../messages";
 import { useMe, useOngoingCalls } from "../queries";
 import { useConnectionLost } from "../realtime/RealtimeProvider";
 import { Button } from "../ui/Button";
-import { cx } from "../ui/cx";
+import { Callout } from "../ui/Callout";
 import { MegaphoneIcon, PhoneIcon } from "../ui/icons";
 import { Item, Stagger } from "../ui/motion";
 import { Notice } from "../ui/Notice";
+import { StatusChip, StatusLamp } from "../ui/Status";
 
 /** 「いまの通話」の見出し。 */
 export const ONGOING_TITLE = "いまの通話";
+
+/** 「いまの様子」の中の、小さな見出し（いまの通話・つながっている端末）。 */
+export const SUBHEADING = "pb-2 font-display text-lg font-extrabold text-ink-soft md:text-xl";
 
 /** `useStartCall` に渡す「どこから始めたか」の印。 */
 const whereOf = (call: Call) => `call:${call.id}`;
@@ -55,48 +59,12 @@ export function useOngoingSummary(): { first: OngoingLine | null; more: number }
   };
 }
 
-/**
- * 灯り（橙の丸）。通話がつながっている印。`breathe` の時は、光の輪が、息をするように、ふくらんで消える
- * （その画面で、いちばん見てほしい灯り 1 つだけに付ける）。`off` は、輪だけ（何も起きていない）。
- * 飾りなので、同じことを、必ず言葉でも近くに出す。
- */
-export function LampDot({
-  breathe = false,
-  off = false,
-  className,
-}: {
-  breathe?: boolean;
-  off?: boolean;
-  className?: string;
-}) {
+/** していることの札（「通話中」「呼び出し中」「放送中」）。灯りの色に、濃い字。字の大きさは、置いた所に合わせる。 */
+export function ActivityChip({ activity }: { activity: Activity }) {
   return (
-    <span aria-hidden="true" className={cx("relative inline-flex size-5 shrink-0", className)}>
-      {breathe && !off && (
-        <span className="absolute inset-0 animate-breathe rounded-full bg-lamp" />
-      )}
-      <span
-        className={cx(
-          "relative size-full rounded-full",
-          off ? "border-[0.19rem] border-current opacity-60" : "bg-lamp ring-[0.3rem] ring-lamp/25",
-        )}
-      />
-    </span>
-  );
-}
-
-/** していることの札（「通話中」「呼び出し中」「放送中」）。灯りの色に、濃い字。 */
-export function ActivityChip({ activity, className }: { activity: Activity; className?: string }) {
-  const Icon = activity === "broadcast" ? MegaphoneIcon : PhoneIcon;
-  return (
-    <span
-      className={cx(
-        "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-sm bg-lamp px-3 font-display text-xl font-extrabold leading-none whitespace-nowrap text-on-lamp",
-        className,
-      )}
-    >
-      <Icon className="size-5 shrink-0" />
+    <StatusChip tone="lamp" icon={activity === "broadcast" ? <MegaphoneIcon /> : <PhoneIcon />}>
       {ACTIVITY_WORDS[activity]}
-    </span>
+    </StatusChip>
   );
 }
 
@@ -124,9 +92,7 @@ export function WhoText({ who }: { who: string }) {
           {index > 0 && " "}
           <span className="inline-block max-w-full">
             {group.name}
-            {group.joint !== null && (
-              <span className="font-bold text-ink-soft"> {group.joint}</span>
-            )}
+            {group.joint !== null && <span className="text-ink-soft"> {group.joint}</span>}
           </span>
         </span>
       ))}
@@ -161,11 +127,8 @@ export function OngoingCalls({
   const Heading = heading;
   if (calls.length === 0) return null;
   return (
-    <section aria-labelledby={headingId} className={cx("flex flex-col gap-2.5", className)}>
-      <Heading
-        id={headingId}
-        className={showHeading ? "font-display text-xl font-extrabold text-ink-soft" : "sr-only"}
-      >
+    <section aria-labelledby={headingId} className={className}>
+      <Heading id={headingId} className={showHeading ? SUBHEADING : "sr-only"}>
         {ONGOING_TITLE}
       </Heading>
       <Stagger as="ul" aria-labelledby={headingId} className="flex flex-col gap-3">
@@ -196,36 +159,37 @@ function OngoingCall({
   const failure = calling?.failure?.where === where ? calling.failure.error : null;
 
   return (
-    <div className="flex flex-col gap-3 rounded-md border-[0.12rem] border-lamp bg-lamp-wash p-4 [@container_(max-width:17rem)]:p-3">
-      <p className="flex min-w-0 flex-col items-start gap-2.5">
-        <span className="flex items-center gap-3">
-          <LampDot breathe={breathe} />
+    <Callout
+      tone="lamp"
+      stacked
+      big
+      title={<WhoText who={who} />}
+      status={
+        <>
+          {/* 息をする灯りは、その面でいちばん上の通話にだけ */}
+          {breathe && <StatusLamp state="lit" breathe />}
           <ActivityChip activity={activity} />
-        </span>
-        <span className="max-w-full break-words font-display text-2xl font-extrabold leading-snug [@container_(max-width:17rem)]:text-xl">
-          <WhoText who={who} />
-        </span>
-      </p>
-      {calling && joinable === "yes" && (
-        <Button
-          variant="answer"
-          size="lg"
-          block
-          // 狭い面（ホームの細い列）でも、「参加する」を 1 行に収める
-          className="px-4!"
-          aria-label={`${who} の通話に参加する`}
-          busy={calling.pending === where}
-          disabled={calling.busy}
-          onClick={() => void calling.join(where, call.id)}
-        >
-          {calling.pending !== where && <PhoneIcon />}
-          参加する
-        </Button>
-      )}
+        </>
+      }
+      actions={
+        calling &&
+        joinable === "yes" && (
+          <Button
+            variant="answer"
+            size="lg"
+            aria-label={`${who} の通話に参加する`}
+            busy={calling.pending === where}
+            disabled={calling.busy}
+            onClick={() => void calling.join(where, call.id)}
+          >
+            {calling.pending !== where && <PhoneIcon />}
+            参加する
+          </Button>
+        )
+      }
+    >
       {/* 同じ人が、ほかの画面（スマホ・パソコン）で入っている。この画面で通話中なら、通話の画面が上に出ている */}
-      {joinable === "inside" && me?.kind === "user" && (
-        <p className="text-lg leading-snug">あなたも、この通話に入っています。</p>
-      )}
+      {joinable === "inside" && me?.kind === "user" && <p>あなたも、この通話に入っています。</p>}
       {failure !== null && (
         <Notice tone="danger">
           {isApiError(failure, "call_ended") || isApiError(failure, "call_not_found")
@@ -233,6 +197,6 @@ function OngoingCall({
             : errorMessage(failure)}
         </Notice>
       )}
-    </div>
+    </Callout>
   );
 }

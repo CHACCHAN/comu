@@ -157,7 +157,7 @@ test("管理者が変えたことが、家族とタブレットの画面にも�
 
   await test.step("タブレットを登録すると、家族が開いていた部屋の面に、呼べるタブレットとして出る", async () => {
     await registerTablet(admin, tablet, TABLET);
-    await expect(deviceCard(member, TABLET.name)).toHaveAccessibleDescription("呼べます", SOON);
+    await expect(deviceCard(member, TABLET.name)).toHaveAccessibleDescription("呼べる", SOON);
     await expect(callButton(member, TABLET.name)).toBeEnabled();
   });
   await mark(tablet);
@@ -185,7 +185,7 @@ test("管理者が変えたことが、家族とタブレットの画面にも�
     await expect(admin.getByText("端末の変更を保存しました")).toBeVisible();
 
     // 家族が開いていた部屋の面のカードも、開いたまま、名前が変わる
-    await expect(deviceCard(member, "テレビの横")).toHaveAccessibleDescription("呼べます", SOON);
+    await expect(deviceCard(member, "テレビの横")).toHaveAccessibleDescription("呼べる", SOON);
     await expect(deviceCard(member, TABLET.name)).toHaveCount(0);
     await expectTablet(tablet, /居間.*テレビの横/);
   });
@@ -194,7 +194,7 @@ test("管理者が変えたことが、家族とタブレットの画面にも�
   await expectNotReloaded(tablet);
 });
 
-test("管理者が端末を削除すると、タブレットは、ひとりでに入口の画面へ戻る", async ({ browser }) => {
+test("管理者が端末を削除すると、タブレットは、ひとりでに登録の番号へ戻る", async ({ browser }) => {
   const admin = await openPage(browser, "desktop");
   const tablet = await openPage(browser, "tablet");
   await login(admin, "admin");
@@ -211,15 +211,13 @@ test("管理者が端末を削除すると、タブレットは、ひとりで�
     .click();
   await expect(admin.getByText(`端末「${TABLET.name}」を削除しました`)).toBeVisible();
 
-  await expect(
-    tablet.getByRole("link", { name: /この端末をタブレットとして登録する/ }),
-  ).toBeVisible(SOON);
-  await expect(tablet.getByRole("link", { name: /^ログイン/ })).toBeVisible();
+  await expect(tablet.getByRole("heading", { name: /この番号を入れてください/ })).toBeVisible(SOON);
+  await expect(tablet).toHaveURL("/kiosk");
   await expectNotReloaded(tablet);
 
-  // 使えなくなったトークンは捨ててある: 読み込み直しても入口のまま
+  // 使えなくなったトークンは捨ててある: 読み込み直しても、登録の番号のまま
   await tablet.reload();
-  await expect(tablet.getByRole("link", { name: /^ログイン/ })).toBeVisible();
+  await expect(tablet.getByRole("heading", { name: /この番号を入れてください/ })).toBeVisible();
 });
 
 test("サーバーとの接続が切れると知らせが出て、つながり直すと消え、その間に変わったことも出る", async ({
@@ -235,18 +233,18 @@ test("サーバーとの接続が切れると知らせが出て、つながり�
   await login(member, "member");
   await openRoom(member, "リビング");
   const card = deviceCard(member, TABLET.name);
-  await expect(card).toHaveAccessibleDescription("呼べます", SOON);
+  await expect(card).toHaveAccessibleDescription("呼べる", SOON);
   await expect(member.getByRole("status")).toHaveCount(0);
   await mark(member);
 
   await gate.cut();
 
   await test.step("少し待っても戻らなければ、知らせが出て、端末の様子は「分からない」になる", async () => {
-    await expect(card).toHaveAccessibleDescription("分かりません", SOON);
+    await expect(card).toHaveAccessibleDescription("分からない", SOON);
     // 呼び出せるかも分からないので、呼べず、音も鳴らせない
     await expect(callButton(card, TABLET.name)).toBeDisabled();
     await expect(soundButton(card, TABLET.name)).toBeDisabled();
-    // 下の帯の「いまの様子」の代わりに、知らせが出る
+    // 上の帯のすぐ下に、知らせが出る（どの行き先でも）
     await expect(member.getByRole("status")).toHaveText(LOST);
   });
 
@@ -260,7 +258,7 @@ test("サーバーとの接続が切れると知らせが出て、つながり�
     // 切れている家族の画面には、まだ届いていない。部屋の一覧も、つながるとも、いないとも言わない
     await openRooms(member);
     await expect(roomPlace(member, "キッチン")).toHaveCount(0);
-    await expect(roomPlace(member, "リビング")).toHaveAccessibleDescription("分かりません");
+    await expect(roomPlace(member, "リビング")).toHaveAccessibleDescription("分からない");
     await roomPlace(member, "リビング").click();
     await expect(member.getByRole("status")).toHaveText(LOST);
   });
@@ -327,7 +325,7 @@ test("切符が使えなかった時は、新しい切符をもらって、つ�
   await login(member, "member");
   await openRoom(member, "リビング");
 
-  await expect(deviceCard(member, TABLET.name)).toHaveAccessibleDescription("呼べます", SOON);
+  await expect(deviceCard(member, TABLET.name)).toHaveAccessibleDescription("呼べる", SOON);
   expect(tickets).toBe(2);
   await expect(member.getByRole("status")).toHaveCount(0);
 });
@@ -345,14 +343,14 @@ test("線が黙って切れた時は、返事が来ないことで気づいて�
   await login(member, "member");
   await openRoom(member, "リビング");
   const card = deviceCard(member, TABLET.name);
-  await expect(card).toHaveAccessibleDescription("呼べます", SOON);
+  await expect(card).toHaveAccessibleDescription("呼べる", SOON);
   expect(gate.counts.connected).toBe(1);
 
   gate.freeze();
   await tablet.close();
   await expect(deviceRow(admin, "リビング", TABLET.name)).toContainText("つながっていません", SOON);
   // 家族の画面には届かない。WebSocket は開いたままなので、まだ気づいていない
-  await expect(card).toHaveAccessibleDescription("呼べます");
+  await expect(card).toHaveAccessibleDescription("呼べる");
 
   await test.step("確かめの合図に返事が来ないので、つなぎ直す", async () => {
     await member.clock.fastForward(20_000);
@@ -363,7 +361,9 @@ test("線が黙って切れた時は、返事が来ないことで気づいて�
   });
 });
 
-test("ログインが切れていた時は、つなぎ直そうとした所で、入口の画面へ戻る", async ({ browser }) => {
+test("ログインが切れていた時は、つなぎ直そうとした所で、ログインの画面へ戻る", async ({
+  browser,
+}) => {
   const member = await openPage(browser, "phone");
   const gate = await gateRealtime(member);
   await login(member, "member");

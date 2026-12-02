@@ -6,7 +6,7 @@ import { useMinute } from "../../ui/Hero";
 import { WeatherIcon } from "../../ui/icons";
 import { WeatherPicture } from "../../ui/WeatherPicture";
 import { barOf, clockText, dayLabel, degrees, hoursOf, japanHourKey, skyOf } from "./weather";
-import { TileHeading } from "./widgets";
+import { TileChoice, TileHeading } from "./widgets";
 
 const ROW_HEAD =
   "sticky left-0 z-10 whitespace-nowrap bg-well px-4 py-2 text-left font-display text-lg font-extrabold leading-snug text-ink-soft [@container_(max-width:36rem)]:px-3";
@@ -64,19 +64,12 @@ export function WeatherDetail({ weather }: { weather: Weather }) {
         >
           {days.map((each, at) => {
             const sky = skyOf(each.code);
-            const chosen = at === index;
             return (
-              <button
+              <TileChoice
                 key={each.date}
-                type="button"
-                aria-pressed={chosen}
-                onClick={() => setPicked(each.date)}
-                className={cx(
-                  "pressable flex min-h-touch-lg min-w-0 items-center justify-center gap-3 rounded-md border-[0.12rem] px-3 py-2",
-                  // 狭い面では、絵を上に、字を下に（日付を切らない）
-                  "[@container_(max-width:30rem)]:flex-col [@container_(max-width:30rem)]:items-start [@container_(max-width:30rem)]:gap-1",
-                  chosen ? "border-frame bg-frame-wash" : "border-line bg-surface",
-                )}
+                shape="card"
+                chosen={at === index}
+                onChoose={() => setPicked(each.date)}
               >
                 <WeatherPicture
                   sky={sky.sky}
@@ -100,7 +93,7 @@ export function WeatherDetail({ weather }: { weather: Weather }) {
                     )}
                   </span>
                 </span>
-              </button>
+              </TileChoice>
             );
           })}
         </div>
@@ -111,7 +104,7 @@ export function WeatherDetail({ weather }: { weather: Weather }) {
           </p>
         ) : (
           // relative: 中の読み上げ用の字（absolute）を、この枠の中に留める（無いと、画面の幅が広がる）
-          <div className="relative shrink-0 overflow-x-auto overscroll-x-contain rounded-md border-line border-[0.09rem]">
+          <div className="relative shrink-0 overflow-x-auto overscroll-x-contain rounded-md border border-line">
             <table aria-label={`${label}の、時間ごとの予報`} className="w-full border-collapse">
               <tbody>
                 <tr className="bg-well">
@@ -164,7 +157,7 @@ export function WeatherDetail({ weather }: { weather: Weather }) {
                     </td>
                   ))}
                 </tr>
-                <tr className="border-line border-t-[0.09rem]">
+                <tr className="border-line border-t">
                   <th scope="row" className={ROW_HEAD}>
                     雨の確率
                   </th>
@@ -182,7 +175,7 @@ export function WeatherDetail({ weather }: { weather: Weather }) {
                     </td>
                   ))}
                 </tr>
-                <tr className="border-line border-t-[0.09rem]">
+                <tr className="border-line border-t">
                   <th scope="row" className={ROW_HEAD}>
                     雨の量<span className={UNIT}>（mm）</span>
                   </th>
@@ -195,7 +188,7 @@ export function WeatherDetail({ weather }: { weather: Weather }) {
                     </td>
                   ))}
                 </tr>
-                <tr className="border-line border-t-[0.09rem]">
+                <tr className="border-line border-t">
                   <th scope="row" className={ROW_HEAD}>
                     風<span className={UNIT}>（m/秒）</span>
                   </th>

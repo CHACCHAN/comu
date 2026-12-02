@@ -9,12 +9,19 @@
  *
  *   bun e2e/design-preview/shoot.ts            全部の画面
  *   bun e2e/design-preview/shoot.ts pair home  名前にその字を含む画面だけ
+ *   SHOOT_SIZES=small,phone bun e2e/design-preview/shoot.ts rooms   大きさを絞る（small・phone・tablet・desktop）
+ *   SHOOT_SCROLL=1 …                           送った先も撮る（`<写真>.p2.png`…。スマホの、下に隠れている所）
+ *   SHOOT_PORT=5201 SHOOT_DIR=mine …           ほかの人と同時に撮る（ポートと、写真の置き場 `shots/mine/` を分ける）
+ *   SHOOT_PALETTE=navy SHOOT_DIR=navy …        色合いを替えて撮る（navy・plum・gray。言わなければ茶）
  *
  * 写真は `e2e/design-preview/shots/<画面>.<大きさ>.<明暗>.png` に出る（git には入れない）。
+ * 撮った後に、崩れ（はみ出し・切れた字・小さい押す所など）を測って、終わりに並べる（inspect.ts。`shots/inspect.json` にも出る）。
+ * 作り方は、スキル `comu-screen`（`.claude/skills/comu-screen/`）。
  */
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { fakePicture } from "@comu/fake-llm";
 import {
   type Camera,
   DEFAULT_HOME_LAYOUT,
@@ -29,21 +36,34 @@ import {
 import { type BrowserContext, chromium, type Page, type Route } from "@playwright/test";
 import { createServer } from "vite";
 import { fakeCameraFeed } from "./camera-feed";
+import { type Inspection, inspectLayout } from "./inspect";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, "../..");
-const SHOTS = join(HERE, "shots");
+// 同時に 2 つ動かす時は、写真の置き場も `SHOOT_DIR`（`shots/` の下の名前）で分ける
+const SHOTS = join(HERE, "shots", process.env.SHOOT_DIR ?? "");
 // 同時に 2 つ動かす時は、`SHOOT_PORT` で分ける
 const PORT = Number(process.env.SHOOT_PORT ?? 5199);
 /** 動きを確かめる時（`SHOOT_FRAMES=8`）: 操作の直後から、続けて撮る枚数（`<写真>.f0.png`…）。 */
 const FRAMES = Number(process.env.SHOOT_FRAMES ?? 0);
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 
+/** 送った先も撮る時（`SHOOT_SCROLL=1`）の、1 画面ごとの枚数の上限。 */
+const SCROLL_PAGES = process.env.SHOOT_SCROLL ? 5 : 0;
+
 const VIEWPORTS = {
   tablet: { width: 1280, height: 800 },
+  // いちばん小さいスマホ（崩れは、ここで先に出る）
+  small: { width: 360, height: 640 },
   phone: { width: 390, height: 844 },
   desktop: { width: 1440, height: 900 },
 } as const;
+type Size = keyof typeof VIEWPORTS;
+const NARROW: readonly Size[] = ["small", "phone"];
+/** 撮る大きさ（`SHOOT_SIZES=small,phone`。既定は全部）。 */
+const SIZES = (Object.keys(VIEWPORTS) as Size[]).filter(
+  (size) => !process.env.SHOOT_SIZES || process.env.SHOOT_SIZES.split(",").includes(size),
+);
 const SCHEMES = ["light", "dark"] as const;
 
 // --- 作りものの返事（packages/shared のスキーマに合わせる） ---
@@ -346,6 +366,27 @@ function apiFor(principal: unknown, overrides: Api = {}): Api {
   };
 }
 
+/** リビングとキッチンに、管理者が画像を入れてある家。 */
+const withRoomPhotos: Api = {
+  "GET /api/rooms": {
+    body: {
+      rooms: rooms.map((room) =>
+        room.id === ROOM.living || room.id === ROOM.kitchen ? { ...room, imageVersion: "1" } : room,
+      ),
+    },
+  },
+  [`GET /api/rooms/${ROOM.living}/image`]: { body: photoArt[0], contentType: "image/svg+xml" },
+  [`GET /api/rooms/${ROOM.kitchen}/image`]: { body: photoArt[1], contentType: "image/svg+xml" },
+};
+
+/** LLM の接続先が入れてあるサーバー。絵を頼むと、決まった絵を 4 枚返す。 */
+const withLlm: Api = {
+  "GET /api/llm": { body: { llm: { available: true } } },
+  "POST /api/llm/room-pictures": {
+    body: { pictures: [0, 1, 2, 3].map((index) => ({ svg: fakePicture(index) })) },
+  },
+};
+
 /** 部屋も端末も無い家（管理者が、まだ何も登録していない）。 */
 const nothing: Api = {
   "GET /api/rooms": { body: { rooms: [] } },
@@ -500,9 +541,12 @@ type Scene = {
   online?: string[] | "down";
   /** 合図がつながった直後に、サーバーから届くメッセージ（通話の呼び出しなど）。 */
   push?: unknown[];
-  /** 文字サイズ（「その他」で選ぶ物。ブラウザが覚えている）。既定は「標準」。 */
+  /** 文字サイズ（クライアントは「設定」、キオスクは「その他」で選ぶ物。ブラウザが覚えている）。既定は「標準」。 */
   textSize?: "large";
-  /** 開いておく行き先（src/screens/place.ts。ブラウザのタブが覚えている）。既定はホーム。 */
+  /**
+   * 開いておく行き先（ブラウザのタブが覚えている）。既定はホーム。
+   * クライアントは src/client/place.ts（home・rooms・room・people・settings）、キオスクは src/kiosk/place.ts。
+   */
   place?: { kind: string; roomId?: string; cameraId?: string };
   /** 写真を撮る前にする操作。 */
   act?: (page: Page) => Promise<void>;
@@ -517,38 +561,47 @@ const go = (name: string) => (page: Page) =>
     .getByRole("button", { name })
     .first()
     .click();
-/** 管理（部屋と端末を、追加する・変える）を開く。 */
-const manage = go("管理");
+/** キオスク（`/kiosk`。タブレット）の画面か。ほかは、クライアント（`/ui`）。 */
+const onKiosk = (page: Page) => new URL(page.url()).pathname.startsWith("/kiosk");
+/**
+ * 部屋を、「部屋」の一覧から開く画面か。クライアントは、どの幅でも（レールに、部屋は並ばない）。
+ * キオスクは、狭い画面だけ（広い画面は、レールの部屋から）。
+ */
+const viaRoomIndex = (page: Page) => !onKiosk(page) || (page.viewportSize()?.width ?? 0) < 768;
+/** クライアントの「設定」（管理者には、部屋と端末を、追加する・変える所も）を開く。 */
+const manage = go("設定");
 /** 管理のタブを開いてから、ボタンを押す。 */
 const manageThen = (label: string) => async (page: Page) => {
   await manage(page);
   await open(label)(page);
+};
+/** 管理の「部屋の変更」（書斎）で、「絵を作る」を押す（絵を作る所）。 */
+const drawRoomPictures = async (page: Page) => {
+  await manageThen("部屋「書斎」を変更")(page);
+  await open("絵を作る")(page);
+  await page.getByRole("dialog", { name: "部屋の絵を作る" }).waitFor();
 };
 /** 管理の「端末を追加」で、タブレットを選ぶ（番号を入れる所）。 */
 const addTablet = async (page: Page) => {
   await manageThen("端末を追加")(page);
   await page.getByRole("button", { name: "タブレット", exact: true }).click();
 };
-/** 部屋を開く（広い画面はレールの部屋、狭い画面は「部屋」のタブの一覧から）。 */
-const roomsTab = async (page: Page) => {
-  if ((page.viewportSize()?.width ?? 0) >= 768) return go("リビング")(page);
-  await go("部屋")(page);
-  await open("リビング")(page);
-};
 /** リビング（タブレットとカメラのある部屋）を開いておく。 */
 const LIVING = { kind: "room", roomId: ROOM.living } as const;
 /**
  * タブレットのある部屋の面を開いて、そのタブレットのカード（大きな 1 枚）が出るまで待つ
- * （広い画面はレールの部屋、狭い画面は「部屋」のタブの一覧から）。
+ * （キオスクの広い画面はレールの部屋、クライアントと狭い画面は「部屋」の一覧から）。
  */
 const openTablet = (device: string) => async (page: Page) => {
   const roomId = devices.find((each) => each.name === device)?.roomId;
   const room = rooms.find((each) => each.id === roomId)?.name ?? "";
-  if ((page.viewportSize()?.width ?? 0) >= 768) await go(room)(page);
-  else {
+  if (viaRoomIndex(page)) {
     await go("部屋")(page);
-    await open(room)(page);
-  }
+    await page
+      .getByRole("list", { name: "部屋" })
+      .getByRole("button", { name: room, exact: true })
+      .click();
+  } else await go(room)(page);
   await page.getByRole("article", { name: device }).waitFor();
 };
 /** タブレットのカードの「呼ぶ」を押す（鳴るのは、そのタブレット 1 台）。 */
@@ -603,17 +656,17 @@ const reconnectCamera = (answer: "hang" | Reply) => async (page: Page) => {
   await visibility("visible");
 };
 /**
- * サーバーとつながっていない知らせが出るのを待つ。狭い画面のホームでは、配置の中の「いまの様子」は隠してあり、
- * その中にも同じ知らせがあるので、見えている物だけを見る。
+ * サーバーとつながっていない知らせが出るのを待つ（キオスクのホームと、部屋の面の下の帯）。狭い画面のホームでは、
+ * 配置の中の「いまの様子」は隠してあり、その中にも同じ知らせがあるので、見えている物だけを見る。
  */
 const serverLost = (page: Page) =>
   page.getByText("サーバーとつながっていません").filter({ visible: true }).first().waitFor();
 /**
- * 「放送・まとめて呼ぶ」を開く（広い画面は、部屋の面の下の帯から。狭い画面は、「部屋」のタブの一覧のいちばん上から）。
+ * 「放送・まとめて呼ぶ」を開く（キオスクの広い画面は、部屋の面の下の帯から。クライアントと狭い画面は、「部屋」の一覧のいちばん上から）。
  */
 const startTogether = async (page: Page) => {
-  if ((page.viewportSize()?.width ?? 0) >= 768) await go("リビング")(page);
-  else await go("部屋")(page);
+  if (viaRoomIndex(page)) await go("部屋")(page);
+  else await go("リビング")(page);
   await open("放送・まとめて呼ぶ")(page);
 };
 
@@ -644,9 +697,9 @@ const missedCalls = [
 ];
 
 const SCENES: Scene[] = [
-  { name: "welcome", path: "/", api: apiFor(null) },
-  { name: "welcome-login-failed", path: "/?login=failed", api: apiFor(null) },
-  { name: "welcome-large", path: "/", api: apiFor(null), textSize: "large" },
+  { name: "login", path: "/ui", api: apiFor(null) },
+  { name: "login-failed", path: "/?login=failed", api: apiFor(null) },
+  { name: "login-large", path: "/ui", api: apiFor(null), textSize: "large" },
   {
     name: "unreachable",
     path: "/",
@@ -655,29 +708,26 @@ const SCENES: Scene[] = [
     act: (page) => page.getByText("いまは使えません").waitFor(),
   },
 
-  // 「home-」は、ログインした人の画面の、初めのタブ（ホーム）
+  // 「home-」は、ログインした人の画面（クライアント）の、初めのタブ（ホーム＝すぐ呼べる一覧）
   { name: "home-admin", path: "/", api: apiFor(admin) },
   { name: "home-member", path: "/", api: apiFor(member) },
   { name: "home-admin-empty", path: "/", api: apiFor(admin, nothing) },
   { name: "home-member-empty", path: "/", api: apiFor(member, nothing) },
   {
-    // 一覧は「部屋」のタブにあるので、そこで撮る（名前は、ホームに一覧があった頃のまま）
+    // 部屋と端末の一覧が取れない時。ホーム（すぐ呼べる一覧）に、失敗の知らせと「もう一度試す」が出る
     name: "home-list-error",
     path: "/",
     api: apiFor(admin, { "GET /api/rooms": "abort", "GET /api/devices": "abort" }),
-    act: async (page) => {
-      await roomsTab(page);
-      await page.getByRole("button", { name: "もう一度試す" }).waitFor();
-    },
+    act: (page) => page.getByRole("button", { name: "もう一度試す" }).waitFor({ timeout: 8_000 }),
   },
 
-  // 部屋の面（「rooms-」。大きなカードで、呼ぶ・音・映す）と、スマホの部屋の一覧（「rooms-index」）
-  // リビング: 呼べるタブレット 1 台（黄の「呼ぶ」）・つながらないタブレット・首振りできるカメラ（3 枚のます目）
+  // クライアントの部屋の面（「rooms-」。細い線の一覧で、行の上で呼ぶ・音・映す）と、部屋の一覧（「rooms-index」）
+  // リビング: 呼べるタブレット 1 台（主役の「呼ぶ」）・つながらないタブレット・首振りできるカメラ
   { name: "rooms-admin", path: "/", api: apiFor(admin), place: LIVING },
   { name: "rooms-member", path: "/", api: apiFor(member), place: LIVING },
   { name: "rooms-large", path: "/", api: apiFor(member), place: LIVING, textSize: "large" },
   {
-    // 呼べるタブレットが 2 台ある部屋: 見出しに「リビング を呼ぶ」（主役）。カードの「呼ぶ」は白
+    // 呼べるタブレットが 2 台ある部屋: 見出しに「リビング を呼ぶ」（主役）。行の「呼ぶ」は、ふつうのボタン
     name: "rooms-two-callable",
     path: "/",
     api: apiFor(member),
@@ -685,7 +735,7 @@ const SCENES: Scene[] = [
     place: LIVING,
   },
   {
-    // 通話の途中のタブレット（「通話中」の札。呼べないが、音は鳴らせる）と、下の帯の「いまの様子」
+    // 通話の途中のタブレット（「通話中」の札。呼べないが、音は鳴らせる）と、見出しの下の「いまの通話」
     name: "rooms-in-call",
     path: "/",
     api: apiFor(member, { "GET /api/calls/ongoing": { body: { calls: [kitchenTalksToLiving] } } }),
@@ -700,21 +750,21 @@ const SCENES: Scene[] = [
     place: LIVING,
     act: serverLost,
   },
-  // キッチン: タブレット 1 台と、いま映せないカメラ（2 枚を横に並べる）
+  // キッチン: タブレット 1 台と、いま映せないカメラ
   {
     name: "rooms-kitchen",
     path: "/",
     api: apiFor(member),
     place: { kind: "room", roomId: ROOM.kitchen },
   },
-  // こども部屋: つながらないタブレット 1 台だけ（横に広い 1 枚）
+  // こども部屋: つながらないタブレット 1 台だけ
   {
     name: "rooms-kids",
     path: "/",
     api: apiFor(member),
     place: { kind: "room", roomId: ROOM.kids },
   },
-  // 書斎: 端末の無い部屋（管理者には、管理で足せることを言う）
+  // 書斎: 端末の無い部屋（管理者には、「設定」で足せることを言う）
   {
     name: "rooms-study-empty",
     path: "/",
@@ -769,23 +819,28 @@ const SCENES: Scene[] = [
   { name: "people", path: "/", api: apiFor(member), place: { kind: "people" } },
 
   { name: "manage", path: "/", api: apiFor(admin), act: manage },
+  // 部屋に画像を入れてある時（クライアントの「部屋」の一覧の行と、管理の部屋の見出しの右に、小さな四角で出る）
+  { name: "rooms-photo", path: "/", api: apiFor(member, withRoomPhotos), place: { kind: "rooms" } },
+  { name: "manage-photo", path: "/", api: apiFor(admin, withRoomPhotos), act: manage },
   { name: "manage-empty", path: "/", api: apiFor(admin, nothing), act: manage },
   { name: "home-member-large", path: "/", api: apiFor(member), textSize: "large" },
+  { name: "settings-member-large", path: "/", api: apiFor(member), textSize: "large", act: manage },
   {
-    name: "home-now-open",
+    // キオスクのホームの「いまの様子」を広げた所（続いている通話と、端末ごとの様子）
+    name: "tablet-home-now-open",
     path: "/",
-    // 「いまの様子」に、続いている通話（誰がどことつないでいるか）も出す
-    api: apiFor(member, { "GET /api/calls/ongoing": { body: { calls: [kitchenTalksToLiving] } } }),
-    // 狭い画面は、上の札を押して開く。広い画面は、ホームの「いまの様子」を広げる
+    api: apiFor(tablet, { "GET /api/calls/ongoing": { body: { calls: [kitchenTalksToKids] } } }),
+    deviceToken: true,
+    online: ONLINE_MORE,
     act: async (page) => {
-      // 札の名前は「いまの様子：…」（「いまの様子を広げる」のボタンと分ける）
-      const pill = page.getByRole("button", { name: /^いまの様子：/ });
-      if (await pill.isVisible()) {
-        await pill.click();
-        await page.getByRole("dialog", { name: "いまの様子" }).waitFor();
-      } else {
-        await page.getByRole("heading", { name: "いまの様子" }).click();
+      // 広い画面は、面を押して広げる。狭い画面には、面が無く、いちばん上の札を押すと、ダイアログが開く
+      const tile = page.getByRole("heading", { name: "いまの様子" });
+      if (await tile.isVisible()) {
+        await tile.click();
         await page.getByRole("region", { name: "いまの様子（広げています）" }).waitFor();
+      } else {
+        await page.getByRole("button", { name: /^いまの様子：/ }).click();
+        await page.getByRole("dialog", { name: "いまの様子" }).waitFor();
       }
     },
   },
@@ -812,6 +867,43 @@ const SCENES: Scene[] = [
     path: "/",
     api: apiFor(admin),
     act: manageThen("部屋「書斎」を変更"),
+  },
+  // LLM の接続先が入れてある時は、「部屋の画像」に「絵を作る」が出る
+  {
+    name: "dialog-edit-room-llm",
+    path: "/",
+    api: apiFor(admin, withLlm),
+    act: manageThen("部屋「書斎」を変更"),
+  },
+  // 絵を作る所: 候補の格子（1 枚目が選んである）・作っている途中・できなかった時・選んで戻った所
+  {
+    name: "dialog-room-pictures",
+    path: "/",
+    api: apiFor(admin, withLlm),
+    act: drawRoomPictures,
+  },
+  {
+    name: "dialog-room-pictures-waiting",
+    path: "/",
+    api: apiFor(admin, { ...withLlm, "POST /api/llm/room-pictures": "hang" }),
+    act: drawRoomPictures,
+  },
+  {
+    name: "dialog-room-pictures-failed",
+    path: "/",
+    api: apiFor(admin, { ...withLlm, "POST /api/llm/room-pictures": error(502, "llm_failed") }),
+    act: drawRoomPictures,
+  },
+  {
+    name: "dialog-room-pictures-chosen",
+    path: "/",
+    api: apiFor(admin, withLlm),
+    act: async (page) => {
+      await drawRoomPictures(page);
+      await page.getByRole("radio", { name: "候補 2" }).check();
+      await open("これにする")(page);
+      await page.getByRole("button", { name: "画像を外す" }).waitFor();
+    },
   },
   {
     name: "dialog-delete-room",
@@ -878,14 +970,18 @@ const SCENES: Scene[] = [
   },
 
   {
+    // クライアントのホームでは、サーバーとつながらない間、タブレットの行が「分からない」になる（呼べない）
     name: "home-connection-lost",
     path: "/",
     api: apiFor(admin),
     online: "down",
-    act: serverLost,
+    act: (page) => page.getByText("分からない").filter({ visible: true }).first().waitFor(),
   },
 
   { name: "tablet-home", path: "/", api: apiFor(tablet), deviceToken: true },
+  // クライアントの「設定」と、キオスクの「その他」（文字サイズ・画面の色・色合い）
+  { name: "settings-member", path: "/", api: apiFor(member), act: go("設定") },
+  { name: "more-tablet", path: "/", api: apiFor(tablet), deviceToken: true, act: go("その他") },
   {
     name: "tablet-home-large",
     path: "/",
@@ -919,7 +1015,7 @@ const SCENES: Scene[] = [
 
   {
     name: "pair",
-    path: "/pair",
+    path: "/kiosk",
     api: apiFor(null, {
       "POST /api/pairing": pairingStarted,
       "POST /api/pairing/claim": { body: { status: "pending" } },
@@ -927,7 +1023,7 @@ const SCENES: Scene[] = [
   },
   {
     name: "pair-large",
-    path: "/pair",
+    path: "/kiosk",
     api: apiFor(null, {
       "POST /api/pairing": pairingStarted,
       "POST /api/pairing/claim": { body: { status: "pending" } },
@@ -935,9 +1031,9 @@ const SCENES: Scene[] = [
     textSize: "large",
   },
   {
-    // 登録できた時の、喜びの画面（少しすると、ホームへ移る）
+    // 登録できた時の、喜びの画面（少しすると、キオスクのホームに替わる）
     name: "pair-done",
-    path: "/pair",
+    path: "/kiosk",
     api: {
       ...apiFor(null, {
         "POST /api/pairing": pairingStarted,
@@ -954,7 +1050,7 @@ const SCENES: Scene[] = [
   },
   {
     name: "pair-expired",
-    path: "/pair",
+    path: "/kiosk",
     api: apiFor(null, {
       "POST /api/pairing": pairingStarted,
       "POST /api/pairing/claim": error(404, "pairing_not_found"),
@@ -962,12 +1058,12 @@ const SCENES: Scene[] = [
   },
   {
     name: "pair-too-many",
-    path: "/pair",
+    path: "/kiosk",
     api: apiFor(null, { "POST /api/pairing": error(429, "too_many_pairings") }),
   },
   {
     name: "pair-offline",
-    path: "/pair",
+    path: "/kiosk",
     api: apiFor(null, { "POST /api/pairing": pairingStarted, "POST /api/pairing/claim": "abort" }),
   },
 
@@ -1338,7 +1434,7 @@ const SCENES: Scene[] = [
     name: "manage-large",
     path: "/",
     api: apiFor(admin),
-    place: { kind: "manage" },
+    place: { kind: "settings" },
     textSize: "large",
   },
   {
@@ -1423,7 +1519,7 @@ const SCENES: Scene[] = [
     ],
     act: (page) => page.getByRole("alertdialog").waitFor(),
   },
-  // ホーム: 通話が続いている時の「いまの様子」（タブレットは面の中、スマホは上の札）
+  // ホーム: 通話が続いている時（タブレットは「いまの様子」の面の中、クライアントは、いちばん上の「いまの通話」）
   {
     name: "tablet-home-call",
     path: "/",
@@ -1437,16 +1533,16 @@ const SCENES: Scene[] = [
     api: apiFor(member, { "GET /api/calls/ongoing": { body: { calls: [kitchenTalksToKids] } } }),
     online: ONLINE_MORE,
   },
-  // スマホのホームの下の方（天気予報・ニュース）。広い画面では、何もしない（1 画面に収まっている）
+  // クライアントのホームの下の方（つながっている人と「放送・まとめて呼ぶ」）
   {
     name: "home-member-lower",
     path: "/",
     api: apiFor(member),
     act: async (page) => {
-      await page.getByRole("region", { name: "ニュース", exact: true }).scrollIntoViewIfNeeded();
+      await page.getByRole("button", { name: "放送・まとめて呼ぶ" }).scrollIntoViewIfNeeded();
     },
   },
-  // ホームの面を広げた所（時計・天気予報）
+  // キオスクのホームの面を広げた所（時計・天気予報）
   {
     name: "home-open-clock",
     path: "/",
@@ -1460,7 +1556,8 @@ const SCENES: Scene[] = [
   {
     name: "home-open-weather",
     path: "/",
-    api: apiFor(member),
+    api: apiFor(tablet),
+    deviceToken: true,
     act: async (page) => {
       await page.getByRole("region", { name: "天気予報", exact: true }).click();
       await page.getByRole("region", { name: "天気予報（広げています）" }).waitFor();
@@ -1558,7 +1655,12 @@ async function answer(route: Route, api: Api) {
   return route.fulfill({ status: reply.status ?? 200, json: reply.body });
 }
 
-async function shoot(context: BrowserContext, scene: Scene, file: string) {
+async function shoot(
+  context: BrowserContext,
+  scene: Scene,
+  file: string,
+  inspect: boolean,
+): Promise<Inspection | null> {
   const page = await context.newPage();
   await page.route("**/api/**", (route) => answer(route, scene.api));
   await page.routeWebSocket("**/api/realtime/ws**", (ws) => {
@@ -1575,17 +1677,24 @@ async function shoot(context: BrowserContext, scene: Scene, file: string) {
   // 文字サイズと端末トークンは、ブラウザが覚えている（src/ui/TextSize.tsx・src/device-token.ts と同じ鍵）。
   // 前の画面のものを持ち越さない
   await page.addInitScript(
-    ({ size, device, place }) => {
+    ({ size, device, place, palette }) => {
       if (size) localStorage.setItem("comu.textSize", size);
       else localStorage.removeItem("comu.textSize");
       if (device) localStorage.setItem("comu.deviceToken", "preview-token");
       else localStorage.removeItem("comu.deviceToken");
       // 画面の色は「自動」（撮る時の明暗に従う）
       localStorage.removeItem("comu.theme");
+      if (palette) localStorage.setItem("comu.palette", palette);
+      else localStorage.removeItem("comu.palette");
       if (place) sessionStorage.setItem("comu.place", JSON.stringify(place));
       else sessionStorage.removeItem("comu.place");
     },
-    { size: scene.textSize, device: scene.deviceToken === true, place: scene.place },
+    {
+      size: scene.textSize,
+      device: scene.deviceToken === true,
+      place: scene.place,
+      palette: process.env.SHOOT_PALETTE,
+    },
   );
   await page.addInitScript(fakeCameraFeed);
   await page.goto(ORIGIN + scene.path);
@@ -1614,7 +1723,35 @@ async function shoot(context: BrowserContext, scene: Scene, file: string) {
     await page.waitForTimeout(200);
   }
   await page.screenshot({ path: file });
+  // 崩れを測る（配置は、明るい時も暗い時も同じなので、片方だけ）
+  const inspection = inspect
+    ? await page.evaluate(inspectLayout, { minTouch: 48, minFont: 15 })
+    : null;
+  // 送った先（下に隠れている所）も撮る。送るのは、開いているダイアログの中身か、画面の中身（main）。
+  // 送れる所が中に無ければ、ページの全体を送る（クライアントは、ふつうのページのように、全体が送れる）
+  for (let n = 2; n <= SCROLL_PAGES; n++) {
+    const moved = await page.evaluate(() => {
+      const top = [...document.querySelectorAll("dialog[open]")].at(-1) ?? document;
+      const scroller = [...top.querySelectorAll("*")]
+        .filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY))
+        .filter((el) => el.scrollHeight > el.clientHeight + 8)
+        .sort((a, b) => b.clientHeight - a.clientHeight)[0];
+      if (!scroller) {
+        if (top !== document) return false;
+        const from = window.scrollY;
+        window.scrollTo(0, from + window.innerHeight * 0.85);
+        return window.scrollY > from + 4;
+      }
+      const before = scroller.scrollTop;
+      scroller.scrollTop = before + scroller.clientHeight * 0.85;
+      return scroller.scrollTop > before + 4;
+    });
+    if (!moved) break;
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: file.replace(/\.png$/, `.p${n}.png`) });
+  }
   await page.close();
+  return inspection;
 }
 
 const filters = process.argv.slice(2);
@@ -1635,10 +1772,11 @@ await server.listen();
 const browser = await chromium.launch({
   args: ["--disable-features=WebRtcHideLocalIpsWithMdns"],
 });
+const inspections: ({ scene: string; size: Size } & Inspection)[] = [];
 try {
   // 大きさ × 明暗 の組ごとに、並べて撮る
-  const variants = Object.entries(VIEWPORTS).flatMap(([size, viewport]) =>
-    SCHEMES.map((colorScheme) => ({ size, viewport, colorScheme })),
+  const variants = SIZES.flatMap((size) =>
+    SCHEMES.map((colorScheme) => ({ size, viewport: VIEWPORTS[size], colorScheme })),
   );
   await Promise.all(
     variants.map(async ({ size, viewport, colorScheme }) => {
@@ -1646,13 +1784,14 @@ try {
         viewport,
         colorScheme,
         locale: "ja-JP",
-        deviceScaleFactor: size === "phone" ? 2 : 1,
+        deviceScaleFactor: NARROW.includes(size) ? 2 : 1,
         hasTouch: size !== "desktop",
       });
       for (const scene of scenes) {
         const file = join(SHOTS, `${scene.name}.${size}.${colorScheme}.png`);
         try {
-          await shoot(context, scene, file);
+          const inspection = await shoot(context, scene, file, colorScheme === "light");
+          if (inspection) inspections.push({ scene: scene.name, size, ...inspection });
         } catch (cause) {
           console.error(`撮れなかった: ${scene.name} (${size}, ${colorScheme})`, cause);
           process.exitCode = 1;
@@ -1665,6 +1804,22 @@ try {
   await browser.close();
   await server.close();
 }
-console.log(
-  `${scenes.length} 画面 × ${Object.keys(VIEWPORTS).length} × ${SCHEMES.length} → ${SHOTS}`,
+console.log(`${scenes.length} 画面 × ${SIZES.length} × ${SCHEMES.length} → ${SHOTS}`);
+
+// --- 崩れを並べる（画面ごと・大きさごと） ---
+inspections.sort(
+  (a, b) => a.scene.localeCompare(b.scene) || SIZES.indexOf(a.size) - SIZES.indexOf(b.size),
 );
+await Bun.write(join(SHOTS, "inspect.json"), JSON.stringify(inspections, null, 2));
+let broken = 0;
+let hints = 0;
+for (const { scene, size, findings } of inspections) {
+  if (findings.length === 0) continue;
+  console.log(`\n${scene}（${size}）`);
+  for (const finding of findings) {
+    if (finding.level === "崩れ") broken++;
+    else hints++;
+    console.log(`  ${finding.level} ${finding.kind}: ${finding.where} ${finding.note}`);
+  }
+}
+console.log(`\n崩れ ${broken} 件・気配 ${hints} 件（${join(SHOTS, "inspect.json")}）`);

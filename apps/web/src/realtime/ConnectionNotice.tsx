@@ -1,3 +1,4 @@
+import { Callout } from "../ui/Callout";
 import { cx } from "../ui/cx";
 import { Spinner } from "../ui/Spinner";
 import { useConnectionLost } from "./RealtimeProvider";
@@ -11,31 +12,28 @@ export function ConnectionNotice({ className }: { className?: string }) {
   const lost = useConnectionLost();
   if (!lost) return null;
   return (
-    <div
+    <Callout
       role="status"
-      className={cx(
-        "flex animate-pop items-center gap-3.5 rounded-md border-[0.12rem] border-lamp bg-lamp-wash py-3 pr-5 pl-3",
-        // 細い面（ホームの「いまの様子」の列）では、印を上に、字をまん中に
-        "[@container_(max-width:17rem)]:flex-col [@container_(max-width:17rem)]:p-4 [@container_(max-width:17rem)]:text-center",
-        className,
-      )}
-    >
-      {/* 灯りの色の丸の中で、つなぎ直している印が回る */}
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-lamp text-on-lamp">
-        <Spinner className="size-6" />
-      </span>
-      {/* 言葉の切れ目でだけ折り返す（狭い所でも「いませ／ん」と切らない） */}
-      <span className="flex min-w-0 flex-col leading-snug">
-        <span className="font-display text-xl font-extrabold">
+      tone="lamp"
+      className={cx("animate-pop", className)}
+      // 灯りの色の丸の中で、つなぎ直している印が回る
+      badge={<Spinner className="size-6" />}
+      // 言葉の切れ目でだけ折り返す（狭い所でも「いませ／ん」と切らない）
+      title={
+        <>
           <span className="inline-block">サーバーと</span>
-          <span className="inline-block">つながって</span>
-          <span className="inline-block">いません。</span>
-        </span>
-        <span className="text-lg text-ink-soft">
+          <span className="inline-block">
+            <span className="inline-block">つながって</span>
+            <span className="inline-block">いません。</span>
+          </span>
+        </>
+      }
+      detail={
+        <span>
           <span className="inline-block">つなぎ直して</span>
           <span className="inline-block">います。</span>
         </span>
-      </span>
-    </div>
+      }
+    />
   );
 }

@@ -28,6 +28,7 @@
   },
   "devDependencies": {
     "@comu/fake-home-assistant": "workspace:*",
+    "@comu/fake-llm": "workspace:*",
     "@comu/fake-oidc": "workspace:*"
   }
 }

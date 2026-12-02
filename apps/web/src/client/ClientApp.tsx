@@ -1,0 +1,238 @@
+import type { Camera, Device, Room, UserPrincipal } from "@comu/shared";
+import { useState } from "react";
+import { useStartCall } from "../calls/CallProvider";
+import { StartCallDialog } from "../calls/StartCallDialog";
+import { useCameras, useDevices, useHome, useRooms } from "../queries";
+import { ConnectionNotice } from "../realtime/ConnectionNotice";
+import { Lists } from "../screens/Lists";
+import { useOnlinePeopleCount } from "../screens/PeopleList";
+import { Button } from "../ui/Button";
+import { EmptyState } from "../ui/EmptyState";
+import { PlusIcon } from "../ui/icons";
+import { Presence } from "../ui/motion";
+import { PageBody, WebShell } from "../ui/WebPage";
+import { ClientCamera } from "./ClientCamera";
+import { ClientHome } from "./ClientHome";
+import { ClientNav } from "./ClientNav";
+import { ClientPeople } from "./ClientPeople";
+import { ClientRoom } from "./ClientRoom";
+import { ClientRooms } from "./ClientRooms";
+import { Manage } from "./Manage";
+import { AddDeviceDialog } from "./manage/AddDeviceDialog";
+import { CameraDialog } from "./manage/CameraDialog";
+import { DeviceDialog } from "./manage/DeviceDialog";
+import { HomeLayoutDialog } from "./manage/HomeLayoutDialog";
+import { HomePhotosDialog } from "./manage/HomePhotosDialog";
+import { HomeSettingsDialog } from "./manage/HomeSettingsDialog";
+import { QuakeSettingsDialog } from "./manage/QuakeSettingsDialog";
+import { RoomDialog } from "./manage/RoomDialog";
+import { SoundEffectsDialog } from "./manage/SoundEffectsDialog";
+import { SoundsDialog } from "./manage/SoundsDialog";
+import { clientPlaceKey, useClientPlace } from "./place";
+import { Settings } from "./Settings";
+
+type Open =
+  | { kind: "add-room" }
+  | { kind: "edit-room"; room: Room }
+  | { kind: "add-device" }
+  | { kind: "edit-device"; device: Device }
+  | { kind: "edit-camera"; camera: Camera }
+  | { kind: "sounds" }
+  | { kind: "sound-effects" }
+  | { kind: "home-layout" }
+  | { kind: "home-settings" }
+  | { kind: "quake-settings" }
+  | { kind: "home-photos" }
+  | { kind: "start-call" };
+
+/**
+ * ログインした人の画面（クライアント。スマホ・パソコン）。ふつうの Web の形: 上の帯に行き先が並び、下に、ページが続く。
+ * 行き先は 4 つ（どの幅でも同じ）:
+ *   ホーム … すぐ呼べる一覧（出られなかった呼び出し・いまの通話・部屋ごとのタブレットとカメラ・つながっている人）
+ *   部屋   … 部屋の一覧から、1 部屋ずつ。細い線の行の上で、呼ぶ・タブレットで音を鳴らす・映す（カメラの面）・放送
+ *   人     … いま comu を開いている、ほかの人（押して呼び出す）
+ *   設定   … この画面の見え方（文字サイズ・画面の色・色合い）・ログアウト。管理者には、部屋と端末・ホームの画面・家の音も
+ * 壁のタブレットの画面（キオスク）とは、別の組み立て（`kiosk/KioskApp.tsx`）。時計・天気の掲示板は、キオスクだけ。
+ */
+export function ClientApp({ user }: { user: UserPrincipal }) {
+  const calling = useStartCall();
+  const [open, setOpen] = useState<Open | null>(null);
+  const close = () => setOpen(null);
+  // ダイアログに渡す一覧（行き先の中身と同じ問い合わせ。まだ取れていない間は、ダイアログも開かない）
+  const roomsQuery = useRooms();
+  const rooms = roomsQuery.data ?? [];
+  const devices = useDevices().data ?? [];
+  const cameras = useCameras().data ?? [];
+  const home = useHome().data;
+  const online = useOnlinePeopleCount(user.userId);
+  // 消えた部屋は、ホームに戻す（一覧が取れるまでは、そのまま待つ）
+  const [place, setPlace] = useClientPlace(
+    (p) =>
+      p.kind !== "room" ||
+      roomsQuery.data === undefined ||
+      rooms.some((room) => room.id === p.roomId),
+  );
+  // 押した時の音は、鳴らさない（キオスクだけの物。利用者が決めた。2026-12-01）
+  const broadcast =
+    devices.length > 0
+      ? () => {
+          calling.clearFailure();
+          setOpen({ kind: "start-call" });
+        }
+      : undefined;
+  const empty = user.isAdmin ? (
+    <EmptyState
+      title="まず、部屋を追加しましょう"
+      action={
+        <Button variant="primary" onClick={() => setOpen({ kind: "add-room" })}>
+          <PlusIcon />
+          部屋を追加
+        </Button>
+      }
+    >
+      リビングやキッチンなど、タブレットを置く部屋の名前を登録します。そのあと、部屋に置くタブレットを登録できます。
+    </EmptyState>
+  ) : (
+    <EmptyState title="まだ部屋がありません">
+      管理者が部屋とタブレットを登録すると、ここに出ます。
+    </EmptyState>
+  );
+
+  return (
+    <WebShell
+      page={clientPlaceKey(place)}
+      header={<ClientNav place={place} onChoose={setPlace} online={online} />}
+      // サーバーとつながっていない間は、どの行き先でも、帯のすぐ下で知らせる
+      notice={<ConnectionNotice />}
+    >
+      {place.kind === "home" ? (
+        <ClientHome
+          userId={user.userId}
+          cameras={cameras}
+          calling={calling}
+          onOpenCamera={(roomId, cameraId) => setPlace({ kind: "room", roomId, cameraId })}
+          onBroadcast={broadcast}
+          empty={empty}
+        />
+      ) : place.kind === "people" ? (
+        <ClientPeople userId={user.userId} calling={calling} />
+      ) : place.kind === "settings" ? (
+        <Settings user={user}>
+          {user.isAdmin && (
+            <Lists>
+              {(rooms, devices) => (
+                <Manage
+                  rooms={rooms}
+                  devices={devices}
+                  cameras={cameras}
+                  onAddRoom={() => setOpen({ kind: "add-room" })}
+                  onAddDevice={() => setOpen({ kind: "add-device" })}
+                  onEditRoom={(room) => setOpen({ kind: "edit-room", room })}
+                  onEditDevice={(device) => setOpen({ kind: "edit-device", device })}
+                  onEditCamera={(camera) => setOpen({ kind: "edit-camera", camera })}
+                  onEditSounds={() => setOpen({ kind: "sounds" })}
+                  onEditSoundEffects={() => setOpen({ kind: "sound-effects" })}
+                  onEditHomeLayout={() => setOpen({ kind: "home-layout" })}
+                  onEditHomeSettings={() => setOpen({ kind: "home-settings" })}
+                  onEditQuakeSettings={() => setOpen({ kind: "quake-settings" })}
+                  onEditHomePhotos={() => setOpen({ kind: "home-photos" })}
+                />
+              )}
+            </Lists>
+          )}
+        </Settings>
+      ) : (
+        <Lists wrap={(state) => <PageBody>{state}</PageBody>}>
+          {(rooms, devices) => {
+            if (place.kind !== "room") {
+              return (
+                <ClientRooms
+                  rooms={rooms}
+                  devices={devices}
+                  cameras={cameras}
+                  onOpen={(roomId) => setPlace({ kind: "room", roomId })}
+                  onBroadcast={broadcast}
+                  empty={empty}
+                />
+              );
+            }
+            const room = rooms.find((each) => each.id === place.roomId);
+            if (room === undefined) return null;
+            const roomDevices = devices.filter((each) => each.roomId === room.id);
+            const camera = cameras.find((each) => each.id === place.cameraId);
+            return camera !== undefined && camera.roomId === room.id ? (
+              <ClientCamera
+                camera={camera}
+                room={room}
+                devices={roomDevices}
+                calling={calling}
+                onClose={() => setPlace({ kind: "room", roomId: room.id })}
+                onBroadcast={broadcast}
+              />
+            ) : (
+              <ClientRoom
+                room={room}
+                devices={roomDevices}
+                cameras={cameras.filter((each) => each.roomId === room.id)}
+                calling={calling}
+                canManage={user.isAdmin}
+                onOpenCamera={(cameraId) => setPlace({ kind: "room", roomId: room.id, cameraId })}
+                onBack={() => setPlace({ kind: "rooms" })}
+                onBroadcast={broadcast}
+              />
+            );
+          }}
+        </Lists>
+      )}
+
+      <Presence>
+        {open?.kind === "add-room" && <RoomDialog key="add-room" deviceCount={0} onClose={close} />}
+        {open?.kind === "edit-room" && (
+          <RoomDialog
+            key="edit-room"
+            room={open.room}
+            deviceCount={
+              devices.filter((d) => d.roomId === open.room.id).length +
+              cameras.filter((camera) => camera.roomId === open.room.id).length
+            }
+            onClose={close}
+          />
+        )}
+        {open?.kind === "add-device" && (
+          <AddDeviceDialog key="add-device" rooms={rooms} onClose={close} />
+        )}
+        {open?.kind === "edit-device" && (
+          <DeviceDialog key="edit-device" device={open.device} rooms={rooms} onClose={close} />
+        )}
+        {open?.kind === "edit-camera" && (
+          <CameraDialog key="edit-camera" camera={open.camera} rooms={rooms} onClose={close} />
+        )}
+        {open?.kind === "sounds" && <SoundsDialog key="sounds" onClose={close} />}
+        {open?.kind === "sound-effects" && (
+          <SoundEffectsDialog key="sound-effects" onClose={close} />
+        )}
+        {open?.kind === "home-layout" && home && (
+          <HomeLayoutDialog key="home-layout" home={home} onClose={close} />
+        )}
+        {open?.kind === "home-settings" && home && (
+          <HomeSettingsDialog key="home-settings" home={home} onClose={close} />
+        )}
+        {open?.kind === "quake-settings" && home && (
+          <QuakeSettingsDialog key="quake-settings" home={home} onClose={close} />
+        )}
+        {open?.kind === "home-photos" && home && (
+          <HomePhotosDialog key="home-photos" home={home} onClose={close} />
+        )}
+        {open?.kind === "start-call" && (
+          <StartCallDialog
+            key="start-call"
+            rooms={rooms}
+            devices={devices}
+            calling={calling}
+            onClose={close}
+          />
+        )}
+      </Presence>
+    </WebShell>
+  );
+}

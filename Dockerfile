@@ -18,6 +18,7 @@ COPY apps/tablet/package.json apps/tablet/
 COPY packages/shared/package.json packages/shared/
 COPY packages/fake-oidc/package.json packages/fake-oidc/
 COPY packages/fake-home-assistant/package.json packages/fake-home-assistant/
+COPY packages/fake-llm/package.json packages/fake-llm/
 # 依存を入れた後に Prisma の client を作る（直下の package.json の postinstall）ので、schema も要る
 COPY apps/api/prisma7.config.ts apps/api/
 COPY apps/api/prisma apps/api/prisma

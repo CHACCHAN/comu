@@ -43,7 +43,7 @@ export const cameraPanTiltDirectionSchema = z.enum(CAMERA_PAN_TILT_DIRECTIONS);
 export const cameraPanTiltMoveSchema = z.enum([...CAMERA_PAN_TILT_DIRECTIONS, "home"]);
 
 /**
- * `POST /api/cameras/:id/pan-tilt` の本文。見られる人と端末の全部が動かせる。動かし終わるのを待たずに 204 を返す。
+ * `POST /api/cameras/:id/pan-tilt` の本文。見られる人と端末の全部が動かせる。HA が受け取るのを待ってから（10 秒まで）、204 を返す。
  * 断る時: 404 `camera_not_found`、422 `camera_cannot_pan_tilt`（首振りできない・元の向きに戻せない）・
  * `camera_not_in_home_assistant`、502 `camera_pan_tilt_failed`、503 `home_assistant_unavailable`。
  */

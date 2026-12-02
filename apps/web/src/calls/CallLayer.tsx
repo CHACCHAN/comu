@@ -167,7 +167,8 @@ function Layer({
         unasked && "border-[0.5rem] border-lamp",
       )}
     >
-      <div className="flex min-h-full flex-col">
+      {/* 舞台の場面は、画面の高さにぴったり収める（中身だけが送れ、下の段は動かない）。ほかの場面は、全体が送れる */}
+      <div className={cx("flex flex-col", stage ? "h-full" : "min-h-full")}>
         {(view.screen === "incoming" || view.screen === "joining") && (
           <Doorway view={view} titleId={titleId} />
         )}
@@ -369,8 +370,10 @@ function Outgoing({ view, titleId }: { view: Live; titleId: string }) {
             </>
           ) : (
             <>
+              {/* 折れる時は、「、」の後ろで折れる */}
               <h2 id={titleId} className="font-display text-2xl font-extrabold md:text-3xl">
-                {rooms.length} つの部屋を、呼び出しています
+                <span className="inline-block">{rooms.length} つの部屋を、</span>
+                <span className="inline-block">呼び出しています</span>
               </h2>
               <div className="w-full max-w-5xl">
                 <Party call={view.call} self={view.self} layout="dishes" />
@@ -427,6 +430,10 @@ function Talking({ view, titleId, since }: { view: Live; titleId: string; since:
   const joined = others.filter((p) => p.state === "joined");
   const rest = others.filter((p) => p.state !== "joined" && p.role === "callee");
   const waiting = rest.length > 0;
+  // 相手が 2 人から、スマホでは、こちらの映り方を、映像の下の段に置く（窓が低く、重ねると、名札や言葉を隠す）。
+  // その段は `min-content`（こちらの窓は、はみ出す分を切る物なので、`auto` の段だと、高さが 0 に数えられる）
+  const many = joined.length > 1;
+  const tilesRow = waiting ? "row-start-2" : "row-start-1";
 
   return (
     <>
@@ -444,14 +451,20 @@ function Talking({ view, titleId, since }: { view: Live; titleId: string; since:
         <MediaNotices media={media} session={view.session} auto={view.auto} />
         <div
           className={cx(
-            "grid min-h-64 flex-1 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-5",
-            waiting ? "grid-rows-[auto_minmax(0,1fr)]" : "grid-rows-1",
+            "grid min-h-64 flex-1 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-[auto_1fr] lg:gap-x-5",
+            waiting
+              ? many
+                ? "grid-rows-[auto_1fr_min-content]"
+                : "grid-rows-[auto_1fr]"
+              : many
+                ? "grid-rows-[1fr_min-content]"
+                : "grid-rows-1",
           )}
         >
           <div
             className={cx(
-              "col-start-1 grid min-h-0 auto-rows-fr gap-3 lg:row-span-2 lg:row-start-1",
-              waiting ? "row-start-2" : "row-start-1",
+              "col-start-1 grid auto-rows-fr gap-3 lg:row-span-2 lg:row-start-1",
+              tilesRow,
               gridOf(joined.length),
             )}
           >
@@ -473,9 +486,9 @@ function Talking({ view, titleId, since }: { view: Live; titleId: string; since:
           <SelfTile
             media={media}
             className={cx(
-              "relative z-10 col-start-1 m-3 aspect-[4/3] w-28 self-end justify-self-end sm:w-44",
+              "relative z-10 col-start-1 aspect-[4/3] w-28 self-end justify-self-end sm:w-44",
               "lg:col-start-2 lg:row-start-1 lg:m-0 lg:w-full lg:self-start",
-              waiting ? "row-start-2" : "row-start-1",
+              many ? (waiting ? "row-start-3" : "row-start-2") : cx("m-3", tilesRow),
             )}
           />
           {waiting && (
@@ -513,12 +526,13 @@ function Broadcasting({
         <OnAir />
         <h2
           id={titleId}
-          className="min-w-0 font-display text-2xl font-extrabold leading-tight md:text-3xl"
+          className="min-w-0 font-display text-2xl font-extrabold leading-tight large-text:max-sm:text-lg md:text-3xl"
         >
           {started ? "放送しています" : "放送を始めています"}
         </h2>
       </TopBar>
-      <Scene className="pt-1">
+      {/* 上の余白は、流している映像の、灯りの色の縁（外側に出る）の分 */}
+      <Scene className="pt-2">
         <MediaNotices media={media} session={view.session} auto={false} />
         <div className="flex min-h-64 flex-1 flex-col gap-4 lg:flex-row lg:gap-5">
           <SelfTile media={media} className="relative min-h-56 flex-1" large onAir />
@@ -530,7 +544,9 @@ function Broadcasting({
       </Scene>
       <Dock>
         <InputToggles media={media} session={view.session} />
-        <HangUp onClick={hangUp}>放送を終える</HangUp>
+        <HangUp onClick={hangUp} short="終える">
+          放送を終える
+        </HangUp>
       </Dock>
     </>
   );
@@ -574,15 +590,20 @@ function Listening({
       </Scene>
       <RemoteAudio media={media} />
       <Dock>
-        <p className="flex min-w-0 flex-1 basis-56 items-center gap-3 self-center font-bold text-lg md:gap-4 md:text-2xl">
+        <p className="flex min-w-0 flex-1 basis-56 items-center gap-3 self-center font-bold text-base leading-snug md:gap-4 md:text-2xl">
           <span
             aria-hidden="true"
-            className="flex shrink-0 items-center gap-1 rounded-full bg-on-band/12 px-3 py-2"
+            // スマホでは、印を出さない（言葉を「、」の後ろで折って、2 行に収める）
+            className="hidden shrink-0 items-center gap-1 rounded-full bg-on-band/12 px-3 py-2 sm:flex"
           >
             <CameraIcon off className="size-7 shrink-0" />
             <MicIcon off className="size-7 shrink-0" />
           </span>
-          この端末のカメラとマイクは、使っていません。
+          {/* 折れる時は、「、」の後ろで折れる */}
+          <span>
+            <span className="inline-block">この端末のカメラとマイクは、</span>
+            <span className="inline-block">使っていません。</span>
+          </span>
         </p>
         <HangUp onClick={hangUp}>聞くのをやめる</HangUp>
       </Dock>
@@ -668,7 +689,7 @@ function Ended({
       <div
         className={cx(
           CARD,
-          "relative flex w-full max-w-3xl animate-pop flex-col items-center gap-5 overflow-hidden px-6 pt-9 pb-11 text-center md:gap-6 md:px-12 md:pt-12 md:pb-14",
+          "relative flex w-full max-w-3xl animate-pop flex-col items-center gap-5 overflow-hidden px-4 pt-9 pb-11 text-center md:gap-6 md:px-12 md:pt-12 md:pb-14",
           danger && "border-danger/40",
         )}
       >
@@ -695,7 +716,8 @@ function Ended({
         <h2
           id={titleId}
           role={danger ? "alert" : "status"}
-          className="max-w-[22em] font-display text-2xl font-extrabold md:text-3xl"
+          // 文字サイズ「大」の狭いスマホでは、1 段小さくする（文節が 1 行に入らないと、終わりの 1 字が落ちる）
+          className="max-w-[22em] font-display text-2xl font-extrabold large-text:max-sm:text-xl md:text-3xl"
         >
           {view.note.text}
         </h2>
@@ -708,17 +730,17 @@ function Ended({
           {request && (
             <Button
               variant="primary"
-              size="xl"
+              size="big"
               shine
               className="sm:min-w-[18rem]"
               onClick={() => onAgain(request)}
             >
-              <PhoneIcon className="size-9 shrink-0" />
+              <PhoneIcon />
               {last?.self.role === "caller" ? "もう一度呼ぶ" : "かけ直す"}
             </Button>
           )}
-          <Button size="xl" className="sm:min-w-[12rem]" onClick={dismissNote}>
-            <CloseIcon className="size-8 shrink-0" />
+          <Button size="big" className="sm:min-w-[12rem]" onClick={dismissNote}>
+            <CloseIcon />
             閉じる
           </Button>
         </div>
@@ -748,7 +770,7 @@ function Refused({
       <div
         className={cx(
           CARD,
-          "flex w-full max-w-3xl animate-pop flex-col items-center gap-5 border-danger/40 px-6 py-10 text-center md:gap-6 md:px-12 md:py-12",
+          "flex w-full max-w-3xl animate-pop flex-col items-center gap-5 border-danger/40 px-4 py-10 text-center md:gap-6 md:px-12 md:py-12",
         )}
       >
         <span
@@ -757,14 +779,18 @@ function Refused({
         >
           <AlertIcon className="size-10 md:size-12" />
         </span>
-        <h2 id={titleId} className="font-display text-2xl font-extrabold md:text-3xl">
+        {/* 10 字。いちばん小さいスマホでは、見出しの大きさ（text-2xl）だと、終わりの 1 字が落ちる（文字サイズ「大」では、もう 1 段） */}
+        <h2
+          id={titleId}
+          className="font-display text-xl font-extrabold large-text:max-sm:text-lg sm:text-2xl md:text-3xl"
+        >
           呼び出せませんでした
         </h2>
         <p role="alert" className="max-w-[26em] text-xl text-ink-soft md:text-2xl">
           {errorMessage(error)}
         </p>
-        <Button size="xl" className="w-full sm:w-auto sm:min-w-[12rem]" onClick={onClose}>
-          <CloseIcon className="size-8 shrink-0" />
+        <Button size="big" className="w-full sm:w-auto sm:min-w-[12rem]" onClick={onClose}>
+          <CloseIcon />
           閉じる
         </Button>
       </div>

@@ -26,6 +26,7 @@
       },
       "devDependencies": {
         "@comu/fake-home-assistant": "workspace:*",
+        "@comu/fake-llm": "workspace:*",
         "@comu/fake-oidc": "workspace:*",
       },
     },
@@ -50,6 +51,7 @@
         "@capacitor/core": "8.6.3",
         "@capacitor/preferences": "8.0.1",
         "@comu/shared": "workspace:*",
+        "@fontsource/m-plus-1p": "^5.3.0",
         "@fontsource/m-plus-rounded-1c": "^5.3.0",
         "@tanstack/react-query": "^5.108.4",
         "hono": "^4.13.22",
@@ -62,6 +64,7 @@
       "devDependencies": {
         "@comu/api": "workspace:*",
         "@comu/fake-home-assistant": "workspace:*",
+        "@comu/fake-llm": "workspace:*",
         "@comu/fake-oidc": "workspace:*",
         "@playwright/test": "^1.65.1",
         "@tailwindcss/vite": "^4.3.5",
@@ -77,6 +80,9 @@
       "devDependencies": {
         "home-assistant-js-websocket": "^9.9.0",
       },
+    },
+    "packages/fake-llm": {
+      "name": "@comu/fake-llm",
     },
     "packages/fake-oidc": {
       "name": "@comu/fake-oidc",
@@ -134,6 +140,8 @@
 
     "@comu/fake-home-assistant": ["@comu/fake-home-assistant@workspace:packages/fake-home-assistant"],
 
+    "@comu/fake-llm": ["@comu/fake-llm@workspace:packages/fake-llm"],
+
     "@comu/fake-oidc": ["@comu/fake-oidc@workspace:packages/fake-oidc"],
 
     "@comu/fake-onvif-camera": ["@comu/fake-onvif-camera@workspace:packages/fake-onvif-camera"],
@@ -155,6 +163,8 @@
     "@emnapi/runtime": ["@emnapi/runtime@2.0.0-beta.2", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-JcrSPzPvZuNZvJqPTF9Fw25LbOJ8avzFVlaf2grmH4Cku0oGP47tRgqPZadcfj3YoZMHkFVnCYFbQM8I+i5QEw=="],
 
     "@emnapi/wasi-threads": ["@emnapi/wasi-threads@2.2.0", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw=="],
+
+    "@fontsource/m-plus-1p": ["@fontsource/m-plus-1p@5.3.0", "", {}, "sha512-CunM07SjKhNp0nhIlp8x4QqeBqQx9bsR7Xrmm7A9riVt5TxFuKmFwDPT6Co9nnirguvsD9Ng+4pHM2uE7WbXmQ=="],
 
     "@fontsource/m-plus-rounded-1c": ["@fontsource/m-plus-rounded-1c@5.3.0", "", {}, "sha512-eB/JxJBRXLdfTsBDElsAZDMtHXM58Hf1tKkHoDVZAaUN7a+qYfwNKh4Q2f7Fk9YNg4xPFjTwooVlQyqbhi8CWQ=="],
 

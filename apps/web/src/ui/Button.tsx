@@ -24,7 +24,7 @@ type Variant =
   | "lamp"
   | "answer"
   | "hangup";
-type Size = "md" | "lg" | "xl";
+type Size = "md" | "lg" | "big" | "xl";
 
 /** 厚みのあるボタン（面が台に載っている。index.css の `.chunky`）。 */
 const CHUNKY: Partial<Record<Variant, string>> = {
@@ -40,9 +40,9 @@ const CHUNKY: Partial<Record<Variant, string>> = {
 /** 厚みの無い、細い枠だけのボタン。 */
 const FLAT: Partial<Record<Variant, string>> = {
   quiet:
-    "border-[0.12rem] border-line-strong bg-surface text-frame-ink hover:bg-frame-wash active:bg-frame-wash",
+    "border-[0.12rem] border-line-strong bg-surface text-frame-ink hover:bg-frame-wash active:bg-frame-wash client:border",
   "danger-quiet":
-    "border-[0.12rem] border-danger/55 bg-surface text-danger hover:bg-danger-wash active:bg-danger-wash",
+    "border-[0.12rem] border-danger/55 bg-surface text-danger hover:bg-danger-wash active:bg-danger-wash client:border",
 };
 
 /**
@@ -51,7 +51,9 @@ const FLAT: Partial<Record<Variant, string>> = {
  */
 const SIZE: Record<Size, string> = {
   md: "min-h-touch gap-2 px-6 text-base md:min-h-touch-lg md:gap-2.5 md:px-7 md:text-lg md:[--depth:0.34rem]",
-  lg: "min-h-touch-lg gap-2.5 px-8 text-lg md:text-xl [--depth:0.34rem] md:[--depth:0.4rem]",
+  lg: "min-h-touch-lg gap-2.5 px-6 text-lg md:px-8 md:text-xl [--depth:0.34rem] md:[--depth:0.4rem]",
+  // その面の主役（呼ぶ・映す）。スマホでは `lg`、広い画面では `xl` の大きさ。中の絵の大きさも、ここで決める
+  big: "min-h-touch-lg gap-2.5 px-5 text-xl [--depth:0.34rem] [&>svg]:size-7 [&>svg]:shrink-0 md:min-h-touch-xl md:gap-3 md:px-6 md:text-2xl md:[--depth:0.45rem] md:[&>svg]:size-9",
   // 壁のタブレットの「出る」「切る」・その画面の主役
   xl: "min-h-touch-xl gap-3 px-10 text-2xl [--depth:0.45rem]",
 };

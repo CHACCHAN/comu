@@ -29,7 +29,7 @@ export function createRealtimeRoutes(hub: Hub) {
           200,
         );
       })
-      // 送り主は切符だけで決める（Cookie もヘッダも見ない。タブレットの APK は、別の origin からつなぐ）。
+      // 送り主は切符だけで決める（Cookie もヘッダも見ない。WebSocket の握手には、端末トークンのヘッダを付けられないため）。
       // 切符が駄目でも WebSocket にはして、それから閉じる。握手を断ると、ブラウザには理由（コード）が見えない。
       .get(
         "/ws",

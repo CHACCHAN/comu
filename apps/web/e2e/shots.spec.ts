@@ -97,7 +97,7 @@ test("各画面の写真を撮る", async ({ browser }) => {
   await expect(admin.getByRole("status")).toHaveCount(0);
   await shoot(admin, "admin-manage.tablet.light");
   await openRoom(admin, "リビング");
-  await expect(deviceCard(admin, LIVING_TABLET)).toHaveAccessibleDescription("呼べます");
+  await expect(deviceCard(admin, LIVING_TABLET)).toHaveAccessibleDescription("呼べる");
   await shoot(admin, "admin-room.tablet.light");
   await openPeople(admin);
   await shoot(admin, "admin-people.tablet.light");
@@ -115,13 +115,13 @@ test("各画面の写真を撮る", async ({ browser }) => {
 
   const phone = await openPage(browser, "phone", "dark");
   await login(phone, "admin");
-  await expect(phone.getByRole("region", { name: "時計" })).toBeVisible();
+  await expect(callButton(phone, LIVING_TABLET)).toBeEnabled();
   await shoot(phone, "admin-home.phone.dark");
   await openRooms(phone);
   await expect(roomPlace(phone, "リビング")).toHaveAccessibleDescription("呼べる");
   await shoot(phone, "admin-rooms.phone.dark");
   await openRoom(phone, "リビング");
-  await expect(deviceCard(phone, LIVING_TABLET)).toHaveAccessibleDescription("呼べます");
+  await expect(deviceCard(phone, LIVING_TABLET)).toHaveAccessibleDescription("呼べる");
   await shoot(phone, "admin-room.phone.dark");
 
   // タブレットを閉じたあと（灯りが消える）
@@ -151,7 +151,7 @@ test("通話の画面の写真を撮る", async ({ browser }) => {
   await shoot(phone, "home-call.phone.dark");
   await shoot(living, "tablet-home-call.tablet.light");
   await openRoom(phone, "リビング");
-  await expect(deviceCard(phone, LIVING_TABLET)).toHaveAccessibleDescription("呼べます");
+  await expect(deviceCard(phone, LIVING_TABLET)).toHaveAccessibleDescription("呼べる");
   await shoot(phone, "room-call.phone.dark");
 
   // サウンドパネル（タブレットのカードの「音」）
@@ -194,7 +194,7 @@ test("通話の画面の写真を撮る", async ({ browser }) => {
   // パソコンから、家じゅうへ放送する
   await admin.reload();
   await openRoom(admin, "リビング");
-  await expect(deviceCard(admin, LIVING_TABLET)).toHaveAccessibleDescription("呼べます");
+  await expect(deviceCard(admin, LIVING_TABLET)).toHaveAccessibleDescription("呼べる");
   await admin.getByRole("button", { name: "放送・まとめて呼ぶ" }).click();
   const choose = admin.getByRole("dialog", { name: "放送・まとめて呼ぶ" });
   await choose.getByRole("checkbox", { name: /^家じゅう/ }).check();
@@ -235,7 +235,7 @@ test("カメラの画面の写真を撮る", async ({ browser }) => {
     room: livingRoom,
   });
   await openRoom(living, "リビング");
-  await expect(deviceCard(living, LIVING_CAMERA)).toHaveAccessibleDescription(/^映せます/);
+  await expect(deviceCard(living, LIVING_CAMERA)).toHaveAccessibleDescription(/^映せる/);
   await shoot(living, "camera-room.tablet.light");
   const opened = await openCamera(living, "リビング", LIVING_CAMERA);
   await expect(opened.getByText("いま", { exact: true })).toBeVisible({ timeout: 15_000 });
@@ -281,16 +281,19 @@ test("ホームの画面の写真を撮る", async ({ browser }) => {
     { prepare: mockOutside },
   );
   const phone = await openPage(browser, "phone", "dark");
-  await mockOutside(phone);
   await login(phone, "member");
 
-  const photo = (page: Page) =>
-    page.getByRole("region", { name: "写真" }).getByRole("img", { name: /^写真（/ });
-  for (const page of [tablet, admin, phone]) {
-    await expect(page.getByRole("region", { name: "天気予報" })).toContainText("千葉の天気");
-    await expect(photo(page)).toBeVisible();
-    // 写真が、ゆっくり現れ終わるまで
-    await page.waitForTimeout(1_500);
+  // 掲示板（時計・天気予報・ニュース・写真）は、タブレットのホームだけ
+  await expect(tablet.getByRole("region", { name: "天気予報" })).toContainText("千葉の天気");
+  await expect(
+    tablet.getByRole("region", { name: "写真" }).getByRole("img", { name: /^写真（/ }),
+  ).toBeVisible();
+  // 写真が、ゆっくり現れ終わるまで
+  await tablet.waitForTimeout(1_500);
+  // パソコンとスマホのホームは、すぐ呼べる一覧
+  for (const page of [admin, phone]) {
+    await openHome(page);
+    await expect(callButton(page, LIVING_TABLET)).toBeEnabled();
   }
   await shoot(tablet, "home.tablet.light");
   await shoot(admin, "home.desktop.light");
@@ -317,23 +320,6 @@ test("ホームの画面の写真を撮る", async ({ browser }) => {
   await tablet.waitForTimeout(600);
   await shoot(tablet, "home-open-now.tablet.light");
   await tablet.getByRole("button", { name: "ホームに戻る" }).click();
-  for (const [name, file] of [
-    ["天気予報", "weather"],
-    ["ニュース", "news"],
-    ["写真", "photos"],
-  ] as const) {
-    await phone.getByRole("region", { name, exact: true }).click();
-    await expect(phone.getByRole("button", { name: "ホームに戻る" })).toBeVisible();
-    if (file === "news") await phone.getByRole("button", { name: /駅前の図書館/ }).click();
-    await phone.waitForTimeout(1_200);
-    await shoot(phone, `home-open-${file}.phone.dark`);
-    await phone.getByRole("button", { name: "ホームに戻る" }).click();
-  }
-  await admin.getByRole("region", { name: "天気予報", exact: true }).click();
-  await admin.waitForTimeout(800);
-  await shoot(admin, "home-open-weather.desktop.light");
-  await admin.getByRole("button", { name: "ホームに戻る" }).click();
-
   // 管理の「ホームの画面」
   await openManage(admin);
   await admin.getByRole("heading", { name: "ホームの画面" }).scrollIntoViewIfNeeded();

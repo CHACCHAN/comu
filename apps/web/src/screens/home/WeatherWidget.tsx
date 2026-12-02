@@ -1,12 +1,13 @@
 import type { Weather } from "@comu/shared";
 import { useWeather } from "../../queries";
+import { cx } from "../../ui/cx";
 import { WeatherIcon } from "../../ui/icons";
 import { Swap } from "../../ui/motion";
 import { Spinner } from "../../ui/Spinner";
 import { WeatherPicture } from "../../ui/WeatherPicture";
 import { WeatherDetail } from "./WeatherDetail";
 import { degrees, nearDayLabel, skyOf } from "./weather";
-import { TILE, TileHeading, TileNote } from "./widgets";
+import { TILE, TILE_FOOT, TileHeading, TileNote } from "./widgets";
 
 /**
  * 天気予報。いまの天気と気温、きょうの最高・最低・雨の確率。面が高い時は、あす・あさっても出す。
@@ -14,11 +15,9 @@ import { TILE, TileHeading, TileNote } from "./widgets";
  */
 export function WeatherWidget({
   chosen,
-  canManage,
   full = false,
 }: {
   chosen: boolean;
-  canManage: boolean;
   /** 広げて出している時。日を選んで、時間ごとの予報を見られる（`WeatherDetail`）。 */
   full?: boolean;
 }) {
@@ -27,9 +26,7 @@ export function WeatherWidget({
     <section aria-label="天気予報" className={TILE}>
       {!chosen ? (
         <TileNote icon={<WeatherIcon />} title="天気予報は、まだ出していません">
-          {canManage
-            ? "「管理」の「天気・ニュース」で、場所を選ぶと出ます。"
-            : "管理者が場所を選ぶと、ここに出ます。"}
+          管理者が場所を選ぶと、ここに出ます。
         </TileNote>
       ) : weather.data ? (
         full ? (
@@ -71,7 +68,7 @@ function Forecast({ weather }: { weather: Weather }) {
             />
           </span>
           <p className="flex min-w-0 flex-col font-display font-extrabold">
-            <span className="text-4xl leading-none tabular-nums [@container_(min-width:17rem)_and_(min-height:15rem)]:text-5xl">
+            <span className="whitespace-nowrap text-4xl leading-none tabular-nums [@container_(min-width:17rem)_and_(min-height:15rem)]:text-5xl">
               <span className="sr-only">いまの気温 </span>
               <Swap id={degrees(weather.current.temperature)}>
                 {degrees(weather.current.temperature)}
@@ -92,7 +89,10 @@ function Forecast({ weather }: { weather: Weather }) {
           // 面が高い時だけ（小さな面では、きょうだけにする）
           <ul
             aria-label="これからの予報"
-            className="hidden shrink-0 grid-cols-2 gap-3 border-line border-t-[0.09rem] pt-4 [@container_(min-height:27rem)]:grid"
+            className={cx(
+              TILE_FOOT,
+              "hidden shrink-0 grid-cols-2 gap-3 [@container_(min-height:27rem)]:grid",
+            )}
           >
             {later.slice(0, 2).map((day, index) => {
               const sky = skyOf(day.code);

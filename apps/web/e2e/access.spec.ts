@@ -21,13 +21,23 @@ import {
   test,
 } from "./support";
 
-test("入口には、ログインとタブレットの登録の 2 つが出る", async ({ page }) => {
+test("まだ誰でもない時に開くと、クライアント（/ui）のログインが出る。タブレットの登録（/kiosk）へも行ける", async ({
+  page,
+}) => {
   await page.goto("/");
   await expect(page.getByRole("link", { name: /^ログイン/ })).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: /この端末をタブレットとして登録する/ }),
-  ).toBeVisible();
+  await expect(page).toHaveURL("/ui");
   await expect(page.getByText("ログインできませんでした")).toHaveCount(0);
+
+  await page.getByRole("link", { name: "タブレットとして登録する" }).click();
+  await readCode(page);
+  await expect(page).toHaveURL("/kiosk");
+  // キオスクには、人のログインを出さない
+  await expect(page.getByRole("link", { name: /^ログイン/ })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "やめる" }).click();
+  await expect(page.getByRole("link", { name: /^ログイン/ })).toBeVisible();
+  await expect(page).toHaveURL("/ui");
 });
 
 test("ログインに失敗して戻ってくると、知らせが出て、やり直せる", async ({ page }) => {
@@ -40,7 +50,7 @@ test("ログインに失敗して戻ってくると、知らせが出て、や�
   await page.getByRole("link", { name: "管理者（試験用）" }).click();
   await expect(places(page).getByRole("button", { name: "ホーム" })).toBeVisible();
   // ログインのあとに、失敗の知らせを持ち越さない
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/ui");
 });
 
 test("ログインのセッションは、ページから読めない Cookie で持つ", async ({ page, context }) => {
@@ -53,10 +63,10 @@ test("ログインのセッションは、ページから読めない Cookie で
   expect((await context.cookies()).map((cookie) => cookie.name)).not.toContain("comu_login");
 });
 
-test("知らない場所を開いても、入口に戻る", async ({ page }) => {
+test("知らない場所を開いても、ログインの画面に戻る", async ({ page }) => {
   await page.goto("/no-such-page");
   await expect(page.getByRole("link", { name: /^ログイン/ })).toBeVisible();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/ui");
 });
 
 test("家族（管理者でない人）は、一覧を見られるが、変える操作は出ない", async ({
@@ -70,7 +80,12 @@ test("家族（管理者でない人）は、一覧を見られるが、変え�
   await seedDevice(admin, { name: "リビングのタブレット", room: living });
 
   await login(page, "member");
-  await expect(page.getByText("家族（試験用） さん")).toBeVisible();
+  // ホームに、すぐ呼べる一覧（部屋ごとのタブレットと「呼ぶ」）が出る。変える操作は無い
+  await expect(
+    page.getByRole("heading", { name: "リビング", exact: true, level: 2 }),
+  ).toBeVisible();
+  await expect(callButton(page, "リビングのタブレット")).toBeVisible();
+  await expect(page.getByRole("button", { name: /追加|変更|削除/ })).toHaveCount(0);
   // 部屋の面に、その部屋のタブレットのカードが並び、呼べる
   await openRoom(page, "リビング");
   const card = deviceCard(page, "リビングのタブレット");
@@ -78,27 +93,38 @@ test("家族（管理者でない人）は、一覧を見られるが、変え�
   await expect(callButton(card, "リビングのタブレット")).toBeVisible();
   await openRoom(page, "書斎");
   await expect(page.getByRole("main")).toContainText("この部屋には、まだ端末がありません");
-  // 端末の追加の案内（管理）は、家族には出さない
-  await expect(page.getByRole("main")).not.toContainText("管理で、端末を追加できます");
-
+  // 端末の追加の案内（設定）は、家族には出さない
+  await expect(page.getByRole("main")).not.toContainText("設定で、端末を追加できます");
   await expect(page.getByRole("button", { name: /追加|変更|削除/ })).toHaveCount(0);
-  // 変える操作の入口（「管理」）も、家族には出ない。ログアウトは「その他」にある
-  await expect(places(page).getByRole("button", { name: "ホーム" })).toBeVisible();
-  await expect(places(page).getByRole("button", { name: "管理" })).toHaveCount(0);
-  await expect((await openMore(page)).getByRole("button", { name: "ログアウト" })).toBeVisible();
+
+  // 「設定」は、家族にもある（この画面の見え方と、ログアウト）。変える操作（部屋と端末の管理）は、出ない
+  await expect(places(page).getByRole("button")).toHaveText([
+    /^ホーム$/,
+    /^部屋$/,
+    /^人/,
+    /^設定$/,
+  ]);
+  const settings = await openMore(page);
+  await expect(settings.getByRole("radiogroup", { name: "文字サイズ" })).toBeVisible();
+  await expect(settings).toContainText("家族（試験用） さん");
+  await expect(settings.getByRole("button", { name: "ログアウト" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "部屋と端末の管理" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /追加|変更|削除/ })).toHaveCount(0);
 });
 
-test("家族には、部屋がまだ無い時に、待つように伝える（スマホの「部屋」のタブ）", async ({
+test("家族には、部屋がまだ無い時に、待つように伝える（ホームと、「部屋」のタブ）", async ({
   browser,
 }) => {
   const phone = await openPage(browser, "phone");
   await login(phone, "member");
+  await expect(phone.getByRole("heading", { name: "まだ部屋がありません" })).toBeVisible();
+  await expect(phone.getByRole("button", { name: /追加/ })).toHaveCount(0);
   await openRooms(phone);
   await expect(phone.getByRole("heading", { name: "まだ部屋がありません" })).toBeVisible();
   await expect(phone.getByRole("button", { name: /追加/ })).toHaveCount(0);
 });
 
-test("ログアウトすると入口に戻り、一覧には届かなくなる", async ({ page }) => {
+test("ログアウトするとログインの画面に戻り、一覧には届かなくなる", async ({ page }) => {
   await login(page, "admin");
   await seedRoom(page, "リビング");
   await page.reload();
@@ -111,7 +137,7 @@ test("ログアウトすると入口に戻り、一覧には届かなくなる",
   await expect(roomHeading(page, "リビング")).toHaveCount(0);
   await expect(roomPlace(page, "リビング")).toHaveCount(0);
 
-  // 開き直しても入口のまま。api も、もう一覧を返さない
+  // 開き直してもログインの画面のまま。api も、もう一覧を返さない
   await page.goto("/");
   await expect(page.getByRole("link", { name: /^ログイン/ })).toBeVisible();
   await expect(places(page)).toHaveCount(0);
@@ -119,19 +145,25 @@ test("ログアウトすると入口に戻り、一覧には届かなくなる",
   expect((await page.request.get("/api/devices")).status()).toBe(401);
 });
 
-test("登録済みのタブレットで登録の画面を開いても、ホームに戻る", async ({ page, browser }) => {
+test("登録済みのタブレットは、どの道を開いても、キオスク（/kiosk）のホームになる", async ({
+  page,
+  browser,
+}) => {
   await login(page, "admin");
   await seedRoom(page, "リビング");
   await page.reload();
 
-  // 登録の画面は、入口を通らずに直接開いても使える
+  // 登録の番号は、キオスクを直に開くと出る
   const tablet = await openPage(browser, "tablet");
-  await tablet.goto("/pair");
+  await tablet.goto("/kiosk");
   const code = await readCode(tablet);
   await submitAddDevice(page, { code, name: "リビングのタブレット", room: "リビング" });
   await expectTablet(tablet, "リビングのタブレット");
 
-  await tablet.goto("/pair");
-  await expect(tablet).toHaveURL("/");
-  await expectTablet(tablet, "リビングのタブレット");
+  // 振り分け（/）・クライアント（/ui）・前の道（/pair）
+  for (const path of ["/", "/ui", "/pair"]) {
+    await tablet.goto(path);
+    await expect(tablet).toHaveURL("/kiosk");
+    await expectTablet(tablet, "リビングのタブレット");
+  }
 });

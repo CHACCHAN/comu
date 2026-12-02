@@ -11,7 +11,14 @@ import { Notice } from "../ui/Notice";
  * 部屋と端末の一覧を取り、そろったら中身を出す。
  * 待っている間と、取れなかった時の見た目を、利用者の画面とタブレットの画面でそろえる。
  */
-export function Lists({ children }: { children: (rooms: Room[], devices: Device[]) => ReactNode }) {
+export function Lists({
+  children,
+  wrap = (state) => state,
+}: {
+  children: (rooms: Room[], devices: Device[]) => ReactNode;
+  /** 待っている間・取れなかった時の物を、包む（置く側の余白に合わせる時）。中身（`children`）は、包まない。 */
+  wrap?: (state: ReactNode) => ReactNode;
+}) {
   const rooms = useRooms();
   const devices = useDevices();
 
@@ -19,7 +26,7 @@ export function Lists({ children }: { children: (rooms: Room[], devices: Device[
 
   const error = rooms.error ?? devices.error;
   if (error) {
-    return (
+    return wrap(
       <div className="flex max-w-xl flex-col items-start gap-4">
         <Notice tone="danger">{errorMessage(error)}</Notice>
         <Button
@@ -30,11 +37,11 @@ export function Lists({ children }: { children: (rooms: Room[], devices: Device[
         >
           もう一度試す
         </Button>
-      </div>
+      </div>,
     );
   }
 
-  return (
+  return wrap(
     <div className="flex flex-col gap-3">
       <p className="font-display font-extrabold text-ink-soft">読み込んでいます</p>
       {/* これから並ぶカードの場所を、うすく見せておく（取れた時に、画面が大きく動かないように） */}
@@ -45,7 +52,8 @@ export function Lists({ children }: { children: (rooms: Room[], devices: Device[
         {[0, 1, 2].map((i) => (
           <div
             key={i}
-            className={cx(CARD, "flex flex-col gap-3 p-3.5 sm:p-4", i > 0 && "max-sm:hidden")}
+            // スマホでは、1 枚だけ
+            className={cx(CARD, "flex-col gap-3 p-3.5 sm:p-4", i > 0 ? "hidden sm:flex" : "flex")}
           >
             <div className="h-20 rounded-md bg-well" />
             <div className="h-8 w-28 rounded-full bg-well" />
@@ -53,6 +61,6 @@ export function Lists({ children }: { children: (rooms: Room[], devices: Device[
           </div>
         ))}
       </div>
-    </div>
+    </div>,
   );
 }
