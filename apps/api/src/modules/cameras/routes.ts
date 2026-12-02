@@ -45,9 +45,15 @@ const SOURCE_ERRORS = {
 const DEFAULT_MAX_SESSIONS = 32;
 /**
  * つなぎの流れが黙ったままにならないように、空の行を送る間（ミリ秒）。
- * 間の取り次ぎ（Traefik・Caddy）は、長く黙った流れを切ることがあり、切れると HA の側も閉じてしまう。
+ * Bun のサーバーと、間の取り次ぎ（Traefik・Caddy）は、長く黙った流れを切る。切れると、画面は「映像が止まりました」になり、HA の側も閉じる。
+ * Bun が切る長さ（`SIGNAL_IDLE_SECONDS`。延ばさなければ 10 秒）より、十分に短くする。
  */
-const DEFAULT_KEEPALIVE_MS = 25_000;
+const DEFAULT_KEEPALIVE_MS = 8_000;
+/**
+ * つなぎの流れが、黙っていてよい長さ（秒）。Bun は、何も流れない頼みを 10 秒で切るので、この道だけ延ばす
+ * （HA の答えを待つ間＝10 秒まで、と、空の行の間の、どちらよりも長く）。
+ */
+const SIGNAL_IDLE_SECONDS = 30;
 const KEEPALIVE = new TextEncoder().encode("\n");
 
 const idParam = validate("param", z.object({ id: z.uuid() }));
@@ -249,6 +255,9 @@ export function createCameras(options: CamerasOptions) {
         if (openSessions() >= maxSessions) {
           return jsonError(c, 503, "camera_busy", "映像のつなぎが多すぎる");
         }
+
+        // 流れは、画面が閉じるまで開いたまま。Bun が、黙った流れを 10 秒で切らないように、延ばす
+        allowSlowReply(c, SIGNAL_IDLE_SECONDS);
 
         const encoder = new TextEncoder();
         let controller: ReadableStreamDefaultController<Uint8Array> | null = null;

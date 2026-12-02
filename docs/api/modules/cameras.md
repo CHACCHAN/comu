@@ -144,7 +144,7 @@ sequenceDiagram
     HA-->>API: candidate
     API-->>S: 1 行（type candidate）
     Note over S,HA: 映像は、HA（go2rtc）から画面へ直に流れる
-    API-->>S: 空の行（25 秒ごと）
+    API-->>S: 空の行（8 秒ごと）
     S->>API: 流れを閉じる
     API->>HA: close（HA の側のつなぎも閉じる）
 ```
@@ -153,7 +153,7 @@ sequenceDiagram
 2. api は、`cameras` の行を引く（無ければ 404）。開いているつなぎが上限（`DEFAULT_MAX_SESSIONS` = 32。カメラごとでなく、api の 1 台の中の全部で数える）に達していれば 503 `camera_busy`。
 3. `homeAssistant.startWebRtc(entityId, offer, onEvent)` を呼ぶ。始められなければ、訳の status で返す（流れは開かない）。
 4. 始まったら、200 で流れを返す。届いた `answer`・`candidate` を、1 行に 1 つ（`encodeCameraSignal`）で書く。
-5. 黙っている間は、25 秒（`DEFAULT_KEEPALIVE_MS`）ごとに、空の行（`\n`）を書く。
+5. 黙っている間は、8 秒（`DEFAULT_KEEPALIVE_MS`）ごとに、空の行（`\n`）を書く。Bun のサーバーは、何も流れない頼みを 10 秒で切るので、この道は `allowSlowReply` で 30 秒（`SIGNAL_IDLE_SECONDS`）に延ばし、空の行の間は、それより十分に短くする（切られると、画面は「映像が止まりました」になる。2026-12-02 に、映して 10 秒で止まっていたのを直した）。
 6. 終わり方は 4 つ。どれも、HA の側のつなぎ（`source.close()`）を閉じ、台帳から外す。
 
 | 終わり方 | 画面に届く物 |
@@ -212,6 +212,7 @@ sequenceDiagram
 | 外すと、一覧から消える。カメラが残っている部屋は、消せない（外部キー） |
 | 映像のつなぎ: offer を HA へ渡し、answer と候補を流す。画面が閉じると、HA の側も閉じる |
 | 映像のつなぎ: 黙っている間は、空の行を送る（`keepAliveMs: 30` にして確かめる） |
+| 映像のつなぎ: 本物の Bun のサーバー（黙った頼みを 1 秒で切る設定）でも、流れは切られない |
 | 映像のつなぎ: HA が途中で終えると、訳を送って終える。カメラを替える・外すと、`camera_changed` で終える |
 | 映像のつなぎ: 始められない時の訳（503・422・502）と、開きすぎ（`maxSessions: 3` にして `camera_busy`） |
 | 首振り: 人も端末も動かせる。`home` も通る。HA が断った訳は、そのまま返す |

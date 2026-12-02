@@ -77,7 +77,7 @@ Redis の鍵の一覧は [データ](data.md)。
 | --- | --- |
 | `jsonError(c, status, code, message)` | `{ error: { code, message } }`（`packages/shared` の `errorResponseSchema`）を、その status で返す。**失敗の返事は、全部これで作る** |
 | `validate(target, schema)` | `@hono/zod-validator` を包んだ物。`target` は `"json"`・`"query"`・`"param"` など。合わなければ 400 `invalid_request`（`message` は `z.prettifyError` の文）。通れば、ルートの中で `c.req.valid(target)` が、型の付いた値になる |
-| `allowSlowReply(c, seconds)` | この頼みは、返事までに時間がかかる（外の物を待つ）と、サーバーに伝える。Bun のサーバーは、何も流れない頼みを 10 秒で切る（`idleTimeout`）ので、その頼みだけ、`seconds` 秒まで待たせる（上限は 255 秒。`server.timeout`）。サーバーを通さない時（試験の `app.request`）は、何もしない。使っているのは、`llm` の `POST /api/llm/room-pictures` |
+| `allowSlowReply(c, seconds)` | この頼みは、返事までに時間がかかる（外の物を待つ）と、サーバーに伝える。Bun のサーバーは、何も流れない頼みを 10 秒で切る（`idleTimeout`）ので、その頼みだけ、`seconds` 秒まで待たせる（上限は 255 秒。`server.timeout`）。サーバーを通さない時（試験の `app.request`）は、何もしない。返事を流し始めた後も、黙っている間が `seconds` 秒を越えれば切られる（開いたままにする流れは、それより短い間で何かを送る）。使っているのは、`llm` の絵と配置の案（`POST /api/llm/room-pictures`・`/home-layouts`）、`cameras` の首振りと映像のつなぎ（`POST /api/cameras/:id/pan-tilt`・`/webrtc`）、`switches` の点ける・消す（`POST /api/switches/:id/state`） |
 
 ### `principal.ts`
 

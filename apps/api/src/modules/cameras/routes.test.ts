@@ -425,6 +425,43 @@ test("映像のつなぎ: 黙っている間は、空の行を送って、流れ
   await reader.cancel();
 });
 
+test("映像のつなぎ: 本物の Bun のサーバーが、黙った頼みを切る長さより長く映しても、流れは切られない", async () => {
+  const roomId = await seedRoom();
+  const added = await addCamera(roomId);
+  // 空の行は、既定の間（8 秒に 1 度）。サーバーは、黙った頼みを 2 秒で切る（本当は 10 秒。試験を短くする。
+  // Bun は、切るのが 2 秒ほど遅れる）
+  cameras.stop();
+  cameras = createCameras({ homeAssistant: ha.ports });
+  const app = routesAs(memberUser);
+  const server = Bun.serve({
+    port: 0,
+    idleTimeout: 2,
+    fetch: (request, bun) => app.fetch(request, bun),
+  });
+  try {
+    const res = await fetch(new URL(`/${added.id}/webrtc`, server.url), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ offer: "v=0 offer" }),
+    });
+    expect(res.status).toBe(200);
+    const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+    let ended = false;
+    void (async () => {
+      while (!(await reader.read()).done);
+      ended = true;
+    })().catch(() => {
+      ended = true;
+    });
+    await Bun.sleep(6_000);
+    expect(ended).toBe(false);
+    expect(cameras.openSessions).toBe(1);
+    await reader.cancel();
+  } finally {
+    await server.stop(true);
+  }
+}, 15_000);
+
 test("映像のつなぎ: HA が途中で終えると、訳を送って、流れを終える", async () => {
   const roomId = await seedRoom();
   const added = await addCamera(roomId);
