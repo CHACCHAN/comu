@@ -2,6 +2,7 @@
 // 試験は本物の PostgreSQL・Redis を使うが、開発のデータには触らない: DB は「<元の名前>_test」、Redis は 1 番。
 // 同時に別の所でも試験を回す時は、COMU_TEST_SLOT=1〜13 を付けて DB と Redis を分ける
 // （Redis は 1 + 番号。15 番は e2e が使うので、14 は使えない）。
+import { startFakeHomeAssistant } from "@comu/fake-home-assistant";
 import { fakeUsers, startFakeOidc } from "@comu/fake-oidc";
 import { SQL } from "bun";
 
@@ -43,9 +44,11 @@ process.env.PUBLIC_ORIGIN = "https://comu.test";
 process.env.OIDC_CLIENT_ID = "comu-test";
 process.env.OIDC_CLIENT_SECRET = "comu-test-secret";
 process.env.OIDC_ADMIN_GROUP = fakeUsers.admin.groups[0];
-// Home Assistant には、つながない（カメラの試験は、作り物の HA を、自分で立てる）
-delete process.env.HOME_ASSISTANT_URL;
-delete process.env.HOME_ASSISTANT_TOKEN;
+// Home Assistant は必ず要るので、api の全体（app.ts）は、何も無い作り物の HA につなぐ（開発の HA には、つながない）。
+// HA の働きを確かめる試験（homeassistant・cameras）は、作り物の HA か、手で書いた ports を、自分で立てる
+const homeAssistant = await startFakeHomeAssistant({ token: "comu-test-home-assistant-token" });
+process.env.HOME_ASSISTANT_URL = homeAssistant.url;
+process.env.HOME_ASSISTANT_TOKEN = "comu-test-home-assistant-token";
 // LLM も同じ（試験は、作り物の口を、自分で起こして渡す）
 delete process.env.LLM_BASE_URL;
 delete process.env.LLM_MODEL;

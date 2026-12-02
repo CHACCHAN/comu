@@ -94,15 +94,14 @@ spec:
                 secretKeyRef:
                   name: {{ include "comu.secretName" . }}
                   key: LIVEKIT_API_SECRET
-            {{- with .Values.homeAssistant.url }}
+            # Home Assistant は、必ず要る（天気・ニュース・カメラの窓口）
             - name: HOME_ASSISTANT_URL
-              value: {{ . | quote }}
+              value: {{ required "homeAssistant.url が要る（comu は、Home Assistant を窓口にして動く）" .Values.homeAssistant.url | quote }}
             - name: HOME_ASSISTANT_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "comu.secretName" $ }}
+                  name: {{ include "comu.secretName" . }}
                   key: HOME_ASSISTANT_TOKEN
-            {{- end }}
             {{- if and .Values.llm.url .Values.llm.model }}
             - name: LLM_BASE_URL
               value: {{ .Values.llm.url | quote }}

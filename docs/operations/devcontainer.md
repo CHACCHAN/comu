@@ -202,7 +202,7 @@ HA の中にも go2rtc が入っているが、使わない。HA の中の go2rt
 
 ## まだの事
 
-- **Home Assistant を、comu に必ず要る物にする**（2026-12-01 に決まった。**まだ作っていない** → [開発計画](../plan.md#9-決まったこと決めてほしいこと)）。いまは、`setup.ts` が失敗しても、コンテナは作られ、api は HA 無しで動く（`HOME_ASSISTANT_TOKEN` が無い間は、つながない）。必ず要る物になったら、「できなくても、コンテナは作る」の所と、開発の HA に置く物（天気など）を、見直す事になる。
+- **Home Assistant は、comu に必ず要る**（2026-12-02 から。→ [開発計画](../plan.md#9-決まったこと決めてほしいこと)）。`setup.ts` が失敗しても、コンテナは作られるが、`.env` に `HOME_ASSISTANT_TOKEN` が無い間は、`bun dev` の api が起きない（「HOME_ASSISTANT_TOKEN が要る」と言って止まる）。その時は、`setup.ts` を走らせ直すか、HA の画面でトークンを作って `.env` に入れる。
 - `homeassistant/configuration.yaml` の 1 行目の説明は、「HA の残りの設定は、名前付きボリュームに入る」のまま。いまは `data/homeassistant/` にバインドしている（説明が古い）。
 - リポジトリの直下の `README.md` の「開発を始める」は、一緒に上がるサービスを「PostgreSQL・Redis・LiveKit・Caddy」と書いていて、Home Assistant・go2rtc・作り物のカメラと、その口（`8555`・`127.0.0.1:8123`）が載っていない。
 - 本物の Authentik での確かめは、開発用のクライアントを作ってから（[開発計画](../plan.md) の 8 章）。それまでは、試験用の IdP。

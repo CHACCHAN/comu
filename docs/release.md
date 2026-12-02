@@ -74,7 +74,7 @@ secret:
     oidcClientSecret: <Authentik と同じ値>
     livekitApiKey: <LiveKit と同じ鍵の名前>
     livekitApiSecret: <LiveKit と同じ値。32 文字以上>
-    homeAssistantToken: <HA の「長期間有効なアクセストークン」。homeAssistant.url を入れる時だけ>
+    homeAssistantToken: <HA の「長期間有効なアクセストークン」（管理者の物）。必須>
     llmApiKey: <LiteLLM の鍵。llm.url を入れ、LiteLLM に鍵が要る時だけ>
 ```
 

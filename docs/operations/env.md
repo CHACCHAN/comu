@@ -49,8 +49,8 @@
 | `LIVEKIT_PUBLIC_URL` | **端末（画面）から見た** LiveKit（例: `wss://comu.example.com`）。通話に入る時に、画面へ渡す | 必ず | — | いいえ | `.env`（`wss://<COMU_DEV_HOST_IP>:8443`。入口の Caddy が LiveKit へ回す） | `livekit.publicUrl` |
 | `LIVEKIT_API_KEY` | LiveKit の鍵の名前 | 必ず | — | はい（チャートでは Secret に置く） | `compose.yaml`（開発専用。`.devcontainer/livekit.yaml` の `keys` と同じ） | Secret の `LIVEKIT_API_KEY`（`secret.values.livekitApiKey`） |
 | `LIVEKIT_API_SECRET` | LiveKit の鍵の秘密。32 文字以上 | 必ず | — | はい | `compose.yaml`（開発専用。`livekit.yaml` と同じ） | Secret の `LIVEKIT_API_SECRET`（`secret.values.livekitApiSecret`） |
-| `HOME_ASSISTANT_URL` | api から見た Home Assistant（例: `http://homeassistant:8123`） | — | 無し（HA につながない） | いいえ | `compose.yaml`（`http://homeassistant:8123`） | `homeAssistant.url`（空なら、入れない） |
-| `HOME_ASSISTANT_TOKEN` | HA の「長期間有効なアクセストークン」。api だけが持ち、画面には渡さない | — | 無し（HA につながない） | はい | `.env`（`.devcontainer/homeassistant/setup.ts` が作って入れる） | Secret の `HOME_ASSISTANT_TOKEN`（`secret.values.homeAssistantToken`）。`homeAssistant.url` を入れた時だけ |
+| `HOME_ASSISTANT_URL` | api から見た Home Assistant（例: `http://homeassistant:8123`） | ○ | — | いいえ | `compose.yaml`（`http://homeassistant:8123`） | `homeAssistant.url`（必須） |
+| `HOME_ASSISTANT_TOKEN` | HA の「長期間有効なアクセストークン」（管理者の物）。api だけが持ち、画面には渡さない | ○ | — | はい | `.env`（`.devcontainer/homeassistant/setup.ts` が作って入れる） | Secret の `HOME_ASSISTANT_TOKEN`（`secret.values.homeAssistantToken`。必須） |
 | `LLM_BASE_URL` | api から見た LLM の窓口（LiteLLM。OpenAI と同じ形の API。例: `http://litellm:4000`。`…/v1` まで書いてもよい）。部屋の絵の候補を作るのに使う | — | 無し（LLM を使わない。画面に「絵を作る」が出ない） | いいえ | `.env`（利用者が入れる。初めは無い） | `llm.url` |
 | `LLM_MODEL` | LiteLLM に登録してある、モデルの名前 | — | 無し（LLM を使わない） | いいえ | `.env`（同じ） | `llm.model` |
 | `LLM_EFFORT` | モデルに、どれだけ考えさせるか。頼みに `reasoning_effort` として、そのまま付ける（例: `low`・`medium`・`high`・`max`。使える値は、モデルと LiteLLM が決める） | — | 無し（付けない。モデルの既定） | いいえ | `.env`（同じ） | `llm.effort`（空なら、入れない） |
@@ -59,7 +59,7 @@
 | `QUAKE_WS_URL` | 地震の知らせを受ける口（P2P地震情報の WebSocket）。つなぐのは、管理者が「地震の知らせ」を入れている間だけ | — | `wss://api.p2pquake.net/v2/ws` | いいえ | 入れない | 入れない（要るなら `extraEnv`） |
 | `WEB_DIST` | ビルド済みの画面（`apps/web/dist`）の場所。**あれば、api が画面も配る**（`platform/web-dist.ts`）。合図の `hello` に入れる「配っている画面の版」も、ここから読む | — | 無し（画面は配らない。開発では Vite が配る） | いいえ | 入れない | 入れない。イメージの `ENV WEB_DIST=/comu/apps/web/dist` |
 
-- `HOME_ASSISTANT_URL` と `HOME_ASSISTANT_TOKEN` は、**片方でも無ければ、HA にはつながない**（カメラを足せない）。
+- `HOME_ASSISTANT_URL` と `HOME_ASSISTANT_TOKEN` は、**必ず要る**（2026-12-02 から。片方でも無ければ、api は起きない）。HA が止まっている・届かない・トークンを断る間は、api は起きたまま、つなぎ直し続ける（画面は、天気・ニュース・カメラの所で、その訳を言う）。
 - `LLM_BASE_URL` と `LLM_MODEL` は、**片方でも無ければ、LLM を使わない**（api は止まらない）。入れた後は、api を起こし直す（開発は `bun dev`）。モデルと、考えさせる量（`LLM_MODEL`・`LLM_EFFORT`）を変える時も、値を書き換えて、起こし直すだけ（コードは変えない）。
 - `DATABASE_URL` は、Prisma の CLI も読む（`apps/api/prisma7.config.ts`。migration を流す時）。
 
@@ -96,7 +96,7 @@
 
 試験と e2e は、開発の `DATABASE_URL`・`REDIS_URL` を元に、**自分の接続先を作り直す**（開発のデータに触らないため）:
 
-- **api の試験**（`apps/api/test/setup.ts`）: `DATABASE_URL` を `…/comu_test`（無ければ作って、migration を当てる）、`REDIS_URL` を 1 番に入れ替える。`PUBLIC_ORIGIN`・`OIDC_*` は、試験専用の値と、その場で起こした試験用の IdP に入れ替える。`HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` は消す（HA には、つながない）。`LLM_BASE_URL`・`LLM_MODEL`・`LLM_API_KEY` も消す（LLM には、頼まない）。
+- **api の試験**（`apps/api/test/setup.ts`）: `DATABASE_URL` を `…/comu_test`（無ければ作って、migration を当てる）、`REDIS_URL` を 1 番に入れ替える。`PUBLIC_ORIGIN`・`OIDC_*` は、試験専用の値と、その場で起こした試験用の IdP に入れ替える。`HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` は、その場で起こした、何も無い作り物の HA に向ける（開発の HA には、つながない）。`LLM_BASE_URL`・`LLM_MODEL`・`LLM_API_KEY` も消す（LLM には、頼まない）。
 - **e2e**（`apps/web/e2e/stack/env.ts` の `apiEnv`）: e2e の api に、`PORT=3100`・`PUBLIC_ORIGIN=http://localhost:5273`・`DATABASE_URL`（`…/comu_e2e`）・`REDIS_URL`（15 番）・`OIDC_*`（3101 番の試験用の IdP）・`HOME_ASSISTANT_URL`／`HOME_ASSISTANT_TOKEN`（3103 番の作り物の HA）・`LLM_BASE_URL`／`LLM_MODEL`／`LLM_API_KEY`（3104 番の作り物の LLM の口）・`LIVEKIT_PUBLIC_URL`（上の `COMU_E2E_LIVEKIT_URL`）・`CALL_RING_SECONDS=12`・`QUAKE_WS_URL`（作り物の配信）を渡す。`LIVEKIT_URL` と鍵は、コンテナの環境変数のまま。Vite には、上の `COMU_WEB_*` を渡す（`webEnv`）。
 
 ### APK を作る道具（`apps/tablet/scripts/`）
@@ -181,7 +181,6 @@ compose のサービスそのものの設定（`postgres` の `POSTGRES_USER`・
 
 ## まだの事
 
-- **Home Assistant を、comu に必ず要る物にする**（2026-12-01 に決まった。**まだ作っていない** → [開発計画](../plan.md#9-決まったこと決めてほしいこと)）。いまは、`HOME_ASSISTANT_URL` と `HOME_ASSISTANT_TOKEN` は、無くてもよい（無ければ、カメラが使えないだけ）。必ず要る物になったら、`env.ts` の `optional` を外し、チャートの `homeAssistant.url` を必須にし、CI の `image.env` にも足す事になる。
 - **天気予報とニュースは、HA から取る**（2026-12-02。`HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` の HA。天気の連携とフィード（feedreader）は、HA の画面で足す）。ニュースの記事の知らせ（`feedreader`）を受けるには、HA の管理者のトークンが要る（ほかのトークンでは、フィードごとに、いちばん新しい記事だけになる）。api が家の外へ直につなぐのは、地震の `QUAKE_WS_URL` だけ。
 - **地震の知らせは、タブレットのアプリが、直に受け取る形にする**（2026-12-01 に決まった。まだ作っていない。同じ 9 章）。そうなれば、api の `QUAKE_WS_URL` の役目も変わる。
 - `CALL_RING_SECONDS` と `QUAKE_WS_URL` は、チャートに専用の値が無い（本番で変える事を、考えていない。変えるなら `extraEnv`）。

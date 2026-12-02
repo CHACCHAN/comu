@@ -174,6 +174,6 @@ e2e の試験は、作り物の HA を、片付けの口（`http://127.0.0.1:310
 
 ## まだの事
 
-- **Home Assistant を、comu に必ず要る物にし、ニュースなども HA を窓口にして取る**（2026-12-01 に決まった → [開発計画](../plan.md#9-決まったこと決めてほしいこと)）。天気（`weather.*`・`sun.sun`・`weather.get_forecasts`・`get_config`）とニュース（feedreader の `event.*`・`feedreader` の知らせ）は足した。地震の知らせは、HA を通さない（タブレットのアプリが直に受け取る。同じ 9 章）。
+- **Home Assistant を、comu に必ず要る物にし、ニュースなども HA を窓口にして取る**（2026-12-01 に決まった → [開発計画](../plan.md#9-決まったこと決めてほしいこと)）。天気（`weather.*`・`sun.sun`・`weather.get_forecasts`・`get_config`）とニュース（feedreader の `event.*`・`feedreader` の知らせ）は足した。HA が必ず要る物になったので、api の試験の準備（`apps/api/test/setup.ts`）も、何も無い作り物の HA を起こす。地震の知らせは、HA を通さない（タブレットのアプリが直に受け取る。同じ 9 章）。
 - 音（`two_way_audio`）・ズーム・プリセットは無い（`onvif.ptz` の `zoom`・`preset` は、形を確かめるだけで、何も動かない）。
 - 映す側のページは 1 つの絵しか送らない。どのカメラの offer にも、同じ絵で答える。

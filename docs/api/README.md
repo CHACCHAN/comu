@@ -210,7 +210,7 @@ flowchart TD
 3. `DATABASE_URL` を試験の DB に、`REDIS_URL` を Redis の `1 + スロット` 番に、書き換える（開発は 0 番、e2e は 15 番。スロットを 13 までにしているのは、15 番を e2e に空けておくため）。
 4. `bun run db:deploy` で、試験の DB に migration を当てる。
 5. 作り物の IdP（`@comu/fake-oidc`）を立て、`OIDC_*`・`PUBLIC_ORIGIN`（`https://comu.test`）を、それに合わせる。
-6. `HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` を消す（HA にはつながない。`homeassistant` の試験は、作り物の HA＝`@comu/fake-home-assistant` を自分で立て、`cameras` の試験は、手で書いた ports を使う）。
+6. `HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` を、その場で起こした、何も無い作り物の HA（`@comu/fake-home-assistant`）に向ける（HA は必ず要るので。開発の HA には、つながない。`homeassistant` の試験は、作り物の HA を自分で立て、`cameras` と `home` の試験は、手で書いた ports を使う）。
 7. `LLM_BASE_URL`・`LLM_MODEL`・`LLM_API_KEY`・`LLM_EFFORT` を消す（LLM には頼まない。`llm` の試験は、作り物の口＝`@comu/fake-llm` を自分で起こして、引数で渡す）。
 
 環境変数は、`platform/env.ts` が import された時に 1 度だけ読む。だから、この書き換えは preload（どの試験のファイルよりも前）で行う。**試験の中で環境変数を変えても、効かない**（変えたい時は、別のプロセスで動かす。`src/app.test.ts` の health の 503、`modules/auth/idp-down.test.ts` がその形）。
@@ -278,7 +278,7 @@ flowchart TD
 
 ## まだの事
 
-- **Home Assistant を、必ず要る物にする**（2026-12-01 に決まった。まだ作っていない）。いまは、`HOME_ASSISTANT_URL` とトークンは無くてもよく（`platform/env.ts` で `optional`）、天気・ニュース・地震は `home` が家の外へ直につなぐ。決まった形では、天気・ニュースなどの外の物は HA を窓口にする。`app.ts` の組み立て（`createHome` に渡す物・`createHomeAssistant` の扱い）が変わる。→ [開発計画](../plan.md) の 9 章
+- **地震の知らせは、HA を通さず、タブレットのアプリが直に受け取る形にする**（2026-12-01 に決まった。まだ作っていない）。いまは `home` が P2P地震情報へ直につなぐ。Home Assistant は、必ず要る物にした（2026-12-02。`HOME_ASSISTANT_URL` と `HOME_ASSISTANT_TOKEN` が無ければ、api は起きない。天気とニュースは HA から）。→ [開発計画](../plan.md) の 9 章
 - **地震の知らせだけは、HA を通さない**（2026-12-01 に決まった。まだ作っていない）。タブレットに固有の機能なので、タブレットのアプリが、直に受け取る形にする。いまは、api の `home` が P2P地震情報（`QUAKE_WS_URL`）へつなぎ、`home.alert` を `realtime` が端末（タブレット）にだけ送っている。→ [開発計画](../plan.md) の 9 章
 - **画面を、キオスクとクライアントに分けている途中**（2026-12-01 に決まった。分ける鍵は、送り主＝端末トークンか、ログインした人か。画面のファイルを分ける所までは済んだ。[web の全体](../web/README.md)）。api は、変えていない。この先、api の道が変わるかは、まだ決まっていない。→ [開発計画](../plan.md) の 9 章
 - `requireUser`・`requireDevice`（`platform/principal.ts`）を使っているルートは、いまは無い（どのルートも `requirePrincipal` か `requireAdmin`）。タブレット専用の道を足す時に `requireDevice` を使う。

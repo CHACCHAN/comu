@@ -46,7 +46,7 @@
 | `LIVEKIT_URL` | URL | 止まる | `calls`（api から見た LiveKit） |
 | `LIVEKIT_PUBLIC_URL` | URL | 止まる | `calls`（画面から見た LiveKit。通話に入る時に、画面へ渡す） |
 | `LIVEKIT_API_KEY`・`LIVEKIT_API_SECRET` | 文字列・32 文字以上 | 止まる | `calls` |
-| `HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` | URL・文字列 | 無くてよい（片方でも無ければ、HA にはつながない） | `src/app.ts` → `homeassistant` |
+| `HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` | URL・文字列 | 必ず要る（無ければ、api は起きない） | `src/app.ts` → `homeassistant` |
 | `LLM_BASE_URL`・`LLM_MODEL`・`LLM_API_KEY`・`LLM_EFFORT` | URL・文字列・文字列・文字列 | 無くてよい（URL かモデルの名前の片方でも無ければ、LLM は使わない。鍵は、要らない LiteLLM なら無くてよい。`LLM_EFFORT`＝どれだけ考えさせるかは、無ければ送らない） | `src/app.ts` → `llm` |
 | `CALL_RING_SECONDS` | 正の整数 | `packages/shared` の `CALL_RING_SECONDS` | `calls`（試験で短くする時だけ変える） |
 | `QUAKE_WS_URL` | URL | `wss://api.p2pquake.net/v2/ws` | `src/app.ts` → `home`（地震の知らせを受ける口） |
@@ -219,6 +219,6 @@ sequenceDiagram
 
 ## まだの事
 
-- `HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` は、いまは無くてもよい（`optional`）。Home Assistant を必ず要る物にすると決まった（2026-12-01。まだ作っていない）ので、その時に、ここを「無ければ止まる」に変える事になる。→ [開発計画](../plan.md) の 9 章
+- `HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` は、必ず要る（2026-12-02 に `optional` を外した。Home Assistant を必ず要る物にすると、2026-12-01 に決まった → [開発計画](../plan.md) の 9 章）。HA が止まっている・届かない間は、api は起きたまま、つなぎ直し続ける。
 - 地震の知らせは、HA を通さず、タブレットのアプリが直に受け取る形にすると決まった（2026-12-01。まだ作っていない）。いまは、api が `QUAKE_WS_URL` へつなぎ、`home.alert` を `events` に出している。作り替えた後に、`QUAKE_WS_URL` と `DomainEvents` の `home.alert` がどうなるかは、まだ決まっていない。→ [開発計画](../plan.md) の 9 章
 - `requireUser`・`requireDevice` を使っているルートは、いまは無い（試験 `principal.test.ts` は、4 つとも確かめている）。

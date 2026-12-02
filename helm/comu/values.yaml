@@ -32,12 +32,12 @@ livekit:
   # 必須。端末から見た LiveKit（例: wss://livekit.example.com）
   publicUrl: ""
 
-# Home Assistant（LiveKit と同じく、このチャートの外に、別に入れる）。カメラは、HA にある物を部屋に置く。
-# 入れなければ、api は HA につながない（カメラを足せない）。入れる時は、secret の homeAssistantToken も要る。
+# Home Assistant（LiveKit と同じく、このチャートの外に、別に入れる）。必須: comu は、天気・ニュース・カメラを、
+# HA を窓口にして取る（カメラは、HA にある物を部屋に置く）。secret の homeAssistantToken も要る。
 # カメラの映像は、HA（go2rtc）の WebRTC から端末へ直に流れるので、HA の WebRTC の口（go2rtc の 8555。TCP と UDP）を、
 # LAN の端末から届くように開ける（LiveKit と同じく hostNetwork など）。
 homeAssistant:
-  # api から見た HA（例: http://home-assistant.home-assistant.svc.cluster.local:8123）
+  # 必須。api から見た HA（例: http://home-assistant.home-assistant.svc.cluster.local:8123）
   url: ""
 
 # LLM（部屋の絵の候補を作る）。窓口は LiteLLM（OpenAI と同じ形の API。このチャートの外に、別に入れる）。
@@ -52,7 +52,7 @@ llm:
   effort: ""
 
 # 秘密の値。キーは DATABASE_URL・OIDC_CLIENT_SECRET・LIVEKIT_API_KEY・LIVEKIT_API_SECRET の 4 つ
-# （と、homeAssistant.url を入れる時は HOME_ASSISTANT_TOKEN、LiteLLM に鍵が要る時は LLM_API_KEY）。
+# （と、HOME_ASSISTANT_TOKEN、LiteLLM に鍵が要る時は LLM_API_KEY）。
 secret:
   # 先に作ってある Secret を使う時は、その名前。入れると、下の values は使わない
   existingSecret: ""
@@ -65,7 +65,7 @@ secret:
     livekitApiKey: ""
     livekitApiSecret: ""
     # HA の「長期間有効なアクセストークン」（HA の画面の、利用者のプロフィール →「セキュリティ」で作る）。
-    # homeAssistant.url を入れる時だけ要る。api だけが使い、端末には渡さない
+    # 必須（HA の管理者の「長期間有効なアクセストークン」）。api だけが使い、端末には渡さない
     homeAssistantToken: ""
     # LiteLLM の鍵。llm.url を入れ、LiteLLM に鍵が要る時だけ。api だけが使い、端末には渡さない
     llmApiKey: ""

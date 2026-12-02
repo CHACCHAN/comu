@@ -82,7 +82,7 @@ const soundEffects = createSoundEffects({
   notify: sendRealtime,
 });
 
-// Home Assistant とのつながり（URL とトークンが無ければ、つながない）
+// Home Assistant とのつながり（必ず要る。天気・ニュース・カメラの窓口。届かない間は、つなぎ直し続ける）
 const homeAssistant = createHomeAssistant({
   url: env.HOME_ASSISTANT_URL,
   token: env.HOME_ASSISTANT_TOKEN,

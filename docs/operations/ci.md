@@ -184,4 +184,4 @@ workflow そのものの試験は、無い。確かめ方:
 - **イメージは amd64 だけ。** `release.yml` の `image` は、CPU の形を指定していない（ランナーの形で作る）。[開発計画](../plan.md#6-技術) は「amd64 だけ（k3s のノードが、Proxmox の上の VM なので）」としている。
 - **Android SDK を入れる手順は、`release.yml` に無い。** `apk.ts` は、`ANDROID_HOME`（無ければ `/opt/android-sdk`）を使う。ランナーに入っている SDK に頼っている形で、リリースの `apk` が、実際に通ったかは **未確認**。
 - **`Dockerfile` の `manifests` が、`packages/fake-onvif-camera/package.json` を写していない**事で、`image` の仕事が止まらないかも **未確認**（[本番のイメージ](docker.md) の「まだの事」）。
-- **Home Assistant を、comu に必ず要る物にする**（2026-12-01 に決まった。**まだ作っていない** → [開発計画](../plan.md#9-決まったこと決めてほしいこと)）。作る時は、`image` の仕事の起こし方（`image.env`。HA の相手をどうするか）を見直す。
+- Home Assistant は、必ず要る物にした（2026-12-02）。`image` の仕事の `image.env` は、届かない HA（`http://localhost:9`）と、作り物のトークンを渡す（api は、起きて、つなぎ直し続けるだけ。`/api/health` は HA を見ない）。
