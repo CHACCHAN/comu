@@ -142,20 +142,25 @@ export function Dialog({
 /**
  * ダイアログのいちばん上に置く、絵と一言。これから何をするのか（何が起きるのか）を、言葉より先に絵で見せる。
  * `tone` が `danger` の時は、削除の確かめ（うすい赤の地）。
+ * `action` は、一言の右に置くボタン（同じ事を、別のやり方でする時。ホームの配置の「配置の案を作る」）。
+ * スマホでは、一言の下の段に回る。
  */
 export function DialogLead({
   picture,
   tone = "plain",
+  action,
   children,
 }: {
   picture: ReactNode;
   tone?: "plain" | "danger";
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div
       className={cx(
         "flex items-center gap-4 rounded-lg p-3 pr-5 sm:gap-5",
+        action ? "flex-wrap sm:flex-nowrap" : null,
         // クライアント: 塗らない。細い線の枠に、絵の升と、言葉の升（削除の確かめは、うすい赤のまま）
         "client:items-stretch client:gap-0 client:rounded-none client:border client:p-0",
         tone === "danger"
@@ -166,9 +171,20 @@ export function DialogLead({
       <span className="flex shrink-0 animate-pop items-center justify-center rounded-md bg-surface p-2.5 [animation-delay:120ms] client:animate-none client:rounded-none client:border-inherit client:border-r client:bg-transparent client:p-3">
         <span className="flex animate-hop [animation-delay:420ms]">{picture}</span>
       </span>
-      <div className="min-w-0 text-ink-soft md:text-lg md:leading-relaxed client:flex-1 client:self-center client:px-4 client:py-3 client:md:text-base">
+      <div
+        className={cx(
+          "min-w-0 text-ink-soft md:text-lg md:leading-relaxed client:flex-1 client:self-center client:px-4 client:py-3 client:md:text-base",
+          action ? "flex-1" : null,
+        )}
+      >
         {children}
       </div>
+      {action && (
+        // クライアント: スマホでは、下の段（上に細い線）。広い画面では、右の升（左に細い線）
+        <div className="flex shrink-0 basis-full items-center sm:basis-auto client:border-inherit client:border-t client:px-4 client:py-3 client:sm:border-t-0 client:sm:border-l">
+          {action}
+        </div>
+      )}
     </div>
   );
 }

@@ -14,6 +14,8 @@ import {
   deviceResponseSchema,
   type Home,
   type HomeLayout,
+  type HomeLayoutProposalsRequest,
+  homeLayoutProposalsResponseSchema,
   homeResponseSchema,
   listPeopleResponseSchema,
   llmStatusResponseSchema,
@@ -382,10 +384,10 @@ export function useRoomImageOf(roomId: string | null | undefined): string | unde
   return useRoomImage(roomId ? rooms?.find((room) => room.id === roomId) : undefined);
 }
 
-// --- LLM（部屋の絵の候補） ---
+// --- LLM（部屋の絵の候補・ホームの配置の案） ---
 
 /**
- * LLM が使えるか（管理者だけ。api に、接続先が入れてあるか）。「絵を作る」を出すかを決める。
+ * LLM が使えるか（管理者だけ。api に、接続先が入れてあるか）。「絵を作る」「案を作る」を出すかを決める。
  * 分からない間・古い api（この口が無い）では、undefined（出さない）。
  */
 export function useLlmAvailable(enabled = true): boolean | undefined {
@@ -414,6 +416,22 @@ export function useRoomPictures(fit?: (svg: string) => Promise<string>) {
       if (fit === undefined) return pictures;
       return Promise.all(pictures.map(async (picture) => ({ svg: await fit(picture.svg) })));
     },
+  });
+}
+
+/**
+ * ホームの配置の案を、LLM に作らせる（管理者）。何も保存しない。時間がかかる（10 秒ほど。長い時は 1 分ほど）。
+ * 返ってくる案（1 つから 3 つ）は、どれも、api が、配置の決まり（重ならない・はみ出さない・小さすぎない）で確かめた物。
+ */
+export function useHomeLayoutProposals() {
+  return useMutation({
+    mutationFn: async (request: HomeLayoutProposalsRequest): Promise<HomeLayout[]> =>
+      (
+        await call(
+          api.llm["home-layouts"].$post({ json: request }),
+          homeLayoutProposalsResponseSchema,
+        )
+      ).layouts,
   });
 }
 
