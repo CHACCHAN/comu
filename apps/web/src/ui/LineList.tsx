@@ -1,33 +1,41 @@
-import { type ReactNode, useId } from "react";
+import { createContext, type ReactNode, useContext, useId } from "react";
 import { cx } from "./cx";
 import { ChevronRightIcon } from "./icons";
 import { Item, Stagger } from "./motion";
 
+/** 詰めた一覧の中か（`LineList` の `dense`）。中の行は、キオスクでも、字と上下の余白を大きくしない。 */
+const Dense = createContext(false);
+
 /**
- * 細い線で区切った、ひと続きの一覧（クライアント。ふつうの Web の表の形）。行は `LineRow`。
- * 1 件ずつがカードになる `ListRow` と違い、全体で 1 つの枠になる。
+ * 細い線で区切った、ひと続きの一覧（ふつうの Web の表の形。キオスクも、クライアントも）。行は `LineRow`。
+ * `dense` は、狭い所（キオスクのホームの升の中）に置く一覧。キオスクでも、行を、クライアントと同じ大きさのままにする
+ * （升の高さに合わせて、出す行の数を決めているので）。
  */
 export function LineList({
   children,
   className,
+  dense = false,
   ...rest
 }: {
   children: ReactNode;
   className?: string;
+  dense?: boolean;
   "aria-label"?: string;
   "aria-labelledby"?: string;
 }) {
   return (
-    <Stagger
-      as="ul"
-      className={cx(
-        "flex flex-col border border-line bg-surface [&>*+*]:border-line [&>*+*]:border-t",
-        className,
-      )}
-      {...rest}
-    >
-      {children}
-    </Stagger>
+    <Dense.Provider value={dense}>
+      <Stagger
+        as="ul"
+        className={cx(
+          "flex flex-col border border-line bg-surface [&>*+*]:border-line [&>*+*]:border-t",
+          className,
+        )}
+        {...rest}
+      >
+        {children}
+      </Stagger>
+    </Dense.Provider>
   );
 }
 
@@ -38,10 +46,12 @@ export function LineList({
  * `stack` は、操作が 2 つある行。狭い画面では、操作を、名前の下の段に回して、幅いっぱいに並べる
  * （名前の欄が、狭くなりすぎないように）。広い画面では、右の端に並ぶ。`"always"` は、広い画面でも、下の段のまま
  * （操作が 3 つある行・幅の決まったダイアログの中の行）。
- * 読み上げでは、名前が行の名前、いまの様子が行の説明になる（キオスクの `ObjectCard` と同じ）。
+ * 読み上げでは、名前が行の名前、いまの様子が行の説明になる。
  * `onOpen` を渡すと、行の全部が 1 つのボタンになり、右に「進む」の印が出る（部屋の一覧・設定の項目）。
  * 読み上げる名前は `label`（無ければ、行の中身）、いまの様子が、その説明。`action`・`stack`・`note` は、使わない。
  * `aside` は、押して進む行の、「進む」の印の手前に置く小さな物（部屋の画像）。
+ * キオスク（壁のタブレット）では、2 m 離れても読めるように、字を 1 段大きくし、行の上下を空ける。`stack` の行は、
+ * 縦に置いたタブレット（中身の幅が狭い）でも、操作を下の段に回す（右に並べるのは、横に置いた時＝`lg` から）。
  */
 export function LineRow({
   title,
@@ -67,13 +77,15 @@ export function LineRow({
   aside?: ReactNode;
 }) {
   const titleId = useId();
+  // キオスクの大きさ（2 m 離れて読める字・広い上下）。詰めた一覧の中では、付けない
+  const big = !useContext(Dense);
   const detailId = useId();
   const described = detail != null && detail !== false;
   const words = (
     <span
       className={cx(
         "flex min-w-0 flex-1 flex-col items-start gap-0.5",
-        stack === true && "basis-full md:basis-0",
+        stack === true && "basis-full md:basis-0 kiosk:basis-full kiosk:lg:basis-0",
         stack === "always" && "basis-full",
       )}
     >
@@ -81,6 +93,7 @@ export function LineRow({
         id={titleId}
         className={cx(
           "max-w-full font-display text-lg font-bold leading-snug",
+          big && "kiosk:text-2xl",
           // 押して進む行の名前は、折らない（入らない時は「…」）。文字サイズ「大」の狭い画面では、字を 1 段小さくする
           onOpen && "truncate large-text:max-md:text-base",
         )}
@@ -92,13 +105,20 @@ export function LineRow({
           id={detailId}
           className={cx(
             "flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 text-base leading-snug",
+            big && "kiosk:text-xl",
             off ? "text-ink-soft" : "text-ink",
           )}
         >
           {detail}
         </span>
       )}
-      {hint && <span className="max-w-full text-base leading-snug text-ink-soft">{hint}</span>}
+      {hint && (
+        <span
+          className={cx("max-w-full text-base leading-snug text-ink-soft", big && "kiosk:text-lg")}
+        >
+          {hint}
+        </span>
+      )}
     </span>
   );
   if (onOpen) {
@@ -109,7 +129,10 @@ export function LineRow({
           aria-label={label}
           aria-describedby={described ? detailId : undefined}
           onClick={onOpen}
-          className="pressable flex min-h-16 w-full items-center gap-3 py-2.5 pr-3 pl-4 text-left hover:bg-frame-wash md:pr-4 md:pl-5"
+          className={cx(
+            "pressable flex min-h-16 w-full items-center gap-3 py-2.5 pr-3 pl-4 text-left hover:bg-frame-wash md:pr-4 md:pl-5",
+            big && "kiosk:gap-4 kiosk:py-4 kiosk:pl-6",
+          )}
         >
           {words}
           {aside}
@@ -125,8 +148,10 @@ export function LineRow({
           className={cx(
             "flex min-h-16 items-center gap-x-3 gap-y-3 pr-3 pl-4 md:pr-4 md:pl-5",
             stack === true && "flex-wrap py-3.5 md:flex-nowrap md:py-2.5",
+            stack === true && "kiosk:flex-wrap kiosk:lg:flex-nowrap",
             stack === "always" && "flex-wrap py-3.5",
             !stack && "py-2.5",
+            big && "kiosk:gap-x-4 kiosk:py-4 kiosk:pl-6",
           )}
         >
           {words}
@@ -136,7 +161,11 @@ export function LineRow({
                 "flex w-full flex-wrap gap-2 [&>*]:flex-1",
                 stack === "always"
                   ? "sm:[&>*]:flex-none"
-                  : "md:w-auto md:shrink-0 md:flex-nowrap md:[&>*]:flex-none",
+                  : cx(
+                      "md:w-auto md:shrink-0 md:flex-nowrap md:[&>*]:flex-none",
+                      "kiosk:w-full kiosk:flex-wrap kiosk:[&>*]:flex-1",
+                      "kiosk:lg:w-auto kiosk:lg:flex-nowrap kiosk:lg:[&>*]:flex-none",
+                    ),
               )}
             >
               {action}
@@ -145,7 +174,9 @@ export function LineRow({
             action
           )}
         </div>
-        {note && <div className="px-4 pb-3 md:px-5">{note}</div>}
+        {note && (
+          <div className={cx("px-4 pb-3 md:px-5", big && "kiosk:px-6 kiosk:pb-4")}>{note}</div>
+        )}
       </article>
     </Item>
   );

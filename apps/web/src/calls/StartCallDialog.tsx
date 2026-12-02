@@ -13,7 +13,6 @@ import { Item, Roll, Stagger } from "../ui/motion";
 import { Notice } from "../ui/Notice";
 import { RoomName } from "../ui/Plate";
 import { RoomPhoto } from "../ui/RoomPhoto";
-import { RoomPicture } from "../ui/RoomPicture";
 import type { useStartCall } from "./CallProvider";
 import { type CallReach, callReachOf } from "./reach";
 
@@ -41,9 +40,6 @@ const KINDS: Array<{ kind: CallKind; title: string; detail: string; icon: ReactN
     icon: <PhoneIcon className="h-[60%] w-auto" />,
   },
 ];
-
-/** 絵の大きさ（`ChoiceRow` の窓の高さに対する割合）。 */
-const ROOM_ART = "h-[70%] w-auto";
 
 /**
  * 部屋をいくつか選んで（または家じゅうへ）、放送するか、まとめて呼び出す。
@@ -140,8 +136,6 @@ export function StartCallDialog({
                     setEveryone(on);
                     setPicked(new Set());
                   }}
-                  picture={<RoomPicture name="" lit className={ROOM_ART} />}
-                  pictureOn="kiosk"
                   lit
                   title="家じゅう"
                   detail="つながる部屋の全部"
@@ -226,15 +220,8 @@ function RoomChoice({
       onChoose={onChange}
       disabled={!ok}
       lit={ok}
-      // 名前から選んだ絵は、キオスクだけ（クライアントは、管理者が入れた画像だけを出す）
-      pictureOn={image === undefined ? "kiosk" : "both"}
-      picture={
-        image === undefined ? (
-          <RoomPicture name={room.name} lit={ok} className={ROOM_ART} />
-        ) : (
-          <RoomPhoto src={image} lit={ok} />
-        )
-      }
+      // 絵は、管理者が入れた部屋の画像だけ（名前から選んだ絵は、どちらの側にも出さない）
+      picture={image === undefined ? undefined : <RoomPhoto src={image} lit={ok} />}
       title={<RoomName>{room.name}</RoomName>}
       detail={ok ? undefined : WHY_NOT[reach]}
     />

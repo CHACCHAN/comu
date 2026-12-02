@@ -10,7 +10,6 @@ import { Spinner } from "./Spinner";
  *   quiet         厚みの無い、青い字の小さいボタン。行の端に置く操作（変更）
  *   danger        赤。「削除する」の確かめだけ
  *   danger-quiet  厚みの無い、赤い字の小さいボタン。削除へ進む入口
- *   lamp          灯りの色。気づいてほしい状態になっている物（切ってあるマイク、など）
  *   answer        緑。通話に出る・入る。通話の操作にだけ使う
  *   hangup        赤。通話を切る・出ない。通話の操作にだけ使う
  */
@@ -21,7 +20,6 @@ type Variant =
   | "quiet"
   | "danger"
   | "danger-quiet"
-  | "lamp"
   | "answer"
   | "hangup";
 type Size = "md" | "lg" | "big" | "xl";
@@ -32,7 +30,6 @@ const CHUNKY: Partial<Record<Variant, string>> = {
   secondary: "tone-surface",
   frame: "tone-frame",
   danger: "tone-danger",
-  lamp: "tone-lamp",
   answer: "tone-answer",
   hangup: "tone-hangup",
 };
@@ -71,6 +68,8 @@ export function buttonClass(options: { variant?: Variant; size?: Size; block?: b
     chunky ? cx("chunky", chunky) : cx("pressable", FLAT[variant]),
     "disabled:pointer-events-none disabled:opacity-50",
     SIZE[size],
+    // 壁のタブレットでは、その面の主役は 5.5rem 以上（部品は 1 つ。大きさだけを、側の印で変える）
+    variant === "primary" && "kiosk:min-h-touch-xl",
     block && "w-full",
   );
 }

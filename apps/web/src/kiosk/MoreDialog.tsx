@@ -1,8 +1,9 @@
 import { appOutdated } from "../tablet-app";
 import { AppBuild } from "../ui/AppBuild";
 import { Dialog } from "../ui/Dialog";
+import { PinIcon } from "../ui/icons";
 import { Notice } from "../ui/Notice";
-import { Plate } from "../ui/Plate";
+import { RoomName } from "../ui/Plate";
 import { TextSizeSwitch } from "../ui/TextSize";
 import { PaletteSwitch, ThemeSwitch } from "../ui/Theme";
 
@@ -22,9 +23,13 @@ export function MoreDialog({
 }) {
   return (
     <Dialog title="その他" size="wide" onClose={onClose}>
-      <p className="flex flex-wrap items-center gap-3 font-display text-xl font-extrabold">
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 font-display text-xl font-extrabold">
         <span className="text-ink-soft">この端末</span>
-        <Plate size="lg">{here.roomName}</Plate>
+        {/* 部屋の名前に、「ここ」と同じ印（レールの札・ホームの時計の上） */}
+        <span className="flex min-w-0 items-center gap-1.5">
+          <PinIcon className="size-6 shrink-0" />
+          <RoomName>{here.roomName}</RoomName>
+        </span>
         <span>{here.deviceName}</span>
       </p>
       <div className="flex flex-wrap items-center gap-x-10 gap-y-5">

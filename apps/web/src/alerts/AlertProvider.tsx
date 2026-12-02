@@ -238,7 +238,10 @@ function EewScreen({
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    // 最初から「閉じる」に印（フォーカスの枠）が付いていると、選んであるように見えるので、画面そのものに置く
+    dialog.focus();
   }, []);
 
   const mine = alert.areas.filter((area) => area.mine);
@@ -251,6 +254,7 @@ function EewScreen({
       ref={ref}
       role="alertdialog"
       aria-label="緊急地震速報"
+      tabIndex={-1}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -264,7 +268,7 @@ function EewScreen({
       )}
     >
       {trial && (
-        <p className="text-balance rounded-md bg-on-danger px-5 py-2 font-display font-extrabold text-danger">
+        <p className="text-balance bg-on-danger px-5 py-2 font-display font-extrabold text-danger">
           これは、試しの表示です。地震は、起きていません。
         </p>
       )}
@@ -284,7 +288,7 @@ function EewScreen({
           </p>
           {mine[0] && (
             // 地域の名前と、震度の間でだけ、折り返す
-            <p className="rounded-md bg-on-danger px-5 py-3 font-display text-xl font-extrabold leading-snug text-danger md:text-3xl md:leading-snug">
+            <p className="bg-on-danger px-5 py-3 font-display text-xl font-extrabold leading-snug text-danger md:text-3xl md:leading-snug">
               <span className="inline-block">
                 <PinIcon className="mr-2 inline size-[1.1em] align-[-0.2em]" />
                 {mine[0].name}
@@ -308,15 +312,15 @@ function EewScreen({
                 <li
                   key={area.name}
                   className={cx(
-                    "flex min-h-10 items-center gap-2 rounded-sm border-[0.14rem] px-3 py-0.5 font-display text-base font-extrabold sm:min-h-11 sm:px-4 sm:py-1 sm:text-lg",
+                    "flex min-h-10 items-center gap-2 border px-3 py-0.5 font-display text-base font-extrabold sm:min-h-11 sm:px-4 sm:py-1 sm:text-lg",
                     // この家のある地域は、塗った札に「ここ」の印（色だけで見分けさせない）
                     area.mine
                       ? "border-on-danger bg-on-danger pl-2 text-danger"
-                      : "border-on-danger/60 border-dashed",
+                      : "border-on-danger/60",
                   )}
                 >
                   {area.mine && (
-                    <span className="flex items-center gap-1 rounded-sm bg-danger px-2 text-base text-on-danger">
+                    <span className="flex items-center gap-1 bg-danger px-2 text-base text-on-danger">
                       <PinIcon className="size-5 shrink-0" />
                       ここ
                     </span>
@@ -345,8 +349,8 @@ function EewScreen({
 /**
  * 地震情報。画面のいちばん上に、横いっぱいの帯で、しばらく出す（下の画面は、そのまま使える）。
  * 帯の高さの分だけ、画面の中身を下へ押し下げる（中身に重ならない）: 帯の高さを、根の要素の `--alert-space` に入れ、
- * 画面の枠（src/ui/Shell.tsx）が、その分だけ上を空ける。
- * いちばん大事な津波の 1 行は、大きく太く。安心してよい時は丸の印、海から離れる時は赤。
+ * 画面の枠（src/ui/Shell.tsx の `AppShell`・src/ui/WebPage.tsx の `WebShell`）が、その分だけ上を空ける。
+ * いちばん大事な津波の 1 行は、大きく太く。安心してよい時はチェックの印、海から離れる時は赤。
  */
 function QuakeBanner({
   alert,
@@ -383,20 +387,20 @@ function QuakeBanner({
     >
       <PopIn
         role="status"
-        className="pointer-events-auto w-full border-lamp border-b-[0.3rem] bg-lamp-wash shadow-[var(--shadow-raised)]"
+        className="pointer-events-auto w-full border-lamp border-b-2 bg-lamp-wash"
       >
         {/*
           スマホ: 上の段に「！」・いつどこで・閉じる。その下に、震度と津波の 1 行を、幅いっぱいに（帯を低くする）
-          広い画面: 「！」の右に、全部を縦に並べる
+          広い画面: 「！」の右に、全部を縦に並べる（震度と津波の 1 行は、「閉じる」の下まで使う）
         */}
         <div className="page-gutter mx-auto grid w-full max-w-[80rem] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3 md:items-start md:gap-x-5 md:gap-y-1.5 md:py-4">
-          {/* 「！」は、灯りの色の字を、濃い茶の丸に載せる（明るい時も暗い時も、はっきり見える） */}
-          <span className="flex size-11 shrink-0 animate-hop items-center justify-center rounded-full bg-on-lamp text-lamp ring-[0.2rem] ring-lamp md:row-span-2 md:mt-0.5 md:size-14">
+          {/* 「！」は、灯りの色の字を、濃い茶の升に載せる（明るい時も暗い時も、はっきり見える） */}
+          <span className="flex size-11 shrink-0 items-center justify-center bg-on-lamp text-lamp md:row-span-2 md:mt-0.5 md:size-14">
             <BangIcon className="size-6 md:size-8" />
           </span>
           <div className="flex min-w-0 flex-col gap-1.5">
             {trial && (
-              <p className="self-start rounded-sm bg-surface px-3 py-0.5 font-display text-sm font-extrabold md:text-base">
+              <p className="self-start bg-surface px-3 py-0.5 font-display text-sm font-extrabold md:text-base">
                 これは、試しの表示です。地震は、起きていません。
               </p>
             )}
@@ -405,30 +409,26 @@ function QuakeBanner({
               {quakeHeadline(alert)}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="地震情報を閉じる"
-            className="pressable flex size-12 shrink-0 items-center justify-center gap-1.5 self-start rounded-full bg-surface font-display font-extrabold hover:bg-key-low active:bg-key-low md:h-auto md:min-h-touch-lg md:w-auto md:px-5 md:text-lg"
-          >
+          <Button aria-label="地震情報を閉じる" className="self-start" onClick={onClose}>
             <CloseIcon className="size-6 shrink-0" />
-            <span aria-hidden="true" className="hidden md:inline">
+            {/* 狭い画面では、印だけを見せる */}
+            <span aria-hidden="true" className="max-md:sr-only">
               閉じる
             </span>
-          </button>
-          <div className="col-span-3 flex min-w-0 flex-col gap-2 md:col-span-1 md:col-start-2 md:gap-1.5">
+          </Button>
+          <div className="col-span-3 flex min-w-0 flex-col gap-2 md:col-span-2 md:col-start-2 md:gap-1.5">
             <p className="text-pretty font-bold leading-snug text-ink-soft md:text-xl md:leading-snug">
               {quakeDetail(alert)}
             </p>
             {tsunami !== null && (
               <p
                 className={cx(
-                  "flex items-center gap-3 self-start rounded-md px-4 py-2 font-display text-lg font-extrabold leading-snug md:mt-1 md:text-3xl md:leading-snug",
+                  "flex items-center gap-3 self-start px-4 py-2 font-display text-lg font-extrabold leading-snug md:mt-1 md:text-3xl md:leading-snug",
                   tone === "warn" ? "bg-danger text-on-danger" : "bg-surface text-ink",
                 )}
               >
                 {tone === "safe" ? (
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-frame text-on-frame md:size-11">
+                  <span className="flex size-8 shrink-0 items-center justify-center bg-frame text-on-frame md:size-11">
                     <CheckIcon className="size-5 md:size-7" />
                   </span>
                 ) : (

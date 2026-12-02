@@ -239,13 +239,13 @@ export async function openRooms(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "部屋", exact: true, level: 1 })).toBeVisible();
 }
 
-/** 部屋の面の見出し（部屋の表札）。 */
+/** 部屋の面の見出し（部屋の名前）。 */
 export function roomHeading(page: Page, room: string): Locator {
   return page.getByRole("heading", { name: room, exact: true, level: 1 });
 }
 
 /**
- * 1 つの部屋の面を開く（その部屋の端末の大きなカードと、「放送・まとめて呼ぶ」）。
+ * 1 つの部屋の面を開く（その部屋の端末の行と、「放送・まとめて呼ぶ」）。
  * キオスクではレールの部屋を、クライアントでは「部屋」の一覧の行を押す。
  */
 export async function openRoom(page: Page, room: string): Promise<void> {
@@ -280,7 +280,7 @@ export async function openManage(page: Page): Promise<void> {
 }
 
 /**
- * 管理者でない人の「設定」には、管理（部屋と端末・ホームの画面・地震の知らせ・家の音）が出ない。
+ * 管理者でない人の「設定」には、管理（部屋と端末・キオスクのホーム・地震の知らせ・家の音）が出ない。
  * 「設定」を開いて確かめる（「設定」の面で終わる）。
  */
 export async function expectNoManage(page: Page): Promise<void> {
@@ -346,38 +346,38 @@ export function roomPanel(page: Page, name: string) {
   return page.getByRole("region", { name, exact: true });
 }
 
-// --- 部屋の面（キオスクは、端末の大きなカード。クライアントは、細い線で区切った行。どちらも article） ---
+// --- 部屋の面（キオスクも、クライアントも、細い線で区切った行。どの行も article） ---
 
 /**
- * 部屋の面の、端末（タブレット・カメラ・照明・スイッチ）のカード（クライアントでは、行）。名前は端末の名前。いまの様子（「呼べます」「通話中」
- * 「この端末」「つながらない」「映せる」など）は、カードの説明（accessible description）として読む。
+ * 部屋の面の、端末（タブレット・カメラ・照明・スイッチ）の行。名前は端末の名前。いまの様子（「呼べる」「通話中」
+ * 「この端末」「つながらない」「映せる」など）は、行の説明（accessible description）として読む。
  */
 export function deviceCard(page: Page | Locator, name: string): Locator {
   return page.getByRole("article", { name, exact: true });
 }
 
-/** 部屋の面の、端末のカードの全部（並んでいる順）。 */
+/** 部屋の面の、端末の行の全部（並んでいる順）。 */
 export function deviceCards(page: Page): Locator {
   return page.getByRole("list", { name: "端末" }).getByRole("article");
 }
 
-/** タブレットのカードの「呼ぶ」（そのタブレット 1 台だけを呼び出す）。呼べない時は押せず、カードに理由が出る。 */
+/** タブレットの行の「呼ぶ」（そのタブレット 1 台だけを呼び出す）。呼べない時は押せず、行に理由が出る。 */
 export function callButton(scope: Page | Locator, device: string): Locator {
   return scope.getByRole("button", { name: `「${device}」を呼び出す`, exact: true });
 }
 
-/** タブレットのカードの「音」（そのタブレットで効果音を鳴らす。押すと「音を鳴らす」が開く）。 */
+/** タブレットの行の「音」（そのタブレットで効果音を鳴らす。押すと「音を鳴らす」が開く）。 */
 export function soundButton(scope: Page | Locator, device: string): Locator {
   return scope.getByRole("button", { name: `「${device}」で音を鳴らす`, exact: true });
 }
 
-/** カメラのカードの「映す」（押すと、部屋の面が、そのカメラの映像の面に替わる）。 */
+/** カメラの行の「映す」（押すと、部屋の面が、そのカメラの映像の面に替わる）。 */
 export function watchButton(scope: Page | Locator, camera: string): Locator {
   return scope.getByRole("button", { name: `カメラ「${camera}」を映す`, exact: true });
 }
 
 /**
- * 照明・スイッチのカード（クライアントでは、行）の、切り替えるボタン。名前は「「〈名前〉」を〈する事〉」
+ * 照明・スイッチの行の、切り替えるボタン。名前は「「〈名前〉」を〈する事〉」
  * （する事は「点ける」「消す」「入れる」「切る」。いまの様子の逆）。
  */
 export function turnButton(scope: Page | Locator, name: string, verb: string): Locator {
@@ -385,7 +385,7 @@ export function turnButton(scope: Page | Locator, name: string, verb: string): L
 }
 
 /**
- * 部屋を開いて、タブレットのカードの「呼ぶ」を押す。鳴るのは、そのタブレット 1 台だけ
+ * 部屋を開いて、タブレットの行の「呼ぶ」を押す。鳴るのは、そのタブレット 1 台だけ
  * （呼び出しが始まると、通話の画面になる）。
  */
 export async function callTablet(page: Page, room: string, device: string): Promise<void> {
@@ -394,7 +394,7 @@ export async function callTablet(page: Page, room: string, device: string): Prom
 }
 
 /**
- * 部屋を開いて、カメラのカードの「映す」を押す（映している間だけ、映像を受ける）。
+ * 部屋を開いて、カメラの行の「映す」を押す（映している間だけ、映像を受ける）。
  * 返すのは、カメラの面（`main`）。`closeCamera` で、部屋の面に戻る。
  */
 export async function openCamera(page: Page, room: string, camera: string): Promise<Locator> {
@@ -404,10 +404,12 @@ export async function openCamera(page: Page, room: string, camera: string): Prom
   return page.getByRole("main");
 }
 
-/** カメラの面を閉じて、部屋の面に戻る（キオスクは「閉じる」。クライアントは、見出しの上の「〈部屋〉」＝「〈部屋〉に戻る」）。 */
+/** カメラの面を閉じて、部屋の面に戻る（キオスクも、クライアントも、見出しの上の「〈部屋〉」＝「〈部屋〉に戻る」）。 */
 export async function closeCamera(page: Page, room: string): Promise<void> {
-  const name = isKiosk(page) ? "閉じる" : `${room}に戻る`;
-  await page.getByRole("main").getByRole("button", { name, exact: true }).click();
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: `${room}に戻る`, exact: true })
+    .click();
   await expect(roomHeading(page, room)).toBeVisible();
 }
 
@@ -416,7 +418,7 @@ export function soundDialog(page: Page): Locator {
   return page.getByRole("dialog", { name: "音を鳴らす" });
 }
 
-/** 部屋を開いて、タブレットのカードの「音」を押し、「音を鳴らす」（サウンドパネル）を開く。 */
+/** 部屋を開いて、タブレットの行の「音」を押し、「音を鳴らす」（サウンドパネル）を開く。 */
 export async function openSoundDialog(
   page: Page,
   tablet: { name: string; room: string },

@@ -1,99 +1,146 @@
-import type { ReactNode } from "react";
-import { CARD } from "./Card";
+import type { CSSProperties, ReactNode } from "react";
 import { cx } from "./cx";
+import { ChevronRightIcon } from "./icons";
+
+/*
+ * キオスクのホーム（掲示板: 時計・天気予報・ニュース・写真・いまの様子）の盤。
+ * 升そのものは、/ui と同じ部品で組む（見出しと中身は `PageCell`、一覧は `LineList`、何も無い時は `PageNote`、押す所は `Button`）。
+ * ここにあるのは、キオスクにしか無い物だけ: 盤の線（管理者が決めた ます目の並べ方）・升の詰め方・広げる印と、
+ * 中身（時計・天気・ニュース）の字の大きさ。
+ */
 
 /**
- * ホームに置く物の面（カード）。中身は、面の広さに合わせて出し分ける（`[container-type:size]`。
- * 面の高さは、置いた所で決まっている: 広い画面では、ます目。狭い画面では、置く側が決める）。
+ * 升を並べる盤。/ui のホームの升（`PageGrid`）と同じく、升と升の間と外側に、細い線を引く。
+ * 線は、升の外の縁（outline）を、升の間の 1px の隙間に引くので、隣どうしの線は 1 本に重なる
+ * （管理者が、何も置かずに空けた所には、線を引かない）。`fit` は、見えている広さにぴったり収める時（ます目）。
  */
-export const TILE = cx(CARD, "flex h-full min-h-0 flex-col overflow-hidden [container-type:size]");
-
-/** まだ出せる物が無い時（選んでいない・取れない・写真が無い）の、面の中身。絵と一言と、短い案内 1 行。 */
-export function TileNote({
-  icon,
-  title,
+export function HomeGrid({
+  fit,
+  style,
   children,
 }: {
-  icon: ReactNode;
-  title: string;
-  children?: ReactNode;
+  fit: boolean;
+  /** ます目の数（`gridTemplateColumns`・`gridTemplateRows`）。 */
+  style?: CSSProperties;
+  children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-5 text-center">
-      <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-well text-ink-soft [&>svg]:size-8">
-        {icon}
-      </span>
-      <p className="text-balance font-display text-xl font-extrabold leading-snug">{title}</p>
-      {children && (
-        <p className="max-w-[22em] text-balance text-lg leading-snug text-ink-soft">{children}</p>
-      )}
+    <div
+      className={cx("animate-fade gap-px p-px", fit ? "grid min-h-0 flex-1" : "flex flex-col")}
+      style={style}
+    >
+      {children}
     </div>
   );
 }
 
-/** 面の上の、静かな見出し（何の面か）。帯にはせず、うすい字で添えるだけ。 */
-export function TileHeading({
-  icon,
-  aside,
-  children,
-}: {
-  icon: ReactNode;
-  /** 右に添える一言（出どころ・場所）。 */
-  aside?: ReactNode;
-  children: ReactNode;
-}) {
+/**
+ * 盤の升 1 つ（押すと広がる。押している間は、うすく色が付く）。中の面（`PageCell` などの `section`）を、升の高さいっぱいに
+ * 伸ばす。升は、中身の出し分けの基準（`[container-type:size]`。`@container` の幅と高さは、升の広さ）。
+ */
+export const HOME_CELL =
+  "relative grid min-h-0 min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] outline outline-line [container-type:size] active:bg-frame-wash";
+
+/**
+ * 升の中の面の余白を詰める（盤の升は、/ui の升より狭いので）。写真のように、面いっぱいに出す物には付けない。
+ */
+export const HOME_CELL_DENSE =
+  "[&>section]:gap-2 [&>section]:px-3 [&>section]:py-4 @min-[14.5rem]:[&>section]:px-4 @min-[16rem]:[&>section]:px-5";
+
+/** 広げた升の枠（盤の升 1 つが、ホームいっぱいになった形）。中の面を、枠の高さいっぱいに伸ばす。 */
+export const HOME_OPENED =
+  "grid min-h-0 min-w-0 animate-fade grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] border border-line [container-type:size]";
+
+/**
+ * 升の見出しの右（`PageCell` の `aside`）に置く物: 静かな 1 言（出どころ・場所。狭い升では出さない）と、
+ * 押すと広がる印（/ui の、押して進む行と同じ「進む」の印。`more`）。
+ */
+export function HomeCellAside({ note, more = false }: { note?: ReactNode; more?: boolean }) {
+  if (!note && !more) return null;
   return (
-    <div className="flex min-h-12 shrink-0 items-center gap-2.5 px-5 pt-3 text-ink-soft [&>svg]:size-7 [@container_(max-width:14rem)]:px-4">
-      {icon}
-      <h2 className="min-w-0 truncate font-display text-xl font-extrabold [@container_(max-width:14rem)]:text-lg">
-        {children}
-      </h2>
-      {/* 狭い面では、出どころを出さない（見出しを先に） */}
-      {aside && (
-        <span className="ml-auto min-w-0 shrink truncate text-lg [@container_(max-width:24rem)]:hidden">
-          {aside}
-        </span>
-      )}
-    </div>
+    <span className="flex min-w-0 items-center gap-3 text-ink-soft">
+      {note && <span className="max-w-[12em] truncate text-lg @max-[24rem]:hidden">{note}</span>}
+      {/* とても狭い升では、印を出さない（見出しを、折らずに 1 行に） */}
+      {more && <ChevronRightIcon className="size-7 shrink-0 @max-[14.5rem]:hidden" />}
+    </span>
   );
 }
 
-/** 面の中の、区切りの線から下（つながっている台数・続きの見出し・これからの予報）。 */
-export const TILE_FOOT = "border-line border-t pt-3";
-
-/** 面の中で、分野や日を選ぶ札。選んである札は、骨組みの色。 */
-export function TileChoice({
-  chosen,
-  onChoose,
-  shape = "chip",
+/**
+ * 見出しの下の中身の所。`scroll` は、入りきらない分を、この中で送る時（広げた升）。寄せ方は、置く側が足す。
+ */
+export function HomeArea({
+  scroll = false,
+  className,
   children,
 }: {
-  chosen: boolean;
-  onChoose: () => void;
-  /** `chip` は、言葉だけの丸い札。`card` は、絵と言葉の入る、角の丸い札。 */
-  shape?: "chip" | "card";
+  scroll?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      aria-pressed={chosen}
-      onClick={onChoose}
+    <div
       className={cx(
-        "pressable border-[0.12rem] transition-colors duration-150",
-        shape === "chip"
-          ? "inline-flex min-h-touch items-center rounded-full px-5 font-display text-lg font-extrabold"
-          : "flex min-h-touch-lg min-w-0 items-center justify-center gap-3 rounded-md px-3 py-2 [@container_(max-width:30rem)]:flex-col [@container_(max-width:30rem)]:items-start [@container_(max-width:30rem)]:gap-1",
-        chosen
-          ? shape === "chip"
-            ? "border-frame-deep bg-frame text-on-frame"
-            : "border-frame bg-frame-wash"
-          : shape === "chip"
-            ? "border-line-strong bg-surface text-ink"
-            : "border-line bg-surface",
+        "flex min-h-0 flex-1 flex-col gap-4",
+        scroll ? "overflow-y-auto overscroll-contain" : "overflow-hidden",
+        className,
       )}
     >
       {children}
-    </button>
+    </div>
   );
 }
+
+// --- 中身（時計・天気・ニュース）の字。2 m 離れても読める大きさ。1 つの升で、見出し（`PageCell`）とあわせて 4 つまで ---
+
+/** 大きな数字（いまの気温）。 */
+export const HOME_FIGURE = "font-display text-5xl font-bold leading-none tabular-nums";
+
+/** 主な言葉（天気の言葉・ニュースの見出し）。 */
+export const HOME_LEAD = "font-display text-2xl font-bold leading-snug";
+
+/** 小さな見出し（あす・あさって・日の名前）。 */
+export const HOME_LABEL = "font-display text-xl font-bold leading-snug";
+
+/** ふつうの言葉（最高と最低）。 */
+export const HOME_TEXT = "text-xl leading-snug";
+
+/** 添える言葉の大きさ（色は、置く側が決める）。 */
+export const HOME_SMALL = "text-lg leading-snug";
+
+/** 添える言葉（出どころ・いつ・雨の確率）。うすい字。 */
+export const HOME_NOTE = cx(HOME_SMALL, "text-ink-soft");
+
+/**
+ * 広げた天気予報の、時間ごとの表。細い線の白い枠（/ui の `LineList` と同じ枠）に入れ、横に入りきらない分は、表を横に送る。
+ * 行の見出し（`HOME_TABLE_HEAD`）は、送っても左に残る。いちばん上の行（`HOME_TABLE_TOP`）は、くぼみの色。
+ */
+export function HomeTable({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    // relative: 中の読み上げ用の字（absolute）を、この枠の中に留める（無いと、画面の幅が広がる）
+    <div className="relative shrink-0 overflow-x-auto overscroll-x-contain border border-line bg-surface">
+      <table aria-label={label} className="w-full border-collapse">
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+/** 表のいちばん上の行（時刻）。 */
+export const HOME_TABLE_TOP = "bg-well";
+
+/** 表の、区切りの線のある行（雨の確率から下）。 */
+export const HOME_TABLE_RULE = "border-line border-t";
+
+/** 表の行の見出し（左の列。送っても残る）。 */
+export const HOME_TABLE_HEAD =
+  "sticky left-0 z-10 whitespace-nowrap border-line border-r bg-well px-4 py-2 text-left font-display text-lg font-bold leading-snug text-ink-soft [@container_(max-width:36rem)]:px-3";
+
+/** 行の見出しの単位（「（mm）」）。狭い面では、次の行へ送る（見出しの列で、表の半分を取らない）。 */
+export const HOME_TABLE_UNIT = "font-normal [@container_(max-width:36rem)]:block";
+
+/** 表の升 1 つ。 */
+export const HOME_TABLE_CELL = "min-w-17 px-1.5 py-2 text-center text-lg tabular-nums";
+
+/** 気温の棒（高さで、上がり下がりが分かる。数字も、いつも添える）。高さは、置く側が `style` で渡す。 */
+export const HOME_TABLE_BAR = "w-6 bg-ground-deep";

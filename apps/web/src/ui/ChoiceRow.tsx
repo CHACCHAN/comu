@@ -4,14 +4,13 @@ import { cx } from "./cx";
 import { CheckIcon } from "./icons";
 
 /**
- * 選ぶ並びの 1 件（1 つを選ぶラジオか、いくつも選べるチェック）。一覧の 1 件（`ListRow`）と同じ形で、左に、選んだ印の丸。
+ * 選ぶ並びの 1 件（1 つを選ぶラジオか、いくつも選べるチェック）。左に、選んだ印の丸。
  * `picture` を渡すと、その右に、小さな絵の窓が付く（部屋・すること）。行のどこを押しても選べる。
  * 選んである行は、骨組みの色の縁と、チェックの印。選べない行（`disabled`）は、形は変えず、薄くして、訳を `detail` で言う。
  * 本物の入力は、見えないまま、行に重ねてある（キーボード・読み上げは、ふつうのラジオ・チェックと同じ）。
  * 読み上げる名前は、`label` があればそれ（`detail` は、その説明）、無ければ行の言葉（名前と 1 言）。
  * `action` は、行の右に置く、選ぶのとは別の操作（「聞く」）。
  * クライアント（ふつうの Web の形）では、平らで四角い行になる（細い線の枠。`ChoiceList` に並べると、線で区切った 1 つの表になる）。
- * `pictureOn="kiosk"` の絵は、クライアントでは出さない（名前から選んだ部屋の絵。クライアントの面には、置かない決まり）。
  */
 export function ChoiceRow({
   as: Tag = "li",
@@ -24,7 +23,6 @@ export function ChoiceRow({
   disabled = false,
   onChoose,
   picture,
-  pictureOn = "both",
   lit = false,
   action,
 }: {
@@ -44,8 +42,6 @@ export function ChoiceRow({
   onChoose: (checked: boolean) => void;
   /** 絵。大きさは、窓の高さに対する割合で書く（`h-[70%] w-auto`）。窓の大きさは、この型が決める。 */
   picture?: ReactNode;
-  /** 絵を出す側。`kiosk` は、キオスクだけ。 */
-  pictureOn?: "both" | "kiosk";
   /** つながっている（絵の窓が、あたたかい色になる）。 */
   lit?: boolean;
   action?: ReactNode;
@@ -102,7 +98,6 @@ export function ChoiceRow({
             aria-hidden="true"
             className={cx(
               "relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-sm md:h-14 md:w-20 web:size-10 web:rounded-none web:md:size-11",
-              pictureOn === "kiosk" && "web:hidden",
               // 選んだ行・選べない行の地は、くぼみと同じ色なので、窓は面の色にして、見えるようにする
               checked || disabled ? "bg-surface" : "bg-well",
               disabled && "opacity-60",

@@ -316,7 +316,7 @@ test("「設定」の画面の色で、「暗」「明」を選べる。開き�
   });
 });
 
-test("「設定」の色合いで、茶・紺・紫・灰を選べる。開き直しても覚えている。明るい時も、暗い時も、その色合いになる", async ({
+test("「設定」の色合いで、茶・紺・紫・灰と、20 種のグラデーションの色合いを選べる。開き直しても覚えている。明るい時も、暗い時も、その色合いになる", async ({
   browser,
 }) => {
   const page = await openPage(browser, "phone", "light");
@@ -329,7 +329,7 @@ test("「設定」の色合いで、茶・紺・紫・灰を選べる。開き�
 
   // 初めは「茶」（クリームの地）
   let palette = await palettes();
-  await expect(palette.getByRole("radio")).toHaveCount(4);
+  await expect(palette.getByRole("radio")).toHaveCount(24);
   await expect(palette.getByRole("radio", { name: "茶" })).toBeChecked();
   expect(await ground()).toBe("rgb(255, 248, 236)");
 
@@ -360,6 +360,23 @@ test("「設定」の色合いで、茶・紺・紫・灰を選べる。開き�
     expect(await ground()).toBe("rgb(30, 25, 20)");
     expect(navyDark).not.toBe("rgb(30, 25, 20)");
     await theme.getByRole("radio", { name: "明" }).check();
+  });
+
+  await test.step("グラデーションの色合い（「宵の藍」「茜」）も選べる。読み込み直しても、そのまま", async () => {
+    await palette.getByRole("radio", { name: "宵の藍" }).check();
+    await expect(html).toHaveAttribute("data-palette", "indigo-hour");
+    expect(await stored()).toBe("indigo-hour");
+    const indigo = await ground();
+    expect(indigo).not.toBe("rgb(255, 248, 236)");
+    await page.reload();
+    await expect(html).toHaveAttribute("data-palette", "indigo-hour");
+    expect(await ground()).toBe(indigo);
+    palette = await palettes();
+    await expect(palette.getByRole("radio", { name: "宵の藍" })).toBeChecked();
+    await expect(palette.getByRole("radio", { name: "茶" })).not.toBeChecked();
+    await palette.getByRole("radio", { name: "茜" }).check();
+    await expect(html).toHaveAttribute("data-palette", "red-horizon");
+    expect(await ground()).not.toBe(indigo);
   });
 
   await test.step("「紫」「灰」も選べる。「茶」に戻すと、初めの色に戻る", async () => {
@@ -401,13 +418,16 @@ test("タブレットの「その他」でも、文字サイズ・画面の色�
     .getByRole("radio", { name: "暗" })
     .check();
   await expect(html).toHaveAttribute("data-theme", "dark");
-  await more.getByRole("radiogroup", { name: "色合い" }).getByRole("radio", { name: "紺" }).check();
-  await expect(html).toHaveAttribute("data-palette", "navy");
+  await more
+    .getByRole("radiogroup", { name: "色合い" })
+    .getByRole("radio", { name: "苔の光" })
+    .check();
+  await expect(html).toHaveAttribute("data-palette", "moss-light");
   await closeMore(tablet);
 
   await tablet.reload();
   await expect(html).toHaveAttribute("data-theme", "dark");
-  await expect(html).toHaveAttribute("data-palette", "navy");
+  await expect(html).toHaveAttribute("data-palette", "moss-light");
   expect(await rootSize()).toBeCloseTo(standard * 1.2, 1);
   const again = await openMore(tablet);
   await expect(
@@ -417,7 +437,7 @@ test("タブレットの「その他」でも、文字サイズ・画面の色�
     again.getByRole("radiogroup", { name: "画面の色" }).getByRole("radio", { name: "暗" }),
   ).toBeChecked();
   await expect(
-    again.getByRole("radiogroup", { name: "色合い" }).getByRole("radio", { name: "紺" }),
+    again.getByRole("radiogroup", { name: "色合い" }).getByRole("radio", { name: "苔の光" }),
   ).toBeChecked();
 });
 

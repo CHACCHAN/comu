@@ -12,7 +12,7 @@
 
 受け持たない事:
 
-- カメラの面の全体（見出し・戻る所・「元の向き」・「<部屋> を呼ぶ」・首振りの失敗の知らせ） → キオスクは `apps/web/src/kiosk/room/CameraScreen.tsx`（[キオスク](kiosk.md)。働きの説明は [両方が使う面](screens.md) の「カメラの面」）、クライアントは `apps/web/src/client/ClientCamera.tsx`（[クライアント](client.md)）。働き（首振り・「元の向き」・その部屋を呼ぶ）は、両方とも `screens/room/use-camera-face.ts` の `useCameraFace`。
+- カメラの面の全体（見出し・戻る所・「元の向き」・「<部屋> を呼ぶ」・首振りの失敗の知らせ） → `apps/web/src/screens/room/CameraFace.tsx`（[両方が使う面](screens.md) の「カメラの面」。キオスクもクライアントも、同じ面を置く）。働き（首振り・「元の向き」・その部屋を呼ぶ）は `screens/room/use-camera-face.ts` の `useCameraFace`。
 - カメラの一覧を取る・首振りを頼む・映像のつなぎを開く、の api の呼び出し → `apps/web/src/queries.ts`（`useCameras`・`usePanTiltCamera`・`openCameraWebRtc`）。
 - カメラを部屋に置く・変える・削除する → [管理の操作](manage.md)。
 - HA との取り次ぎ → api の [cameras](../api/modules/cameras.md) と [homeassistant](../api/modules/homeassistant.md)。**画面は、HA に触らない。HA のトークンも持たない。**
@@ -24,7 +24,7 @@
 | `webrtc.ts` | 映し始める・止める（`playCamera`）。offer を作り、答えの流れ（NDJSON）を読んで、`RTCPeerConnection` につなぐ。React には頼らない |
 | `CameraView.tsx` | 映像の窓。`playCamera` を、開いている間だけ動かし、様子（`CameraPlayState`）を言葉と絵で出す |
 | `PanTiltPad.tsx` | 首振りの、4 つの向きのボタン（上・左・右・下）。押した向きを、置く側の `moving`（`usePanTiltCamera` の返り値）に渡す |
-| `CameraStage.tsx` | カメラの面の、映像の窓と首振りのボタンをまとめた物（`CameraView` と `PanTiltPad`）。押した向きへ、映像を少し寄せる。`look` で、ボタンの形を選ぶ（`"chunky"`＝ぷっくりした丸いボタン。キオスク。`"flat"`＝小さな四角の矢印。クライアント。映像の窓は、角も縁も付けない）。どちらも、広い窓では、映像の辺に置く。キオスクのカメラの面（`kiosk/room/CameraScreen.tsx`）と、クライアントのカメラの面（`client/ClientCamera.tsx`）が、同じ物を置く |
+| `CameraStage.tsx` | カメラの面の、映像の窓と首振りのボタンをまとめた物（`CameraView` と `PanTiltPad`）。押した向きへ、映像を少し寄せる。映像の窓は、角も縁も付けない（置く側の枠＝`ui/WebPage.tsx` の `PageStage` に、ぴったり入る）。カメラの面（`screens/room/CameraFace.tsx`）が置く |
 
 このディレクトリに、試験のファイル（`*.test.ts`）は無い。確かめているのは e2e（下の「試験」）。
 
@@ -34,9 +34,9 @@
 
 | 物 | 形 | 使う所 |
 | --- | --- | --- |
-| `CameraStage` | `{ camera: Camera; moving: ReturnType<typeof usePanTiltCamera>; look?: "chunky" \| "flat" }` | `kiosk/room/CameraScreen.tsx`・`client/ClientCamera.tsx` |
+| `CameraStage` | `{ camera: Camera; moving: ReturnType<typeof usePanTiltCamera> }` | `screens/room/CameraFace.tsx` |
 | `CameraView` | `{ camera: Camera; edgeControls?: boolean; className?: string }` | `CameraStage.tsx` |
-| `PanTiltPad` | `{ camera: Camera; moving: ReturnType<typeof usePanTiltCamera>; onMove?: (direction) => void; look?: "chunky" \| "flat"; className?: string }` | 同上 |
+| `PanTiltPad` | `{ camera: Camera; moving: ReturnType<typeof usePanTiltCamera>; onMove?: (direction) => void; className?: string }` | 同上 |
 | `PAN_TILT_STEP` | 向き → `{ x, y }`（`up` は `y: -1`、`left` は `x: -1`） | 同上（映像を、押した向きへ少し寄せるのに使う） |
 | `playCamera({ open, video, onState })` → 止める関数 | `webrtc.ts` | `CameraView.tsx` |
 | `canPlayCameras()` | `RTCPeerConnection` があるか | `webrtc.ts` の中 |
@@ -107,7 +107,7 @@ sequenceDiagram
 
 | 様子 | いつ | 窓に出す物 |
 | --- | --- | --- |
-| （カメラの `available` が false） | HA で、そのカメラが使えない | 点線の縁・「いまは映せません」「Home Assistant で、このカメラが使えません。」。**つながない** |
+| （カメラの `available` が false） | HA で、そのカメラが使えない | 「いまは映せません」「Home Assistant で、このカメラが使えません。」。**つながない** |
 | `connecting` | つないでいる途中 | カメラの絵と「つないでいます」 |
 | `playing` | 絵が出ている | 映像と、左上に、息をする灯りと「いま」 |
 | `ended` | 映り始めた後で、止まった | 「映像が止まりました」と「もう一度」 |
@@ -149,9 +149,9 @@ sequenceDiagram
 - **動かしている間は、どの向きも押せない**（`moving.isPending`）。押した向きだけは、暗くしない（動いていることを、矢印が見せる）。
 - 映せない間（`camera.available` が false）は、押せない。
 - 押した矢印は、その向きへ少し寄って戻る（`animate-nudge`。0.45rem）。
-- **形は 2 つ**（名前と働きは同じ）。`look="chunky"`（既定。キオスク）は、ぷっくりした丸いボタン: 広い窓は 4.75rem、狭い窓は、映像の下の十字（3×3 のます目。3.5rem。真ん中に、押せないカメラの印）。`look="flat"`（クライアント）は、小さな四角の矢印（3.5rem。`bg-band/70`）: 狭い窓は、映像のすぐ下の、細い線で区切った 1 列（左・上・下・右。順は `order-*`）。
-- 丸い台（`bg-band/75` の円）は、無くした。
-- `PanTiltPad` を出すかどうか（`camera.panTilt`）と、「元の向き」（`camera.panTiltHome`。`direction: "home"`）は、置く側が決める（`PanTiltPad` は `CameraStage.tsx`、「元の向き」は、カメラの面＝`CameraScreen.tsx` と `client/ClientCamera.tsx`）。
+- **形は 1 つ**（キオスクもクライアントも同じ。2026-12-02 に、キオスクの見た目を /ui と同じにした時、`look` の `"chunky"`＝ぷっくりした丸いボタンを消し、平らな四角の矢印だけにした）。広い窓では、映像の上に重ねる、暗い四角の矢印（`bg-band/70`）。狭い窓では、映像のすぐ下の、細い線で区切った 1 列（左・上・下・右。順は `order-*`）。
+- 大きさは 3.5rem。壁のタブレット（キオスク）では 4rem（`kiosk:h-16`・`kiosk:@2xl:size-16`。部品は 1 つで、大きさだけを、側の印で変える）。
+- `PanTiltPad` を出すかどうか（`camera.panTilt`）と、「元の向き」（`camera.panTiltHome`。`direction: "home"`）は、置く側が決める（`PanTiltPad` は `CameraStage.tsx`、「元の向き」は、カメラの面 `screens/room/CameraFace.tsx` の、映像の下の帯）。
 
 ## 決まりと、その訳
 
@@ -160,7 +160,7 @@ sequenceDiagram
 - **STUN・TURN は使わない。** 家の LAN の中だけで動かす決まり（外のサーバーに頼らない）。その代わり、HA の WebRTC の口に、端末から届くことが要る。
 - **音は受けない。** カメラの面は「音は聞こえません」と出す。受けるのは `video` の transceiver だけ。
 - **仕組みの名前を出さない。** 窓に出すのは、`messages.ts` の言葉。エンティティの id や、英語のエラーは出さない。
-- **「いま」の灯り（`animate-breathe`）は、その面でいちばん大事な様子**（[部品](ui.md) の動きの決まり）。
+- **「いま」の灯り（`animate-breathe`）は、その面でいちばん大事な様子**（[部品](ui.md) の動きの決まり）。いまは、ふつうの Web の形（`src/web.css`）が、息をする動きを止めているので、灯りは点いたまま。
 - 踏みやすい穴:
   - 流れの `fetch` は、返事の頭が来た所で `open` が返る。その後の失敗は、例外ではなく、`error` の行か、流れの終わりで来る。
   - `playing` は、`track` が来た時ではなく、`videoWidth` が分かった時。絵にできない形（H.265 など）で送られると、`track` は来ても、映らない
@@ -184,8 +184,7 @@ WebRTC で、見ている画面へ直に送る。くわしくは [画面を通�
 - [api の cameras](../api/modules/cameras.md) … 取り次ぎ・上限・首振り
 - [api の homeassistant](../api/modules/homeassistant.md) … HA とのつながり
 - [shared](../packages/shared.md) … `Camera`・`cameraSignalSchema`・`CameraSignalReader`・`CameraPanTiltDirection`
-- [両方が使う面](screens.md) … キオスクのカメラの面（`CameraScreen.tsx`）・カメラの面の働き（`use-camera-face.ts`）・カメラのカード
-- [クライアント](client.md) … クライアントのカメラの面（`ClientCamera.tsx`）・カメラの行（`rows.tsx` の `CameraRow`）
+- [両方が使う面](screens.md) … カメラの面（`screens/room/CameraFace.tsx`）・カメラの面の働き（`use-camera-face.ts`）・カメラの行（`screens/rows.tsx` の `CameraRow`）
 - [管理の操作](manage.md) … カメラを部屋に置く
 - [合図の受け取り](realtime.md) … `cameras` の合図で、一覧を取り直す
 - [開発環境](../operations/devcontainer.md) … 開発の HA・go2rtc・作り物の ONVIF カメラ
@@ -199,8 +198,5 @@ WebRTC で、見ている画面へ直に送る。くわしくは [画面を通�
 - どれも [開発計画](../plan.md#分かっていてまだ直していないこと) に書いてある。
 - **Home Assistant を、家の外・家の中の物の窓口にする**（2026-12-01 に、利用者が決めた。まだ作っていない）。
   カメラは、もう HA を基点にしているので、ここの形は、その先取りになっている。[開発計画の 9 章](../plan.md#9-決まったこと決めてほしいこと)。
-- **キオスクとクライアントを分ける**（2026-12-01 に、利用者が決めた。分けるのは、幅ではなく、道＝`/kiosk` と `/ui`。作る順は 4 つ）。
-  1 つ目は済んだ（2026-12-01）: 側だけのファイルを、`apps/web/src/entry/`・`kiosk/`・`client/` へ移した。両方が使う面は、まだ `screens/` にある。見た目と動きは、変えていない。
-  道も分けた（2026-12-01）: キオスクは `/kiosk`、クライアントは `/ui`、`/` は振り分けるだけ。タブレットの登録は `kiosk/`、ログインの画面は `client/` へ移し、`entry/` に残るのは `Status.tsx`（確かめている間・届かない時）だけ。
-  まだの事: 2 つ目（それぞれの側から、相手の側のための枝分かれを消す）・3 つ目（側ごとに、その大きさに合わせて作り直す。キオスクは壁のタブレットで、レールだけ。クライアントはスマホから）・4 つ目（クライアントに「設定」を足す）。
-  カメラの映像（`CameraView`・`PanTiltPad`）は、どちらの側の物でもない。映像の窓と首振りのボタン（`CameraStage.tsx`）も、両方の側が同じ物を置く（ボタンの形だけ、`look` で違う）。カメラの面は、側ごとに分けた（2026-12-01。キオスクは `kiosk/room/CameraScreen.tsx`、クライアントは `client/ClientCamera.tsx`。働きは、同じ `useCameraFace`）。→ [開発計画](../plan.md) の 9 章
+- **キオスクとクライアントを分ける**（2026-12-01 に、利用者が決めた。分けるのは、幅ではなく、道＝`/kiosk` と `/ui`。→ [開発計画の 9 章](../plan.md#9-決まったこと決めてほしいこと)）。
+  カメラの映像（`CameraView`・`PanTiltPad`・`CameraStage`）は、どちらの側の物でもない。カメラの面も、2026-12-02 から、両方の側で 1 つ（`screens/room/CameraFace.tsx`。前は、キオスクの `CameraScreen.tsx` と、クライアントの `ClientCamera.tsx` に分けていた）。側で違うのは、首振りのボタンの大きさ（`kiosk:`）だけ。

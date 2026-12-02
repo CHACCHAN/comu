@@ -27,7 +27,7 @@ import {
   videoOf,
 } from "./support";
 
-/** 行き先の「人」。いま開いている人の数が付く（「いま 2 人」。誰もいなければ「いません」）。 */
+/** 行き先の「人」。いま開いている人の数の札が付く（読み上げは「いま 2 人」。誰もいなければ、札は出ない）。 */
 const peoplePlace = (page: Parameters<typeof places>[0]) =>
   places(page).getByRole("button", { name: /^人/ });
 

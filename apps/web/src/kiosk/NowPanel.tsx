@@ -4,7 +4,6 @@ import type { Activity } from "../calls/ongoing";
 import { useDevices, useRooms } from "../queries";
 import { ConnectionNotice } from "../realtime/ConnectionNotice";
 import { type Presence, useConnectionLost, usePresence } from "../realtime/RealtimeProvider";
-import { TILE, TILE_FOOT, TileHeading } from "../screens/home/widgets";
 import {
   ActivityChip,
   OngoingCalls,
@@ -15,12 +14,12 @@ import {
 } from "../screens/OngoingCalls";
 import { cx } from "../ui/cx";
 import { Dialog } from "../ui/Dialog";
-import { PhoneIcon, PulseIcon } from "../ui/icons";
-import { ListRow } from "../ui/ListRow";
-import { Presence as Appear, Roll, Stagger } from "../ui/motion";
-import { Plate } from "../ui/Plate";
+import { HomeArea, HomeCellAside } from "../ui/HomeTile";
+import { LineList, LineRow } from "../ui/LineList";
+import { Presence as Appear, Roll } from "../ui/motion";
 import { StatusLamp, StatusWord } from "../ui/Status";
 import { StatusPill } from "../ui/StatusPill";
+import { PageCell, PageNote } from "../ui/WebPage";
 
 const TITLE = "いまの様子";
 
@@ -75,20 +74,22 @@ function useNow(): { rows: Row[] | null; online: number; lost: boolean } {
   return { rows, online: rows.filter((row) => row.presence === "online").length, lost };
 }
 
-/** 端末の行の並び。様子が変わると、灯りが点き（消え）、行が上（下）へ滑る。 */
+/**
+ * 端末の行の並び（/ui の一覧と同じ `LineList`）。行は、端末の名前と、部屋・いまの様子。
+ * 様子が変わると、灯りが点き（消え）、行が上（下）へ滑る。
+ */
 function Rows({ rows, lost }: { rows: Row[]; lost: boolean }) {
-  if (rows.length === 0) return <p className="text-ink-soft">まだ端末がありません。</p>;
+  if (rows.length === 0) return <PageNote>まだ端末がありません。</PageNote>;
   return (
-    <Stagger as="ul" aria-label="端末" className="flex flex-col gap-2">
+    <LineList aria-label="端末">
       {rows.map((row) => (
-        <ListRow
+        <LineRow
           key={row.id}
           title={row.name}
           off={row.presence !== "online"}
           detail={
-            // 部屋の表札と、いまの様子。入らなければ、様子を次の行へ回す
-            <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              {row.roomName && <Plate>{row.roomName}</Plate>}
+            <>
+              {row.roomName && <span className="text-ink-soft">{row.roomName}</span>}
               {/* サーバーに聞いている間（つながった直後）は、何も言わない */}
               {(row.presence !== "unknown" || lost) &&
                 // 通話の途中の端末は、「つながっています」の代わりに、していることを言う
@@ -102,30 +103,18 @@ function Rows({ rows, lost }: { rows: Row[]; lost: boolean }) {
                     {WORDS[row.presence]}
                   </StatusWord>
                 ))}
-            </span>
+            </>
           }
         />
       ))}
-    </Stagger>
+    </LineList>
   );
 }
 
-/** つながっている台数（「2 / 4 台」）。数字は、変わる時にめくれる。 */
-function Count({
-  online,
-  total,
-  lost,
-  className,
-}: {
-  online: number;
-  total: number;
-  lost: boolean;
-  className?: string;
-}) {
+/** つながっている台数（「2 / 4 台」）。数字は、大きく。変わる時にめくれる。 */
+function Count({ online, total, lost }: { online: number; total: number; lost: boolean }) {
   return (
-    <span
-      className={cx("flex shrink-0 items-baseline gap-1.5 font-display font-extrabold", className)}
-    >
+    <span className="flex shrink-0 items-baseline gap-1.5 text-ink">
       <span className="sr-only">
         {lost
           ? `${total} 台のうち、何台つながっているかは分かりません`
@@ -143,31 +132,16 @@ function Count({
   );
 }
 
-/** 通話が無い時の、静かな 1 行。 */
+/** 通話が無い時の、静かな 1 行（灯りは消えた輪）。狭い升では、言葉の切れ目で折る。 */
 function Quiet() {
   return (
-    <p className="text-ink-soft">
-      <StatusWord id="quiet">
+    <PageNote>
+      <span className="inline-flex items-center gap-[0.35em]">
         <StatusLamp state="off" />
-        <span>
-          <QuietWords />
-        </span>
-      </StatusWord>
-    </p>
-  );
-}
-
-/** 通話が無い時の、ホームの面の中身。まん中に、うすい電話の絵と一言。 */
-function QuietPicture() {
-  return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 text-center text-ink-soft">
-      <span className="flex size-18 shrink-0 items-center justify-center rounded-full bg-well [&>svg]:size-9">
-        <PhoneIcon />
-      </span>
-      <p className="font-display text-xl font-bold leading-snug @max-[13rem]:text-lg">
-        <QuietWords />
-      </p>
-    </div>
+        <span className="inline-block">通話は</span>
+      </span>{" "}
+      <span className="inline-block">ありません</span>
+    </PageNote>
   );
 }
 
@@ -181,7 +155,7 @@ function NowDetail({ calling, columns = false }: { calling?: Calling; columns?: 
   return (
     <div
       className={cx(
-        "flex flex-col gap-5",
+        "flex flex-col gap-6",
         // 広い所では、左に通話、右に端末
         columns && "grid grid-cols-2 items-start gap-x-8",
       )}
@@ -192,18 +166,8 @@ function NowDetail({ calling, columns = false }: { calling?: Calling; columns?: 
         {first === null && !lost && <Quiet />}
       </div>
       {rows && (
-        <section aria-label="端末の様子" className="flex flex-col gap-2">
-          <h3
-            className={cx(
-              SUBHEADING,
-              TILE_FOOT,
-              "flex items-baseline justify-between gap-3",
-              columns && "border-t-0 pt-0",
-            )}
-          >
-            つながっている端末
-            <Count online={online} total={rows.length} lost={lost} className="text-ink" />
-          </h3>
+        <section aria-label="端末の様子" className="flex flex-col">
+          <DevicesHeading online={online} total={rows.length} lost={lost} />
           <Rows rows={rows} lost={lost} />
         </section>
       )}
@@ -212,46 +176,50 @@ function NowDetail({ calling, columns = false }: { calling?: Calling; columns?: 
 }
 
 /**
- * ホームに置く「いまの様子」の面。いま誰が、どことつないでいるか（「参加する」で途中から入れる）と、
- * つながっている端末の台数だけを、大きく出す。サーバーとつながっていない時は、その知らせを上に出す。
- * `full`（広げた時）は、端末の 1 台ずつの様子も出す。
+ * 「つながっている端末」の見出しと、台数（「2 / 4 台」）。ホームの升（台数だけ）と、くわしい中身（下に、端末の一覧）で同じ物。
+ * 狭い升では、台数を、見出しの下の段に回す。
  */
-export function NowPanel({
-  calling,
-  full = false,
-  className,
-}: {
-  calling?: Calling;
-  full?: boolean;
-  className?: string;
-}) {
+function DevicesHeading({ online, total, lost }: { online: number; total: number; lost: boolean }) {
+  return (
+    <h3 className={cx(SUBHEADING, "flex flex-wrap items-baseline justify-between gap-x-3")}>
+      {/* 狭い升でも、言葉の切れ目でだけ折る */}
+      <span>
+        <span className="inline-block">つながって</span>
+        <span className="inline-block">いる</span>
+        <span className="inline-block">端末</span>
+      </span>
+      <Count online={online} total={total} lost={lost} />
+    </h3>
+  );
+}
+
+/**
+ * ホームに置く「いまの様子」の升（/ui の升 `PageCell`）。いま誰が、どことつないでいるか（「参加する」で途中から入れる）と、
+ * つながっている端末の台数。サーバーとつながっていない時は、その知らせを上に出す。
+ * `full`（広げた時）は、端末の 1 台ずつの様子も出す（ダイアログと同じ中身）。
+ */
+export function NowPanel({ calling, full = false }: { calling?: Calling; full?: boolean }) {
   const { rows, online, lost } = useNow();
   const { first } = useOngoingSummary();
   return (
-    <section aria-label={TITLE} className={cx(TILE, className)}>
-      <TileHeading icon={<PulseIcon />}>{TITLE}</TileHeading>
+    <PageCell title={TITLE} aside={<HomeCellAside more={!full} />}>
       {full ? (
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-2 pb-5">
+        <HomeArea scroll>
           <NowDetail calling={calling} columns />
-        </div>
+        </HomeArea>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pt-2 pb-5">
+        <HomeArea scroll>
           <ConnectionNotice />
-          <OngoingCalls calling={calling} showHeading={false} breathe />
-          {first === null && !lost && <QuietPicture />}
+          <OngoingCalls calling={calling} showHeading={false} />
+          {first === null && !lost && <Quiet />}
           {rows && rows.length > 0 && (
-            <p className={cx(TILE_FOOT, "mt-auto flex shrink-0 flex-col gap-1")}>
-              {/* 細い面でも、1 行に収める */}
-              <span className="whitespace-nowrap font-display text-xl font-extrabold text-ink-soft @max-[16rem]:text-lg @max-[13rem]:text-base">
-                つながっている端末
-              </span>
-              {/* 右下の「広げる」の印に、かからないように */}
-              <Count online={online} total={rows.length} lost={lost} className="pr-8 text-2xl" />
-            </p>
+            <div className="mt-auto shrink-0">
+              <DevicesHeading online={online} total={rows.length} lost={lost} />
+            </div>
           )}
-        </div>
+        </HomeArea>
       )}
-    </section>
+    </PageCell>
   );
 }
 

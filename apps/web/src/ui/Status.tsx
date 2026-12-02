@@ -23,7 +23,8 @@ export function StatusLamp({
           state === "lit"
             ? "bg-lamp"
             : state === "off"
-              ? "border-[0.14em] border-current text-ink-soft"
+              ? // 行き先の選んだ行の上では、行の字の色（薄い色は、塗りの上で消えるので）
+                "border-[0.14em] border-current text-ink-soft group-data-selected/nav:text-inherit"
               : "bg-current opacity-25",
         )}
       />
@@ -45,7 +46,10 @@ export function StatusChip({
     <span
       className={cx(
         "inline-flex items-center gap-[0.3em] whitespace-nowrap rounded-sm py-[0.12em] pr-[0.5em] pl-[0.4em]",
-        tone === "lamp" ? "bg-lamp text-on-lamp" : "bg-plate text-on-plate",
+        tone === "lamp"
+          ? "bg-lamp text-on-lamp"
+          : // 行き先の選んだ行（骨組みの色の塗り＝表札と同じ色）の上では、白抜きにして、塗りに溶けないようにする
+            "bg-plate text-on-plate group-data-selected/nav:bg-surface group-data-selected/nav:text-frame-ink",
       )}
     >
       <span className="flex shrink-0 [&>svg]:size-[0.8em]">{icon}</span>

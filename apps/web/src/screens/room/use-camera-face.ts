@@ -5,7 +5,7 @@ import { usePresence } from "../../realtime/RealtimeProvider";
 import { useActivity } from "../OngoingCalls";
 
 /**
- * カメラの面の働き（キオスクの `CameraScreen` と、クライアントの `client/ClientCamera.tsx` が、同じ物を使う）。
+ * カメラの面の働き（`screens/room/CameraFace.tsx` が使う。キオスクとクライアントが、同じ面を置く）。
  *   `moving`   … 首振り（`usePanTiltCamera`）。`homing` は、「元の向き」へ戻している間
  *   `callable` … その部屋に、呼べるタブレットがあるか（この端末のほかに、つながっていて、通話の途中でない物）
  *   `callRoom` … その部屋を呼ぶ。始まったら、カメラの面を閉じる（通話の画面に替わる。終わったら、部屋の面に戻る）

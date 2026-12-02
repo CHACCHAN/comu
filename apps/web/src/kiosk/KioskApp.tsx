@@ -5,7 +5,10 @@ import { useCallView, useStartCall } from "../calls/CallProvider";
 import { StartCallDialog } from "../calls/StartCallDialog";
 import { useCameras, useDevices, useRooms, useSwitches } from "../queries";
 import { Lists } from "../screens/Lists";
+import { PeopleFace } from "../screens/PeopleFace";
 import { useOnlinePeopleCount } from "../screens/PeopleList";
+import { CameraFace } from "../screens/room/CameraFace";
+import { RoomFace } from "../screens/room/RoomFace";
 import { Presence } from "../ui/motion";
 import { AppShell } from "../ui/Shell";
 import { useTapSound } from "../ui/use-tap-sound";
@@ -16,10 +19,8 @@ import { DarkScreen } from "./DarkScreen";
 import { HomeBoard } from "./home/HomeBoard";
 import { KioskRail } from "./KioskNav";
 import { MoreDialog } from "./MoreDialog";
-import { PeopleTab } from "./PeopleTab";
+import { NowPill } from "./NowPanel";
 import { HOME, placeKey, useRememberedPlace } from "./place";
-import { CameraScreen } from "./room/CameraScreen";
-import { RoomScreen } from "./room/RoomScreen";
 import { useDimWhenIdle } from "./use-dim-when-idle";
 import { useSoundEffectReceiver } from "./use-sound-effect-receiver";
 
@@ -28,8 +29,10 @@ import { useSoundEffectReceiver } from "./use-sound-effect-receiver";
  * 壁のタブレットの大きさだけに合わせる（縦に置いても、横に置いても、左のレール。下のタブは持たない）。
  * 左のレールで行き先を選ぶ:
  *   ホーム … 家の入口の画面（時計・天気予報・ニュース・写真・いまの様子）。管理者が決めた配置で、送らずに全部が見える
- *   部屋   … 1 部屋ずつ。大きなカードの上で、そのまま呼ぶ・音を鳴らす・映す・照明を点ける。下の帯に「放送・まとめて呼ぶ」
+ *   部屋   … 1 部屋ずつ。細い線の行の上で、そのまま呼ぶ・音を鳴らす・映す（カメラの面）・照明を点ける。
+ *            下の帯に「放送・まとめて呼ぶ」と、いまの様子の札
  *   人     … いま comu を開いている人（スマホ・パソコン）。押して呼び出す
+ * 部屋の面・カメラの面・人の面は、クライアントと同じ物（`screens/room/RoomFace.tsx`・`CameraFace.tsx`・`screens/PeopleFace.tsx`）。
  *   その他 … 文字サイズと画面の色（自動・明・暗）。この端末の部屋と名前
  * アプリの中では、しばらく誰も触らないと、ディスプレイが暗くなり、真っ黒な画面に時計だけになる
  * （`useDimWhenIdle`・`DarkScreen`。時間と明るさは、端末ごとの設定）。暗くなったら、ホームに戻しておく。
@@ -119,39 +122,47 @@ export function KioskApp({ device }: { device: DevicePrincipal }) {
             calling={calling}
           />
         </>
-      ) : place.kind === "people" ? (
-        <PeopleTab calling={calling} />
       ) : (
-        <Lists>
-          {(rooms, devices) => {
-            const room = rooms.find((each) => each.id === place.roomId);
-            if (room === undefined) return null;
-            const roomDevices = devices.filter((each) => each.roomId === room.id);
-            const camera = cameras.find((each) => each.id === place.cameraId);
-            return camera !== undefined && camera.roomId === room.id ? (
-              <CameraScreen
-                camera={camera}
-                room={room}
-                devices={roomDevices}
-                selfDeviceId={device.deviceId}
-                calling={calling}
-                onClose={() => setPlace({ kind: "room", roomId: room.id })}
-                onBroadcast={broadcast}
-              />
-            ) : (
-              <RoomScreen
-                room={room}
-                devices={roomDevices}
-                cameras={cameras.filter((each) => each.roomId === room.id)}
-                switches={switches.filter((each) => each.roomId === room.id)}
-                selfDeviceId={device.deviceId}
-                calling={calling}
-                onOpenCamera={(cameraId) => setPlace({ kind: "room", roomId: room.id, cameraId })}
-                onBroadcast={broadcast}
-              />
-            );
-          }}
-        </Lists>
+        // 面の段を、すき間なく縦に並べる（段どうしは、細い線で区切る。画面の枠の、物どうしの間は空けない）
+        <div className="flex flex-col">
+          {place.kind === "people" ? (
+            <PeopleFace calling={calling} />
+          ) : (
+            <Lists>
+              {(rooms, devices) => {
+                const room = rooms.find((each) => each.id === place.roomId);
+                if (room === undefined) return null;
+                const roomDevices = devices.filter((each) => each.roomId === room.id);
+                const camera = cameras.find((each) => each.id === place.cameraId);
+                return camera !== undefined && camera.roomId === room.id ? (
+                  <CameraFace
+                    camera={camera}
+                    room={room}
+                    devices={roomDevices}
+                    selfDeviceId={device.deviceId}
+                    calling={calling}
+                    onClose={() => setPlace({ kind: "room", roomId: room.id })}
+                    onBroadcast={broadcast}
+                  />
+                ) : (
+                  <RoomFace
+                    room={room}
+                    devices={roomDevices}
+                    cameras={cameras.filter((each) => each.roomId === room.id)}
+                    switches={switches.filter((each) => each.roomId === room.id)}
+                    selfDeviceId={device.deviceId}
+                    calling={calling}
+                    onOpenCamera={(cameraId) =>
+                      setPlace({ kind: "room", roomId: room.id, cameraId })
+                    }
+                    onBroadcast={broadcast}
+                    now={<NowPill calling={calling} />}
+                  />
+                );
+              }}
+            </Lists>
+          )}
+        </div>
       )}
 
       <Presence>

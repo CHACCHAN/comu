@@ -2,8 +2,8 @@ import type { Call, CallParticipant, StartCallRequest } from "@comu/shared";
 import { useEffect, useId, useRef, useState } from "react";
 import { errorMessage, messageForCode } from "../messages";
 import { Button } from "../ui/Button";
-import { CARD } from "../ui/Card";
 import { cx } from "../ui/cx";
+import { DrainLine } from "../ui/DrainLine";
 import { AlertIcon, CameraIcon, CloseIcon, MicIcon, PhoneDownIcon, PhoneIcon } from "../ui/icons";
 import { RoomName } from "../ui/Plate";
 import { Spinner } from "../ui/Spinner";
@@ -17,12 +17,12 @@ import {
   InputToggles,
   LiveLamp,
   MediaNotices,
-  Noren,
   namesOf,
   OnAir,
   Party,
   RemoteAudio,
   RemoteTile,
+  RingingHead,
   RingLeft,
   Scene,
   SelfTile,
@@ -36,7 +36,7 @@ import type { MediaSession } from "./media";
 
 type Shown = Exclude<CallView, { screen: "none" }>;
 type Live = Extract<Shown, { session: MediaSession }>;
-/** 呼び出されている・出ている途中（のれんの場面）。 */
+/** 呼び出されている・出ている途中（呼び出された時の場面）。 */
 type Ringing = Extract<Shown, { screen: "incoming" | "joining" }>;
 /** 通話の画面に出すもの。「もう一度呼ぶ」が断られた時も、同じ所に出す。 */
 type LayerView = Shown | { screen: "refused"; error: unknown };
@@ -81,10 +81,10 @@ function useLastCall(view: CallView): Last | null {
 }
 
 /**
- * 通話の画面。どの画面の上にも、全画面で出る（呼び出し・通話中・放送・終わった知らせ）。
- *   呼び出された時は、上からのれんが下りてきて、のれんに、かけてきた部屋。下の地に「出る」「出ない」
- *   呼び出している・通話中・放送は、暗めの舞台。上の段に誰と、真ん中に映像、下の段に押す所
- *   終わった時は、ふつうの地に、カードを 1 枚（誰と・どれだけ話したか・もう一度呼ぶ）
+ * 通話の画面。どの画面の上にも、全画面で出る（呼び出し・通話中・放送・終わった知らせ）。両方の側で、同じ形:
+ *   呼び出された時は、ふつうの地のまん中に、かけてきた部屋の絵と名前。その下に「出る」「出ない」
+ *   呼び出している・通話中・放送は、暗めの舞台。上の段に誰と、真ん中に映像、下の段に押す所（段の間は、細い線）
+ *   終わった時は、ふつうの地に、細い線の箱を 1 つ（誰と・どれだけ話したか・もう一度呼ぶ）
  */
 export function CallLayer() {
   const view = useCallView();
@@ -154,7 +154,7 @@ function Layer({
   return (
     <dialog
       ref={ref}
-      // のれんの場面では、のれんの名札（誰から）と、下の言葉（呼び出しです）を合わせて、画面の名前にする
+      // 呼び出された時の場面では、大きな名前（誰から）と、下の言葉（呼び出しです）を合わせて、画面の名前にする
       aria-labelledby={`${titleId}-lead ${titleId}`}
       tabIndex={-1}
       data-entering={entering || undefined}
@@ -168,8 +168,8 @@ function Layer({
       )}
     >
       {/* 舞台の場面は、画面の高さにぴったり収める（中身だけが送れ、下の段は動かない）。ほかの場面は、全体が送れる */}
-      {/* クライアントでは、のれんの布が無いので、呼ばれた時の中身を、まとめて、まん中に置く */}
-      <div className={cx("flex flex-col web:justify-center", stage ? "h-full" : "min-h-full")}>
+      {/* 呼ばれた時の中身は、まとめて、まん中に置く */}
+      <div className={cx("flex flex-col justify-center", stage ? "h-full" : "min-h-full")}>
         {(view.screen === "incoming" || view.screen === "joining") && (
           <Doorway view={view} titleId={titleId} />
         )}
@@ -194,23 +194,21 @@ function Layer({
   );
 }
 
-// --- のれんの場面（呼び出された・出ている途中） ---
+// --- 呼び出された場面（呼び出された・出ている途中） ---
 
 /**
- * 呼び出された時。上から、のれんが下りてきて、のれんに、かけてきた部屋の絵（後ろで輪が広がる）と、大きな名札。
- * 下の地に「から、呼び出しです」・「出ない」「出る」・残りの時間。
- * 「出る」を押すと、のれんはそのままで、下が「つないでいます」に変わる（自動で出た時・放送も、同じのれん）。
+ * 呼び出された時。かけてきた部屋の絵と、大きな名前。その下に「から、呼び出しです」・「出ない」「出る」・残りの時間。
+ * 「出る」を押すと、上はそのままで、下が「つないでいます」に変わる（自動で出た時・放送も、同じ形）。
  */
 function Doorway({ view, titleId }: { view: Ringing; titleId: string }) {
   const caller = callerOf(view.call);
   return (
     <>
-      <Noren>
+      <RingingHead>
         <Dish
           room={caller?.roomName ?? null}
           roomId={caller?.roomId}
-          size="noren"
-          waves={view.screen === "incoming"}
+          size="ringing"
           className="animate-pop [animation-delay:180ms]"
         />
         <span
@@ -220,12 +218,12 @@ function Doorway({ view, titleId }: { view: Ringing; titleId: string }) {
           <Who participant={caller} size="fit" />
         </span>
         {caller?.roomName && (
-          <p className="mt-[min(1rem,1.5dvh)] font-bold text-lg leading-snug opacity-85 md:text-[length:min(1.875rem,3.75dvh)] web:md:text-lg">
+          <p className="mt-[min(1rem,1.5dvh)] font-bold text-lg leading-snug opacity-85">
             {caller.name}
           </p>
         )}
-      </Noren>
-      <div className="call-scene page-gutter flex flex-1 flex-col items-center justify-center gap-[min(1.5rem,2.6dvh)] pt-[min(1rem,1.5dvh)] pb-[max(min(1.5rem,3dvh),env(safe-area-inset-bottom))] text-center web:flex-none web:pt-6">
+      </RingingHead>
+      <div className="call-scene page-gutter flex flex-none flex-col items-center justify-center gap-[min(1.5rem,2.6dvh)] pt-6 pb-[max(min(1.5rem,3dvh),env(safe-area-inset-bottom))] text-center">
         {view.screen === "incoming" ? (
           <Answer view={view} titleId={titleId} />
         ) : (
@@ -236,7 +234,7 @@ function Doorway({ view, titleId }: { view: Ringing; titleId: string }) {
   );
 }
 
-/** 呼び出されている。「出ない」（赤）と「出る」（緑）を、離して大きく置く。「出る」の後ろで、光がやさしく広がる。 */
+/** 呼び出されている。「出ない」（赤）と「出る」（緑）を、横に並べる（狭い画面では、上に「出る」）。 */
 function Answer({
   view,
   titleId,
@@ -248,15 +246,10 @@ function Answer({
   const others = view.call.participants.filter(
     (p) => p.role === "callee" && p.id !== view.self.id && p.roomId !== view.self.roomId,
   );
-  // クライアント（ふつうの Web の形）では、ふつうの大きさの、平らな四角（緑と赤の役目は同じ）
-  const tall = "h-24 sm:h-[min(9rem,16dvh)] web:h-16 web:sm:h-16";
   return (
     <>
       <div className="flex flex-col items-center gap-1">
-        <h2
-          id={titleId}
-          className="font-display text-2xl font-extrabold md:text-[length:min(2.5rem,5dvh)] web:md:text-2xl"
-        >
+        <h2 id={titleId} className="font-display text-2xl font-extrabold">
           から、呼び出しです
         </h2>
         {others.length > 0 && (
@@ -275,40 +268,31 @@ function Answer({
         </p>
       )}
       {/* 狭い画面では、上に「出る」、下に「出ない」。広い画面では、左に「出ない」、右に「出る」 */}
-      <div className="flex w-full max-w-[68rem] animate-rise flex-col gap-4 [animation-delay:120ms] sm:flex-row-reverse sm:justify-center sm:gap-12 md:gap-20 web:max-w-xl web:gap-2 web:sm:gap-3">
-        <span className="relative isolate flex sm:flex-[37]">
-          <span aria-hidden="true" className="call-halo" />
+      <div className="flex w-full max-w-xl animate-rise flex-col gap-2 [animation-delay:120ms] sm:flex-row-reverse sm:justify-center sm:gap-3">
+        <span className="flex sm:flex-[37]">
           <Button
             variant="answer"
             size="xl"
             block
-            className={cx(
-              tall,
-              "gap-4! text-3xl! [--depth:0.5rem]! md:gap-5! md:text-4xl!",
-              "web:gap-3! web:text-xl! web:md:gap-3! web:md:text-xl!",
-            )}
+            className="h-16 gap-3! text-xl!"
             onClick={answer}
           >
-            <PhoneIcon className="size-10 shrink-0 md:size-14 web:size-7 web:md:size-7" />
+            <PhoneIcon className="size-7 shrink-0" />
             出る
           </Button>
         </span>
         <Button
           variant="hangup"
           size="xl"
-          className={cx(
-            tall,
-            // 縦に置いたタブレットでは、幅が狭いので、横の余白を詰め、「出ない」を 1 行に保つ
-            "w-full gap-4! whitespace-nowrap px-6! text-3xl! [--depth:0.5rem]! sm:flex-[25] md:text-4xl!",
-            "web:gap-3! web:text-xl! web:md:text-xl!",
-          )}
+          // 幅が狭い時は、横の余白を詰め、「出ない」を 1 行に保つ
+          className="h-16 w-full gap-3! whitespace-nowrap px-6! text-xl! sm:flex-[25]"
           onClick={decline}
         >
-          <PhoneDownIcon className="size-10 shrink-0 md:size-13 web:size-7 web:md:size-7" />
+          <PhoneDownIcon className="size-7 shrink-0" />
           出ない
         </Button>
       </div>
-      <RingLeft call={view.call} className="max-w-[68rem] web:max-w-xl" />
+      <RingLeft call={view.call} className="max-w-xl" />
     </>
   );
 }
@@ -340,8 +324,8 @@ function Joining({
 // --- 舞台の場面（呼び出している・通話中・放送） ---
 
 /**
- * 相手を呼び出している（かけた側）。真ん中に、相手の部屋の皿（後ろで輪が広がり続ける）と大きな名札。
- * 押し間違えて呼んだ時に、すぐやめられるように、下の段の右に、大きな赤い「やめる」。
+ * 相手を呼び出している（かけた側）。真ん中に、相手の部屋の絵と大きな名前。
+ * 押し間違えて呼んだ時に、すぐやめられるように、下の段の右に、赤い「やめる」。
  * 部屋をいくつも呼んだ時は、部屋ごとの様子（呼び出しています → 出られません）が、その場で変わる。
  */
 function Outgoing({ view, titleId }: { view: Live; titleId: string }) {
@@ -365,16 +349,11 @@ function Outgoing({ view, titleId }: { view: Live; titleId: string }) {
                 room={callees[0]?.roomName ?? null}
                 roomId={callees[0]?.roomId}
                 size="lg"
-                waves
                 className="animate-pop"
               />
               {/* 呼び出される側の画面（「キッチン から、呼び出しです」）と、対になる言い方 */}
               <h2 id={titleId} className="relative flex flex-col items-center gap-3 md:gap-4">
-                <Who
-                  participant={callees[0]}
-                  size="big"
-                  className="md:text-6xl! web:md:text-4xl!"
-                />
+                <Who participant={callees[0]} size="big" className="md:text-4xl!" />
                 <span className="font-display text-2xl font-extrabold md:text-3xl">
                   を、呼び出しています
                 </span>
@@ -387,7 +366,7 @@ function Outgoing({ view, titleId }: { view: Live; titleId: string }) {
                 <span className="inline-block">{rooms.length} つの部屋を、</span>
                 <span className="inline-block">呼び出しています</span>
               </h2>
-              <div className="w-full max-w-5xl web:max-w-3xl">
+              <div className="w-full max-w-3xl">
                 <Party call={view.call} self={view.self} layout="dishes" />
               </div>
             </>
@@ -396,9 +375,7 @@ function Outgoing({ view, titleId }: { view: Live; titleId: string }) {
       </Scene>
       <Dock>
         <InputToggles media={media} session={view.session} />
-        <HangUp onClick={hangUp} big>
-          やめる
-        </HangUp>
+        <HangUp onClick={hangUp}>やめる</HangUp>
       </Dock>
     </>
   );
@@ -481,7 +458,7 @@ function Talking({ view, titleId, since }: { view: Live; titleId: string; since:
             )}
           >
             {joined.length === 0 && (
-              <div className="flex items-center justify-center rounded-lg bg-on-band/10 p-6 text-center text-xl web:rounded-none">
+              <div className="flex items-center justify-center bg-on-band/10 p-6 text-center text-xl">
                 ほかの人は、いません。
               </div>
             )}
@@ -607,7 +584,7 @@ function Listening({
           <span
             aria-hidden="true"
             // スマホでは、印を出さない（言葉を「、」の後ろで折って、2 行に収める）
-            className="hidden shrink-0 items-center gap-1 rounded-full bg-on-band/12 px-3 py-2 sm:flex"
+            className="hidden shrink-0 items-center gap-1 bg-on-band/12 px-3 py-2 sm:flex"
           >
             <CameraIcon off className="size-7 shrink-0" />
             <MicIcon off className="size-7 shrink-0" />
@@ -669,7 +646,7 @@ function againOf(last: Last): StartCallRequest | null {
 
 /**
  * 終わった知らせ。誰と、どれだけ話したかと、「もう一度呼ぶ」（受けた側は「かけ直す」）。
- * 少しすると、ひとりでに消える（下の棒が、消えるまでの時間）。
+ * 少しすると、ひとりでに消える（箱の下の、減っていく線が、消えるまでの時間）。
  */
 function Ended({
   view,
@@ -699,36 +676,24 @@ function Ended({
 
   return (
     <div className="call-scene page-gutter flex flex-1 items-center justify-center py-6">
-      <div
-        className={cx(
-          CARD,
-          "relative flex w-full max-w-3xl animate-pop flex-col items-center gap-5 overflow-hidden px-4 pt-9 pb-11 text-center md:gap-6 md:px-12 md:pt-12 md:pb-14",
-          "web:max-w-xl web:rounded-none web:border-line-strong web:shadow-none web:md:gap-5 web:md:px-10 web:md:pt-10 web:md:pb-12",
-          danger && "border-danger/40",
-        )}
-      >
+      <div className="relative flex w-full max-w-xl animate-pop flex-col items-center gap-5 overflow-hidden border border-line-strong bg-surface px-4 pt-9 pb-11 text-center md:px-10 md:pt-10 md:pb-12">
         <span
           aria-hidden="true"
           className={cx(
-            "flex size-20 animate-hop items-center justify-center rounded-full md:size-24 web:size-14 web:md:size-16",
+            "flex size-14 items-center justify-center md:size-16",
             danger ? "bg-danger-wash text-danger" : "bg-well text-ink-soft",
           )}
         >
           {danger ? (
-            <AlertIcon className="size-10 md:size-12 web:size-7 web:md:size-8" />
+            <AlertIcon className="size-7 md:size-8" />
           ) : (
-            <PhoneDownIcon className="size-10 md:size-12 web:size-7 web:md:size-8" />
+            <PhoneDownIcon className="size-7 md:size-8" />
           )}
         </span>
         {partners.length > 0 && (
           <div className="flex max-w-full flex-wrap items-center justify-center gap-3">
             {partners.map((p) => (
-              <Who
-                key={p.id}
-                participant={p}
-                size="big"
-                className="web:sm:text-3xl web:md:text-3xl web:lg:text-3xl"
-              />
+              <Who key={p.id} participant={p} size="big" className="sm:text-3xl!" />
             ))}
           </div>
         )}
@@ -750,7 +715,6 @@ function Ended({
             <Button
               variant="primary"
               size="big"
-              shine
               className="sm:min-w-[18rem]"
               onClick={() => onAgain(request)}
             >
@@ -763,12 +727,7 @@ function Ended({
             閉じる
           </Button>
         </div>
-        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 block h-2 bg-well">
-          <span
-            className="call-fuse block h-full bg-line-strong"
-            style={{ animationDuration: `${NOTE_MS}ms` }}
-          />
-        </span>
+        <DrainLine ms={NOTE_MS} className="absolute inset-x-0 bottom-0" />
       </div>
     </div>
   );
@@ -786,18 +745,12 @@ function Refused({
 }) {
   return (
     <div className="call-scene page-gutter flex flex-1 items-center justify-center py-6">
-      <div
-        className={cx(
-          CARD,
-          "flex w-full max-w-3xl animate-pop flex-col items-center gap-5 border-danger/40 px-4 py-10 text-center md:gap-6 md:px-12 md:py-12",
-          "web:max-w-xl web:rounded-none web:shadow-none web:md:gap-5 web:md:px-10 web:md:py-10",
-        )}
-      >
+      <div className="flex w-full max-w-xl animate-pop flex-col items-center gap-5 border border-line-strong bg-surface px-4 py-10 text-center md:px-10">
         <span
           aria-hidden="true"
-          className="flex size-20 animate-hop items-center justify-center rounded-full bg-danger-wash text-danger md:size-24 web:size-14 web:md:size-16"
+          className="flex size-14 items-center justify-center bg-danger-wash text-danger md:size-16"
         >
-          <AlertIcon className="size-10 md:size-12 web:size-7 web:md:size-8" />
+          <AlertIcon className="size-7 md:size-8" />
         </span>
         {/* 10 字。いちばん小さいスマホでは、見出しの大きさ（text-2xl）だと、終わりの 1 字が落ちる（文字サイズ「大」では、もう 1 段） */}
         <h2

@@ -14,7 +14,7 @@
  *   ほかの画面は、portrait では撮らない。スマホの幅のキオスク（枠ごと横に送れる）は、`narrowKiosk` の場面だけ撮り、崩れは数えない
  *   SHOOT_SCROLL=1 …                           送った先も撮る（`<写真>.p2.png`…。スマホの、下に隠れている所）
  *   SHOOT_PORT=5201 SHOOT_DIR=mine …           ほかの人と同時に撮る（ポートと、写真の置き場 `shots/mine/` を分ける）
- *   SHOOT_PALETTE=navy SHOOT_DIR=navy …        色合いを替えて撮る（navy・plum・gray。言わなければ茶）
+ *   SHOOT_PALETTE=navy SHOOT_DIR=navy …        色合いを替えて撮る（src/ui/palette-list.ts の名前: navy・indigo-hour…。言わなければ茶）
  *
  * 写真は `e2e/design-preview/shots/<画面>.<大きさ>.<明暗>.png` に出る（git には入れない）。
  * 撮った後に、崩れ（はみ出し・切れた字・小さい押す所など）を測って、終わりに並べる（inspect.ts。`shots/inspect.json` にも出る）。
@@ -103,6 +103,18 @@ const rooms: Room[] = [
   { id: ROOM.kids, name: "こども部屋", imageVersion: null, createdAt: iso(40 * 24 * HOUR) },
   { id: ROOM.study, name: "書斎", imageVersion: null, createdAt: iso(2 * 24 * HOUR) },
   { id: ROOM.living, name: "リビング", imageVersion: null, createdAt: iso(40 * 24 * HOUR) },
+];
+/** 部屋の多い家（レールが送れる）。いつもの 4 部屋に、端末の無い部屋を足す。 */
+const manyRooms: Room[] = [
+  ...rooms,
+  ...["おばあちゃんの部屋", "寝室", "玄関", "洗面所", "書庫", "客間", "二階のホール", "納戸"].map(
+    (name, i): Room => ({
+      id: `0b6f5b0e-3c44-4d0a-9c53-0e0e6d2b7b${String(i).padStart(2, "0")}`,
+      name,
+      imageVersion: null,
+      createdAt: iso(2 * 24 * HOUR),
+    }),
+  ),
 ];
 const devices: Device[] = [
   {
@@ -680,9 +692,9 @@ const addFromHomeAssistant = async (page: Page) => {
   await page.getByRole("button", { name: "Home Assistant の機器", exact: true }).click();
   await page.getByRole("group", { name: "Home Assistant の機器" }).waitFor();
 };
-/** 管理の「ホームの配置を変える」で、「配置の案を作る」を押す（配置の案を作る所）。 */
+/** 管理の「キオスクのホーム」の「配置を変える」で、「配置の案を作る」を押す（配置の案を作る所）。 */
 const proposeLayouts = async (page: Page) => {
-  await manageThen("ホームの配置を変える")(page);
+  await manageThen("配置を変える")(page);
   await page.getByRole("button", { name: "配置の案を作る", exact: true }).click();
   await page.getByRole("dialog", { name: "配置の案を作る" }).waitFor();
 };
@@ -694,7 +706,7 @@ const addTablet = async (page: Page) => {
 /** リビング（タブレットとカメラのある部屋）を開いておく。 */
 const LIVING = { kind: "room", roomId: ROOM.living } as const;
 /**
- * タブレットのある部屋の面を開いて、そのタブレットのカード（大きな 1 枚）が出るまで待つ
+ * タブレットのある部屋の面を開いて、そのタブレットの行が出るまで待つ
  * （キオスクはレールの部屋、クライアントは「部屋」の一覧から）。
  */
 const openTablet = (device: string) => async (page: Page) => {
@@ -709,12 +721,12 @@ const openTablet = (device: string) => async (page: Page) => {
   } else await go(room)(page);
   await page.getByRole("article", { name: device }).waitFor();
 };
-/** タブレットのカードの「呼ぶ」を押す（鳴るのは、そのタブレット 1 台）。 */
+/** タブレットの行の「呼ぶ」を押す（鳴るのは、そのタブレット 1 台）。 */
 const callTablet = (device: string) => async (page: Page) => {
   await openTablet(device)(page);
   await open(`「${device}」を呼び出す`)(page);
 };
-/** タブレットのカードの「音」を押して、効果音の並びが出るまで待つ。 */
+/** タブレットの行の「音」を押して、効果音の並びが出るまで待つ。 */
 const soundsOf = (device: string) => async (page: Page) => {
   await openTablet(device)(page);
   await open(`「${device}」で音を鳴らす`)(page);
@@ -1162,6 +1174,23 @@ const SCENES: Scene[] = [
     }),
     deviceToken: true,
   },
+  // 写真が、まだ 1 枚も無い時（写真の面は、いまの色合いの絵と、札。`SHOOT_PALETTE` で色合いを替えて見る）。広げた所も
+  {
+    name: "tablet-home-no-photos",
+    path: "/",
+    api: apiFor(tablet, { "GET /api/home": { body: { home: { ...home, photos: [] } } } }),
+    deviceToken: true,
+  },
+  {
+    name: "tablet-home-no-photos-open",
+    path: "/",
+    api: apiFor(tablet, { "GET /api/home": { body: { home: { ...home, photos: [] } } } }),
+    deviceToken: true,
+    act: async (page) => {
+      await page.getByRole("region", { name: "写真", exact: true }).click();
+      await page.getByRole("region", { name: "写真（広げています）" }).waitFor();
+    },
+  },
   // クライアントの「設定」と、キオスクの「その他」（文字サイズ・画面の色・色合い）
   { name: "settings-member", path: "/", api: apiFor(member), act: go("設定") },
   { name: "more-tablet", path: "/", api: apiFor(tablet), deviceToken: true, act: go("その他") },
@@ -1180,7 +1209,7 @@ const SCENES: Scene[] = [
     online: "down",
     act: serverLost,
   },
-  // タブレットの画面の部屋の面。ほかの部屋（キッチン）と、この端末のある部屋（リビング。この端末のカードが先頭）
+  // タブレットの画面の部屋の面。ほかの部屋（キッチン）と、この端末のある部屋（リビング。この端末の行が先頭）
   {
     name: "tablet-rooms",
     path: "/",
@@ -1196,7 +1225,22 @@ const SCENES: Scene[] = [
     narrowKiosk: true,
     place: LIVING,
   },
-  // タブレットの画面の部屋の面の、照明とスイッチのカード（点いている・切れている・使えない）
+  // つながらない部屋を選んだ所（レールの行は、選んだ塗りつぶしの中でも、消えた灯りと「つながらない」）
+  {
+    name: "tablet-rooms-offline",
+    path: "/",
+    api: apiFor(tablet),
+    deviceToken: true,
+    place: { kind: "room", roomId: ROOM.kids },
+  },
+  // 部屋の多い家（レールの列だけが送れる。いちばん下の「その他」は動かない。長い名前は「…」）
+  {
+    name: "tablet-rail-many",
+    path: "/",
+    api: apiFor(tablet, { "GET /api/rooms": { body: { rooms: manyRooms } } }),
+    deviceToken: true,
+  },
+  // タブレットの画面の部屋の面の、照明とスイッチの行（点いている・切れている・使えない）
   {
     name: "tablet-room-switches",
     path: "/",
@@ -1213,7 +1257,7 @@ const SCENES: Scene[] = [
     place: LIVING,
   },
   {
-    // 照明だけの部屋（カードが 1 枚なので、横に広い）
+    // 照明だけの部屋（行が 1 つ）
     name: "tablet-room-light-only",
     path: "/",
     api: apiFor(tablet, withSwitches),
@@ -1221,7 +1265,7 @@ const SCENES: Scene[] = [
     place: { kind: "room", roomId: ROOM.study },
   },
   {
-    // 押したが、HA が断った時（カードの中に訳）
+    // 押したが、HA が断った時（行の中に訳）
     name: "tablet-room-switch-failed",
     path: "/",
     api: apiFor(tablet, withSwitchFailing),
@@ -1232,13 +1276,38 @@ const SCENES: Scene[] = [
       await page.getByRole("alert").filter({ hasText: "操作できませんでした" }).waitFor();
     },
   },
-  // タブレットの画面の「人」（大きなカード。置くのは、キオスクだけ）
+  // タブレットの画面の「人」（クライアントと同じ、細い線の行）
   {
     name: "tablet-people",
     path: "/",
     api: apiFor(tablet),
     deviceToken: true,
     place: { kind: "people" },
+  },
+  // 文字サイズ「大」の、タブレットの部屋の面（行が下の段に回り、下の帯は、付けたままにしない）とカメラの面
+  {
+    name: "tablet-room-large",
+    path: "/",
+    api: apiFor(tablet, withSwitches),
+    deviceToken: true,
+    place: LIVING,
+    textSize: "large",
+  },
+  {
+    name: "tablet-camera-large",
+    path: "/",
+    api: apiFor(tablet),
+    deviceToken: true,
+    textSize: "large",
+    ...LIVING_CAMERA,
+  },
+  // 端末の無い部屋（キオスクでは、追加する所は案内しない）
+  {
+    name: "tablet-room-empty",
+    path: "/",
+    api: apiFor(tablet),
+    deviceToken: true,
+    place: { kind: "room", roomId: ROOM.study },
   },
 
   {
@@ -1829,14 +1898,14 @@ const SCENES: Scene[] = [
     name: "dialog-home-layout",
     path: "/",
     api: apiFor(admin),
-    act: manageThen("ホームの配置を変える"),
+    act: manageThen("配置を変える"),
   },
   // LLM の接続先が入れてある時は、頭の一言の右に「配置の案を作る」が出る
   {
     name: "dialog-home-layout-llm",
     path: "/",
     api: apiFor(admin, withLlm),
-    act: manageThen("ホームの配置を変える"),
+    act: manageThen("配置を変える"),
   },
   // 配置の案を作る所: 案の並び（1 つ目が選んである）・作っている途中・できなかった時・選んで盤に戻った所
   {
@@ -1865,7 +1934,7 @@ const SCENES: Scene[] = [
       await proposeLayouts(page);
       await page.getByRole("radio", { name: "案 3" }).check();
       await open("これにする")(page);
-      await page.getByRole("dialog", { name: "ホームの配置を変える" }).waitFor();
+      await page.getByRole("dialog", { name: "キオスクのホームの配置" }).waitFor();
     },
   },
   {

@@ -7,6 +7,7 @@ import { MissedCalls } from "../screens/MissedCalls";
 import { OngoingCalls, useActivity } from "../screens/OngoingCalls";
 import { useOnlinePeople } from "../screens/PeopleList";
 import { tabletStateOf } from "../screens/room/tablet-state";
+import { CameraRow, PersonRow, TabletRow } from "../screens/rows";
 import { STATUS_WORDS } from "../status-words";
 import { Button } from "../ui/Button";
 import { MegaphoneIcon } from "../ui/icons";
@@ -20,7 +21,6 @@ import {
   PageNote,
   PageSection,
 } from "../ui/WebPage";
-import { CameraRow, PersonRow, TabletRow } from "./rows";
 
 type Calling = ReturnType<typeof useStartCall>;
 

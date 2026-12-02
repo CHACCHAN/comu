@@ -18,8 +18,8 @@
 
 /*
  * comu の見た目の決まり（デザイントークン）。方向は「のれん＋まど」（利用者が決めた）:
- * 左ののれん（レール）で行き先を選び、右に大きなカード。クリームとココアの地に、はちみつの主役。
- * 2 m 離れても読めて、押す所が厚く、情報は少なく、高齢の人でも迷わない。明・暗・自動を切り替えられる。
+ * 左ののれん（レール）で行き先を選び、右に、細い線で区切った一覧と升（/ui と同じ「ふつうの Web」の形）。クリームとココアの地に、はちみつの主役。
+ * 2 m 離れても読めて、押す所が大きく、情報は少なく、高齢の人でも迷わない。明・暗・自動を切り替えられる。
  *
  *   ココア … 骨組み（`frame`。レール・選んである物・入力の枠）。押した結果が「移る・選ぶ」の物
  *   黄    … その面・その画面で、いちばんしてほしい事（呼び出す・保存する）。字は濃い茶
@@ -63,16 +63,6 @@
   --color-key-low: #fffaf2;
   --color-key-edge: #3d2b1f;
   --color-key-ledge: #3d2b1f;
-  /* レール: 広い画面の左の、行き先の列（のれん）。選んだ項目は、地の色になって中身とつながる */
-  --color-rail: #3d2b1f;
-  --color-rail-item: #523b2c;
-  --color-rail-edge: #6b5040;
-  --color-rail-ledge: #24180f;
-  --color-on-rail: #fff8ec;
-  --color-on-rail-soft: #e9d6be;
-  /* つながらない項目（点線の縁・薄い字） */
-  --color-rail-off: #cdb59b;
-  --color-rail-off-line: #8a6e58;
   /* 黄（はちみつ）: いちばんしてほしい事。`sun-light` は面の上のつや、`sun-deep` は台 */
   --color-sun: #f5b83d;
   --color-sun-light: #ffd36e;
@@ -154,7 +144,7 @@
   --spacing-touch-lg: 4rem;
   /* 壁のタブレットで、離れた所から手を伸ばして押すもの（出る・切る） */
   --spacing-touch-xl: 5.5rem;
-  /* 上の帯（タブ）と下の帯（スマホの行き先のタブ）の高さ */
+  /* 帯の高さ（キオスクのレールの頭・通話の画面の頭。クライアントの上の帯は web.css で 3.5rem） */
   --spacing-bar: 4.5rem;
   /* 広い画面の左のレール（のれん）の幅 */
   --spacing-rail: 15.5rem;
@@ -170,10 +160,6 @@
   /* 台: 押せる面の下に見える厚み */
   --shadow-ledge:
     0 0.375rem 0 0 var(--color-ledge-shade), 0 0.875rem 1.75rem var(--color-ledge-haze);
-  /* 青い札（選んであるタブ）の台 */
-  --shadow-ledge-frame: 0 0.28rem 0 0 var(--color-frame-deep);
-  /* 紺の札（登録の番号の 1 桁）の台 */
-  --shadow-ledge-plate: 0 0.07em 0 0 color-mix(in srgb, var(--color-plate) 62%, black);
   /* 黄の丸い印（進む）の台 */
   --shadow-ledge-sun: 0 0.28rem 0 0 var(--color-sun-deep);
   /* 浮いている物（ダイアログ・知らせ） */
@@ -192,22 +178,16 @@
   --animate-pop: pop 320ms var(--ease-spring) both;
   --animate-voice: voice 2.4s ease-in-out infinite;
   --animate-shine: shine 5.6s ease-in-out 1.2s infinite;
-  --animate-drift: drift 18s ease-in-out infinite alternate;
   --animate-blink: blink 2s steps(1, end) infinite;
-  /* 同じ場所の言葉・数字・面が入れ替わった時（src/ui/motion.tsx の Swap・Roll、Tabs.tsx の TabPanels） */
+  /* 同じ場所の言葉・数字・面が入れ替わった時（src/ui/motion.tsx の Swap・Roll） */
   --animate-swap: swap 200ms var(--ease-settle) both;
   --animate-roll: roll 340ms var(--ease-spring) both;
-  --animate-slide: slide 300ms var(--ease-settle) both;
-  /* 上から落ちてきて、はまる（登録の番号の 1 桁ずつ）。`animation-delay` で順にずらす */
-  --animate-drop: drop 420ms var(--ease-spring) both;
   /* その場で 1 度だけ跳ねる（点いた灯り・選んだタブの印・できた印） */
   --animate-hop: hop 520ms var(--ease-settle) both;
   /* 左右に 1 度だけ揺れる（入力の誤り。見落とさないように） */
   --animate-wiggle: wiggle 420ms ease-out both;
   /* ゆっくり浮き沈みする（絵の中の、生きている物） */
   --animate-bob: bob 3.2s ease-in-out infinite alternate;
-  /* 輪が広がって消える（声・電波） */
-  --animate-ring: ring 2.6s ease-out infinite;
   /* 3 つの点が順に跳ねる（待っている） */
   --animate-wait: wait 1.4s ease-in-out infinite;
   /* 紙ふぶきの 1 枚。`--dx`・`--dy`（飛ぶ先）と `--turn`（回る角度）を渡す */
@@ -216,16 +196,6 @@
   --animate-countdown: countdown 4s linear both;
   /* 灯りの光の輪が、息をするように、ふくらんで消える（いちばん見てほしい灯り 1 つだけ） */
   --animate-breathe: breathe 2.8s ease-in-out infinite;
-  /* のれんが、風で、ゆっくり揺れる（上の端を軸に。呼び出しの画面） */
-  --animate-sway: sway 5.2s ease-in-out infinite alternate;
-  /* のれんが、上から下りてきて、少し行きすぎて止まる */
-  --animate-curtain: curtain 760ms var(--ease-spring) both;
-  /* 行き先を選んだ時、中身の面が、下からふわっと出る */
-  --animate-page: page 420ms var(--ease-settle) both;
-  /* ホームの面が、順に、ばねで弾んで出る（`animation-delay` で順にずらす） */
-  --animate-spring-in: spring-in 680ms var(--ease-spring) both;
-  /* 写真立ての次の写真が、前の写真の上に、少し寄った所から、ゆっくり現れる（現像） */
-  --animate-photo-in: photo-in 2200ms var(--ease-settle) both;
   /* 押した向きへ少し寄って、戻る（カメラの首振りの矢印）。向きは `--nudge-x`・`--nudge-y` で渡す */
   --animate-nudge: nudge 440ms var(--ease-settle) both;
 
@@ -270,15 +240,6 @@
     }
   }
 
-  @keyframes drift {
-    from {
-      transform: translate3d(-1.5%, 2%, 0) rotate(-2deg);
-    }
-    to {
-      transform: translate3d(2%, -3%, 0) rotate(3deg);
-    }
-  }
-
   @keyframes swap {
     from {
       opacity: 0;
@@ -293,14 +254,6 @@
     }
   }
 
-  /* `--slide-from` が 1 なら右から、-1 なら左から */
-  @keyframes slide {
-    from {
-      opacity: 0;
-      transform: translateX(calc(var(--slide-from, 1) * 2.25rem));
-    }
-  }
-
   @keyframes blink {
     0%,
     100% {
@@ -308,13 +261,6 @@
     }
     50% {
       opacity: 0.25;
-    }
-  }
-
-  @keyframes drop {
-    from {
-      opacity: 0;
-      transform: translateY(-55%) scale(0.86);
     }
   }
 
@@ -364,20 +310,6 @@
     }
   }
 
-  @keyframes ring {
-    0% {
-      opacity: 0;
-      transform: scale(0.55);
-    }
-    18% {
-      opacity: 0.9;
-    }
-    100% {
-      opacity: 0;
-      transform: scale(1.35);
-    }
-  }
-
   @keyframes wait {
     0%,
     60%,
@@ -423,52 +355,6 @@
     }
   }
 
-  @keyframes sway {
-    from {
-      transform: rotate(-0.5deg) translateX(-0.2%);
-    }
-    to {
-      transform: rotate(0.5deg) translateX(0.2%);
-    }
-  }
-
-  @keyframes curtain {
-    from {
-      opacity: 0;
-      transform: translateY(-38%) scaleY(0.92);
-    }
-    55% {
-      opacity: 1;
-    }
-  }
-
-  @keyframes page {
-    from {
-      opacity: 0;
-      transform: translateY(1.1rem) scale(0.985);
-    }
-  }
-
-  @keyframes spring-in {
-    from {
-      opacity: 0;
-      transform: translateY(1.75rem) scale(0.94);
-    }
-    40% {
-      opacity: 1;
-    }
-  }
-
-  @keyframes photo-in {
-    from {
-      opacity: 0;
-      transform: scale(1.06);
-    }
-    55% {
-      opacity: 1;
-    }
-  }
-
   @keyframes nudge {
     30% {
       transform: translate(var(--nudge-x, 0), var(--nudge-y, 0));
@@ -503,14 +389,6 @@
   --color-key-low: #342a21;
   --color-key-edge: #5a4c3d;
   --color-key-ledge: #120e0a;
-  --color-rail: #15110d;
-  --color-rail-item: #2b231b;
-  --color-rail-edge: #3a3026;
-  --color-rail-ledge: #0b0907;
-  --color-on-rail: #f6ebda;
-  --color-on-rail-soft: #cdbba4;
-  --color-rail-off: #a8957e;
-  --color-rail-off-line: #4d4134;
   --color-sun: #f5b83d;
   --color-sun-light: #ffd36e;
   --color-sun-deep: #b9770e;
@@ -536,6 +414,57 @@
   --color-raised-shade: rgb(0 0 0 / 0.7);
   /* 押す所の上の縁の光は、暗い地では、ほんのり */
   --key-shine: 0.07;
+}
+
+/*
+ * 質感。色合いの見本と、飾りの所（キオスクのホームの、写真がまだ無い時の写真の面）の絵に重ねる（src/ui/PaletteArt.tsx の
+ * `.palette-art`）。元の見本（利用者が選んだ「20 textured gradients」）の 20 の質感を、8 つの型にまとめ、CSS だけで描く
+ * （元の絵は使わない）。どれも、白か黒の半透明の模様で、絵の上に `overlay` で重ねる。粒（grain）は、ほかの型にも、
+ * 下の層として重ねる（ざらっとした手ざわり）。目の細かさは、画面の点に合わせて px で書く（文字サイズでは変えない）。
+ * どの色合いが、どの型かは src/ui/palette-list.ts（palettes.css の `--palette-<名前>-texture`）。動かさない。字の後ろ・画面の地には敷かない。
+ */
+:root {
+  /* 粒（film grain・mezzotint・ascii）: SVG の feTurbulence の灰の雑音 */
+  --texture-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.75'/%3E%3C/svg%3E");
+  --texture-grain-size: 180px 180px;
+  /* 斜めの線（hatching） */
+  --texture-hatch:
+    repeating-linear-gradient(135deg, rgb(255 255 255 / 0.38) 0 1px, transparent 1px 5px),
+    var(--texture-grain);
+  --texture-hatch-size: auto, var(--texture-grain-size);
+  /* 細い横線（engraving・CRT の走査線） */
+  --texture-lines:
+    repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.42) 0 1px, transparent 1px 3px),
+    var(--texture-grain);
+  --texture-lines-size: auto, var(--texture-grain-size);
+  /* 縦の溝（fluted glass）: 1 本ずつ、明るい縁から暗い縁へ */
+  --texture-flutes:
+    repeating-linear-gradient(to right, rgb(255 255 255 / 0.36), rgb(0 0 0 / 0.32) 10px),
+    var(--texture-grain);
+  --texture-flutes-size: auto, var(--texture-grain-size);
+  /* 白い小さな点（点字・三角や六角や菱の点） */
+  --texture-dots:
+    radial-gradient(circle, rgb(255 255 255 / 0.62) 0 1px, transparent 1.6px), var(--texture-grain);
+  --texture-dots-size: 6px 6px, var(--texture-grain-size);
+  /* 黒い網点（halftone） */
+  --texture-halftone:
+    radial-gradient(circle, rgb(0 0 0 / 0.46) 0 1.8px, transparent 2.4px), var(--texture-grain);
+  --texture-halftone-size: 6px 6px, var(--texture-grain-size);
+  /* 格子の点（Bayer・pixel dither・LED・細かい数字）: 2px の市松 */
+  --texture-pixels:
+    conic-gradient(
+      rgb(0 0 0 / 0.36) 0 25%,
+      transparent 0 50%,
+      rgb(0 0 0 / 0.36) 0 75%,
+      transparent 0
+    ),
+    var(--texture-grain);
+  --texture-pixels-size: 4px 4px, var(--texture-grain-size);
+  /* 波の線（flow lines・wave lines・等高線）: 1 つの山と谷で、横につながる */
+  --texture-waves:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='9'%3E%3Cpath d='M0 4.5 Q10 0.5 20 4.5 T40 4.5' fill='none' stroke='white' stroke-opacity='.5'/%3E%3C/svg%3E"),
+    var(--texture-grain);
+  --texture-waves-size: 40px 9px, var(--texture-grain-size);
 }
 
 @layer base {
@@ -782,6 +711,27 @@
     color: var(--color-ink);
   }
 
+  /*
+   * 色合いの絵: その色合いのグラデーション（palettes.css の `--palette-gradient`）に、質感（`--palette-texture`）を重ねる。
+   * 色合いを決めて出す時（見本）は、部品が、要素の上で `--palette-*` を、その色合いの物に置き換える（src/ui/PaletteArt.tsx）
+   */
+  .palette-art {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background-image: var(--palette-gradient);
+  }
+
+  .palette-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: var(--palette-texture);
+    background-size: var(--palette-texture-size);
+    mix-blend-mode: overlay;
+    pointer-events: none;
+  }
+
   /* 黄のボタンの上を、ときどき走るつや（`<Button shine>`）。1 画面に 1 つまで */
   .shine {
     position: absolute;
@@ -891,15 +841,9 @@
   }
 
   .animate-rise,
-  .animate-page,
-  .animate-spring-in,
-  .animate-photo-in,
-  .animate-curtain,
   .animate-pop,
-  .animate-drop,
   .animate-swap,
   .animate-roll,
-  .animate-slide,
   .dialog-panel,
   .dialog-panel::backdrop {
     animation: fade 180ms ease-out both;

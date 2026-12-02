@@ -31,7 +31,7 @@ const SECONDS_CHOICES: Array<[seconds: number, label: string]> = [
 ];
 
 /**
- * ホームの写真立てに出す写真を、入れる・削除する（管理者だけ）。替える間隔も、ここで決める。
+ * キオスクのホームの写真立てに出す写真を、入れる・削除する（管理者だけ）。替える間隔も、ここで決める。
  * 家の音と同じで、「保存する」は無い: 入れた時・削除した時に、すぐ家の画面が変わる。
  * 写真は、送る前に、この画面で縮める（撮った場所などの付いた情報は、落ちる）。
  * 写真は、小さく、すき間なく並べる（1 枚ごとの削除のボタンは置かない。送る量が増えるので）。
@@ -122,9 +122,9 @@ export function HomePhotosDialog({ home: first, onClose }: { home: Home; onClose
   };
 
   return (
-    <Dialog title="写真を入れる" size="wide" onClose={onClose}>
+    <Dialog title="キオスクのホームの写真" size="wide" onClose={onClose}>
       <DialogLead picture={<Picture kind="photo" className="h-12 w-auto" />}>
-        入れた写真が、ホームの「写真」の面に、順に出ます。家じゅうの画面で、同じ写真が出ます。
+        入れた写真が、キオスクのホームの「写真」の面に、順に出ます。どのキオスクにも、同じ写真が出ます。
       </DialogLead>
       <input
         ref={fileInput}

@@ -28,8 +28,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        // 広い画面では、左のレール（のれん）の分を除いた、中身の真ん中に出す。狭い画面では、下の縁から、帯の高さの分を空ける
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center gap-3 p-4 pb-[calc(var(--spacing-bar)+env(safe-area-inset-bottom)+0.75rem)] md:pb-[max(2rem,env(safe-area-inset-bottom))] md:pl-[calc(var(--spacing-rail)+1rem)]"
+        // 画面の下の真ん中に出す（下の帯は、どちらの側にも無い）。キオスクは、どの幅でも左にレール（のれん）があるので、その分を除いた、中身の真ん中
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-[max(2rem,env(safe-area-inset-bottom))] kiosk:pl-[calc(var(--spacing-rail)+1rem)]"
       >
         <AnimatePresence>
           {toasts.map((toast) => (

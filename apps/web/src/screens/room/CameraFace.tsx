@@ -1,28 +1,28 @@
 import type { Camera, Device, Room } from "@comu/shared";
-import type { useStartCall } from "../calls/CallProvider";
-import { CameraStage } from "../cameras/CameraStage";
-import { errorMessage } from "../messages";
-import { useCameraFace } from "../screens/room/use-camera-face";
-import { Button } from "../ui/Button";
-import { MegaphoneIcon, PhoneIcon, RecenterIcon } from "../ui/icons";
-import { Notice } from "../ui/Notice";
-import { PageHead, PageSection, PageStage } from "../ui/WebPage";
+import type { useStartCall } from "../../calls/CallProvider";
+import { CameraStage } from "../../cameras/CameraStage";
+import { errorMessage } from "../../messages";
+import { Button } from "../../ui/Button";
+import { MegaphoneIcon, PhoneIcon, RecenterIcon } from "../../ui/icons";
+import { Notice } from "../../ui/Notice";
+import { PageHead, PageSection, PageStage } from "../../ui/WebPage";
+import { useCameraFace } from "./use-camera-face";
 
 /**
- * クライアント（スマホ・パソコン）の、カメラの映像の面（部屋の面と入れ替わる。上の帯は、「部屋」が選ばれたまま）。
+ * カメラの映像の面（キオスクも、クライアントも、この形。部屋の面と入れ替わる。行き先は、その部屋が選ばれたまま）。
  *   見出し … カメラの名前。上に、部屋の面へ戻る「〈部屋〉」。右に、いちばんしてほしい事（主役）を 1 つ:
  *            その部屋に呼べるタブレットがあれば「〈部屋〉 を呼ぶ」、無ければ「ほかの部屋に知らせる」（放送を開く）
  *   映像   … 見えている高さに入る大きさ（16:9）。細い線の枠に、ぴったり入れる。首振りできるカメラは、
  *            映像の 4 つの辺のまん中に、小さな矢印（台は置かない）
  *   帯     … 映像のすぐ下の、同じ枠の中。左に「元の向き」（戻せるカメラだけ）、右に「音は聞こえません」。
  *            うまくいかなかった時は、枠の下に、その訳
- * 働き（首振り・呼べるか・呼ぶ）は、キオスクのカメラの面と同じ（`useCameraFace`）。映像の窓も同じ部品（`CameraStage`）で、
- * 矢印の形だけが違う（`look="flat"`）。
+ * 働き（首振り・呼べるか・呼ぶ）は `useCameraFace`、映像の窓と矢印は `CameraStage`。
  */
-export function ClientCamera({
+export function CameraFace({
   camera,
   room,
   devices,
+  selfDeviceId,
   calling,
   onClose,
   onBroadcast,
@@ -31,6 +31,8 @@ export function ClientCamera({
   room: Room;
   /** その部屋のタブレット（カメラの面から、その部屋を呼べる）。 */
   devices: Device[];
+  /** この画面を出しているタブレット（キオスク。自分は呼べないので、呼べるかに数えない）。 */
+  selfDeviceId?: string;
   calling: ReturnType<typeof useStartCall>;
   /** 部屋の面へ戻る。 */
   onClose: () => void;
@@ -41,6 +43,7 @@ export function ClientCamera({
     camera,
     room,
     devices,
+    selfDeviceId,
     calling,
     onClose,
   });
@@ -92,7 +95,7 @@ export function ClientCamera({
           note="音は聞こえません"
           notice={problem !== null && <Notice tone="danger">{errorMessage(problem)}</Notice>}
         >
-          <CameraStage camera={camera} moving={moving} look="flat" />
+          <CameraStage camera={camera} moving={moving} />
         </PageStage>
       </PageSection>
     </>

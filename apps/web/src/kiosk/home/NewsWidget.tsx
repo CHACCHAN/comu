@@ -1,15 +1,25 @@
 import type { News } from "@comu/shared";
 import { useEffect, useState } from "react";
 import { useNews } from "../../queries";
-import { TILE, TILE_FOOT, TileChoice, TileHeading, TileNote } from "../../screens/home/widgets";
 import { agoText } from "../../time";
+import { Button } from "../../ui/Button";
 import { cx } from "../../ui/cx";
-import { ChevronDownIcon, NewsIcon } from "../../ui/icons";
+import { HOME_LEAD, HOME_NOTE, HomeArea, HomeCellAside } from "../../ui/HomeTile";
+import { ChevronDownIcon } from "../../ui/icons";
+import { LineList, LineRow } from "../../ui/LineList";
 import { Swap } from "../../ui/motion";
+import { Segmented } from "../../ui/Segmented";
 import { Spinner } from "../../ui/Spinner";
+import { PageCell, PageNote } from "../../ui/WebPage";
 
 /** 大きく出す見出しを、次へ送る間隔。 */
 const TURN_MS = 12_000;
+
+/** 升の見出し（ホームに置ける物の名前と同じ）。 */
+const TITLE = "ニュース";
+
+/** 分野の札の「すべて」。 */
+const ALL = "";
 
 /**
  * ニュースの見出し。1 つを大きく出し、しばらくすると次の見出しに替わる。下に、続きの見出しを 2 つまで、1 行ずつ並べる。
@@ -21,37 +31,45 @@ export function NewsWidget({
   full = false,
 }: {
   chosen: boolean;
-  /** 広げて出している時。見出しの全部を、分野で絞って読める。見出しを押すと、その出来事の中身が開く。 */
+  /** 広げて出している時。見出しの全部を、分野で絞って読める。見出しの「くわしく」で、その出来事の中身が開く。 */
   full?: boolean;
 }) {
   const news = useNews(chosen);
+  const data = chosen ? news.data : undefined;
   return (
-    <section aria-label="ニュース" className={TILE}>
-      {!chosen ? (
-        <TileNote icon={<NewsIcon />} title="ニュースは、まだ出していません">
-          管理者がニュースを選ぶと、ここに出ます。
-        </TileNote>
-      ) : news.data?.items.length === 0 ? (
-        <TileNote icon={<NewsIcon />} title="見出しは、まだ届いていません">
-          新しい記事が届くと、ここに出ます。
-        </TileNote>
-      ) : news.data ? (
+    <PageCell
+      title={TITLE}
+      // 出どころ（Home Assistant）は、広げた時だけ
+      aside={<HomeCellAside note={full ? data?.sourceName : undefined} more={!full} />}
+    >
+      {data && data.items.length > 0 ? (
         full ? (
-          <AllHeadlines news={news.data} />
+          <AllHeadlines news={data} />
         ) : (
-          <Headlines news={news.data} />
+          <Headlines news={data} />
         )
+      ) : !chosen ? (
+        <>
+          <PageNote>ニュースは、まだ出していません。</PageNote>
+          <PageNote>管理者がニュースを選ぶと、ここに出ます。</PageNote>
+        </>
+      ) : data ? (
+        <>
+          <PageNote>見出しは、まだ届いていません。</PageNote>
+          <PageNote>新しい記事が届くと、ここに出ます。</PageNote>
+        </>
       ) : news.isError ? (
-        <TileNote icon={<NewsIcon />} title="いまは、ニュースを取れません">
-          しばらくすると、もう一度取りに行きます。
-        </TileNote>
+        <>
+          <PageNote>いまは、ニュースを取れません。</PageNote>
+          <PageNote>しばらくすると、もう一度取りに行きます。</PageNote>
+        </>
       ) : (
-        <div className="flex flex-1 items-center justify-center text-ink-soft">
+        <HomeArea className="items-center justify-center text-ink-soft">
           <Spinner />
           <span className="sr-only">ニュースを読み込んでいます</span>
-        </div>
+        </HomeArea>
       )}
-    </section>
+    </PageCell>
   );
 }
 
@@ -70,153 +88,118 @@ function Headlines({ news }: { news: News }) {
   if (lead === undefined) return null;
 
   return (
-    <>
-      <TileHeading icon={<NewsIcon />} aside={news.sourceName}>
-        ニュース
-      </TileHeading>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 pt-2 pb-5">
-        <Swap id={lead.title} className="block! shrink-0">
-          {/* 行の長さをそろえる（終わりの 1〜2 字だけが、次の行に落ちない） */}
-          <p className="line-clamp-2 text-balance font-display text-2xl font-extrabold leading-snug [@container_(min-height:20rem)]:line-clamp-3">
-            {lead.title}
-          </p>
-          <p className="truncate pt-1 text-lg text-ink-soft">{byline(lead)}</p>
-        </Swap>
-        {rest.length > 0 && (
-          // 続きは 2 つまで（順に、上へ回ってくる）
-          // 面が低い時は、1 つだけ（もっと低ければ、出さない）
-          <ul
+    <HomeArea>
+      <Swap id={lead.title} className="block! shrink-0">
+        {/* 行の長さをそろえる（終わりの 1〜2 字だけが、次の行に落ちない） */}
+        <p className={cx(HOME_LEAD, "line-clamp-2 text-balance")}>{lead.title}</p>
+        <p className={cx(HOME_NOTE, "truncate pt-1")}>{byline(lead)}</p>
+      </Swap>
+      {rest.length > 0 && (
+        // 続きは 2 つまで（順に、上へ回ってくる）。升が低い時は 1 つだけ（もっと低ければ、出さない）。
+        // 行は、替わっても動かさない（並びの出入りの動きは、壁の上では、うるさい）
+        <div className="hidden shrink-0 [@container_(min-height:17rem)]:block">
+          <LineList
+            dense
             aria-label="続きの見出し"
-            className={cx(
-              TILE_FOOT,
-              "hidden min-h-0 flex-1 flex-col gap-1.5 overflow-hidden [@container_(min-height:15rem)]:flex",
-            )}
+            // 2 つ目は、升が高い時だけ
+            className="[@container_(max-height:21.5rem)]:[&>li+li]:hidden"
           >
             {rest.slice(0, 2).map((item, index) => (
-              <li
-                key={item.title}
-                className={cx(
-                  "shrink-0 items-baseline gap-2.5 text-xl leading-snug",
-                  index === 0 ? "flex" : "hidden [@container_(min-height:19rem)]:flex",
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className="size-2 shrink-0 -translate-y-1 rounded-full bg-line-strong"
-                />
-                <span className="min-w-0 truncate">{item.title}</span>
-              </li>
+              <LineRow
+                // biome-ignore lint/suspicious/noArrayIndexKey: 1 行目・2 行目の場所ごとに、中の見出しだけを入れ替える
+                key={index}
+                // 1 行に収める（入らない分は「…」）
+                title={<span className="block truncate">{item.title}</span>}
+              />
             ))}
-          </ul>
-        )}
-      </div>
-    </>
+          </LineList>
+        </div>
+      )}
+    </HomeArea>
   );
 }
 
 /**
- * 広げた時: 見出しの全部を並べる。上の札で、分野を絞れる。
- * 見出しを押すと、その下に、中身が開く（1 度に 1 つ）: いつの記事かと、同じ出来事を、ほかの所が伝えた見出し
+ * 広げた時: 見出しの全部を、/ui と同じ一覧（`LineList`）に並べる。上の切り替えで、分野を絞れる。
+ * 見出しの「くわしく」で、その下に、中身が開く（1 度に 1 つ）: いつの記事かと、同じ出来事を、ほかの所が伝えた見出し
  * （Google ニュースのフィードが、記事の説明に並べている物）。記事のページは、開かない（壁のタブレットで、外のページは開かない）。
  */
 function AllHeadlines({ news }: { news: News }) {
   const topics = [...new Set(news.items.map((item) => item.topic))];
-  const [topic, setTopic] = useState<string | null>(null);
+  const [topic, setTopic] = useState(ALL);
   const [opened, setOpened] = useState<string | null>(null);
   // 選んでいた分野が、取り直して無くなった時は、全部に戻す
-  const chosen = topic !== null && topics.includes(topic) ? topic : null;
-  const items = chosen === null ? news.items : news.items.filter((item) => item.topic === chosen);
+  const chosen = topics.includes(topic) ? topic : ALL;
+  const items = chosen === ALL ? news.items : news.items.filter((item) => item.topic === chosen);
   return (
-    <>
-      <TileHeading icon={<NewsIcon />} aside={news.sourceName}>
-        ニュース
-      </TileHeading>
+    <HomeArea scroll>
       {topics.length > 1 && (
-        // biome-ignore lint/a11y/useSemanticElements: 札の並び。fieldset の枠や legend は要らない
-        <div
-          role="group"
-          aria-label="分野で絞る"
-          className="flex shrink-0 flex-wrap gap-2 px-5 pt-3"
-        >
-          {[null, ...topics].map((choice) => (
-            <TileChoice
-              key={choice ?? "all"}
-              chosen={choice === chosen}
-              onChoose={() => setTopic(choice)}
-            >
-              {choice ?? "すべて"}
-            </TileChoice>
-          ))}
-        </div>
+        <Segmented
+          label="分野で絞る"
+          options={[
+            { value: ALL, label: "すべて" },
+            ...topics.map((each) => ({ value: each, label: each })),
+          ]}
+          value={chosen}
+          onChange={setTopic}
+        />
       )}
-      <ul
-        aria-label="見出し"
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 py-2"
-      >
+      <LineList aria-label="見出し" className="shrink-0">
         {items.map((item) => {
           const open = item.title === opened;
           const related = item.related ?? [];
           return (
-            <li key={item.title} className="border-line border-b last:border-b-0">
-              <button
-                type="button"
-                aria-expanded={open}
-                onClick={() => setOpened(open ? null : item.title)}
-                className="flex min-h-touch w-full items-center gap-3 py-3 text-left"
-              >
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="text-pretty font-display text-xl font-extrabold leading-snug">
-                    {item.title}
-                  </span>
-                  <span className="text-lg leading-snug text-ink-soft">{byline(item)}</span>
-                </span>
-                <ChevronDownIcon
-                  className={cx(
-                    "shrink-0 text-ink-soft transition-transform duration-200",
-                    open && "rotate-180",
-                  )}
-                />
-              </button>
-              {open && (
-                <div className="mb-3 flex animate-rise flex-col gap-2 rounded-md bg-well p-4 text-lg">
-                  {item.publishedAt !== null && (
-                    <p className="text-ink-soft">
-                      {dateTimeText(item.publishedAt)}
-                      {item.source !== null && `・${item.source}`}
-                    </p>
-                  )}
-                  {related.length > 0 ? (
-                    <>
-                      <p className="font-display font-extrabold">
-                        同じ出来事を、ほかの所は、こう伝えています
-                      </p>
-                      <ul aria-label="ほかの所の見出し" className="flex flex-col gap-2">
-                        {related.map((other) => (
-                          <li key={other.title} className="flex items-baseline gap-2 leading-snug">
-                            <span
-                              aria-hidden="true"
-                              className="size-2 shrink-0 -translate-y-0.5 rounded-full bg-line-strong"
-                            />
-                            <span className="min-w-0">
+            <LineRow
+              key={item.title}
+              title={item.title}
+              detail={byline(item)}
+              action={
+                <Button
+                  variant="quiet"
+                  aria-expanded={open}
+                  aria-label={`「${item.title}」を、くわしく`}
+                  onClick={() => setOpened(open ? null : item.title)}
+                >
+                  {open ? "とじる" : "くわしく"}
+                  <ChevronDownIcon
+                    className={cx("size-6 shrink-0 transition-transform", open && "rotate-180")}
+                  />
+                </Button>
+              }
+              note={
+                open && (
+                  <div className="flex flex-col gap-2">
+                    {item.publishedAt !== null && (
+                      <PageNote>
+                        {dateTimeText(item.publishedAt)}
+                        {item.source !== null && `・${item.source}`}
+                      </PageNote>
+                    )}
+                    {related.length > 0 ? (
+                      <>
+                        <p>同じ出来事を、ほかの所は、こう伝えています。</p>
+                        <ul aria-label="ほかの所の見出し" className="flex flex-col gap-2">
+                          {related.map((other) => (
+                            <li key={other.title}>
                               {other.title}
                               {other.source !== null && (
                                 <span className="text-ink-soft">（{other.source}）</span>
                               )}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  ) : (
-                    <p>この見出しについて、ほかに届いている事は、ありません。</p>
-                  )}
-                </div>
-              )}
-            </li>
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : (
+                      <p>この見出しについて、ほかに届いている事は、ありません。</p>
+                    )}
+                  </div>
+                )
+              }
+            />
           );
         })}
-      </ul>
-    </>
+      </LineList>
+    </HomeArea>
   );
 }
 

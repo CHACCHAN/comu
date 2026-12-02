@@ -1,7 +1,7 @@
 # llm（`apps/api/src/modules/llm/`）
 
 > api と、言葉のモデル（LLM）のつながり。窓口は LiteLLM（OpenAI と同じ形の API）。LLM に触るのは、このモジュールだけ。
-> テーブルは持たない。いまある働きは 2 つ: 管理の「部屋の変更」で、部屋の名前から、部屋の絵（SVG）の候補を作る。管理の「ホームの配置を変える」で、ホームの配置の案を作る。
+> テーブルは持たない。いまある働きは 2 つ: 管理の「部屋の変更」で、部屋の名前から、部屋の絵（SVG）の候補を作る。管理の「キオスクのホーム」の「配置を変える」で、キオスクのホームの配置の案を作る。
 
 ## 役目
 
@@ -94,7 +94,7 @@ LiteLLM が断った時の本文（向こうの言い分）は、画面へは返
 
 - 頼みは、ます目の決まり（`home-layouts.ts` の `RULES`。英語）: 12 列×8 行・置ける物 5 つと、その意味・いちばん小さい大きさ（`packages/shared` の `HOME_GRID`・`HOME_WIDGET_MIN` から書く）・重ねない・はみ出さない・すき間を作らない・返事は JSON の並びだけ。案ごとに、頼み方を変える（`ANGLES`: 写真を大きく／時計と天気を大きく／いまの様子とニュースを大きく）。
 - 返事は、`parseHomeLayout` が、最初の `[` から最後の `]` までを JSON として読み、`homeLayoutSchema`（同じ物は 1 つ・はみ出さない・小さすぎない・重ならない）で確かめる。合わない物は、使わない。通った物は、決まった項目（`kind`・`x`・`y`・`w`・`h`）だけにして、左上から並べる。
-- 何も保存しない。画面（管理の「ホームの配置を変える」の「配置の案を作る」。[管理の操作](../../web/manage.md) の `LayoutProposalStep`）が、選んだ案を盤に置き、管理者が「保存する」を押した時に、ホームの配置（`PUT /api/home/layout`。`home` モジュール）として送る。
+- 何も保存しない。画面（管理の「キオスクのホーム」の「配置を変える」の「配置の案を作る」。[管理の操作](../../web/manage.md) の `LayoutProposalStep`）が、選んだ案を盤に置き、管理者が「保存する」を押した時に、ホームの配置（`PUT /api/home/layout`。`home` モジュール）として送る。
 - 本物の LLM（`deepseek-v4.1-flash`）で、1 度、頼んだ（2026-12-02）: 3 つのうち 2 つが、決まりどおり。1 つは、同じ物を 2 つ置いていて、落ちた。
 
 ### 絵の決まり（`room-pictures.ts` の `RULES`）
@@ -140,7 +140,7 @@ LLM の返した字は、1 文字も、そのままでは出ていかない（�
 
 ## つながり
 
-- [管理の操作](../../web/manage.md) — 「部屋の変更」の「絵を作る」（`RoomDialog.tsx`・`RoomPictureStep.tsx`）と、「ホームの配置を変える」の「配置の案を作る」（`HomeLayoutDialog.tsx`・`LayoutProposalStep.tsx`）
+- [管理の操作](../../web/manage.md) — 「部屋の変更」の「絵を作る」（`RoomDialog.tsx`・`RoomPictureStep.tsx`）と、「キオスクのホーム」の「配置を変える」の「配置の案を作る」（`HomeLayoutDialog.tsx`・`LayoutProposalStep.tsx`）
 - [rooms](rooms.md) — 選んだ絵を保存する道（部屋の画像）
 - [土台](../platform.md) — `allowSlowReply`・`requireAdmin`・`env`
 - [環境変数](../../operations/env.md) — `LLM_BASE_URL`・`LLM_MODEL`・`LLM_API_KEY`・`LLM_EFFORT`

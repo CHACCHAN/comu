@@ -62,7 +62,7 @@ type Drag = {
 };
 
 /**
- * ホームの配置を変える（管理者だけ）。画面と同じ形の盤（横 12・縦 8 のます目）の上で、
+ * キオスクのホームの配置を変える（管理者だけ）。画面と同じ形の盤（横 12・縦 8 のます目）の上で、
  * 置いた物をつかんで動かし、右下のつまみで大きさを変える。ほかの物の上に置くと、場所が入れ替わる。
  * 大きくして隣に当たると、隣が、その分だけ縮む。キーボードでは、矢印で動かす（つまみの上では、大きさ）。
  * LLM が使える時は、配置の案を作らせて、選んだ案を盤に置ける（`LayoutProposalStep`。置いた後も、手で直せる）。
@@ -202,7 +202,7 @@ export function HomeLayoutDialog({ home, onClose }: { home: Home; onClose: () =>
   }
 
   return (
-    <Dialog title="ホームの配置を変える" size="wide" onClose={onClose}>
+    <Dialog title="キオスクのホームの配置" size="wide" onClose={onClose}>
       <DialogLead
         picture={<Picture kind="board" className="h-12 w-auto" />}
         action={
@@ -339,7 +339,7 @@ export function HomeLayoutDialog({ home, onClose }: { home: Home; onClose: () =>
             }
             save.mutate(layout, {
               onSuccess: () => {
-                toast("ホームの配置を保存しました");
+                toast("キオスクのホームの配置を保存しました");
                 onClose();
               },
             });

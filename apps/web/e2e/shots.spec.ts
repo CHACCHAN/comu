@@ -286,7 +286,8 @@ test("ホームの画面の写真を撮る", async ({ browser }) => {
   await login(phone, "member");
 
   // 掲示板（時計・天気予報・ニュース・写真）は、タブレットのホームだけ
-  await expect(tablet.getByRole("region", { name: "天気予報" })).toContainText("千葉の天気");
+  // 見出しは「天気予報」、どこの天気かは、見出しの右
+  await expect(tablet.getByRole("region", { name: "天気予報" })).toContainText("千葉");
   await expect(
     tablet.getByRole("region", { name: "写真" }).getByRole("img", { name: /^写真（/ }),
   ).toBeVisible();
@@ -311,7 +312,7 @@ test("ホームの画面の写真を撮る", async ({ browser }) => {
   ] as const) {
     await tablet.getByRole("region", { name, exact: true }).click();
     await expect(tablet.getByRole("region", { name: `${name}（広げています）` })).toBeVisible();
-    if (file === "weather") await tablet.getByRole("button", { name: /^あす/ }).click();
+    if (file === "weather") await tablet.getByRole("radio", { name: "あす" }).check();
     if (file === "news") await tablet.getByRole("button", { name: /駅前の図書館/ }).click();
     await tablet.waitForTimeout(1_200);
     await shoot(tablet, `home-open-${file}.tablet.light`);
@@ -322,18 +323,18 @@ test("ホームの画面の写真を撮る", async ({ browser }) => {
   await tablet.waitForTimeout(600);
   await shoot(tablet, "home-open-now.tablet.light");
   await tablet.getByRole("button", { name: "ホームに戻る" }).click();
-  // 管理の「ホームの画面」
+  // 管理の「キオスクのホーム」
   await openManage(admin);
-  await admin.getByRole("heading", { name: "ホームの画面" }).scrollIntoViewIfNeeded();
+  await admin.getByRole("heading", { name: "キオスクのホーム" }).scrollIntoViewIfNeeded();
   await shoot(admin, "manage-home.desktop.light");
-  for (const [name, file] of [
-    ["ホームの配置を変える", "home-layout-dialog"],
-    ["天気・ニュース", "home-settings-dialog"],
-    ["地震の知らせを決める", "quake-settings-dialog"],
-    ["写真を入れる", "home-photos-dialog"],
+  for (const [row, name, file] of [
+    ["配置を変える", "キオスクのホームの配置", "home-layout-dialog"],
+    ["天気・ニュース", "キオスクの天気・ニュース", "home-settings-dialog"],
+    ["地震の知らせを決める", "地震の知らせを決める", "quake-settings-dialog"],
+    ["写真を入れる", "キオスクのホームの写真", "home-photos-dialog"],
   ] as const) {
-    await admin.getByRole("button", { name }).click();
-    const dialog = admin.getByRole("dialog", { name });
+    await admin.getByRole("button", { name: row }).click();
+    const dialog = admin.getByRole("dialog", { name, exact: true });
     await expect(dialog).toBeVisible();
     if (file === "home-photos-dialog") await expect(dialog.getByRole("img")).toHaveCount(2);
     await shoot(admin, `${file}.desktop.light`);

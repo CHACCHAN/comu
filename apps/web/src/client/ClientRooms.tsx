@@ -9,7 +9,7 @@ import { RoomRow } from "./rows";
 
 /**
  * クライアント（スマホ・パソコン）の、部屋の一覧。細い線で区切った行（部屋の名前と、いまの様子）が並び、
- * 押すと、その部屋の面（`ClientRoom`）が開く。見出しの右に「放送・まとめて呼ぶ」。
+ * 押すと、その部屋の面（`screens/room/RoomFace.tsx`）が開く。見出しの右に「放送・まとめて呼ぶ」。
  * 様子の決め方は、キオスクのレールと同じ（`useRoomStatus`）。つながらない部屋の行は、様子の字が薄くなる。
  */
 export function ClientRooms({

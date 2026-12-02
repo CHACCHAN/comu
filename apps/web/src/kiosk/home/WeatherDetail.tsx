@@ -1,18 +1,24 @@
 import type { Weather } from "@comu/shared";
-import { useState } from "react";
-import { TileChoice, TileHeading } from "../../screens/home/widgets";
+import { useId, useState } from "react";
 import { agoText } from "../../time";
+import { ChoiceList, ChoiceRow } from "../../ui/ChoiceRow";
 import { cx } from "../../ui/cx";
 import { useMinute } from "../../ui/Hero";
-import { WeatherIcon } from "../../ui/icons";
+import {
+  HOME_FIGURE,
+  HOME_LEAD,
+  HOME_TABLE_BAR,
+  HOME_TABLE_CELL,
+  HOME_TABLE_HEAD,
+  HOME_TABLE_RULE,
+  HOME_TABLE_TOP,
+  HOME_TABLE_UNIT,
+  HomeArea,
+  HomeTable,
+} from "../../ui/HomeTile";
 import { WeatherPicture } from "../../ui/WeatherPicture";
+import { PageNote } from "../../ui/WebPage";
 import { barOf, clockText, dayLabel, degrees, hoursOf, japanHourKey, skyOf } from "./weather";
-
-const ROW_HEAD =
-  "sticky left-0 z-10 whitespace-nowrap bg-well px-4 py-2 text-left font-display text-lg font-extrabold leading-snug text-ink-soft [@container_(max-width:36rem)]:px-3";
-/** 行の見出しの単位（「（mm）」）。狭い面では、次の行へ送る（見出しの列で、表の半分を取らない）。 */
-const UNIT = "font-normal [@container_(max-width:36rem)]:block";
-const CELL = "min-w-17 px-1.5 py-2 text-center text-lg tabular-nums";
 
 /**
  * 広げた天気予報。いまの天気の下に、日を選ぶ札（きょうから 4 日）と、選んだ日の、時間ごとの予報
@@ -21,6 +27,8 @@ const CELL = "min-w-17 px-1.5 py-2 text-center text-lg tabular-nums";
 export function WeatherDetail({ weather }: { weather: Weather }) {
   const now = useMinute();
   const [picked, setPicked] = useState<string | null>(null);
+  /** 日を選ぶラジオの組の名前。 */
+  const group = useId();
   const days = weather.days.slice(0, 4);
   // 選んでいた日が、取り直して無くなった時は、きょうに戻す
   const index = Math.max(
@@ -40,175 +48,142 @@ export function WeatherDetail({ weather }: { weather: Weather }) {
   ].filter((part) => part !== null);
 
   return (
-    <>
-      <TileHeading icon={<WeatherIcon />} aside="Home Assistant">
-        {weather.placeName}の天気
-      </TileHeading>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-5 pb-5 [@container_(max-width:30rem)]:px-4">
-        <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-5 gap-y-1">
+    <HomeArea scroll>
+      {/* いまの天気。横に余る所（横に置いたタブレット）には、日の出・日の入りと、いつ取った予報かを添える */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-8 gap-y-2">
+        <div className="flex items-center gap-5">
           <WeatherPicture sky={current.sky} night={!weather.current.isDay} className="h-20" />
-          <p className="flex items-baseline gap-3 font-display font-extrabold leading-none">
-            <span className="text-5xl tabular-nums">
+          <p className="flex items-baseline gap-3">
+            <span className={HOME_FIGURE}>
               <span className="sr-only">いまの気温 </span>
               {degrees(weather.current.temperature)}
             </span>
-            <span className="text-2xl leading-tight">{current.label}</span>
+            <span className={HOME_LEAD}>{current.label}</span>
           </p>
         </div>
+        <div className="min-w-[16rem] flex-1 [@container_(min-width:44rem)]:text-right">
+          {sun.length > 0 && <PageNote>{`${label}の${sun.join("・")}`}</PageNote>}
+          <PageNote>
+            Home Assistant の予報（{agoText(Date.parse(weather.fetchedAt))}に取りました）
+          </PageNote>
+        </div>
+      </div>
 
-        {/* 4 日が 1 段に入らない広さ（縦に置いたタブレット）では、2 段にする（札の中の字を切らない） */}
-        {/* biome-ignore lint/a11y/useSemanticElements: 札の並び。fieldset の枠や legend は要らない */}
-        <div
-          role="group"
-          aria-label="日を選ぶ"
-          className="grid shrink-0 grid-cols-2 gap-2.5 [@container_(min-width:44rem)]:grid-cols-4"
-        >
+      {/* 4 日が 1 段に入らない広さ（縦に置いたタブレット）では、2 段にする */}
+      <div role="radiogroup" aria-label="日を選ぶ" className="shrink-0">
+        <ChoiceList as="ul" columns={2} className="[@container_(min-width:44rem)]:grid-cols-4">
           {days.map((each, at) => {
             const sky = skyOf(each.code);
+            const name = dayLabel(each.date, at);
             return (
-              <TileChoice
+              <ChoiceRow
                 key={each.date}
-                shape="card"
-                chosen={at === index}
+                group={group}
+                label={name}
+                title={name}
+                detail={
+                  <span className="tabular-nums">
+                    {degrees(each.max)} / {degrees(each.min)}
+                    {each.rainChance !== null && `　雨 ${Math.round(each.rainChance)}%`}
+                    <span className="sr-only">、{sky.label}</span>
+                  </span>
+                }
+                picture={<WeatherPicture sky={sky.sky} className="h-[85%] w-auto" />}
+                checked={at === index}
                 onChoose={() => setPicked(each.date)}
-              >
-                <WeatherPicture
-                  sky={sky.sky}
-                  className="h-12 shrink-0 [@container_(max-width:30rem)]:h-10"
-                />
-                <span className="flex min-w-0 flex-col items-start text-left leading-snug">
-                  <span className="whitespace-nowrap font-display text-xl font-extrabold [@container_(max-width:30rem)]:text-lg">
-                    {dayLabel(each.date, at)}
-                  </span>
-                  <span className="sr-only">{sky.label}</span>
-                  {/* 狭い時は、雨の確率ごと、次の行へ送る */}
-                  <span className="flex flex-wrap gap-x-2.5 text-lg tabular-nums">
-                    <span className="whitespace-nowrap">
-                      {degrees(each.max)}
-                      <span className="text-ink-soft"> / {degrees(each.min)}</span>
-                    </span>
-                    {each.rainChance !== null && (
-                      <span className="whitespace-nowrap text-ink-soft">
-                        雨 {Math.round(each.rainChance)}%
-                      </span>
-                    )}
-                  </span>
-                </span>
-              </TileChoice>
+              />
             );
           })}
-        </div>
-
-        {hours.length === 0 ? (
-          <p className="shrink-0 rounded-md bg-well px-4 py-6 text-center text-lg text-ink-soft">
-            {label}の、時間ごとの予報は、いまは、ありません。
-          </p>
-        ) : (
-          // relative: 中の読み上げ用の字（absolute）を、この枠の中に留める（無いと、画面の幅が広がる）
-          <div className="relative shrink-0 overflow-x-auto overscroll-x-contain rounded-md border border-line">
-            <table aria-label={`${label}の、時間ごとの予報`} className="w-full border-collapse">
-              <tbody>
-                <tr className="bg-well">
-                  <th scope="row" className={ROW_HEAD}>
-                    時刻
-                  </th>
-                  {hours.map((hour) => (
-                    <th
-                      key={hour.time}
-                      scope="col"
-                      className={cx(CELL, "font-display font-extrabold")}
-                    >
-                      {Number(hour.time.slice(11, 13))} 時
-                    </th>
-                  ))}
-                </tr>
-                <tr>
-                  <th scope="row" className={ROW_HEAD}>
-                    天気
-                  </th>
-                  {hours.map((hour) => {
-                    const sky = skyOf(hour.code);
-                    return (
-                      <td key={hour.time} className={CELL}>
-                        <WeatherPicture
-                          sky={sky.sky}
-                          night={!hour.isDay}
-                          className="mx-auto h-10"
-                        />
-                        <span className="sr-only">{sky.label}</span>
-                      </td>
-                    );
-                  })}
-                </tr>
-                <tr>
-                  <th scope="row" className={ROW_HEAD}>
-                    気温
-                  </th>
-                  {hours.map((hour) => (
-                    <td key={hour.time} className={cx(CELL, "align-bottom")}>
-                      {/* 棒の高さで、上がり下がりが分かる（数字も、いつも添える） */}
-                      <span className="flex h-18 flex-col items-center justify-end gap-1">
-                        <span className="font-bold">{degrees(hour.temperature)}</span>
-                        <span
-                          aria-hidden="true"
-                          className="w-6 rounded-t-sm bg-ground-deep"
-                          style={{ height: `${barOf(hour.temperature, temperatures)}%` }}
-                        />
-                      </span>
-                    </td>
-                  ))}
-                </tr>
-                <tr className="border-line border-t">
-                  <th scope="row" className={ROW_HEAD}>
-                    雨の確率
-                  </th>
-                  {hours.map((hour) => (
-                    <td
-                      key={hour.time}
-                      className={cx(
-                        CELL,
-                        hour.rainChance !== null && hour.rainChance >= 50
-                          ? "font-bold"
-                          : "text-ink-soft",
-                      )}
-                    >
-                      {hour.rainChance === null ? "–" : `${Math.round(hour.rainChance)}%`}
-                    </td>
-                  ))}
-                </tr>
-                <tr className="border-line border-t">
-                  <th scope="row" className={ROW_HEAD}>
-                    雨の量<span className={UNIT}>（mm）</span>
-                  </th>
-                  {hours.map((hour) => (
-                    <td
-                      key={hour.time}
-                      className={cx(CELL, hour.rain ? "font-bold" : "text-ink-soft")}
-                    >
-                      {hour.rain ? hour.rain.toFixed(1) : "–"}
-                    </td>
-                  ))}
-                </tr>
-                <tr className="border-line border-t">
-                  <th scope="row" className={ROW_HEAD}>
-                    風<span className={UNIT}>（m/秒）</span>
-                  </th>
-                  {hours.map((hour) => (
-                    <td key={hour.time} className={cx(CELL, "text-ink-soft")}>
-                      {hour.wind === null ? "–" : Math.round(hour.wind)}
-                    </td>
-                  ))}
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        <p className="shrink-0 text-center text-base text-ink-soft">
-          {sun.length > 0 && `${label}の${sun.join("・")}　`}
-          Home Assistant の予報（{agoText(Date.parse(weather.fetchedAt))}に取りました）
-        </p>
+        </ChoiceList>
       </div>
-    </>
+
+      {hours.length === 0 ? (
+        <PageNote>{label}の、時間ごとの予報は、いまは、ありません。</PageNote>
+      ) : (
+        <HomeTable label={`${label}の、時間ごとの予報`}>
+          <tr className={HOME_TABLE_TOP}>
+            <th scope="row" className={HOME_TABLE_HEAD}>
+              時刻
+            </th>
+            {hours.map((hour) => (
+              <th key={hour.time} scope="col" className={cx(HOME_TABLE_CELL, "font-bold")}>
+                {Number(hour.time.slice(11, 13))} 時
+              </th>
+            ))}
+          </tr>
+          <tr>
+            <th scope="row" className={HOME_TABLE_HEAD}>
+              天気
+            </th>
+            {hours.map((hour) => {
+              const sky = skyOf(hour.code);
+              return (
+                <td key={hour.time} className={HOME_TABLE_CELL}>
+                  <WeatherPicture sky={sky.sky} night={!hour.isDay} className="mx-auto h-10" />
+                  <span className="sr-only">{sky.label}</span>
+                </td>
+              );
+            })}
+          </tr>
+          <tr>
+            <th scope="row" className={HOME_TABLE_HEAD}>
+              気温
+            </th>
+            {hours.map((hour) => (
+              <td key={hour.time} className={cx(HOME_TABLE_CELL, "align-bottom")}>
+                {/* 棒の高さで、上がり下がりが分かる（数字も、いつも添える） */}
+                <span className="flex h-18 flex-col items-center justify-end gap-1">
+                  <span className="font-bold">{degrees(hour.temperature)}</span>
+                  <span
+                    aria-hidden="true"
+                    className={HOME_TABLE_BAR}
+                    style={{ height: `${barOf(hour.temperature, temperatures)}%` }}
+                  />
+                </span>
+              </td>
+            ))}
+          </tr>
+          <tr className={HOME_TABLE_RULE}>
+            <th scope="row" className={HOME_TABLE_HEAD}>
+              雨の確率
+            </th>
+            {hours.map((hour) => (
+              <td
+                key={hour.time}
+                className={cx(
+                  HOME_TABLE_CELL,
+                  hour.rainChance !== null && hour.rainChance >= 50 ? "font-bold" : "text-ink-soft",
+                )}
+              >
+                {hour.rainChance === null ? "–" : `${Math.round(hour.rainChance)}%`}
+              </td>
+            ))}
+          </tr>
+          <tr className={HOME_TABLE_RULE}>
+            <th scope="row" className={HOME_TABLE_HEAD}>
+              雨の量<span className={HOME_TABLE_UNIT}>（mm）</span>
+            </th>
+            {hours.map((hour) => (
+              <td
+                key={hour.time}
+                className={cx(HOME_TABLE_CELL, hour.rain ? "font-bold" : "text-ink-soft")}
+              >
+                {hour.rain ? hour.rain.toFixed(1) : "–"}
+              </td>
+            ))}
+          </tr>
+          <tr className={HOME_TABLE_RULE}>
+            <th scope="row" className={HOME_TABLE_HEAD}>
+              風<span className={HOME_TABLE_UNIT}>（m/秒）</span>
+            </th>
+            {hours.map((hour) => (
+              <td key={hour.time} className={cx(HOME_TABLE_CELL, "text-ink-soft")}>
+                {hour.wind === null ? "–" : Math.round(hour.wind)}
+              </td>
+            ))}
+          </tr>
+        </HomeTable>
+      )}
+    </HomeArea>
   );
 }

@@ -17,12 +17,19 @@
           choice === "dark" ||
           (choice !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.dataset.theme = dark ? "dark" : "light";
-        // 色合い（茶のほかの物）。茶の時は、付けない
+        // 色合い（茶のほかの物）。茶の時は、付けない。一覧は src/ui/palette-list.ts と同じ（src/ui/palettes.test.ts が確かめる）
+        var palettes = [
+          "navy", "plum", "gray",
+          "indigo-hour", "cedar-smoke", "moon-haze", "kyoto-dusk", "harbor-dawn",
+          "moss-light", "yuzu-grove", "aurora-field", "sage-horizon", "kelp-forest",
+          "low-tide", "fuji-morning", "snow-country", "lantern-dusk", "tottori-dunes",
+          "autumn-ridge", "persimmon-haze", "plum-ember", "shrine-gate", "red-horizon",
+        ];
         var palette = null;
         try {
           palette = localStorage.getItem("comu.palette");
         } catch {}
-        if (palette === "navy" || palette === "plum" || palette === "gray") {
+        if (palettes.indexOf(palette) >= 0) {
           document.documentElement.dataset.palette = palette;
         }
         // 側の印（見た目は、どちらの側も「ふつうの Web」の形。大きさだけが違う。src/web.css）。

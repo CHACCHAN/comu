@@ -34,7 +34,7 @@ const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((item, index) => item === b[index]);
 
 /**
- * ホームに出す物を選ぶ（管理者だけ）: 天気予報の出どころ（Home Assistant にある天気）と、ニュースのフィード
+ * キオスクのホームに出す物を選ぶ（管理者だけ）: 天気予報の出どころ（Home Assistant にある天気）と、ニュースのフィード
  * （Home Assistant の feedreader）。選ぶまでは、comu は、天気を尋ねず、ニュースを出さない。
  * 天気の連携（Met.no など）とフィードそのものは、Home Assistant の画面で足す。
  * 地震の知らせは、別の画面（`QuakeSettingsDialog`）。
@@ -83,14 +83,14 @@ export function HomeSettingsDialog({ home, onClose }: { home: Home; onClose: () 
     }
     update.mutate(changes, {
       onSuccess: () => {
-        toast("ホームに出す物を保存しました");
+        toast("キオスクのホームに出す物を保存しました");
         onClose();
       },
     });
   };
 
   return (
-    <Dialog title="天気・ニュース" onClose={onClose}>
+    <Dialog title="キオスクの天気・ニュース" onClose={onClose}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-5">
         <DialogLead picture={<Picture kind="sky" className="h-12 w-auto" />}>
           天気とニュースは、Home Assistant から取って来ます。選ばなければ、出しません。

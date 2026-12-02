@@ -1,20 +1,14 @@
 import type { ReactNode } from "react";
 import { cx } from "./cx";
+import { NavButton, type NavItem } from "./NavItem";
 
-export type TopBarItem<T extends string> = {
-  id: T;
-  label: string;
-  /** 名前の横に出す、灯りの色の数（いま、つながっている人の数など）。0 は出さない。`badgeLabel` は、その読み方。 */
-  badge?: number;
-  badgeLabel?: string;
-  /** 広い画面で、右の端に寄せる（設定など、行き先というより道具の物）。 */
-  end?: boolean;
-};
+/** 上の帯の行き先の 1 つ（キオスクのレールと同じ形。`NavItem`）。 */
+export type TopBarItem<T extends string> = NavItem<T>;
 
 /**
  * 上の帯の行き先（クライアント。ふつうの Web のヘッダーの形）。左に `brand`（「comu」）、続けて行き先が、細い線で区切った升に並ぶ。
  * 選んである升は、骨組みの色で塗りつぶす。狭い画面（スマホ）では、升が、残りの幅を等しく分け合う。
- * 画面を送っても、上に付いたまま。キオスクの行き先は、レール（`Rail`）。
+ * 画面を送っても、上に付いたまま。キオスクの行き先は、レール（`Rail`。同じ行き先の部品 `NavButton` を、縦に並べる）。
  */
 export function TopBar<T extends string>({
   label,
@@ -39,40 +33,24 @@ export function TopBar<T extends string>({
         </div>
         <nav aria-label={label} className="flex min-w-0 flex-1">
           <ul className="flex w-full items-stretch">
-            {items.map((item, index) => {
-              const selected = item.id === value;
-              return (
-                <li
-                  key={item.id}
-                  className={cx(
-                    "flex min-w-0 flex-1 border-line md:flex-none",
-                    item.end ? "md:border-l" : "border-r max-md:last:border-r-0",
-                    index === firstEnd && "md:ml-auto",
-                    item.end && "max-md:border-r max-md:last:border-r-0",
-                  )}
-                >
-                  <button
-                    type="button"
-                    aria-current={selected ? "page" : undefined}
-                    onClick={() => onChange(item.id)}
-                    className={cx(
-                      "flex w-full min-w-0 items-center justify-center gap-1.5 px-1 font-display text-base font-bold leading-none transition-colors duration-150 md:px-6",
-                      selected
-                        ? "bg-frame text-on-frame"
-                        : "text-ink hover:bg-frame-wash active:bg-frame-wash",
-                    )}
-                  >
-                    <span className="truncate">{item.label}</span>
-                    {item.badge !== undefined && item.badge > 0 && (
-                      <span className="flex h-5 min-w-5 shrink-0 items-center justify-center bg-lamp px-1 text-sm leading-none text-on-lamp">
-                        <span aria-hidden="true">{item.badge}</span>
-                        <span className="sr-only">（{item.badgeLabel ?? item.badge}）</span>
-                      </span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
+            {items.map((item, index) => (
+              <li
+                key={item.id}
+                className={cx(
+                  "flex min-w-0 flex-1 border-line md:flex-none",
+                  item.end ? "md:border-l" : "border-r max-md:last:border-r-0",
+                  index === firstEnd && "md:ml-auto",
+                  item.end && "max-md:border-r max-md:last:border-r-0",
+                )}
+              >
+                <NavButton
+                  layout="bar"
+                  item={item}
+                  selected={item.id === value}
+                  onSelect={onChange}
+                />
+              </li>
+            ))}
           </ul>
         </nav>
       </div>

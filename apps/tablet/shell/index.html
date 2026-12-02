@@ -8,7 +8,10 @@
 
   - APK の中から読めるのは、このファイルだけ。CSS も JavaScript も、このファイルの中に書く（ほかのファイルは読めない）。
   - つなぐ先を読む・変えるのは、Android の側（window.comuShell。android/…/ShellSettings.java）。
-  - 色と形は、画面（apps/web/src/index.css）に合わせてある。
+  - 見た目は、サーバーの画面の入口（ログイン・登録の番号。apps/web の `WebFrame`・`PageHero`）に合わせてある:
+    上の帯に「comu」、大きな見出し・短い 1 行・押す所、下の帯に、つなぐ先とアプリの版。平ら・四角・細い線で区切る。
+    色は apps/web/src/index.css の色（クリームの地・ココアの骨組み・はちみつの帯・灯りの橙）と同じ値（明るい時・暗い時）。
+    字は、端末の字（system-ui）のまま（サーバーに届かない時にも出るので、字を読み込めない）。
 -->
 <html lang="ja">
   <head>
@@ -18,29 +21,45 @@
     <title>comu</title>
     <style>
       :root {
-        --sky: #e3eefb;
+        --ground: #fff8ec;
         --surface: #ffffff;
-        --ink: #12213d;
-        --ink-soft: #4d5d79;
-        --line: #c9d9ee;
-        --sun: #ffc61a;
-        --sun-deep: #c98300;
-        --on-sun: #3a2400;
-        --lamp: #ff9a1f;
-        --blue: #1763d4;
-        --line-strong: #7f91b0;
-        --danger: #c02626;
+        --ink: #2b2119;
+        --ink-soft: #6e5646;
+        --line: #eadbc6;
+        --line-strong: #a08670;
+        --frame: #3d2b1f;
+        --on-frame: #fff8ec;
+        --frame-ink: #4a3426;
+        --frame-wash: #f4e6d2;
+        --sun: #f5b83d;
+        --lamp: #ff9416;
+        --danger: #c2362f;
+        --focus: #1e1914;
+        /* 帯の高さ・押す所の高さ（サーバーの画面のキオスクと同じ） */
+        --bar: 4.5rem;
+        --touch: 4rem;
+        --touch-big: 5.5rem;
+        --gutter: 1rem;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --sky: #0a1430;
-          --surface: #15234b;
-          --ink: #edf3ff;
-          --ink-soft: #a9b9d8;
-          --line: #2a3b6c;
-          --blue: #2470df;
-          --line-strong: #7084b4;
-          --danger: #ff8f8f;
+          --ground: #1e1914;
+          --surface: #2b231b;
+          --ink: #f6ebda;
+          --ink-soft: #cdbba4;
+          --line: #4d4134;
+          --line-strong: #8a7660;
+          --frame: #f6ebda;
+          --on-frame: #2a1c0e;
+          --frame-ink: #f6ebda;
+          --frame-wash: #3a3026;
+          --danger: #ff8f7a;
+          --focus: #f5b83d;
+        }
+      }
+      @media (width >= 48rem) {
+        :root {
+          --gutter: 2.5rem;
         }
       }
       * {
@@ -48,64 +67,144 @@
       }
       html,
       body {
-        height: 100%;
+        min-height: 100%;
         margin: 0;
       }
       body {
-        display: grid;
-        place-items: center;
-        padding: 1.5rem;
-        background: var(--sky);
+        display: flex;
+        min-height: 100dvh;
+        flex-direction: column;
+        background: var(--ground);
         color: var(--ink);
         font-family: system-ui, sans-serif;
         font-size: 1.25rem;
-        line-height: 1.7;
+        line-height: 1.6;
+        /* 日本語の行の折り返しを、文節の切れ目に寄せる（対応している WebView だけ）。長い URL は途中で折る */
+        line-break: strict;
+        word-break: auto-phrase;
+        overflow-wrap: anywhere;
         -webkit-user-select: none;
         user-select: none;
       }
+      [hidden] {
+        display: none;
+      }
+      /* まん中の柱。広い画面では、柱の左右に、細い線 */
+      .column {
+        width: 100%;
+        max-width: 76rem;
+        margin: 0 auto;
+      }
+      @media (width >= 76rem) {
+        .column {
+          border-inline: 1px solid var(--line);
+        }
+      }
+
+      /* 上の帯（「comu」）と、下の帯（つなぐ先・アプリの版） */
+      header {
+        border-bottom: 1px solid var(--line);
+        padding-top: env(safe-area-inset-top);
+      }
+      header .column {
+        display: flex;
+        height: var(--bar);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        padding: 0 1.5rem;
+        border-right: 1px solid var(--line);
+      }
+      /* 「comu」の字と、右肩の灯り（サーバーの画面の Wordmark と同じ形） */
+      .mark {
+        display: inline-flex;
+        align-items: flex-start;
+        font-size: 1.875rem;
+        font-weight: 700;
+        line-height: 1.2;
+        letter-spacing: -0.025em;
+        white-space: nowrap;
+      }
+      .mark i {
+        width: 0.26em;
+        height: 0.26em;
+        margin: 0.18em 0 0 0.08em;
+        background: var(--lamp);
+        box-shadow: 0 0 0 0.09em color-mix(in srgb, var(--lamp) 35%, transparent);
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        padding-bottom: env(safe-area-inset-bottom);
+      }
+      footer .column {
+        display: flex;
+        min-height: var(--bar);
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 1.5rem;
+        padding: 0.5rem var(--gutter);
+        color: var(--ink-soft);
+        font-size: 1rem;
+      }
+
+      /* 中身（入口の顔の形）: 大きな見出し・短い 1 行・押す所。縦のまん中に置く */
       main {
-        width: min(100%, 36rem);
-        padding: 2.5rem 2rem;
-        border: 2px solid var(--line);
-        border-radius: 1.75rem;
-        background: var(--surface);
-        text-align: center;
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        justify-content: center;
+      }
+      section {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1.75rem;
+        padding: 3rem var(--gutter);
       }
       h1 {
-        margin: 0 0 0.75rem;
-        font-size: 2rem;
-        font-weight: 800;
-        line-height: 1.35;
+        margin: 0;
+        font-size: clamp(2.25rem, 7vw, 3.5rem);
+        font-weight: 700;
+        line-height: 1.2;
+        letter-spacing: -0.01em;
+        text-wrap: balance;
       }
       p {
         margin: 0;
+        max-width: 30em;
         color: var(--ink-soft);
       }
+      .note {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+      }
+      /* 待っている印。3 つの点が、順に明るくなる */
       .dots {
         display: flex;
-        justify-content: center;
-        gap: 0.6rem;
-        margin: 0 0 1.5rem;
+        flex-shrink: 0;
+        gap: 0.4rem;
       }
       .dots span {
-        width: 0.9rem;
-        height: 0.9rem;
-        border-radius: 50%;
+        width: 0.75rem;
+        height: 0.75rem;
         background: var(--lamp);
         animation: wait 1.4s ease-in-out infinite;
       }
       .dots span:nth-child(2) {
-        animation-delay: 0.2s;
+        animation-delay: 0.16s;
       }
       .dots span:nth-child(3) {
-        animation-delay: 0.4s;
+        animation-delay: 0.32s;
       }
       @keyframes wait {
         0%,
+        60%,
         100% {
-          opacity: 0.25;
+          opacity: 0.35;
         }
-        40% {
+        30% {
           opacity: 1;
         }
       }
@@ -114,96 +213,111 @@
           animation: none;
         }
       }
+
+      /* 押す所: 平らな四角。いちばんしてほしい事は、骨組みの色の塗りつぶしに、左の端の黄の帯 */
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+      }
       button {
-        min-height: 4rem;
-        margin-top: 2rem;
-        padding: 0 2.5rem;
+        display: inline-flex;
+        min-height: var(--touch-big);
+        align-items: center;
+        justify-content: center;
+        padding: 0 2rem;
         border: 0;
-        border-radius: 999px;
-        background: var(--sun);
-        box-shadow: 0 0.35rem 0 var(--sun-deep);
-        color: var(--on-sun);
+        border-radius: 0;
+        background: var(--frame);
+        box-shadow: inset 0.375rem 0 0 0 var(--sun);
+        color: var(--on-frame);
         font: inherit;
-        font-size: 1.4rem;
-        font-weight: 800;
+        font-size: 1.5rem;
+        font-weight: 700;
+        line-height: 1.2;
       }
       button:active {
-        transform: translateY(0.2rem);
-        box-shadow: 0 0.15rem 0 var(--sun-deep);
+        opacity: 0.85;
       }
       button:disabled {
-        opacity: 0.6;
+        opacity: 0.5;
       }
+      button.quiet {
+        min-height: var(--touch);
+        padding: 0 1.75rem;
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        box-shadow: none;
+        color: var(--frame-ink);
+        font-size: 1.25rem;
+      }
+      button.quiet:active {
+        background: var(--frame-wash);
+        opacity: 1;
+      }
+      :focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 3px;
+      }
+
+      /* 入力 */
       form {
-        margin-top: 1.5rem;
-        text-align: left;
+        display: flex;
+        width: 100%;
+        max-width: 40rem;
+        flex-direction: column;
+        gap: 0.5rem;
       }
       label {
-        display: block;
-        margin-bottom: 0.4rem;
         color: var(--ink);
         font-weight: 700;
       }
       input {
         width: 100%;
-        min-height: 3.75rem;
-        padding: 0 1rem;
-        border: 2px solid var(--blue);
-        border-radius: 0.9rem;
+        min-height: var(--touch);
+        padding: 0 1.25rem;
+        border: 1px solid var(--line-strong);
+        border-radius: 0;
         background: var(--surface);
         color: var(--ink);
         font: inherit;
+        outline: none;
         -webkit-user-select: text;
         user-select: text;
       }
+      input::placeholder {
+        color: color-mix(in srgb, var(--ink-soft) 70%, transparent);
+      }
       input:focus {
-        outline: 3px solid var(--blue);
-        outline-offset: 2px;
+        border-color: var(--frame);
+        box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--frame) 15%, transparent);
       }
-      .buttons {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 1rem;
-        margin-top: 2rem;
-      }
-      .buttons button {
-        margin-top: 0;
-      }
-      button.quiet {
-        border: 2px solid var(--line-strong);
-        background: var(--surface);
-        box-shadow: 0 0.35rem 0 var(--line);
-        color: var(--ink);
-        font-size: 1.2rem;
-      }
-      button.quiet:active {
-        box-shadow: 0 0.15rem 0 var(--line);
+      input[aria-invalid="true"] {
+        border-color: var(--danger);
       }
       #problem {
-        margin-top: 0.75rem;
         color: var(--danger);
         font-weight: 700;
       }
-      [hidden] {
-        display: none;
-      }
-      small {
-        display: block;
-        margin-top: 1.75rem;
-        color: var(--ink-soft);
-        font-size: 0.95rem;
-        overflow-wrap: anywhere;
+      form .buttons {
+        margin-top: 1.25rem;
       }
     </style>
   </head>
   <body>
-    <main>
+    <header>
+      <div class="column"><span class="brand"><span class="mark">comu<i aria-hidden="true"></i></span></span></div>
+    </header>
+
+    <main class="column">
       <!-- サーバーに届かない間 -->
       <section id="waiting" hidden>
-        <div class="dots" aria-hidden="true"><span></span><span></span><span></span></div>
-        <h1>サーバーにつながりません</h1>
-        <p id="status" role="status">つながるまで、このまま待ちます。</p>
+        <h1>サーバーに<wbr />つながりません</h1>
+        <p class="note">
+          <span class="dots" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span id="status" role="status">つながるまで、このまま待ちます。</span>
+        </p>
         <div class="buttons">
           <button id="retry" type="button">やり直す</button>
           <button id="change" type="button" class="quiet">つなぐ先を変える</button>
@@ -233,12 +347,14 @@
           </div>
         </form>
       </section>
-
-      <small>
-        <span id="server-line">つなぐ先: <span id="server"></span></span>
-        <span id="app-line" hidden>　アプリ <span id="app"></span></span>
-      </small>
     </main>
+
+    <footer>
+      <div class="column">
+        <span id="server-line">つなぐ先: <span id="server"></span></span>
+        <span id="app-line" hidden>アプリ <span id="app"></span></span>
+      </div>
+    </footer>
     <script>
       (async () => {
         /** Android の側（アプリの設定）。無い時（このページをブラウザで開いた時）は、何も変えられない。 */

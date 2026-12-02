@@ -34,7 +34,7 @@
 | ファイル | すること |
 | --- | --- |
 | `support.ts` | どの試験も使う道具。`test`（試験ごとに片付ける fixture 付き）・`expect`・画面を開く・行き先へ進む・下ごしらえ（api で直に作る）・映像の確かめ |
-| `call-support.ts` | 通話の試験（`people.spec.ts`・`ongoing.spec.ts`）の道具。通話の画面の見つけ方・人のカード・「いまの通話」・家を作る |
+| `call-support.ts` | 通話の試験（`people.spec.ts`・`ongoing.spec.ts`）の道具。通話の画面の見つけ方・人の行・「いまの通話」・家を作る |
 | `home-support.ts` | ホームの試験の道具。天気とニュースの返事の代わり・作り物の HA のフィードに記事を届ける・作り物の地震の配信へ流す・鳴らし始めた音を数える |
 | `tablet-app.ts` | タブレットのアプリ（APK）の中の WebView を、Chromium の中に再現する（本物の Capacitor の橋・アプリの名乗り・作り物の Android の側） |
 
@@ -46,7 +46,7 @@
 | `access.spec.ts` | 8 | だれに何が見えるか。`/` を開くと `/ui` のログイン（登録の `/kiosk` へ行って、「やめる」で戻れる）・ログインの失敗とやり直し・セッションは、ページから読めない Cookie・知らない場所はログインの画面へ・家族には、変える操作が出ない・ログアウト・登録済みのタブレットは、`/`・`/ui`・`/pair` のどれを開いても `/kiosk` のホームへ |
 | `rooms.spec.ts` | 13 | 管理者が部屋を管理する。追加・名前を変える・同じ名前は作れない・空の名前・端末がある部屋は消せない訳・削除の確かめ・部屋の画像（入れる・入れ替える・外す・追加と一緒に・開けないファイルを断る・ほかの画面にすぐ出る）・LLM に部屋の絵の候補を作らせる（候補の格子・希望を書いて作り直す・選んで保存・できなかった時の訳・新しい部屋でも・接続先が無い時は「絵を作る」を出さない。相手は、作り物の LLM の口） |
 | `devices.spec.ts` | 4 | 管理者が端末を管理する。名前を変える・部屋を移す・違う番号の訳と直し・足りない欄ごとの訳・期限が切れた番号と、取り直し |
-| `shell.spec.ts` | 8 | 画面の枠。クライアントは、上の帯で、ホーム・部屋・人・設定を行き来する（スマホでも同じ 4 つ。変える操作は「設定」にだけ）・キオスクは、レールに、ホーム・部屋（1 つずつ）・人・「その他」（「設定」は無い）・読み込み直しても、選んでいた所のまま・文字サイズ「大」・画面の色（自動・明・暗）・色合い（茶・紺・紫・灰）を覚えている（クライアントの「設定」でも、キオスクの「その他」でも）・キオスクの「いまの様子」（ホームの面と、部屋の面の札から開くダイアログ） |
+| `shell.spec.ts` | 9 | 画面の枠。クライアントは、上の帯で、ホーム・部屋・人・設定を行き来する（スマホでも同じ 4 つ。変える操作は「設定」にだけ）・キオスクは、レールに、ホーム・部屋（1 つずつ）・人・「その他」（「設定」は無い）・キオスクは、縦に置いたタブレットでも、スマホの幅でも、左のレールのまま（狭い幅では、枠ごと横に送れる）・読み込み直しても、選んでいた所のまま・文字サイズ「大」・画面の色（自動・明・暗）・色合い（茶・紺・紫・灰）を覚えている（クライアントの「設定」でも、キオスクの「その他」でも）・キオスクの「いまの様子」（ホームの面と、部屋の面の札から開くダイアログ） |
 | `client-home.spec.ts` | 6 | クライアントのホーム（すぐ呼べる一覧）。部屋ごとに、タブレットとカメラの行と、いまの様子・「呼ぶ」で、そのまま通話（映像が届く所まで）・通話中のタブレットは呼べず、「いまの通話」から参加できる・「映す」でカメラの面・「つながっている人」を呼ぶ（自分は出ない）・出られなかった呼び出し（「見ました」「呼び返す」） |
 | `realtime.spec.ts` | 8 | フェーズ 2 の受け入れ。合図と在席。ほかの画面で起きた事が、読み込み直さずに出る・端末を削除すると、タブレットが登録の番号へ戻る・切れた時の知らせと、つなぎ直し（一瞬・切符が使えない・線が黙って切れた・ログインが切れていた） |
 | `calls.spec.ts` | 21 | フェーズ 3 の受け入れ。通話と放送。映像が本当に届く所まで。出る・出ない・やめる・期限・不在着信・マイクとカメラを切る・読み込み直し・同じ部屋の 2 台・まとめて呼ぶ・放送・自動で出る・ページを閉じる・端末の削除・許可が無い時・呼べない訳・2 つのタブ |
@@ -54,7 +54,7 @@
 | `ongoing.spec.ts` | 3 | 続いている通話。どの画面にも、誰と誰が通話中かが出る（キオスクは「いまの様子」、クライアントのホームと部屋の面は「いまの通話」）・呼ばれていない端末と人が「参加する」で入れる・切った後で入り直せる・放送には入れない |
 | `sounds.spec.ts` | 4 | 家の音。管理者が入れた呼び出し音が、呼び出されたタブレットで、くり返し鳴る・初めの音に戻す・読み込み直しても残る・「聞く」・開けない／大きすぎるファイルを断る・家族には出ない |
 | `sound-panel.spec.ts` | 3 | サウンドパネル。選んだタブレットだけで鳴り、誰が鳴らしたかが出る・入れた効果音を、ほかの部屋で鳴らせる・外すと消える・家族には、入れる所が出ない |
-| `home.spec.ts` | 12 | キオスクのホーム（掲示板）。送らずに全部が見える・クライアントのホームには、掲示板を出さない（家の外にも尋ねない）・天気とニュース・配置を、つかんで動かす・LLM に配置の案を作らせる（案 3 つ・希望を書いて作り直す・選んだ案を盤に置き、保存すると、タブレットのホームがその並びになる・できなかった時の訳・接続先が無い時は「配置の案を作る」を出さない。相手は、作り物の LLM の口）・面を広げる・写真・押した音（キオスクでは鳴り、クライアントでは鳴らない）・緊急地震速報と地震情報（タブレットだけ）・速報の音を選ぶ・家族には設定が出ない（api も断る） |
+| `home.spec.ts` | 13 | キオスクのホーム（掲示板）。送らずに全部が見える・クライアントのホームには、掲示板を出さない（家の外にも尋ねない）・天気とニュース・配置を、つかんで動かす・LLM に配置の案を作らせる（案 3 つ・希望を書いて作り直す・選んだ案を盤に置き、保存すると、タブレットのホームがその並びになる・できなかった時の訳・接続先が無い時は「配置の案を作る」を出さない。相手は、作り物の LLM の口）・面を広げる・写真・押した音（キオスクでは鳴り、クライアントでは鳴らない）・緊急地震速報と地震情報（タブレットだけ）・速報の音を選ぶ・管理者でない人には、「キオスクのホーム」の設定が出ない（api も断る）。管理のダイアログは、名前（「キオスクのホームの配置」など）で見分ける（`HOME_DIALOGS`） |
 | `cameras.spec.ts` | 5 | カメラ。HA のカメラを選んで部屋に置く（機器の一覧には、照明・スイッチと、置けない機器も並ぶ）・「映す」で映像が出る・ほかの人とタブレットでも映せる・HA で使えない間は、そう言う・WebRTC で映せないカメラ・名前と HA のカメラを変える・削除・首振りと「元の向き」 |
 | `switches.spec.ts` | 3 | フェーズ 5。照明とスイッチ。管理者が HA の照明を選んで部屋に置く（欄の名前・候補・置いた物はもう選べない）・照明だけの部屋は、一覧で「照明」・照明が残る部屋は消せない・名前と部屋を変える・削除しても HA の照明はそのまま・スマホで「消す」と HA の照明が消え、タブレットにも読み込み直さずに出る・タブレットで「点ける」・HA の側で変えても出る・スイッチの言葉（入れる・切る）・HA が断った時と、使えない時の訳 |
 | `tablet-app.spec.ts` | 16 | フェーズ 4。アプリの中の画面。登録の番号から始まる・端末トークンは、アプリの保存先に・起動し直しても残る・古いアプリには「新しいアプリを入れて」と出る（管理の端末の行にも）・通話の音量・暗くする／起こす（呼び出し・緊急地震速報）・サーバーに届かない時・つなぐ先を決める／変える・新しい画面が出たら、ひとりでに読み込み直す（通話の間は待つ） |
@@ -196,9 +196,9 @@ LiveKit は、e2e のためには立てない。e2e の api は、コンテナ�
 | `isPhone(page)`・`isKiosk(page)` | 幅が 768 px より狭いか・キオスクの側（道が `/kiosk`）か |
 | `places(page)` | 行き先の並び（`navigation`「行き先」） |
 | `openHome(page)` | 「ホーム」 |
-| `openRoom(page, room)` | 部屋の面を開く。キオスクの広い画面は、レールの部屋。クライアント（と、狭い幅のキオスク）は、「部屋」の一覧から |
-| `openRooms(page)` | 「部屋」の一覧（クライアントは、どの幅でも。キオスクの広い画面で呼ぶと、例外） |
-| `roomPlace(page, room)`・`roomHeading(page, room)` | 部屋を開くボタン・部屋の面の見出し |
+| `openRoom(page, room)` | 部屋の面を開く。キオスクは、どの幅でも、レールの部屋。クライアントは、「部屋」の一覧から |
+| `openRooms(page)` | 「部屋」の一覧（クライアントだけ。キオスクには部屋の一覧が無いので、呼ぶと例外） |
+| `roomPlace(page, room)`・`roomHeading(page, room)` | 部屋を開くボタン（キオスクはレールの行、クライアントは部屋の一覧の行）・部屋の面の見出し（`h1`。部屋の名前） |
 | `openPeople(page)` | 「人」（見出し「つながっている人」） |
 | `openSettings(page)`・`settingsFace(page)` | クライアントの「設定」の面（`region`「設定」）を開く・その入れ物 |
 | `openManage(page)` | クライアントの「設定」を開き、管理の組（見出し「部屋と端末の管理」）が出るのを待つ |
@@ -211,11 +211,11 @@ LiveKit は、e2e のためには立てない。e2e の api は、コンテナ�
 
 | 道具 | すること |
 | --- | --- |
-| `deviceCard(scope, name)`・`deviceCards(page)` | 部屋の面の、端末のカード（照明・スイッチも。キオスクは大きなカード、クライアントは細い線の行。どちらも `article`）。いまの様子は、説明（accessible description）で読む |
+| `deviceCard(scope, name)`・`deviceCards(page)` | 部屋の面の、端末の行（照明・スイッチも。キオスクもクライアントも、細い線の行＝`article`。名前は、前の形の時のまま）。いまの様子は、説明（accessible description）で読む |
 | `turnButton(scope, name, verb)` | 照明・スイッチの「点ける」「消す」「入れる」「切る」（名前は「「〈名前〉」を〈verb〉」） |
-| `callButton(scope, device)`・`callTablet(page, room, device)` | カードの「呼ぶ」（名前は「「<端末>」を呼び出す」） |
-| `soundButton(scope, device)`・`openSoundDialog(page, tablet)`・`soundDialog(page)` | カードの「音」と、「音を鳴らす」のダイアログ |
-| `watchButton(scope, camera)`・`openCamera(page, room, camera)`・`closeCamera(page, room)` | カードの「映す」と、カメラの面。`closeCamera` は、道で側を見分ける（キオスクは「閉じる」、クライアントは、見出しの上の「〈部屋〉に戻る」） |
+| `callButton(scope, device)`・`callTablet(page, room, device)` | 行の「呼ぶ」（名前は「「<端末>」を呼び出す」） |
+| `soundButton(scope, device)`・`openSoundDialog(page, tablet)`・`soundDialog(page)` | 行の「音」と、「音を鳴らす」のダイアログ |
+| `watchButton(scope, camera)`・`openCamera(page, room, camera)`・`closeCamera(page, room)` | 行の「映す」と、カメラの面。`closeCamera` は、見出しの上の「〈部屋〉に戻る」を押す（キオスクもクライアントも同じ。キオスクの「閉じる」は、2026-12-02 に、カメラの面を 1 つにした時に無くなった） |
 | `openStartCall(page, from?)`・`startCallDialog(page)`・`startTogether(page, kind, rooms)` | 「放送・まとめて呼ぶ」を開く・選んで始める |
 | `roomPanel(page, name)`・`deviceRow(page, room, device)`・`cameraRows(page, room)` | 管理（クライアントの「設定」の中）の、部屋の組と、端末の行・カメラの行（部屋の組の一覧は 1 つ。カメラの行は、ボタンの名前「カメラ「…」を変更」で見分ける） |
 | `addRoom(page, name, from?)` | 画面の手順で、部屋を追加する |
@@ -265,7 +265,7 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
 
 - 名前: `ADMIN`・`MEMBER`（IdP の利用者の名前）、`LIVING`・`KITCHEN`・`STUDY`（タブレットの名前と部屋）。
 - 通話の画面: `incoming(page)`・`outgoing(page)`・`talking(page)`。どれも、`dialog` を、その名前（「…から、呼び出しです」「…呼び出しています」「…通話中」を含む）で見分ける。`hangUpButton(page)` は「切る」。
-- 人: `peopleSection(page)`・`personCard(page, name)`・`personCallButton(page, name)`・`callPerson(page, name)`。
+- 人: `peopleSection(page)`・`personCard(page, name)`（人の行。`article`）・`personCallButton(page, name)`・`callPerson(page, name)`。
 - 続いている通話: `ongoingCalls(page)`（`list`「いまの通話」）・`joinButton(page)`（「…の通話に参加する」）。
 - `expectHome(page)` … 通話の画面が片付いて、元の画面に戻っている。
 - `house(browser, tablets)` … 管理者でログインし、部屋を作り、その部屋のタブレットを開く。`openMember(browser, size?)` … 家族として、新しいブラウザでログインする。
@@ -304,7 +304,7 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
   （開いていないと、HA は、映像の無い、決まった answer を返す）。api は、取り次ぐだけ。
   作り物のカメラは 3 台（`FAKE_HOME_ASSISTANT.cameras`）: `living`（首振りでき、元の向きへも戻せる）・`entrance`・`hlsOnly`（WebRTC で映せない。首振りは、ONVIF の ContinuousMove だけの物で、元の向きへは戻せない）。
   カメラも照明もスイッチも無い機器（`FAKE_HOME_ASSISTANT.otherDevices`: 温度計・玄関のセンサー）と、一覧に出ない機器（サービス・止めてある機器）も入れてある。
-- **照明とスイッチ**: 作り物の HA に、照明 `light.living_room`（「リビングの照明」）とスイッチ `switch.fan`（「扇風機」）がある（`FAKE_HOME_ASSISTANT.switches`。どちらも、同じ名前の HA の機器にあり、初めは消えている）。管理者が部屋に置き（`POST /api/switches`）、点ける・消す（`POST /api/switches/:id/state`）と、作り物の HA が、本物と同じく状態を変えて知らせる。HA の側の様子は `GET /home-assistant/switches`、受けた呼び出しは `/home-assistant/service-calls`、HA の側で変える時は `/home-assistant/state`。画面は、部屋の面の照明・スイッチのカードと行（`switches.spec.ts`。2026-12-02）。ボタンは `support.ts` の `turnButton(scope, 名前, "点ける" | "消す" | "入れる" | "切る")` で探す（読み上げの名前は「「〈名前〉」を点ける」。押している間も変わらない）。
+- **照明とスイッチ**: 作り物の HA に、照明 `light.living_room`（「リビングの照明」）とスイッチ `switch.fan`（「扇風機」）がある（`FAKE_HOME_ASSISTANT.switches`。どちらも、同じ名前の HA の機器にあり、初めは消えている）。管理者が部屋に置き（`POST /api/switches`）、点ける・消す（`POST /api/switches/:id/state`）と、作り物の HA が、本物と同じく状態を変えて知らせる。HA の側の様子は `GET /home-assistant/switches`、受けた呼び出しは `/home-assistant/service-calls`、HA の側で変える時は `/home-assistant/state`。画面は、部屋の面の照明・スイッチの行（`screens/rows.tsx` の `SwitchRow`。`switches.spec.ts`。2026-12-02）。ボタンは `support.ts` の `turnButton(scope, 名前, "点ける" | "消す" | "入れる" | "切る")` で探す（読み上げの名前は「「〈名前〉」を点ける」。押している間も変わらない）。
 
 ### 写真と検査の道具（`design-preview/`）
 
@@ -325,8 +325,10 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
    - `SHOOT_SCROLL` があれば、送った先も撮る。
 5. 終わりに、`shots/inspect.json` を書き、場面と大きさごとに、見つけた物を並べ、「崩れ N 件・気配 N 件」と言う。
 
-場面（`SCENES`）は、いま 142 個。名前の頭で、種類が分かる: `login*`・`unreachable`・`home-*`・`rooms-*`・`camera-*`・`people*`・`manage*`・`settings-*`（クライアントの「設定」）・`dialog-*`・`toast-*`・
-`tablet-*`・`more-*`（「その他」）・`pair*`・`call-*`・`quake-*`。1 つの場面（`Scene`）は、`name`・`path`・`api` と、要る時だけ `deviceToken`・`online`・`push`・`textSize`（`"large"`）・`place`・`act`。
+場面（`SCENES`）は、いま 161 個。名前の頭で、種類が分かる: `login*`・`unreachable`・`home-*`・`rooms-*`・`camera-*`・`people*`・`manage*`・`settings-*`（クライアントの「設定」）・`dialog-*`・`toast-*`・
+`tablet-*`・`more-*`（「その他」）・`pair*`・`call-*`・`quake-*`。1 つの場面（`Scene`）は、`name`・`path`・`api` と、要る時だけ `deviceToken`・`online`・`push`・`textSize`（`"large"`）・`place`・`act`・`narrowKiosk`。
+
+キオスク（登録済みのタブレット。`tablet-*` など）の場面の例: `tablet-rooms`（ほかの部屋）・`tablet-rooms-here`（この端末の部屋。この端末の行が先頭）・`tablet-rooms-offline`（つながらない部屋を選んだ所。レールの選んだ行の中でも、消えた灯りと「つながらない」）・`tablet-rail-many`（部屋の多い家＝`manyRooms`。レールの列だけが送れ、「その他」は動かない）・`tablet-room-large`・`tablet-camera-large`（文字サイズ「大」の、部屋の面とカメラの面）・`tablet-room-empty`（端末の無い部屋）・`tablet-room-switches*`・`tablet-people`・`camera-tablet`・`more-tablet`。
 新しい様子（空・失敗・長い名前・多い件数）を作ったら、ここに足す。**写真の無い様子は、確かめていない様子。**
 
 通話の場面は、LiveKit につながない。返事の `media.url` を `preview:` で始めると、画面が `apps/web/src/calls/preview-media.ts`（作り物の相手）を使う。
@@ -337,10 +339,10 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
 | 物 | 意味 | 既定 |
 | --- | --- | --- |
 | 引数（いくつでも） | 名前に、その字を含む場面だけ撮る | 全部 |
-| `SHOOT_SIZES` | 撮る大きさ。`,` で区切る | 全部（4 つ） |
+| `SHOOT_SIZES` | 撮る大きさ。`,` で区切る | 全部（5 つ） |
 | `SHOOT_SCROLL` | 何か入れると、送った先も撮る。1 画面につき、5 枚目まで（`.p2.png`〜`.p5.png`）。開いているダイアログの中身か、画面の中身を、高さの 85% ずつ送る。中に送れる所が無ければ、ページの全体を送る（クライアント） | 撮らない |
 | `SHOOT_DIR` | 写真の置き場を、`shots/<名前>/` に分ける | `shots/` |
-| `SHOOT_PALETTE` | 色合いを替えて撮る（`navy`・`plum`・`gray`）。`SHOOT_DIR` と一緒に使う | 茶 |
+| `SHOOT_PALETTE` | 色合いを替えて撮る（`ui/palette-list.ts` の名前。`navy`・`indigo-hour`・`red-horizon` など）。`SHOOT_DIR` と一緒に使う | 茶 |
 | `SHOOT_PORT` | Vite のポート。ほかの人と同時に撮る時は、`SHOOT_DIR` と一緒に変える | 5199 |
 | `SHOOT_FRAMES` | 動きを確かめる。`act` の直後から、110 ms おきに、その枚数を続けて撮る（`.f0.png`…） | 0 |
 
@@ -350,8 +352,11 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
 | --- | --- | --- |
 | `small` | 360×640（いちばん小さいスマホ。崩れは、ここで先に出る） | 2 倍の濃さ・タッチ |
 | `phone` | 390×844 | 2 倍の濃さ・タッチ |
-| `tablet` | 1280×800（壁のタブレット。主役） | タッチ |
+| `tablet` | 1280×800（横に置いた、壁のタブレット。主役） | タッチ |
+| `portrait` | 800×1280（縦に置いた、壁のタブレット。キオスクの、いちばん狭い形） | タッチ |
 | `desktop` | 1440×900 | — |
+
+どの場面を、どの大きさで撮るか（`shotAt`）: キオスクの場面（`deviceToken: true`）は、壁のタブレットの大きさ（`portrait`・`tablet`・`desktop`）だけ。スマホの幅（`small`・`phone`）では、`narrowKiosk` の場面（`tablet-home`・`tablet-rooms-here`）だけを撮り、崩れは数えない（キオスクは、スマホには合わせない。枠ごと横に送れるのを見るだけ）。ほかの場面は、`portrait` では撮らない（道が `/kiosk` の、登録の番号の場面は撮る）。
 
 写真の名前は `shots/<場面>.<大きさ>.<light|dark>.png`。撮れなかった場面があれば、終わりのコードを 1 にする。
 **崩れが見つかっても、終わりのコードは変えない**（0 件にするのは、人とエージェントの決まり）。
@@ -445,12 +450,9 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
 - 音そのものは、聞いていない（鳴らし始めた事を、数えているだけ）。
 - `shoot.ts` の写真には、スクロールの棒が写らない（棒の見た目を確かめる時は、Playwright を `ignoreDefaultArgs: ["--hide-scrollbars"]` で起こす決まり。`shoot.ts` には、その口が無い）。
 - 検査（`inspect.ts`）は、タブレットの押す所の大きさ（4rem・5.5rem）を見ていない。
-- **キオスクとクライアントを分ける**（2026-12-01 に、利用者が決めた。分けるのは、幅ではなく、道＝`/kiosk` と `/ui`。作る順は 4 つ）。
-  1 つ目は済んだ（2026-12-01）: 側だけのファイルを、`apps/web/src/entry/`・`kiosk/`・`client/` へ移した。両方が使う面は、まだ `screens/` にある。見た目と動きは、変えていない。
-  道も分けた（2026-12-01）: キオスクは `/kiosk`、クライアントは `/ui`、`/` は振り分けるだけ。タブレットの登録は `kiosk/`、ログインの画面は `client/` へ移し、`entry/` に残るのは `Status.tsx`（確かめている間・届かない時）だけ。
-  2 つ目と、3 つ目の一部（2026-12-01）: クライアントが、自分の形（上の帯・すぐ呼べるホーム・「設定」。見た目は「ふつうの Web」）になったので、行き先の道具が、道で側を見分けるようにし（`isKiosk`）、`openSettings`・`expectNoManage`・`closeMore` と、`client-home.spec.ts` を足した。掲示板のホームの試験（`home.spec.ts`）は、タブレットで確かめる形に直した。場面は、`settings-member`・`settings-member-large`・`more-tablet` を足した。
-  **この時に、確かめなくなった事**: 狭い幅のキオスク（下のタブ・縦に積むホーム・下の方の面を広げて戻ると、元の所へ戻る）。前は、人のスマホの画面が、同じ面だったので、そこで確かめていた。`openTablet` は、タブレットの大きさだけを開く。2026-12-02 に、キオスクを壁のタブレットだけにした時に、下のタブを消し、`shell.spec.ts` に「縦に置いたタブレット・スマホの幅でも、左のレールのまま」の試験を足した（縦に積むホームが出る事は見るが、下の方の面を広げて戻る所は、まだ見ていない）。
-  まだの事: 3 つ目の残り（クライアントの部屋・カメラ・人の面。キオスクを壁のタブレットだけにするのは、2026-12-02 に済んだ）・4 つ目の残り（細かい設定と、キオスクの画面の編集）。
-  1 つ目では、試験も、道具も、場面も、変えていない（見た目と動きが同じなので）。道を分けた時（2026-12-01）は、`startRegistration`（`/kiosk` を開く）・`access.spec.ts`・`acceptance.spec.ts`・`realtime.spec.ts`・`tablet-app.spec.ts`・`pwa.spec.ts` と、場面の名前（`welcome*` → `login*`。`pair*` の道は `/kiosk`）を直した。3 つ目で、側ごとに形が変わると、道具（`openTablet`・`login`・行き先の道具）と、`shoot.ts` の場面は、2 つの側に合わせて分け直すことになる。[開発計画の 9 章](../plan.md#9-決まったこと決めてほしいこと)。
+- **キオスクとクライアントを分ける**（2026-12-01 に、利用者が決めた。分けるのは、幅ではなく、道＝`/kiosk` と `/ui`。→ [開発計画の 9 章](../plan.md#9-決まったこと決めてほしいこと)）。
+  行き先の道具は、ページの道で側を見分ける（`isKiosk`）。2026-12-02 に、キオスクを壁のタブレットだけにし（`shell.spec.ts` に、縦に置いたタブレットとスマホの幅の試験を足した）、同じ日に、キオスクの見た目を /ui と同じにした（部屋の面・カメラの面・人を、両方の側で同じ面にした）。この時、`closeCamera` は、どちらの側も「〈部屋〉に戻る」になり、`shoot.ts` に `tablet-rooms-offline`・`tablet-rail-many`・`tablet-room-large`・`tablet-camera-large`・`tablet-room-empty` を足した。
+  まだ見ていない事: 縦に積むキオスクのホームで、下の方の面を広げて戻ると、元の所へ戻る事（縦に積むホームが出る事は、`shell.spec.ts` が見る）。
+  `deviceCard`・`personCard` の名前は、カードの形だった時のまま（いまは行。中身は `article` を探すので、そのまま使える）。
 - **地震の知らせを、タブレットのアプリが直に受ける形にする**（2026-12-01。まだ作っていない）と、作り物の地震の配信（`stack/support.ts` の `/quake`）の
   つなぎ方も変わる。[地震の知らせ](alerts.md) の「まだの事」。

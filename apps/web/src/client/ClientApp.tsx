@@ -5,17 +5,17 @@ import { StartCallDialog } from "../calls/StartCallDialog";
 import { useCameras, useDevices, useHome, useRooms, useSwitches } from "../queries";
 import { ConnectionNotice } from "../realtime/ConnectionNotice";
 import { Lists } from "../screens/Lists";
+import { PeopleFace } from "../screens/PeopleFace";
 import { useOnlinePeopleCount } from "../screens/PeopleList";
+import { CameraFace } from "../screens/room/CameraFace";
+import { RoomFace } from "../screens/room/RoomFace";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { PlusIcon } from "../ui/icons";
 import { Presence } from "../ui/motion";
 import { PageBody, WebShell } from "../ui/WebPage";
-import { ClientCamera } from "./ClientCamera";
 import { ClientHome } from "./ClientHome";
 import { ClientNav } from "./ClientNav";
-import { ClientPeople } from "./ClientPeople";
-import { ClientRoom } from "./ClientRoom";
 import { ClientRooms } from "./ClientRooms";
 import { Manage } from "./Manage";
 import { AddDeviceDialog } from "./manage/AddDeviceDialog";
@@ -53,7 +53,7 @@ type Open =
  *   ホーム … すぐ呼べる一覧（出られなかった呼び出し・いまの通話・部屋ごとのタブレットとカメラ・つながっている人）
  *   部屋   … 部屋の一覧から、1 部屋ずつ。細い線の行の上で、呼ぶ・タブレットで音を鳴らす・映す（カメラの面）・照明を点ける・放送
  *   人     … いま comu を開いている、ほかの人（押して呼び出す）
- *   設定   … この画面の見え方（文字サイズ・画面の色・色合い）・ログアウト。管理者には、部屋と端末・ホームの画面・家の音も
+ *   設定   … この画面の見え方（文字サイズ・画面の色・色合い）・ログアウト。管理者には、部屋と端末・キオスクのホーム・家の音も
  * 壁のタブレットの画面（キオスク）とは、別の組み立て（`kiosk/KioskApp.tsx`）。時計・天気の掲示板は、キオスクだけ。
  */
 export function ClientApp({ user }: { user: UserPrincipal }) {
@@ -118,7 +118,7 @@ export function ClientApp({ user }: { user: UserPrincipal }) {
           empty={empty}
         />
       ) : place.kind === "people" ? (
-        <ClientPeople userId={user.userId} calling={calling} />
+        <PeopleFace userId={user.userId} calling={calling} />
       ) : place.kind === "settings" ? (
         <Settings user={user}>
           {user.isAdmin && (
@@ -167,7 +167,7 @@ export function ClientApp({ user }: { user: UserPrincipal }) {
             const roomDevices = devices.filter((each) => each.roomId === room.id);
             const camera = cameras.find((each) => each.id === place.cameraId);
             return camera !== undefined && camera.roomId === room.id ? (
-              <ClientCamera
+              <CameraFace
                 camera={camera}
                 room={room}
                 devices={roomDevices}
@@ -176,7 +176,7 @@ export function ClientApp({ user }: { user: UserPrincipal }) {
                 onBroadcast={broadcast}
               />
             ) : (
-              <ClientRoom
+              <RoomFace
                 room={room}
                 devices={roomDevices}
                 cameras={cameras.filter((each) => each.roomId === room.id)}

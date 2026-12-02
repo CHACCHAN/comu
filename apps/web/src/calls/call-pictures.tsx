@@ -37,26 +37,23 @@ function PersonPicture({ lit, className }: { lit: boolean; className?: string })
 }
 
 const DISH_SIZE = {
-  /**
-   * のれんの上の、かけてきた部屋。画面の高さと幅に合わせて縮む（文字サイズ「大」でも、のれんがはみ出さない）。
-   */
-  noren: "size-[min(10rem,18dvh,34vw)] border-[0.4rem] web:size-[min(6rem,14dvh)]",
+  /** 呼び出された時の、かけてきた部屋。画面の高さに合わせて縮む（文字サイズ「大」でも、はみ出さない）。 */
+  ringing: "size-[min(6rem,14dvh)]",
   /** 呼び出している相手（1 部屋）。画面の高さから、上と下の段の分（rem）を引いた残りに合わせて縮む。 */
-  lg: "size-[clamp(6rem,calc(100dvh-34rem),12rem)] border-[0.4rem] web:size-[clamp(5rem,calc(100dvh-32rem),7rem)]",
-  md: "size-24 border-[0.3rem] md:size-28",
-  sm: "size-13 border-[0.2rem]",
+  lg: "size-[clamp(5rem,calc(100dvh-32rem),7rem)]",
+  md: "size-24 md:size-28",
+  sm: "size-13",
   /** 相手の様子の並び。スマホでは行の左の小さな皿（`sm`）、広い画面では大きな皿（`md`）。 */
-  party: "size-13 border-[0.2rem] sm:size-24 sm:border-[0.3rem] md:size-28",
+  party: "size-13 sm:size-24 md:size-28",
   /** 映像の無い窓が、いくつも並ぶ時。スマホでは言葉の左の小さな皿（`sm`）、広い画面では大きな皿。 */
-  tile: "size-13 border-[0.2rem] md:size-28 md:border-[0.3rem]",
+  tile: "size-13 md:size-28",
 } as const;
 
 /**
- * 皿。部屋の絵（部屋の無い相手は、人の絵）を、丸い皿に載せて出す。通話の相手は、どの場面でもこの形。
+ * 皿。部屋の絵（部屋の無い相手は、人の絵）を、細い線の四角に載せて出す。通話の相手は、どの場面でもこの形。
  * 管理者が画像を入れた部屋（`roomId` で探す）は、絵の代わりに、その画像が皿をいっぱいに埋める。
  *   `lit`     つながっている・鳴っている（皿があたたかい色になり、絵の中の灯りが点く）
  *   `dim`     もういない（出なかった・切った）
- *   `waves`   後ろで、輪が広がり続ける（いま鳴っている）
  * 飾りなので読み上げない。名前は、置く側が名札（`Plate`）で添える。
  */
 export function Dish({
@@ -65,7 +62,6 @@ export function Dish({
   size = "md",
   lit = true,
   dim = false,
-  waves = false,
   className,
   children,
 }: {
@@ -76,7 +72,6 @@ export function Dish({
   size?: keyof typeof DISH_SIZE;
   lit?: boolean;
   dim?: boolean;
-  waves?: boolean;
   className?: string;
   /** 皿の縁に付ける印（鈴など）。 */
   children?: ReactNode;
@@ -86,22 +81,14 @@ export function Dish({
     <span
       aria-hidden="true"
       className={cx(
-        "call-dish relative isolate inline-flex shrink-0 transition-opacity duration-300",
+        "relative inline-flex shrink-0 transition-opacity duration-300",
         dim && "opacity-55",
         className,
       )}
     >
-      {waves && (
-        <>
-          <span className="call-wave -z-1" />
-          <span className="call-wave -z-1" />
-        </>
-      )}
       <span
         className={cx(
-          "relative flex items-center justify-center overflow-hidden rounded-full border-surface bg-well shadow-ledge ring-[0.09rem] ring-line-strong",
-          // クライアント（ふつうの Web の形）: 白い縁を付けず、細い線の四角
-          "web:border-0 web:shadow-none web:ring-1",
+          "relative flex items-center justify-center overflow-hidden bg-well ring-1 ring-line-strong",
           DISH_SIZE[size],
         )}
       >

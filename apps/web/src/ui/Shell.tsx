@@ -1,62 +1,13 @@
 import type { ReactNode } from "react";
 import { cx } from "./cx";
-import { Wordmark } from "./Wordmark";
-
-/**
- * 画面の枠（かんたんな方）。タブの無い画面（入口・登録・止まっている時）に使う:
- *   上の帯 … のれん（レールと同じ色）に「comu」と、右上の操作（`aside`。「やめる」など）
- *   中身   … `children`。`className` で並べ方を決める
- *   下の帯 … 文字サイズなどの道具（`bottom`）
- * 端の切り欠き（ノッチ）を避ける。
- */
-export function Shell({
-  aside,
-  bottom,
-  children,
-  className,
-}: {
-  /** 右上に置くもの（「やめる」など）。 */
-  aside?: ReactNode;
-  /** 下の帯に置くもの（文字サイズなど）。 */
-  bottom?: ReactNode;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className="flex min-h-dvh flex-col bg-ground">
-      <header className="sticky top-0 z-20 animate-curtain origin-top rounded-b-lg bg-rail pt-[env(safe-area-inset-top)] text-on-rail">
-        <div className="page-gutter mx-auto flex min-h-bar w-full max-w-[100rem] items-center justify-between gap-4">
-          <Wordmark size="rail" className="text-on-rail" />
-          {aside}
-        </div>
-      </header>
-      <main
-        className={cx("page-gutter mx-auto w-full max-w-[100rem] flex-1 py-5 md:py-6", className)}
-      >
-        {children}
-      </main>
-      {bottom && <BottomBar>{bottom}</BottomBar>}
-    </div>
-  );
-}
-
-/** 下の帯。画面の下に付いたまま。 */
-function BottomBar({ children }: { children: ReactNode }) {
-  return (
-    <footer className="sticky bottom-0 z-20 border-line border-t-[0.09rem] bg-surface pb-[env(safe-area-inset-bottom)]">
-      <div className="page-gutter mx-auto flex min-h-bar w-full max-w-[100rem] items-center justify-between gap-x-3 py-2">
-        {children}
-      </div>
-    </footer>
-  );
-}
 
 /**
  * キオスク（壁のタブレット）の画面の枠（のれん＋まど）。左に行き先のレール（`rail`。のれん）、右に中身（まど）。
  * レールは動かず、中身だけが送られる。どの幅でも、この形（下のタブは持たない。壁のタブレットの大きさだけに合わせる）。
  * タブレットより狭い画面（スマホの幅で `/kiosk` を開いた時）では、形を縮めず、枠ごと横に送れるようにする。
+ * レールと中身の地は同じ色で、境は、レールの右の細い線 1 本（クライアントの `WebShell` と同じ、ふつうの Web の形）。
  * `fit` の時は、中身を、見えている広さにぴったり収める（送らない。ホームの配置）。
- * `page` が変わると（行き先を選び直すと）、中身の面が、下からふわっと出る。
+ * `page` が変わると（行き先を選び直すと）、中身が、すっと出直す（動きは控えめ。`WebShell` と同じ）。
  */
 export function AppShell({
   rail,
@@ -89,7 +40,7 @@ export function AppShell({
           <div
             key={page}
             className={cx(
-              "mx-auto flex w-full max-w-[80rem] animate-page flex-col gap-5",
+              "mx-auto flex w-full max-w-[80rem] animate-fade flex-col gap-5",
               fit && "min-h-0 flex-1",
             )}
           >

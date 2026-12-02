@@ -241,5 +241,3 @@ function RollChar({ char }: { char: string }) {
     </span>
   );
 }
-
-export { useReducedMotion } from "motion/react";

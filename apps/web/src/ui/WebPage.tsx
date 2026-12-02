@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from "react";
+import { createContext, type ReactNode, useContext, useId } from "react";
 import { cx } from "./cx";
 import { ChevronLeftIcon } from "./icons";
 
@@ -39,6 +39,23 @@ export function WebShell({
 const GUTTER = "px-4 md:px-10";
 
 /**
+ * 面を上から下へ区切る段（頭・帯・段・下の帯）の、左右の余白。キオスクでは、画面の枠（`AppShell`）が、もう左右に余白を
+ * 取っているので、重ねない（段の線と、一覧の枠と、見出しの字が、同じ縦の線にそろう）。升（`PageCell`）の中は、どちらも `GUTTER`。
+ */
+const BAND_GUTTER = cx(GUTTER, "kiosk:px-0");
+
+/**
+ * `WebFrame` の中か（ログイン・登録の番号・入口の画面）。その枠は、左右にも上にも余白を取らない（上には帯がある）ので、
+ * キオスクの側でも、段は、クライアントと同じに、自分で余白を取る。
+ */
+const InFrame = createContext(false);
+
+/** 段の左右の余白（`AppShell` の中のキオスクだけ 0）。 */
+function useBandGutter(): string {
+  return useContext(InFrame) ? GUTTER : BAND_GUTTER;
+}
+
+/**
  * 面の頭。大きな見出しと、右に、その面の操作（`action`）。下に、細い線。
  * `back` は、1 つ上の面へ戻る、字だけの小さな戻り道（見出しの上。部屋の面の「部屋」）。
  */
@@ -56,12 +73,15 @@ export function PageHead({
   action?: ReactNode;
   back?: { label: string; "aria-label"?: string; onClick: () => void };
 }) {
+  const inFrame = useContext(InFrame);
   return (
     <div
       className={cx(
         "flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-line border-b pb-6 md:pb-8",
         back ? "pt-2 md:pt-6" : "pt-8 md:pt-14",
-        GUTTER,
+        // キオスクの枠（`AppShell`）には、上の帯が無い（枠が、上に余白を取っている）。`WebFrame` には帯があるので、空ける
+        !inFrame && "kiosk:pt-0",
+        useBandGutter(),
       )}
     >
       <div className="flex min-w-0 flex-col items-start gap-1">
@@ -70,10 +90,10 @@ export function PageHead({
             type="button"
             onClick={back.onClick}
             aria-label={back["aria-label"]}
-            // 枠の無い、字だけの戻り道（見出しの上で、ボタンと張り合わない）。押す所は 48px
-            className="pressable -ml-1 inline-flex min-h-touch items-center gap-1 pr-3 font-bold font-display text-base text-ink-soft hover:text-ink md:text-lg"
+            // 枠の無い、字だけの戻り道（見出しの上で、ボタンと張り合わない）。押す所は 48px（キオスクは 4rem）
+            className="pressable -ml-1 inline-flex min-h-touch items-center gap-1 pr-3 font-bold font-display text-base text-ink-soft hover:text-ink md:text-lg kiosk:min-h-touch-lg kiosk:text-xl"
           >
-            <ChevronLeftIcon className="size-5 shrink-0" />
+            <ChevronLeftIcon className="size-5 shrink-0 kiosk:size-6" />
             {back.label}
           </button>
         )}
@@ -110,7 +130,7 @@ export function PageSection({
       aria-labelledby={title ? headingId : undefined}
       className={cx(
         "flex flex-col gap-4 border-line border-b py-6 md:gap-5 md:py-10",
-        GUTTER,
+        useBandGutter(),
         className,
       )}
     >
@@ -149,7 +169,8 @@ export function PageStage({
   notice?: ReactNode;
 }) {
   return (
-    <div className="flex w-full max-w-[max(20rem,calc((100dvh_-_20rem)*16/9))] flex-col gap-4">
+    // 引く高さは、上の帯・面の頭・段の余白・下の細い帯の分（キオスクは、上の帯が無いが、字と押す所が大きい）
+    <div className="flex w-full max-w-[max(20rem,calc((100dvh_-_20rem)*16/9))] flex-col gap-4 kiosk:max-w-[max(20rem,calc((100dvh_-_24rem)*16/9))]">
       <div className="flex flex-col border border-line bg-surface">
         {children}
         {(tools || note) && (
@@ -164,9 +185,30 @@ export function PageStage({
   );
 }
 
+/**
+ * 面の終わりの帯（キオスクの部屋の面の「放送・まとめて呼ぶ」と、いまの様子の札）。左に `children`、右に `aside`。
+ * 前の段のすぐ下に続き、上と下に細い線（上の線は、前の段の線と重ねる）。面が長くて送る時は、広い画面（lg から）では、
+ * 見えている所の下の端に付いたまま（下の余白の所も、地の色でふさぐ）。縦に置いたタブレット（幅が足りない）と、
+ * 文字サイズ「大」では、帯が 2 段になって行を隠すので、付けたままにしない。
+ */
+export function PageFoot({ children, aside }: { children?: ReactNode; aside?: ReactNode }) {
+  return (
+    <div
+      className={cx(
+        "relative z-10 -mt-px flex flex-wrap items-center gap-x-6 gap-y-3 border-line border-y bg-ground py-4 md:py-5",
+        "lg:sticky lg:bottom-0 large-text:relative! after:absolute after:inset-x-0 after:top-[calc(100%_+_1px)] after:h-6 after:bg-ground",
+        useBandGutter(),
+      )}
+    >
+      {children}
+      {aside && <div className="ml-auto min-w-0">{aside}</div>}
+    </div>
+  );
+}
+
 /** 両方の側が使う面（部屋・人）を、柱の中に置く時の余白。 */
 export function PageBody({ children }: { children: ReactNode }) {
-  return <div className={cx("flex flex-col gap-5 py-6 md:py-10", GUTTER)}>{children}</div>;
+  return <div className={cx("flex flex-col gap-5 py-6 md:py-10", useBandGutter())}>{children}</div>;
 }
 
 /**
@@ -175,7 +217,10 @@ export function PageBody({ children }: { children: ReactNode }) {
 export function PageBand({ children }: { children: ReactNode }) {
   return (
     <div
-      className={cx("flex flex-col gap-4 border-line border-b py-6 empty:hidden md:py-8", GUTTER)}
+      className={cx(
+        "flex flex-col gap-4 border-line border-b py-6 empty:hidden md:py-8",
+        useBandGutter(),
+      )}
     >
       {children}
     </div>
@@ -234,8 +279,8 @@ export function PageNote({ children }: { children: ReactNode }) {
 }
 
 /**
- * 行き先の無い画面（ログインの画面）の枠。上の帯に `brand` だけ、下の帯に道具（`bottom`。文字サイズなど）。
- * 中身は、`WebShell` と同じ、まん中の柱。
+ * 行き先の無い画面（ログインの画面・キオスクの登録の番号・入口の画面）の枠。上の帯に `brand` だけ、下の帯に道具（`bottom`。文字サイズなど）。
+ * 中身は、`WebShell` と同じ、まん中の柱。中の段（`PageHead` など）は、キオスクの側でも、自分で余白を取る（`InFrame`）。
  */
 export function WebFrame({
   brand,
@@ -256,7 +301,7 @@ export function WebFrame({
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-[76rem] flex-1 flex-col border-line min-[76rem]:border-x">
-        {children}
+        <InFrame value>{children}</InFrame>
       </main>
       {bottom && (
         <footer className="border-line border-t pb-[env(safe-area-inset-bottom)]">

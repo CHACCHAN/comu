@@ -35,7 +35,8 @@ type Props = {
  * ほかの面と同じ、細い線で区切った段と一覧で組む:
  *   段「部屋と端末の管理」 … 見出しの右に「端末を追加」（主役。部屋がまだ無い時は、「部屋を追加」が主役）と「部屋を追加」
  *   部屋ごとの升           … 部屋の名前・つながるかの 1 言・「変更」。その下に、端末・カメラ・照明とスイッチの行（押すと、変える画面が開く）
- *   家じゅうで同じ物の升   … ホームの画面・地震の知らせ・家の音（行を押すと、その設定の画面が開く）
+ *   家じゅうで同じ物の升   … キオスクのホーム・地震の知らせ・家の音（行を押すと、その設定の画面が開く）
+ *   「キオスクのホーム」は、壁のタブレット（`/kiosk`）のホームの事。この「設定」のある、クライアントのホームと取り違えないように、名前に「キオスク」と書く
  * スマホは 1 列。広い画面は、升を 2 列に並べる。
  */
 export function Manage({
@@ -98,9 +99,9 @@ export function Manage({
       )}
 
       <PageGrid>
-        <PageCell title="ホームの画面">
+        <PageCell title="キオスクのホーム">
           <LineList>
-            <LineRow key="layout" title="ホームの配置を変える" onOpen={onEditHomeLayout} />
+            <LineRow key="layout" title="配置を変える" onOpen={onEditHomeLayout} />
             <LineRow key="weather" title="天気・ニュース" onOpen={onEditHomeSettings} />
             <LineRow key="photos" title="写真を入れる" onOpen={onEditHomePhotos} />
           </LineList>

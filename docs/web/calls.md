@@ -16,7 +16,7 @@
 
 受け持たない事:
 
-- 「いまの様子」「人」「部屋の面」「不在着信」の見た目 → [両方が使う面](screens.md)。ここは、`useStartCall` と `ongoing.ts`・`reach.ts` を貸すだけ。
+- 「人」「部屋の面」「カメラの面」「不在着信」の見た目 → [両方が使う面](screens.md)、「いまの様子」 → [キオスク](kiosk.md)。ここは、`useStartCall` と `ongoing.ts`・`reach.ts` を貸すだけ。
 - `GET /api/calls/ongoing`・`GET /api/calls/missed` の取り直し → `apps/web/src/queries.ts`（[web の全体](README.md)）と [合図の受け取り](realtime.md)。
 - タブレットの「通話の音量」をそろえる事 → `apps/web/src/kiosk/call-volume.ts` と `apps/web/src/kiosk/KioskApp.tsx`（[キオスク](kiosk.md)。訳は、この下の「通話の音量」）。
 - 通話そのもの（誰を呼ぶか・いつ終わるか・LiveKit の部屋） → api の [calls](../api/modules/calls.md)。
@@ -32,10 +32,10 @@
 | `tabs.ts` | 同じブラウザの、ほかのタブとの連絡（`TabClaims`）。通話を、どのタブが持っているかを確かめる |
 | `sounds.ts` | 音。通話の音（`CallSounds`）・画面の音（`playUiSound`）・緊急地震速報の音（`playAlarm`）・サウンドパネルの効果音（`playSoundEffect`）。管理者が入れた音の出し入れ |
 | `CallProvider.tsx` | React とのつなぎ。進行役を 1 つ作り、送り主・合図・ページを閉じる時を伝える。フック（`useCallView`・`useCallActions`・`useStartCall`・`useMedia`） |
-| `CallLayer.tsx` | 通話の画面。`CallView` の `screen` ごとの場面（のれん・舞台・終わった知らせ・「呼び出せませんでした」） |
-| `call-parts.tsx` | `CallLayer` の部品（のれん `Noren`・段 `TopBar`／`Scene`／`Dock`・相手の様子 `Party`・映像の窓 `RemoteTile`／`SelfTile`・`InputToggles`・`HangUp`・`MediaNotices`・`RingLeft`・`CallTimer` など） |
-| `call-pictures.tsx` | 通話の画面の絵。皿 `Dish`（部屋の絵か、人の絵を、丸い皿に載せる） |
-| `call.css` | 通話の画面だけの動きと形（`.call-noren`・`.call-stage`・`.call-ground`・`.call-wave`・`.call-halo`・`.call-fuse` など）。`apps/web/src/index.css` が読み込む |
+| `CallLayer.tsx` | 通話の画面。`CallView` の `screen` ごとの場面（呼び出された時・舞台・終わった知らせ・「呼び出せませんでした」） |
+| `call-parts.tsx` | `CallLayer` の部品（呼び出された時の頭 `RingingHead`・段 `TopBar`／`Scene`／`Dock`・相手の様子 `Party`・映像の窓 `RemoteTile`／`SelfTile`・`InputToggles`・`HangUp`・`MediaNotices`・`AutoAnswered`・`RingLeft`・`CallTimer` など） |
+| `call-pictures.tsx` | 通話の画面の絵。皿 `Dish`（部屋の絵か、人の絵を、細い線の四角に載せる。部屋の画像があれば、それで埋める）。大きさは `ringing`（呼び出された時）・`lg`・`md`・`sm`・`party`・`tile` |
+| `call.css` | 通話の画面だけの地と動き（`.call-ground`・`.call-stage`・`.call-dock`・`.call-scene`・`.call-voice`・`.call-bump`・`.call-flash`）と、「放送・まとめて呼ぶ」の幅。`apps/web/src/index.css` が読み込む |
 | `StartCallDialog.tsx` | 「放送・まとめて呼ぶ」。することと部屋を選んで、始める |
 | `reach.ts` | 部屋を、いま呼べるか（`callReachOf`）。つながっている端末から決める |
 | `ongoing.ts` | 続いている通話を、1 行の言葉に直す（`describeOngoing`）。途中から入れるか（`joinableBy`）。端末・人ごとの「していること」（`activitiesOf`・`ACTIVITY_WORDS`） |
@@ -69,12 +69,12 @@ flowchart TD
 | 出している物 | 置き場所 | 使う所 |
 | --- | --- | --- |
 | `CallProvider` | `CallProvider.tsx` | `apps/web/src/App.tsx`（`RealtimeProvider`・`ToastProvider` の内側、`AlertProvider` の外側） |
-| `useCallView()` → `CallView` | 同上 | `kiosk/KioskApp.tsx`・`client/ClientApp.tsx`・`kiosk/NowPanel.tsx`・`kiosk/use-dim-when-idle.ts`（通話の間は、暗くしない） |
+| `useCallView()` → `CallView` | 同上 | `CallLayer.tsx`・`kiosk/KioskApp.tsx`・`kiosk/NowPanel.tsx`・`kiosk/use-dim-when-idle.ts`（通話の間は、暗くしない） |
 | `useCallActions()` → `answer`・`decline`・`hangUp`・`dismissNote` | 同上 | `CallLayer.tsx` |
 | `useStartCall()` → `start(where, request)`・`join(where, callId)`・`pending`・`busy`・`failure`・`clearFailure` | 同上 | 通話を始める所の全部（下の表） |
 | `useMedia(session)` → `MediaSnapshot` | 同上 | `CallLayer.tsx` |
 | `StartCallDialog` | `StartCallDialog.tsx` | `kiosk/KioskApp.tsx`・`client/ClientApp.tsx` |
-| `ACTIVITY_WORDS`・`Activity`・`describeOngoing`・`joinableBy`・`activitiesOf` | `ongoing.ts` | `screens/OngoingCalls.tsx`・`kiosk/PeopleTab.tsx`・`kiosk/RoomStatusLine.tsx`・`kiosk/room/TabletCard.tsx`・`client/ClientHome.tsx`・`client/manage-parts.tsx` など |
+| `ACTIVITY_WORDS`・`Activity`・`describeOngoing`・`joinableBy`・`activitiesOf` | `ongoing.ts` | `screens/OngoingCalls.tsx`・`screens/rows.tsx`・`screens/room/RoomStatusLine.tsx`・`status-words.ts`・`client/manage-parts.tsx` など |
 | `callReachOf`・`CallReach` | `reach.ts` | `StartCallDialog.tsx`・`client/manage-parts.tsx` |
 | `meOf`・`Me` | `state.ts` | `screens/OngoingCalls.tsx` |
 | `playUiSound` | `sounds.ts` | `ui/use-tap-sound.ts`（押した音）・`alerts/AlertProvider.tsx`（地震情報の音） |
@@ -86,10 +86,10 @@ flowchart TD
 
 | `where` | 始める所 |
 | --- | --- |
-| 端末の id | `kiosk/room/TabletCard.tsx`（カードの「呼ぶ」）と、クライアントの `client/rows.tsx`（`TabletRow` の「呼ぶ」） |
-| `room:<部屋の id>` | `kiosk/room/RoomScreen.tsx`（キオスク）と `client/ClientRoom.tsx`（クライアント）の「<部屋> を呼ぶ」 |
-| `camera:<カメラの id>` | カメラの面の「<部屋> を呼ぶ」（`screens/room/use-camera-face.ts`。キオスクの `CameraScreen.tsx` と、クライアントの `client/ClientCamera.tsx`） |
-| `user:<人の id>` | キオスクは `kiosk/PeopleTab.tsx`（`PeopleTab`）、クライアントは `client/rows.tsx` の `PersonRow`（ホームと「人」の面） |
+| 端末の id | `screens/rows.tsx` の `TabletRow` の「呼ぶ」（部屋の面と、クライアントのホーム） |
+| `room:<部屋の id>` | `screens/room/RoomFace.tsx` の「<部屋> を呼ぶ」 |
+| `camera:<カメラの id>` | カメラの面の「<部屋> を呼ぶ」（`screens/room/use-camera-face.ts`。面は `screens/room/CameraFace.tsx`） |
+| `user:<人の id>` | `screens/rows.tsx` の `PersonRow` の「呼ぶ」（「人」の面 `screens/PeopleFace.tsx` と、クライアントのホーム） |
 | `call:<通話の id>` | `screens/OngoingCalls.tsx`（「参加する」。`join`） |
 | `missed-call` | `screens/MissedCalls.tsx`（「呼び返す」） |
 | `dialog` | `StartCallDialog.tsx` |
@@ -373,7 +373,7 @@ stateDiagram-v2
 - `InputState` は `starting`・`on`・`off`・`unavailable`。放送を受ける側は、初めから `off` で、変えられない。
 - 入り切り（`setMic`・`setCamera`）は、`connecting`・`closed`・`lost` の間と、送れない通話では、何もしない。
 - 画面（`call-parts.tsx`）:
-  - `InputToggles` … 丸いキー 2 つ。読み上げの名前は、押すと起きる事（「マイクを止める」「マイクを入れる」「映像を止める」「カメラを入れる」）。
+  - `InputToggles` … 四角いキー 2 つ（下に言葉）。読み上げの名前は、押すと起きる事（「マイクを止める」「マイクを入れる」「映像を止める」「カメラを入れる」）。
     つないでいる途中と、入れている途中（`starting`）は、押せない。`unavailable` の時に押すと、もう一度入れてみる。
     「切る」は、通話を切ることだけに使う（取り違えないように、マイクと映像は「止める」）。
   - `SelfTile` … 自分の映り方。「マイク 入／切／入れています／使えません」「カメラ …」を、いつも言葉で出す。
@@ -408,32 +408,33 @@ APK の側は [タブレットのアプリ](../tablet/README.md)。
 
 | `screen` | 場面 | 地（`call.css`） | 見出し（読み上げの名前の一部） | 押す所 |
 | --- | --- | --- | --- | --- |
-| `incoming` | のれんに、かけてきた部屋の皿と名札。下に、残り時間 | のれん＋地 | 「から、呼び出しです」 | 「出る」（緑）・「出ない」（赤）。縦に置いたタブレットでも、言葉は 1 行（横の余白を詰める） |
-| `joining` | のれんはそのまま。下が「つないでいます」に変わる | のれん＋地 | 「と、つないでいます」／「からの放送を、つないでいます」 | 無い |
+| `incoming` | 地のまん中に、かけてきた部屋の皿と、大きな名前（`RingingHead`）。下に、残り時間（`RingLeft`） | 地 | 「から、呼び出しです」 | 「出る」（緑）・「出ない」（赤）。狭い画面では、上に「出る」。言葉は 1 行（横の余白を詰める） |
+| `joining` | 上はそのまま。下が「つないでいます」に変わる | 地 | 「と、つないでいます」／「からの放送を、つないでいます」 | 無い |
 | `outgoing` | 相手の皿と名札（部屋が 1 つ）か、部屋ごとの様子（2 つ以上） | 舞台 | 「を、呼び出しています」／「N つの部屋を、呼び出しています」 | マイク・映像・「やめる」 |
 | `talking` | 相手の映像を大きく。自分は小さく。まだ出ていない部屋の様子 | 舞台 | 「<相手>と通話中」（相手がいなければ「通話中」） | マイク・映像・「切る」 |
 | `broadcasting` | 流している自分の映像と、「放送の届け先」 | 舞台 | 「放送しています」（始まるまで「放送を始めています」） | マイク・映像・「放送を終える」（スマホは「終える」） |
 | `listening` | かけた側の映像。「この端末のカメラとマイクは、使っていません。」（「、」の後ろで折る。縦に置いたタブレットでは、「聞くのをやめる」が下の段へ回る） | 舞台 | 「<部屋> からの放送です」 | 「聞くのをやめる」 |
-| `ended` | カード 1 枚。誰と・どれだけ話したか。下の棒が、消えるまでの時間 | 地 | 終わった知らせの言葉 | 「もう一度呼ぶ」（受けた側は「かけ直す」）・「閉じる」 |
-| `refused` | カード 1 枚。断られた理由 | 地 | 「呼び出せませんでした」 | 「閉じる」 |
+| `ended` | 細い線の箱 1 つ。誰と・どれだけ話したか。箱の下の、減っていく線（`DrainLine`）が、消えるまでの時間 | 地 | 終わった知らせの言葉 | 「もう一度呼ぶ」（受けた側は「かけ直す」）・「閉じる」 |
+| `refused` | 細い線の箱 1 つ。断られた理由 | 地 | 「呼び出せませんでした」 | 「閉じる」 |
 
 - 人が出るのを待たずに始まった物（`listening`・`auto` が true）は、画面の縁を、灯りの色にする（離れていても分かる）。
 - 相手の様子（`Party`）の言葉: 通話は「呼び出しています／話しています／いまは出られません／出ませんでした／切りました」、
   放送は「つないでいます／聞いています／聞いていません／つながりませんでした／聞くのをやめました」。
-- 残り時間（`RingLeft`）は、`call.createdAt` と `call.ringUntil` から。250 ms ごとに数え直す。端末の時計がずれていても、全体の長さより長くはしない。
+- 残り時間（`RingLeft`）は、`call.createdAt` と `call.ringUntil` から。250 ms ごとに数え直す。端末の時計がずれていても、全体の長さより長くはしない。数字（「あと 11 秒」）の横に、減っていく線（`ui/DrainLine.tsx`。出した時の残りから、ひとりでに縮む）。
 - 話した長さ（`CallTimer`）は、**この画面でつながった時から**数える（`useLastCall` の `since`。端末の時計がずれていても、0 から進む）。
 - 「もう一度呼ぶ」の宛先（`againOf`）: 通話（放送でない）の時だけ。受けた側なら、かけてきた端末か人。かけた側なら、相手が 1 つならその端末・人、
   いくつもあれば、その部屋の全部（`rooms`）。
 
-**クライアント（スマホ・パソコン。`html[data-side="client"]`）の形**（2026-12-02。場面・言葉・押す所・働きは、キオスクと同じ。形だけを、部品の中の `client:` の class と、`call.css` の `:root[data-side="client"]` で変える。キオスクの形は、変えていない）:
+**形**（キオスクもクライアントも、同じ。ふつうの Web の形＝平ら・四角・細い線。2026-12-02 に、キオスクの見た目を /ui と同じにした時、側ごとの形を 1 つに畳んだ。違うのは、画面の幅で変わる並べ方と大きさだけ）:
 
-- 呼ばれた時（`incoming`・`joining`）: のれんの布・揺れ・下りてくる動きは出さない。地の上に、かけてきた部屋の皿（小さめ）と、名前（表札にせず、ふつうの太い字＝`RoomName`）。字は地の字。布が無いので、中身（皿・名前・「から、呼び出しです」・押す所）は、まとめて、画面の高さのまん中に置く。
-- 皿（`Dish`）: 白い太い縁と影を付けず、細い線の四角。後ろの輪（`.call-wave`）は出さない。
-- 「出る」（緑）・「出ない」（赤）: ふつうの大きさの、平らな四角（高さ 4rem。並べる幅は 36rem まで）。後ろの光（`.call-halo`）は出さない。残り時間の棒は、細い線。
-- 舞台（呼び出している・通話中・放送）: 暗い地のまま（映像が見やすい）。上の段と下の段は、細い線で区切る。相手の名前は、ふつうの字。話した長さは、札にせず、字だけ。映像の窓は角を立てる。相手の様子（`Party`）は、1 つの細い線の表。
-- マイク・映像のキーと「切る」: 高さ 3.5rem の四角（キーの下の言葉は、そのまま）。
-- 終わった知らせ・呼び出せなかった: 細い線の箱（幅 36rem まで）に、小さめの印。相手の名前は、広い画面でも `text-3xl` まで。
-- くり返す動きは、灯りの息・つやと同じく止まる（`src/client.css`）。残るのは、声の棒と、話している縁。
+- 呼ばれた時（`incoming`・`joining`）: 地の上に、かけてきた部屋の皿（`ringing`）と、大きな名前（表札にせず、ふつうの太い字＝`RoomName`）。中身（皿・名前・「から、呼び出しです」・押す所）は、まとめて、画面の高さのまん中に置く。
+- 皿（`Dish`）: 細い線の四角。後ろの輪や影は付けない。点いている時は、あたたかい色を重ねる。
+- 「出る」（緑）・「出ない」（赤）: 平らな四角（高さ 4rem。並べる幅は 36rem まで）。残り時間は、数字と、減っていく線（`DrainLine`）。
+- 舞台（呼び出している・通話中・放送）: 暗い地（映像が見やすい）。上の段と下の段は、細い線で区切る。話した長さは、札にせず、字だけ。映像の窓は、角を立てる。相手の様子（`Party`）は、隣どうしの線を重ねた、1 つの細い線の表（線は 1 本）。
+- マイク・映像のキーと「切る」: 高さ 3.5rem の四角（広い画面では、キーは 4rem）。キーの下に言葉。
+- 終わった知らせ・呼び出せなかった: 細い線（`line-strong`）の箱（幅 36rem まで）に、小さめの印。箱の下の端に、減っていく線（`DrainLine`。0.25rem）。
+- 「呼び出しに、自動で出ました」（`AutoAnswered`）: 灯りの色の、四角い帯。出た時に、光の輪が 3 回だけ広がる（くり返さない）。
+- 灯りの息・つや・跳ねる動きは、`src/web.css` が止める。くり返すのは、声の棒だけ。
 
 ### 「放送・まとめて呼ぶ」（`StartCallDialog.tsx`）
 
@@ -464,7 +465,7 @@ props は `rooms`・`devices`・`selfDeviceId?`（この画面のタブレット
 
 ### 続いている通話を、言葉にする（`ongoing.ts`）
 
-`GET /api/calls/ongoing` の通話（`Call`）を、[両方が使う面](screens.md) の「いまの様子」・レール・人のカード・タブレットのカードに出す言葉に直す。
+`GET /api/calls/ongoing` の通話（`Call`）を、「いまの様子」（[キオスク](kiosk.md)）・レールの部屋の 1 行・人とタブレットの行（[両方が使う面](screens.md)）に出す言葉に直す。
 
 - `ACTIVITY_WORDS`: `talking` →「通話中」、`calling` →「呼び出し中」、`broadcast` →「放送中」。**同じ様子に、2 つ目の言い方を作らない**ための、1 つの置き場。
 - `describeOngoing(call)` → `{ who, activity }`:
@@ -488,8 +489,8 @@ props は `rooms`・`devices`・`selfDeviceId?`（この画面のタブレット
 - **LiveKit の型を、`media.ts` の外へ出さない。** 画面は `MediaSnapshot` と `Attachable`（`attach`・`detach`）だけを見る。
   だから、見た目を確かめる道具は、`preview-media.ts` に差し替えられる。
 - **色の役目**（[部品](ui.md)）: 緑は「出る」だけ、赤は「切る・出ない」だけ。マイクと映像を止めたキーは、灯りの色。
-- **くり返す動きは、1 画面に 3 種類まで**（`call.css` の頭の通り: のれんの揺れ・皿の輪・「出る」の光／灯りの息・声の棒）。動かすのは transform と opacity だけ。
-  動きを減らす設定の端末では、輪は広がったまま止まり、残り時間の棒は出さない（数字で分かる）。
+- **くり返す動きは、1 画面に 3 種類まで**（`call.css` の頭の通り）。いま、くり返すのは、声の棒だけ（灯りの息は、`src/web.css` が止める）。動かすのは transform と opacity だけ。
+  動きを減らす設定の端末では、残り時間と、終わった知らせの、減っていく線を動かさない（数字で分かる。`DrainLine` の `motion-reduce:hidden`）。
 - 踏みやすい穴:
   - `preview-media.ts` は、`import.meta.env.DEV` の時だけ、`media.url` が `preview:` で始まる通話に使う。本番のビルドには入らない。
   - `CALL_REACH_REASON`（`reach.ts`）は、いま、どこからも使っていない（ダイアログは、自分の `WHY_NOT` を使う）。
@@ -513,7 +514,7 @@ bun run --filter '@comu/web' test        # web の src/**/*.test.ts
 ```
 
 画面の見た目は、`apps/web/e2e/design-preview/shoot.ts` の `call-*` の場面で撮る（[画面を通した試験](e2e.md) の「写真と検査の道具」）。
-クライアントの形は、人（`member`）の場面: `call-incoming-to-user`・`call-talking-user`・`call-outgoing`・`call-outgoing-group`・`call-talking`・`call-talking-group`・`call-broadcasting`・`call-ended-talked`・`dialog-start-call`。キオスクの形は、タブレット（`tablet`）の場面: `call-incoming`・`call-talking-tablet`・`call-listening`・`call-auto-answered`・`call-ended`・`dialog-start-call-tablet` など。
+形は両方の側で同じで、並べ方と大きさを、2 つの側の場面で見る。クライアント（人＝`member`）の場面: `call-incoming-to-user`・`call-talking-user`・`call-outgoing`・`call-outgoing-group`・`call-talking`・`call-talking-group`・`call-broadcasting`・`call-ended-talked`・`dialog-start-call`。キオスク（タブレット＝`tablet`）の場面: `call-incoming`・`call-talking-tablet`・`call-listening`・`call-auto-answered`・`call-ended`・`dialog-start-call-tablet` など。
 
 ## つながり
 
@@ -522,7 +523,7 @@ bun run --filter '@comu/web' test        # web の src/**/*.test.ts
 - [合図の受け取り](realtime.md) … `hello`・`call` が届く道
 - [両方が使う面](screens.md) … 通話を始める所（部屋の面・人・いまの様子・不在着信）
 - [キオスク](kiosk.md)（通話の音量・通話の間は暗くしない・読み込み直さない）・[クライアント](client.md) … `StartCallDialog` を開く所
-- [部品](ui.md) … `Button`（`answer`・`hangup`）・`Plate`・`Dialog`・`ChoiceRow`
+- [部品](ui.md) … `Button`（`answer`・`hangup`）・`Plate.tsx` の `RoomName`・`DrainLine`・`Dialog`・`ChoiceRow`
 - [管理の操作](manage.md) … 音を入れる・自動応答・通話の音量
 - [地震の知らせ](alerts.md)・[サウンドパネル](sound-panel.md) … `sounds.ts` を使う
 - [タブレットのアプリ](../tablet/README.md) … `CallAudio`
@@ -536,10 +537,8 @@ bun run --filter '@comu/web' test        # web の src/**/*.test.ts
 - スマホのブラウザは、画面から通話の音量を変えられない（`setCallVolume` は、タブレットのアプリの中だけ）。
 - 通話の画面の部品（`CallLayer.tsx`・`call-parts.tsx`）には、見た目の class が、まだ多く書いてある。
   スキル `comu-screen` の決まり（見た目は `ui/` に、画面は並べるだけ）から見ると、借り。触る時は、増やさず、減らす（[エージェントの道具](../operations/agents.md)）。
-  2026-12-02 に、クライアントの形（`client:` の class）を足したので、増えた（2 つのファイルで 183 → 210）。通話の部品を `ui/` へ移す時に、まとめて減らす。
-- クライアントの通話の画面は、写真（`shoot.ts`）と e2e で確かめた。本物のスマホでは、まだ見ていない。
-- **キオスクとクライアントを分ける**（2026-12-01 に、利用者が決めた。分けるのは、幅ではなく、道＝`/kiosk` と `/ui`。作る順は 4 つ）。
-  1 つ目は済んだ（2026-12-01）: 側だけのファイルを、`apps/web/src/entry/`・`kiosk/`・`client/` へ移した。両方が使う面は、まだ `screens/` にある。見た目と動きは、変えていない。
-  道も分けた（2026-12-01）: キオスクは `/kiosk`、クライアントは `/ui`、`/` は振り分けるだけ。タブレットの登録は `kiosk/`、ログインの画面は `client/` へ移し、`entry/` に残るのは `Status.tsx`（確かめている間・届かない時）だけ。
-  まだの事: 2 つ目（それぞれの側から、相手の側のための枝分かれを消す）・3 つ目（側ごとに、その大きさに合わせて作り直す。キオスクは壁のタブレットで、レールだけ。クライアントはスマホから）・4 つ目（クライアントに「設定」を足す）。
-  通話は、どちらの側の物でもない: `CallProvider` と `CallLayer` は 1 つで、キオスクにも、クライアントにも、同じ物を出している。2 つ目で消す枝分かれは、`StartCallDialog` の `selfDeviceId`（キオスクだけが渡す）。[開発計画の 9 章](../plan.md#9-決まったこと決めてほしいこと)。
+  2026-12-02 に、側ごとの形（`client:`・`web:` の class）を、元の class に畳んだので、減った（2 つのファイルで 213 → 157。`bash .claude/skills/comu-screen/scripts/visual-classes.sh calls`）。通話の部品を `ui/` へ移す時に、まとめて減らす。
+- 2026-12-02 の形は、写真（`shoot.ts`）と e2e で確かめた。本物のスマホとタブレットでは、まだ見ていない。
+- `call-parts.tsx` のキーの部品の名前は、まだ `RoundKey`（形は、もう四角）。
+- **キオスクとクライアントを分ける**（2026-12-01 に、利用者が決めた。分けるのは、幅ではなく、道＝`/kiosk` と `/ui`。→ [開発計画の 9 章](../plan.md#9-決まったこと決めてほしいこと)）。
+  通話は、どちらの側の物でもない: `CallProvider` と `CallLayer` は 1 つで、キオスクにも、クライアントにも、同じ物を出している。2026-12-02 に、キオスクの見た目を /ui と同じにした時、通話の画面の形も、両方の側で 1 つにした（上の「形」）。側で違うのは、`StartCallDialog` の `selfDeviceId`（キオスクだけが渡す）だけ。

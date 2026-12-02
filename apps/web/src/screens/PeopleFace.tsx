@@ -1,26 +1,27 @@
 import { useId } from "react";
 import type { useStartCall } from "../calls/CallProvider";
 import { usePeople } from "../queries";
-import { useActivity } from "../screens/OngoingCalls";
-import { useOnlinePeople, whereOf } from "../screens/PeopleList";
 import { EmptyState } from "../ui/EmptyState";
 import { LineList } from "../ui/LineList";
 import { Picture } from "../ui/Picture";
 import { PageBody, PageHead, PageSection } from "../ui/WebPage";
+import { useActivity } from "./OngoingCalls";
+import { useOnlinePeople, whereOf } from "./PeopleList";
 import { PersonRow } from "./rows";
 
 /**
- * クライアント（スマホ・パソコン）の「人」。いま呼び出せる人（comu を開いている、ログインした人。自分は出さない）の、
- * 細い線で区切った行。行の上で、そのまま「呼ぶ」を押せる。
+ * 「人」の面（キオスクも、クライアントも、この形）。いま呼び出せる人（スマホやパソコンで comu を開いている、ログインした人。
+ * 自分は出さない）の、細い線で区切った行。人は、画面を開いている間だけ呼び出せるので、開いている人だけを出す。
+ * 行の上で、そのまま「呼ぶ」を押せる。
  * 主役（黄の印）は、呼べる人が 1 人だけの時の、その人の「呼ぶ」（何人もいれば、どれも主役にしない）。
  * かけて断られた相手は、いなくなっていても、訳を読めるように、行を残す。
  */
-export function ClientPeople({
+export function PeopleFace({
   userId,
   calling,
 }: {
-  /** この画面を使っている人。一覧には出さない（自分は呼べない）。 */
-  userId: string;
+  /** この画面を使っている人（クライアント）。一覧には出さない（自分は呼べない）。キオスクは、渡さない。 */
+  userId?: string;
   calling: ReturnType<typeof useStartCall>;
 }) {
   const people = usePeople().data ?? [];

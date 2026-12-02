@@ -30,7 +30,7 @@
 | `capacitor.config.json` | Capacitor の設定。`appId`＝`io.github.chacchan.comu`、`appName`＝`comu`、`webDir`＝`shell`（APK に入れるページの場所）、`server.errorPath`＝`index.html`（サーバーに届かない時に出すページ）。**`server.url` は、ここには書かない**（`scripts/apk.ts` が、Android のプロジェクトへ写した後の設定に書く） |
 | `tsconfig.json` | `scripts/` の型の検査（`types: ["bun"]`） |
 | `.gitignore` | git に入れない物: `dist/`・`out/`（できた APK）、`android/capacitor.settings.gradle`・`android/app/capacitor.build.gradle`（`cap sync` が毎回作り直す。中の道がマシンごとに変わる）、`android/app/src/debug/`（デバッグ用の APK にだけ入る、開発の入口の証明書）、`.keys/`（デバッグ用の署名の鍵） |
-| `shell/index.html` | APK の中に入る、ただ 1 枚のページ。つなぐ先を決める・変える画面と、「サーバーにつながりません」の画面。CSS も JavaScript も、このファイルの中に書く（APK の中から読めるのは、このファイルだけ） |
+| `shell/index.html` | APK の中に入る、ただ 1 枚のページ。つなぐ先を決める・変える画面と、「サーバーにつながりません」の画面。CSS も JavaScript も、このファイルの中に書く（APK の中から読めるのは、このファイルだけ）。見た目は、サーバーの画面の入口と同じ形・同じ色（下の「`shell/index.html`」） |
 | `scripts/apk.ts` | APK を作る（下の「動き」） |
 | `scripts/install.ts` | 作った APK を、adb でつないだタブレットへ入れる |
 | `android/` | Android のプロジェクト（下の表） |
@@ -140,7 +140,17 @@ Capacitor が作る形のままの所と、comu が書いた所がある。**com
 3. いまの先と同じなら、そのままサーバーの画面へ戻る。
 4. 違えば `comuShell.setServer(origin)`。Android の側が、もう 1 度 https かを確かめ、`SharedPreferences` に覚えて、アプリを開き直す（`activity.recreate()`）。
 
-下の小さい字に、いまの先（「つなぐ先: …」。無ければ「まだ決めていません」）と、アプリの版（名乗りから読む）が出る。
+下の帯に、いまの先（「つなぐ先: …」。無ければ「まだ決めていません」）と、アプリの版（名乗りから読む）が出る。
+
+見た目（2026-12-02 に、サーバーの画面に合わせて作り直した）:
+
+- 形は、サーバーの画面の入口（ログインの画面・登録の番号。`apps/web/src/ui/WebPage.tsx` の `WebFrame`・`PageHero`）と同じ。上の帯に「comu」（`Wordmark` と同じ、右肩の灯り）、まん中に大きな見出し・短い 1 行・押す所、下の帯に、つなぐ先とアプリの版。平ら・四角・細い線で区切る。
+- 押す所: いちばんしてほしい事（「やり直す」「この先につなぐ」）は、骨組みの色の塗りつぶしに、左の端の黄の帯（5.5rem）。ほか（「つなぐ先を変える」「もどる」）は、白に細い線（4rem）。
+- 色は、`apps/web/src/index.css` の色（クリームの地・ココアの骨組み・はちみつの黄・灯りの橙）と同じ値を、明るい時と暗い時（`prefers-color-scheme`）の両方で書いてある。**`index.css` の色を変えたら、ここも手で直す**（このページは、サーバーの CSS を読めない）。
+- 字は、端末の字（`system-ui`）のまま。サーバーに届かない時にも出るので、書体を読み込めない。
+- 待っている印（3 つの点）は、動きを減らす設定の端末では、止まる。
+- script・要素の id・ラベル・言葉は、前と同じ（`apps/web/e2e/tablet-app.spec.ts` は、そのまま通る）。
+- **タブレットに届けるには、APK の作り直し（`bun run apk`）と入れ直しが要る。** このページは APK の中にあり、サーバーに出しても変わらない。
 
 ### APK を作る（`bun run apk`＝`scripts/apk.ts`）
 
@@ -219,7 +229,7 @@ Android の実機も仮想の端末も、開発コンテナの中には無い。
 - [web の全体](../web/README.md) — `tablet-app.ts`・`device-token.ts`・`app-settings.ts`・`web-build.ts`
 - [キオスク](../web/kiosk.md) — タブレットのホーム（`kiosk/KioskApp.tsx`）・暗い画面（`kiosk/use-dim-when-idle.ts`・`kiosk/screen-brightness.ts`）・通話の音量（`kiosk/call-volume.ts`）
 - [キオスク](../web/kiosk.md) — アプリが開く側（道は `/kiosk`）。登録の画面も、ここ
-- [両方が使う面](../web/screens.md) — 「その他」（アプリの版と「つなぐ先を変える」）
+- [キオスク](../web/kiosk.md) — 「その他」（`kiosk/MoreDialog.tsx`。アプリの版と「つなぐ先を変える」）・登録の番号（アプリの版と「つなぐ先を変える」は、下の帯にも）
 - [devices](../api/modules/devices.md) — 登録（ペアリング）・端末トークン・端末ごとの設定
 - [api の全体](../api/README.md) — `GET /api/health` の CORS
 
@@ -227,9 +237,10 @@ Android の実機も仮想の端末も、開発コンテナの中には無い。
 
 - **画面が消えた状態から、着信で点ける**・**画面を本当に消す**・**ほかのアプリへ出られなくする（Lock Task）**は、作っていない。自前の小さいプラグインと、端末を device owner にする事（adb で 1 回）が要る（[開発計画](../plan.md#4-タブレットのアプリcapacitor) の表）。
 - **古すぎる APK を見分ける所まで、作った**（2026-12-02）: 画面が要るアプリの版を `@comu/shared` の `TABLET_APP_MIN_VERSION`（いまは `0.1.0`）に置き、api は、端末ごとに、アプリが名乗った版を覚える（`devices` の `appVersion`）。画面にも出す（2026-12-02）: キオスクの「その他」に「アプリが古くなっています。新しいアプリを入れてください」、管理の端末の行に「アプリが古い」、「端末の変更」に版と要る版（[キオスク](../web/kiosk.md)・[クライアント](../web/client.md)）。**画面が、新しいプラグインを使い始めた時は、`TABLET_APP_MIN_VERSION` を、そのプラグインの入った APK の版に上げる。**
-- **色が、いまの画面と合っていない。** `shell/index.html` と `res/values/colors.xml` は、空色と青（`#e3eefb`・`#2F7BE6` など）で、どちらも「`apps/web/src/index.css` に合わせてある」と書いてあるが、画面は 2026-11-30 に「のれん＋まど」（クリームとココア）に変わった。直すなら、APK の作り直しと入れ直しが要る。
+- **APK の中のページ（`shell/index.html`）の、新しい見た目は、まだ APK に入っていない**（2026-12-02 に直した。入れたタブレットは、前の空色と青のまま）。`bun run apk` で作り直し、入れ直す。
+- **起動の時の画面とアイコンの地の色が、いまの画面と合っていない。** `res/values/colors.xml` の `comu_blue`（`#2F7BE6`）は、「`apps/web/src/index.css` の青と同じ」と書いてあるが、画面は 2026-11-30 に「のれん＋まど」（クリームとココア）に変わった。直すなら、アイコンの絵とあわせて決め、APK の作り直しと入れ直しが要る。
 - `android/build.gradle` の `com.google.gms:google-services` と、`app/build.gradle` の末尾の `google-services.json` を探す所は、comu では使っていない。`google-services.json` は無く、通知（Push）は無い（無い時は、その plugin を当てないだけ）。
 - アプリの id は、まだ「決めてほしいこと」に残っている（[開発計画](../plan.md#9-決まったこと決めてほしいこと)）。
 - 地震の知らせ（緊急地震速報・地震情報）は、タブレットが、P2P地震情報へ直につないで受ける（2026-12-02 に作った。Home Assistant は通さない）。つなぐのは、アプリの中の画面（WebView。`apps/web/src/alerts/useQuakeFeed.ts`）で、アプリの側（`android/`・プラグイン）には、地震のための物は無い。そのため、画面が閉じている・アプリが止まっている間は、受けない。
   - P2P地震情報は、同じ IP からは 2 本までしかつなげない（開発計画の記録）。3 台目からのタブレットは断られ、ほかのタブレットが受けて api に渡した物を、合図（`alert`）で受ける。
-- 画面を、キオスク（壁のタブレット）と、クライアント（スマホ・パソコン）に分けている途中（2026-12-01 に決まった。[開発計画](../plan.md#9-決まったこと決めてほしいこと)）。1 つ目（ファイルを分ける）は済み、タブレットだけの働きは `apps/web/src/kiosk/` にまとまった。側ごとの作り直し（キオスクは、壁のタブレットの大きさだけに合わせる）は、まだ。アプリとイメージは、1 つのまま。
+- 画面を、キオスク（壁のタブレット）と、クライアント（スマホ・パソコン）に分けている（2026-12-01 に決まった。[開発計画](../plan.md#9-決まったこと決めてほしいこと)）。タブレットだけの働きは `apps/web/src/kiosk/` にまとまり、キオスクは、壁のタブレットの大きさだけに合わせた（2026-12-02）。同じ日に、キオスクの見た目を、クライアントと同じ「ふつうの Web」の形にした（部品は共通。違うのは並べ方と項目の数と大きさ）。アプリとイメージは、1 つのまま。

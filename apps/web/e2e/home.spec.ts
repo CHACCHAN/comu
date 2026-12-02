@@ -78,11 +78,21 @@ async function boxOf(locator: Locator) {
   return box;
 }
 
-/** 管理の「ホームの画面」の札から、ダイアログを開く。 */
-async function openHomeDialog(admin: Page, name: string) {
+/** 管理の「キオスクのホーム」（と「地震の知らせ」）の行と、開くダイアログの名前。クライアントのホームと取り違えないように、ホームの物は、名前に「キオスク」が入る。 */
+const HOME_DIALOGS = {
+  配置を変える: "キオスクのホームの配置",
+  "天気・ニュース": "キオスクの天気・ニュース",
+  写真を入れる: "キオスクのホームの写真",
+  地震の知らせを決める: "地震の知らせを決める",
+} as const;
+
+/** 管理の「キオスクのホーム」「地震の知らせ」の行から、ダイアログを開く。 */
+async function openHomeDialog(admin: Page, row: keyof typeof HOME_DIALOGS) {
   await openManage(admin);
-  await admin.getByRole("button", { name }).click();
-  const dialog = admin.getByRole("dialog", { name });
+  const cell = admin.getByRole("heading", { name: "キオスクのホーム", exact: true });
+  await expect(cell).toBeVisible();
+  await admin.getByRole("button", { name: row }).click();
+  const dialog = admin.getByRole("dialog", { name: HOME_DIALOGS[row], exact: true });
   await expect(dialog).toBeVisible();
   return dialog;
 }
@@ -185,7 +195,7 @@ test("管理者が、Home Assistant の天気とニュースのフィードを�
     await dialog.getByRole("checkbox", { name: "主なニュース" }).check();
     await dialog.getByRole("checkbox", { name: "スポーツ" }).check();
     await dialog.getByRole("button", { name: "保存する" }).click();
-    await expect(admin.getByText("ホームに出す物を保存しました")).toBeVisible();
+    await expect(admin.getByText("キオスクのホームに出す物を保存しました")).toBeVisible();
   });
 
   await test.step("ニュースは、HA から見出しが届くまでは、まだ届いていないと言う。届くと、読み込み直さなくても出る", async () => {
@@ -207,7 +217,6 @@ test("管理者が、Home Assistant の天気とニュースのフィードを�
     await publishFeed("event.world_news", [{ title: "遠い国の選挙" }]);
     await expect(news).toContainText("駅前の図書館が、あす開館", SOON);
     await expect(news).toContainText("主なニュース・まちの新聞");
-    await expect(news).toContainText("Home Assistant");
     await expect(news.getByRole("list", { name: "続きの見出し" })).toContainText(
       "地元の高校が、全国大会へ",
     );
@@ -216,7 +225,9 @@ test("管理者が、Home Assistant の天気とニュースのフィードを�
 
   await test.step("タブレットのホームに、天気予報も、読み込み直さなくても出る", async () => {
     const weather = tile(tablet, "天気予報");
-    await expect(weather.getByRole("heading", { name: "千葉の天気" })).toBeVisible(SOON);
+    // 見出しの右に、どこの天気か
+    await expect(weather.getByRole("heading", { name: "天気予報" })).toBeVisible();
+    await expect(weather).toContainText("千葉", SOON);
     await expect(weather).toContainText("いまの気温 18°");
     // きょうの最高・最低（「20° / 11°」。読み上げでは「最高」「最低」と言う）と、雨の確率
     await expect(weather).toContainText("最高 20° / 最低 11°");
@@ -238,7 +249,7 @@ test("管理者が、Home Assistant の天気とニュースのフィードを�
   });
 
   await test.step("選ぶのをやめると、出なくなる", async () => {
-    const dialog = admin.getByRole("dialog", { name: "天気・ニュース" });
+    const dialog = admin.getByRole("dialog", { name: HOME_DIALOGS["天気・ニュース"], exact: true });
     await dialog
       .getByLabel("天気の出どころ")
       .selectOption({ label: "選ばない（天気予報を出さない）" });
@@ -265,7 +276,7 @@ test("管理者は、ホームの配置を、つかんで動かせる。大き�
     expect(clock.x).toBeLessThan(photos.x);
   });
 
-  const dialog = await openHomeDialog(admin, "ホームの配置を変える");
+  const dialog = await openHomeDialog(admin, "配置を変える");
   const board = dialog.getByRole("group", { name: "ホームの配置" });
   const said = dialog.getByRole("status");
   const piece = (name: string) => board.getByRole("button", { name: new RegExp(`^${name}（`) });
@@ -331,7 +342,7 @@ test("管理者は、ホームの配置を、つかんで動かせる。大き�
     expect(before.x).toBeLessThan((await boxOf(tile(tablet, "写真"))).x);
 
     await dialog.getByRole("button", { name: "保存する" }).click();
-    await expect(admin.getByText("ホームの配置を保存しました")).toBeVisible();
+    await expect(admin.getByText("キオスクのホームの配置を保存しました")).toBeVisible();
     await expect
       .poll(
         async () => (await boxOf(tile(tablet, "時計"))).x - (await boxOf(tile(tablet, "写真"))).x,
@@ -342,7 +353,7 @@ test("管理者は、ホームの配置を、つかんで動かせる。大き�
   });
 
   await test.step("「初めの配置に戻す」で、元の並びに戻せる", async () => {
-    const again = await openHomeDialog(admin, "ホームの配置を変える");
+    const again = await openHomeDialog(admin, "配置を変える");
     await again.getByRole("button", { name: "初めの配置に戻す" }).click();
     await again.getByRole("button", { name: "保存する" }).click();
     await expect(again).toHaveCount(0);
@@ -410,7 +421,7 @@ test("管理者は、LLM に、ホームの配置の案を作らせ、選んだ�
   const tablet = await openTablet(browser, admin, { name: TABLET.name, room });
   await setFakeLlmReply("layouts");
 
-  const dialog = await openHomeDialog(admin, "ホームの配置を変える");
+  const dialog = await openHomeDialog(admin, "配置を変える");
   // 開いただけでは、頼まない（頼むたびに、LLM の費用がかかる）
   expect(await fakeLlmRequests()).toHaveLength(0);
   await dialog.getByRole("button", { name: "配置の案を作る", exact: true }).click();
@@ -473,7 +484,7 @@ test("管理者は、LLM に、ホームの配置の案を作らせ、選んだ�
 
   await test.step("保存すると、タブレットのホームが、選んだ案の配置になる", async () => {
     await dialog.getByRole("button", { name: "保存する" }).click();
-    await expect(admin.getByText("ホームの配置を保存しました")).toBeVisible();
+    await expect(admin.getByText("キオスクのホームの配置を保存しました")).toBeVisible();
     await expectHomeArrangement(tablet, chosen);
     await expectNoScroll(tablet);
   });
@@ -485,7 +496,7 @@ test("配置の案ができなかった時は、訳を言い、作り直せる�
   await login(admin, "admin");
   // LLM が失敗する
   await setFakeLlmReply("error");
-  const dialog = await openHomeDialog(admin, "ホームの配置を変える");
+  const dialog = await openHomeDialog(admin, "配置を変える");
   await dialog.getByRole("button", { name: "配置の案を作る", exact: true }).click();
   const proposing = admin.getByRole("dialog", { name: "配置の案を作る" });
   await expect(
@@ -516,7 +527,7 @@ test("LLM の接続先が無い時は、「配置の案を作る」を出さな�
     return route.fulfill({ json: { llm: { available: false } } });
   });
   await login(admin, "admin");
-  const dialog = await openHomeDialog(admin, "ホームの配置を変える");
+  const dialog = await openHomeDialog(admin, "配置を変える");
   await expect.poll(() => asked).toBe(true);
   await expect(dialog.getByRole("group", { name: "ホームの配置" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "配置の案を作る" })).toHaveCount(0);
@@ -582,12 +593,9 @@ test("タブレットのホームの面を押すと、その面だけが、ホ�
 
   await test.step("広げた天気予報では、日を選んで、時間ごとの予報を見られる", async () => {
     const weather = tile(tablet, "天気予報");
-    const days = weather.getByRole("group", { name: "日を選ぶ" });
-    await expect(days.getByRole("button")).toHaveCount(4);
-    await expect(days.getByRole("button", { name: /^きょう/ })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    const days = weather.getByRole("radiogroup", { name: "日を選ぶ" });
+    await expect(days.getByRole("radio")).toHaveCount(4);
+    await expect(days.getByRole("radio", { name: "きょう" })).toBeChecked();
     // きょうは、いまの時間から先だけ
     const today = weather.getByRole("table", { name: "きょうの、時間ごとの予報" });
     const hour = japanHour();
@@ -599,11 +607,8 @@ test("タブレットのホームの面を押すと、その面だけが、ホ�
     await expect(today.getByRole("row", { name: /^雨の確率/ })).toContainText("10%");
 
     // あすを選ぶと、あすの 24 時間
-    await days.getByRole("button", { name: /^あす/ }).click();
-    await expect(days.getByRole("button", { name: /^あす/ })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await days.getByRole("radio", { name: "あす" }).check();
+    await expect(days.getByRole("radio", { name: "あす" })).toBeChecked();
     const tomorrow = weather.getByRole("table", { name: "あすの、時間ごとの予報" });
     await expect(tomorrow.getByRole("columnheader")).toHaveCount(24);
     await expect(tomorrow.getByRole("columnheader").first()).toHaveText("0 時");
@@ -633,17 +638,16 @@ test("タブレットのホームの面を押すと、その面だけが、ホ�
     const list = tile(tablet, "ニュース").getByRole("list", { name: "見出し", exact: true });
     const headlines = list.locator(":scope > li");
     await expect(headlines).toHaveCount(3);
-    const topics = tablet.getByRole("group", { name: "分野で絞る" });
-    await expect(topics.getByRole("button", { name: "すべて" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await topics.getByRole("button", { name: "スポーツ" }).click();
+    // 見出しの右に、出どころ
+    await expect(tile(tablet, "ニュース")).toContainText("Home Assistant");
+    const topics = tablet.getByRole("radiogroup", { name: "分野で絞る" });
+    await expect(topics.getByRole("radio", { name: "すべて" })).toBeChecked();
+    await topics.getByRole("radio", { name: "スポーツ" }).check();
     await expect(headlines).toHaveText([/地元の高校が、全国大会へ/]);
     await expect(headlines).toContainText(["スポーツ通信"]);
-    await topics.getByRole("button", { name: "主なニュース" }).click();
+    await topics.getByRole("radio", { name: "主なニュース" }).check();
     await expect(headlines).toHaveCount(2);
-    await topics.getByRole("button", { name: "すべて" }).click();
+    await topics.getByRole("radio", { name: "すべて" }).check();
     await expect(headlines).toHaveCount(3);
 
     // 見出しを押すと、その下に、同じ出来事を、ほかの所が伝えた見出しが開く
@@ -1228,15 +1232,11 @@ test("管理者は、緊急地震速報の音を、聞き比べて選べる。�
   });
 });
 
-test("家族の利用者には、ホームの設定は出ない。api も断る", async ({ page }) => {
+test("管理者でない利用者には、キオスクのホームの設定は出ない。api も断る", async ({ page }) => {
   await login(page, "member");
   await expectNoManage(page);
-  for (const name of [
-    "天気・ニュース",
-    "ホームの配置を変える",
-    "写真を入れる",
-    "地震の知らせを決める",
-  ]) {
+  await expect(page.getByRole("heading", { name: "キオスクのホーム" })).toHaveCount(0);
+  for (const name of ["天気・ニュース", "配置を変える", "写真を入れる", "地震の知らせを決める"]) {
     await expect(page.getByRole("button", { name })).toHaveCount(0);
   }
   const origin = new URL(page.url()).origin;

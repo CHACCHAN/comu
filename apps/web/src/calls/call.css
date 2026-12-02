@@ -1,15 +1,12 @@
 /*
  * 通話の画面（CallLayer・StartCallDialog）だけで使う動きと形。色・字・角丸は index.css の @theme の物を使う。
  *
- * 通話の画面は、場面で地が変わる（「のれん＋まど」）:
- *   のれん（.call-noren）… 呼び出された時・出た直後。上から、はちみつ色ののれんが下りてきて、
- *                          のれんに、かけてきた部屋の絵と名札。下の地に「出る」「出ない」
- *   舞台（.call-stage）   … 呼び出している・通話中・放送。映像が見やすい、暗めの地。押す所は、下の段に大きく
- *   地（.call-ground）    … 終わった知らせ。ふつうの地に、カードを 1 枚
+ * 通話の画面は、場面で地が変わる:
+ *   地（.call-ground）    … 呼び出された時・終わった知らせ。ふつうの地に、かけてきた部屋と「出る」「出ない」／カードを 1 枚
+ *   舞台（.call-stage）   … 呼び出している・通話中・放送。映像が見やすい、暗めの地。押す所は、下の段に
  *
- * クライアント（`/ui`。ふつうの Web の形）では、のれんの布・皿の輪・「出る」の光を出さない（下の「クライアント」）。
- * くり返す動きは、1 画面に 3 種類まで（のれんの揺れ・皿の輪・「出る」の光／灯りの息・声の棒）。
- * 動かすのは transform と opacity だけ。
+ * 形は、キオスクもクライアントも同じ（ふつうの Web の形。平ら・四角・細い線）。違うのは、並べ方と大きさだけ。
+ * くり返す動きは、1 画面に 3 種類まで（灯りの息・声の棒）。動かすのは transform と opacity だけ。
  * `@layer components` の中に書くので、動きを減らす設定の端末では、index.css の決まり（animation: none）が勝って止まる。
  */
 @layer components {
@@ -30,45 +27,6 @@
     color: var(--color-on-band);
   }
 
-  /*
-   * のれん。明るい時は、はちみつ色。暗い時は、深いあめ色（クリームの名札と字が映える）。
-   * 色は、@theme の色から混ぜて作る。すその帯・字・皿の輪の色も、ここで決める。
-   */
-  .call-noren {
-    --noren: color-mix(in srgb, var(--color-sun) 72%, var(--color-lamp));
-    --noren-hem: var(--color-sun-deep);
-    --noren-ink: var(--color-on-sun);
-    --noren-ring: var(--color-surface);
-  }
-
-  :root[data-theme="dark"] .call-noren {
-    --noren: color-mix(in srgb, var(--color-lamp) 52%, black);
-    --noren-hem: color-mix(in srgb, var(--color-sun) 62%, var(--color-ground));
-    --noren-ink: var(--color-ink);
-    --noren-ring: var(--color-sun-light);
-  }
-
-  /* 暗い時ののれんの皿は、クリームの皿に、濃い線の絵（のれんの上で、穴のように見えないように） */
-  :root[data-theme="dark"] .call-noren .call-dish {
-    --color-well: var(--color-plate);
-    --color-surface: var(--color-sun-light);
-    --color-sun-wash: var(--color-plate);
-    --color-ink: var(--color-on-plate);
-    --color-frame: var(--color-sun);
-    --color-line-strong: var(--color-sun-deep);
-  }
-
-  /* のれんの布。上の 1 枚と、切れ目で分かれた下の 3 枚 */
-  .call-noren-cloth {
-    background-color: var(--noren);
-  }
-
-  .call-noren-flap {
-    background-color: var(--noren);
-    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-    box-shadow: inset 0 -0.8rem 0 var(--noren-hem);
-  }
-
   /* 通話の画面が出た時だけ（`data-entering`）: 下の段は、下から跳ねて上がる。場面が変わるたびには動かさない */
   [data-entering] .call-dock {
     animation: call-lift 520ms var(--ease-spring) 60ms both;
@@ -77,66 +35,6 @@
   /* 場面が変わった時の中身。すぐに出て、少しだけ寄ってくる */
   .call-scene {
     animation: call-scene 260ms var(--ease-settle) both;
-  }
-
-  /* 皿（部屋の絵を載せた丸）の後ろで広がる輪。鈴が鳴っている感じを出す。2 つを、半分ずらして出す */
-  .call-wave {
-    position: absolute;
-    inset: 0;
-    border-radius: 999px;
-    border: 0.4rem solid var(--color-lamp);
-    opacity: 0;
-    pointer-events: none;
-    animation: call-wave 2.4s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
-  }
-
-  .call-wave + .call-wave {
-    animation-delay: 1.2s;
-  }
-
-  /* のれんの上では、輪を、のれんに映える色にする */
-  .call-noren .call-wave {
-    border-color: var(--noren-ring);
-  }
-
-  /*
-   * ふつうの Web の形（キオスクもクライアントも。`html[data-side]`）: のれんの布は出さず（CallLayer・call-parts の `web:`）、
-   * 字は地の字。皿の輪と「出る」の光は、出さない（動きは控えめ。鳴っていることは、残りの時間と言葉で分かる）。
-   * 暗い時の、のれんの上の皿の塗り替えも、元に戻す（布が無いので、ふつうの地の上の皿）。
-   */
-  :root[data-side] .call-noren {
-    --noren-ink: var(--color-ink);
-  }
-
-  :root[data-side] .call-noren .call-dish {
-    --color-well: inherit;
-    --color-surface: inherit;
-    --color-sun-wash: inherit;
-    --color-ink: inherit;
-    --color-frame: inherit;
-    --color-line-strong: inherit;
-  }
-
-  :root[data-side] :is(.call-wave, .call-halo) {
-    display: none;
-  }
-
-  /* 「出る」の後ろで、やさしく広がる光。ボタンそのものは動かさない（押す所がずれない） */
-  .call-halo {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: 999px;
-    background-color: var(--color-answer);
-    opacity: 0;
-    pointer-events: none;
-    animation: call-halo 2.2s ease-out 0.8s infinite;
-  }
-
-  /* 呼び出しの残り時間・終わった知らせが消えるまでの時間。左へ縮んでいく棒。長さと進み具合は、置く側が style で渡す */
-  .call-fuse {
-    transform-origin: left center;
-    animation: call-drain linear both;
   }
 
   /* 声が出ている印（3 本の棒）。大きさは字に合わせる */
@@ -179,40 +77,6 @@
     pointer-events: none;
     animation: call-flash 1s ease-out 3;
   }
-
-  /*
-   * 舞台の下の段の、丸いキー（マイク・映像）。丸い面（.chunky）の下に言葉を置き、どちらを押しても、面が沈む。
-   * 面そのものを押した時は、index.css の `.chunky:active` が沈める。言葉を押した時は、ここで沈める
-   */
-  @media (prefers-reduced-motion: no-preference) {
-    .call-key:active:not(:disabled) > .chunky {
-      transform: translateY(calc(var(--depth) - 0.06rem));
-      transition-duration: 70ms;
-    }
-
-    .call-key:active:not(:disabled) > .chunky::before {
-      transform: translateY(0.06rem);
-      transition-duration: 70ms;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    /* 輪は、広がったまま止めておく（鳴っていることは、形で分かる） */
-    .call-wave {
-      opacity: 0.32;
-      transform: scale(1.2);
-    }
-
-    .call-wave + .call-wave {
-      opacity: 0.16;
-      transform: scale(1.42);
-    }
-
-    /* 残り時間は、数字で分かる */
-    .call-fuse {
-      display: none;
-    }
-  }
 }
 
 @keyframes call-lift {
@@ -226,42 +90,6 @@
   from {
     opacity: 0;
     transform: translateY(0.75rem) scale(0.985);
-  }
-}
-
-@keyframes call-wave {
-  0% {
-    opacity: 0.7;
-    transform: scale(1);
-  }
-
-  75%,
-  100% {
-    opacity: 0;
-    transform: scale(1.6);
-  }
-}
-
-@keyframes call-halo {
-  0% {
-    opacity: 0.45;
-    transform: scale(1);
-  }
-
-  70%,
-  100% {
-    opacity: 0;
-    transform: scale(1.08, 1.35);
-  }
-}
-
-@keyframes call-drain {
-  from {
-    transform: scaleX(1);
-  }
-
-  to {
-    transform: scaleX(0);
   }
 }
 

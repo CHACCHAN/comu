@@ -53,7 +53,7 @@
 | `icons` | `bun scripts/pwa-icons.ts` | PWA のアイコンを作り直す |
 | `palettes` | `bun scripts/palettes.ts` | 色合いの色（`src/palettes.css`）を作り直す。茶の色（`index.css`）を変えた時と、色合いを足す・直す時 |
 
-依存のうち、知っておく物: `hono`（RPC クライアント `hono/client`）・`@tanstack/react-query`・`react-router`（道は `/`・`/kiosk`・`/ui`。下の「道（URL）」）・`motion`（動き。`ui/motion.tsx` からだけ使う決まり）・`livekit-client`（通話）・`@fontsource/m-plus-rounded-1c`（丸ゴシック。自分のサーバーから配る）・`@capacitor/core`・`@capacitor/preferences`・`@capacitor-community/screen-brightness`（アプリの中だけの働き）・`@comu/shared`（api との約束）。`@comu/api` は `devDependencies`（型 `AppType` を借りるだけで、実行の時には要らない）。
+依存のうち、知っておく物: `hono`（RPC クライアント `hono/client`）・`@tanstack/react-query`・`react-router`（道は `/`・`/kiosk`・`/ui`。下の「道（URL）」）・`motion`（動き。`ui/motion.tsx` からだけ使う決まり）・`livekit-client`（通話）・`@fontsource/m-plus-1p`（角のあるゴシック。両方の側が使う。自分のサーバーから配る。丸ゴシックの `@fontsource/m-plus-rounded-1c` は、2026-12-02 に外した）・`@capacitor/core`・`@capacitor/preferences`・`@capacitor-community/screen-brightness`（アプリの中だけの働き）・`@comu/shared`（api との約束）。`@comu/api` は `devDependencies`（型 `AppType` を借りるだけで、実行の時には要らない）。
 
 ### `public/`
 
@@ -83,9 +83,10 @@
 | `messages.test.ts` | 所によって言い方を変える言葉（LLM の失敗を、絵の言葉と、配置の案の言葉に使い分ける）の試験 |
 | `time.ts` | 時の言葉（`lastSeenText`・`offlineSinceText`・`agoText`・`remainingText`・`WEEKDAYS`） |
 | `use-now.ts` | `useNow(intervalMs)`。いまの時刻を、決めた間隔で描き直す |
-| `index.css` | 見た目の値（`@theme`）・暗い時の色・スクロールの棒・ボタンの厚み・ダイアログの出入り・動きを減らす設定。`palettes.css` と `client.css` を読み込む。詳しくは [部品](ui.md) |
-| `palettes.css` | 色合い（紺・紫・灰）の色。`html[data-palette]` の下で、骨組みと地の色だけを塗り替える。手で書かない（`scripts/palettes.ts` が作る） |
-| `client.css` | クライアント（`/ui`）の見た目。`html[data-side="client"]` の下で、`@theme` の変数（書体・角・影・動き）と、ボタンの厚み（`.chunky`）を塗り替える（[部品](ui.md) の「クライアントの見た目」） |
+| `index.css` | 見た目の値（`@theme`）・暗い時の色・スクロールの棒・ボタンの厚み・ダイアログの出入り・動きを減らす設定。`palettes.css` と `web.css` を読み込む。詳しくは [部品](ui.md) |
+| `palettes.css` | 色合い（茶のほかの 23）の色と、色合いの絵のグラデーションと質感の変数。`html[data-palette]` の下で、骨組みと地の色だけを塗り替える。手で書かない（`scripts/palettes.ts` が作る） |
+| `web.css` | 「ふつうの Web」の見た目（両方の側）。`html[data-side]` の下で、`@theme` の変数（書体・角・影・動き）と、ボタンの厚み（`.chunky`）を塗り替える。クライアントは、広い画面で、字と押す所を 1 段小さくする（`data-side="client"`）。2026-12-02 に `client.css` から名前を替え、キオスクにも当てた（[部品](ui.md) の「ふつうの Web の見た目」） |
+| `side.ts` | 型 `Side`（`kiosk`・`client`）と `useSideMark(side)`。`html[data-side]` を、出ている側に付け直す（`KioskSide`・`ClientSide` が呼ぶ） |
 | `vite-env.d.ts` | Vite の型（`vite/client`） |
 
 ### `src/` の下のディレクトリ（どこに何があるか）
@@ -93,15 +94,14 @@
 | ディレクトリ | 持つ物 | ページ |
 | --- | --- | --- |
 | `src/entry/` | 送り主が、まだ分からない時の画面（`Status.tsx` の `Starting`＝確かめている間・`Unreachable`＝api に届かない）。`App.tsx` と、両方の側が使う | [入口](entry.md) |
-| `src/kiosk/` | キオスク（壁のタブレット。道は `/kiosk`）の側。入口（`KioskSide`）・タブレットの登録（`Pair`）・組み立て（`KioskApp`）・行き先（左のレール `KioskNav`・`place.ts`）・「その他」（`MoreDialog`）・暗い画面（`DarkScreen`・`use-dim-when-idle.ts`・`screen-brightness.ts`）・通話の音量（`call-volume.ts`）・効果音を受ける（`use-sound-effect-receiver.ts`） | [キオスク](kiosk.md) |
-| `src/client/` | クライアント（スマホ・パソコン。道は `/ui`）の側。入口（`ClientSide`）・ログインの画面（`Login`）・組み立て（`ClientApp`）・行き先（上の帯 `ClientNav`・`place.ts`）・ホーム（すぐ呼べる一覧 `ClientHome`）・部屋の一覧（`ClientRooms`）・部屋の面（`ClientRoom`）・カメラの面（`ClientCamera`）・人（`ClientPeople`）・「設定」（`Settings`）・管理の面（`Manage`・`manage-parts.tsx`）。どの面も、細い線で区切る形（行の部品は `rows.tsx`） | [クライアント](client.md) |
+| `src/kiosk/` | キオスク（壁のタブレット。道は `/kiosk`）の側。入口（`KioskSide`）・タブレットの登録（`Pair`）・組み立て（`KioskApp`）・行き先（左のレール `KioskNav`・`place.ts`）・「いまの様子」（`NowPanel`・`NowPill`）・「その他」（`MoreDialog`）・暗い画面（`DarkScreen`・`use-dim-when-idle.ts`・`screen-brightness.ts`）・通話の音量（`call-volume.ts`）・効果音を受ける（`use-sound-effect-receiver.ts`） | [キオスク](kiosk.md) |
+| `src/client/` | クライアント（スマホ・パソコン。道は `/ui`）の側。入口（`ClientSide`）・ログインの画面（`Login`）・組み立て（`ClientApp`）・行き先（上の帯 `ClientNav`・`place.ts`）・ホーム（すぐ呼べる一覧 `ClientHome`）・部屋の一覧（`ClientRooms`。行は `rows.tsx` の `RoomRow`）・「設定」（`Settings`）・管理の面（`Manage`・`manage-parts.tsx`）。部屋の面・カメラの面・人は、`screens/` の物を置く | [クライアント](client.md) |
 | `src/client/manage/` | 管理のダイアログ（部屋・端末・カメラ・ホームの配置・天気とニュース・写真・地震の知らせ・家の音・効果音） | [管理の操作](manage.md) |
 | `src/kiosk/home/` | キオスクのホームに置く面（時計・天気予報・ニュース・写真）と、並べる盤（`HomeBoard`）・天気の言い方（`weather.ts`）。2026-12-02 に `screens/home/` から移した | [キオスク](kiosk.md) |
-| `src/kiosk/room/` | キオスクの部屋の面（`RoomScreen`）・カメラの面（`CameraScreen`）・タブレットとカメラのカード（`TabletCard`・`CameraCard`）・その絵（`device-pictures.tsx`）。2026-12-02 に `screens/room/` から移した | [キオスク](kiosk.md) |
-| `src/screens/` | 両方の側が使う物だけ。人の一覧（`PeopleList`）・続いている通話（`OngoingCalls`）・出られなかった呼び出し（`MissedCalls`）・一覧を待つ（`Lists`） | [両方が使う面](screens.md) |
-| `src/screens/home/` | ホームに置ける物の名前と印（`widgets.tsx` の `WIDGETS`。キオスクのホームと、管理の「ホームの配置を変える」が使う） | [両方が使う面](screens.md) |
-| `src/screens/room/` | 部屋の面・カメラの面の、両方の側が使う物: 部屋とタブレットの様子の決め方（`status.ts`・`tablet-state.ts`・`room-status.tsx`・`room-plan.ts`）・カメラの面の働き（`useCameraFace`）・音のダイアログ（`SoundDialog`） |
-| `src/ui/` | 共通の部品（型）。ボタン・カード・一覧の行・ダイアログ・入力・キオスクの枠（レール）・クライアントの枠（上の帯・面を組む部品）・絵・動き・文字サイズ・画面の色・色合い | [部品](ui.md) |
+| `src/screens/` | 両方の側が使う物だけ。人の面（`PeopleFace`）・タブレット・カメラ・照明・人の行（`rows.tsx`）・人の一覧（`PeopleList`）・続いている通話（`OngoingCalls`）・出られなかった呼び出し（`MissedCalls`）・一覧を待つ（`Lists`） | [両方が使う面](screens.md) |
+| `src/screens/home/` | ホームに置ける物の名前と印（`widgets.tsx` の `WIDGETS`。キオスクのホームと、管理の「キオスクのホーム」の「配置を変える」が使う） | [両方が使う面](screens.md) |
+| `src/screens/room/` | 部屋の面（`RoomFace`）・カメラの面（`CameraFace`）と、その働き: 部屋とタブレットの様子の決め方（`status.ts`・`tablet-state.ts`・`room-status.tsx`・`room-plan.ts`）・部屋の様子の 1 行（`RoomStatusLine`）・カメラの面の働き（`useCameraFace`）・音のダイアログ（`SoundDialog`） | [両方が使う面](screens.md) |
+| `src/ui/` | 共通の部品（型）。ボタン・カード・一覧の行・ダイアログ・入力・行き先（キオスクのレール・クライアントの上の帯）・面を組む部品（`WebPage.tsx`）・キオスクのホームの盤（`HomeTile.tsx`）・絵・動き・文字サイズ・画面の色・色合い | [部品](ui.md) |
 | `src/calls/` | 通話の状態（`controller.ts`・`state.ts`）・映像と音声（`media.ts`）・通話の画面（`CallLayer.tsx`）・「放送・まとめて呼ぶ」（`StartCallDialog.tsx`）・続いている通話の言い方（`ongoing.ts`）・呼べるか（`reach.ts`）・音（`sounds.ts`） | [通話](calls.md) |
 | `src/cameras/` | カメラの映像（`CameraView.tsx`・`webrtc.ts`）と、首振りの十字（`PanTiltPad.tsx`） | [カメラの映像](cameras.md) |
 | `src/alerts/` | 緊急地震速報・地震情報の出し方（`AlertProvider.tsx`・`words.ts`） | [地震の知らせ](alerts.md) |
@@ -113,12 +113,12 @@
 ```mermaid
 flowchart TD
   app["App.tsx<br/>道で、側を分ける"]
-  app -- "/kiosk" --> kiosk["kiosk/<br/>壁のタブレット（登録と、キオスクの面も、ここ）"]
+  app -- "/kiosk" --> kiosk["kiosk/<br/>壁のタブレット（登録・レール・ホームの掲示板）"]
   app -- "/ui" --> client["client/<br/>スマホ・パソコン（ログインと管理も、ここ）"]
   app -- "/（確かめている間・届かない時）" --> entry["entry/<br/>Starting・Unreachable"]
   kiosk --> entry
   client --> entry
-  kiosk --> screens["screens/<br/>両方が使う物（様子の決め方・人の一覧・続いている通話）"]
+  kiosk --> screens["screens/<br/>両方が使う物（部屋・カメラ・人の面・行・様子の決め方・続いている通話）"]
   client --> screens
   entry --> ui["ui/<br/>共通の部品"]
   screens --> ui
@@ -246,7 +246,7 @@ flowchart TD
 | `sessionStorage` | `comu.reloadedForBuild` | 読み込み直した版（同じ版のために 2 度は読み込み直さない） | `web-build.ts` |
 | `localStorage`・`BroadcastChannel` | `comu.calls.mine`・`comu.calls` | 通話を持っているタブ（[通話](calls.md)） | `calls/tabs.ts` |
 
-`html` に付ける印: `data-theme`（`light`・`dark`。いつも付く）・`data-palette`（色合い。`navy`・`plum`・`gray`。茶の時は付けない）・`data-side="client"`（クライアントの画面が出ている間。`src/client.css` の見た目が効く）・`data-text-size="large"`（文字サイズ「大」の時だけ）・`data-tablet-app`（アプリの中だけ。スクロールの棒を出さない）。
+`html` に付ける印: `data-theme`（`light`・`dark`。いつも付く）・`data-palette`（色合い。`navy`・`indigo-hour` など、`ui/palette-list.ts` の名前。茶の時は付けない）・`data-side`（`kiosk`・`client`。どの道でも付く。`index.html` の頭の script が道から決め、`KioskSide`・`ClientSide` が `side.ts` の `useSideMark` で付け直す。`src/web.css` の見た目が効く）・`data-text-size="large"`（文字サイズ「大」の時だけ）・`data-tablet-app`（アプリの中だけ。スクロールの棒を出さない）。
 
 ### Vite の設定（`vite.config.ts`）が読む環境変数
 
@@ -309,7 +309,7 @@ flowchart LR
 順に:
 
 1. `index.html` の頭の script が、`localStorage` の `comu.theme` を読み、`html[data-theme]` を `light` か `dark` にする。最初に描く前に当てるので、明るい地が一瞬見える事が無い（`ui/Theme.tsx` と同じ決まり）。
-2. `main.tsx` が、キオスクの丸ゴシック（500・700・800）・クライアントの角のあるゴシック（M PLUS 1p。400・500・700）と `index.css` を読む。アプリの中なら `data-tablet-app` を付ける。
+2. `main.tsx` が、角のあるゴシック（M PLUS 1p。400・500・700。両方の側）と `index.css` を読む。アプリの中なら `data-tablet-app` を付ける。
 3. `applyStoredTextSize()` と `applyStoredTheme()` を、最初の描画の前に呼ぶ。`applyStoredTheme()` は、「自動」の間、端末の明暗の設定が変わるのも追いかける。
 4. `loadDeviceToken()` を待ってから描く。アプリの保存先は読むのに待ちが要る。読む前に描くと、登録していない端末に見える。
 5. `App` が、プロバイダを重ねて、道を出す。
@@ -405,7 +405,7 @@ QueryClientProvider     取る・変える（queries.ts）
 - **様子の 1 言は `status-words.ts` から。** 同じ様子に、2 つ目の言い方を作らない（[型の表](../../.claude/skills/comu-screen/references/patterns.md) の「言葉」）。
 - **アプリの中だけの働きは、`isTabletApp` で分ける。** 明るさ・通話の音量（`kiosk/`）・保存先（`device-token.ts`）は、ブラウザでは何もしない。プラグインの無い古い APK でも落ちないように、失敗は捕まえて記録するだけにする。
 - **PWA として入れた comu は、ブラウザと同じ**（`isTabletApp` ではない）。service worker は置かない。
-- **字と書体は、外から読み込まない。** 丸ゴシックは `@fontsource/m-plus-rounded-1c` を一緒に配る（家の LAN だけで動く）。字の範囲ごとに分かれていて、使う字のファイルだけを自分のサーバーから読む。
+- **字と書体は、外から読み込まない。** 角のあるゴシックは `@fontsource/m-plus-1p` を一緒に配る（家の LAN だけで動く）。字の範囲ごとに分かれていて、使う字のファイルだけを自分のサーバーから読む。
 - **見た目の値は `index.css` の `@theme` にある物だけ。** 画面を作る・直す時は、スキル `comu-screen`（`.claude/skills/comu-screen/SKILL.md`）の順番で行う。
 - **`COMU_WEB_*` は、Vite の設定のための物。** 画面のコードは、環境変数を読まない（api は同じ origin にある）。
 
@@ -447,8 +447,8 @@ QueryClientProvider     取る・変える（queries.ts）
 - **キオスクとクライアントを分ける**（2026-12-01 に、利用者が決めた。分けるのは、幅ではなく、道＝`/kiosk` と `/ui`。作る順は 4 つ。→ [開発計画](../plan.md) の 9 章）。
   - **1 つ目は済んだ**（2026-12-01）: 側だけのファイルを、`src/entry/`・`src/kiosk/`・`src/client/` へ移した（組み立ての部品の名前は、側の名前にそろえて `KioskApp`・`ClientApp`。管理のダイアログは `src/client/manage/`）。両方が使う面は、まだ `src/screens/` にある。見た目と動きは、変えていない。
   - **道を分けた**（2026-12-01）: `/kiosk` と `/ui` を作り、`/` は振り分けだけにした。登録（`Pair`）は `src/kiosk/` へ、ログインの画面（前の「ようこそ」。`Login`）は `src/client/` へ移した。2 つの札から選ぶ画面は、無くした（ログインの画面は、札が 1 枚。下に、`/kiosk` への小さなリンク）。`src/entry/` に残るのは `Status.tsx` だけ。
-  - **2 つ目は、ほぼ済んだ**（2026-12-01）: クライアントが、自分の形（上の帯・すぐ呼べるホーム・「設定」）を持ち、キオスクだけの物（レールと下のタブ・行き先の型・「その他」）は `src/kiosk/` へ、管理だけの物は `src/client/` へ移した。キオスクだけが置く面（`screens/home/` の盤と面・`NowPanel`・部屋の面・カメラの面・人）は、2026-12-02 に `src/kiosk/` へ移した。`alerts/AlertProvider.tsx` は、キオスクの本物の知らせと、クライアントの管理者の「試す」の、両方を受け持つので、いまの所に置いたまま。
-  - 3 つ目（一部）: 側ごとに、その大きさに合わせて作り直す。クライアントは、枠・行き先・ホーム・「設定」・ログインを、「ふつうの Web」の形で作り直した（2026-12-01。利用者が頼んだ。手本は mistral.ai）。部屋・カメラ・人の面は、まだ、両方が同じ面（`screens/`）を使い、見た目だけを `ui/` の部品が替える。キオスクは、壁のタブレットだけの形にした（2026-12-02。どの幅でも左のレール。下のタブは消した）。
+  - **2 つ目は、ほぼ済んだ**（2026-12-01）: クライアントが、自分の形（上の帯・すぐ呼べるホーム・「設定」）を持ち、キオスクだけの物（レールと下のタブ・行き先の型・「その他」）は `src/kiosk/` へ、管理だけの物は `src/client/` へ移した。キオスクだけが置く面（`screens/home/` の盤と面・`NowPanel`）は、2026-12-02 に `src/kiosk/` へ移した（部屋の面・カメラの面・人も、一度 `src/kiosk/` へ移したが、同じ日に、クライアントの面を `screens/` へ移して、両方の側が置く 1 つにした）。`alerts/AlertProvider.tsx` は、キオスクの本物の知らせと、クライアントの管理者の「試す」の、両方を受け持つので、いまの所に置いたまま。
+  - 3 つ目（一部）: 側ごとに、その大きさに合わせて作り直す。クライアントは、枠・行き先・ホーム・「設定」・ログインを、「ふつうの Web」の形で作り直した（2026-12-01。利用者が頼んだ。手本は mistral.ai）。キオスクは、壁のタブレットだけの形にした（2026-12-02。どの幅でも左のレール。下のタブは消した）。同じ日に、キオスクの見た目も「ふつうの Web」の形にした（利用者が頼んだ。「キオスクの UI が古い、/ui と同じようなデザインに」「見た目だけ /ui に」「ボタンなどの部品は共通、キオスクと /ui で違うのはレイアウトと項目数」）。部屋・カメラ・人の面は、両方の側が同じ面（`screens/`）を置き、違うのは、並べ方・項目数・大きさだけ（[キオスク](kiosk.md)）。
   - 4 つ目（一部）: クライアントの「設定」の面は、できた。細かい設定と、キオスクの画面の編集は、まだ、管理のダイアログ。
 - `queries.ts` に、置き場所のずれた説明が 2 つ残っている（`usePlaySoundEffect` の上の古い 1 行、`refreshPeople` の上の「端末の接続が切れた時に…」。後ろの物は `refreshDevices` の説明）。動きには関わらない。
 - `web-build.ts` の頭の注釈は、「読み込み直すのは、タブレットのホームだけ」と書いている。いまの置き場所は `kiosk/KioskApp.tsx`（どの行き先でも働く）。

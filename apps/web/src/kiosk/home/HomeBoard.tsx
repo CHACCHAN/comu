@@ -9,8 +9,10 @@ import { MissedCalls } from "../../screens/MissedCalls";
 import { Button } from "../../ui/Button";
 import { cx } from "../../ui/cx";
 import { EmptyState } from "../../ui/EmptyState";
+import { HOME_CELL, HOME_CELL_DENSE, HOME_OPENED, HomeGrid } from "../../ui/HomeTile";
 import { ChevronLeftIcon, ExpandIcon } from "../../ui/icons";
 import { Notice } from "../../ui/Notice";
+import { PageNote } from "../../ui/WebPage";
 import { NowPanel, NowPill } from "../NowPanel";
 import { ClockWidget, type HomeOwner } from "./ClockWidget";
 import { NewsWidget } from "./NewsWidget";
@@ -26,9 +28,6 @@ const STACKED: Record<HomeWidgetKind, string> = {
   // 狭い画面では、「いまの様子」は、上に 1 行の札にして出す（NowPill）
   now: "hidden",
 };
-
-/** 面が、順に弾んで出る時の、1 つずつの遅れ。 */
-const STAGGER_MS = 90;
 
 /**
  * ホームを送る所。画面の枠（AppShell）では、窓ではなく、中身の所（`main`）が送られる。
@@ -50,7 +49,7 @@ function cellOf(widget: HomeWidget): CSSProperties {
 
 /**
  * キオスクのホーム（スマートホームのトップ画面）。管理者が決めた配置の通りに、時計・天気予報・ニュース・写真・いまの様子を並べる。
- * 見た目は静か: 大きな時計と、やわらかいカード。読み込むと、面が順に弾んで出る。
+ * 見た目は /ui のホームの升と同じ（`ui/HomeTile.tsx`）: 細い線で区切った升に、大きな平らな見出し。動きは、すっと出るだけ。
  * `fit` の時（広い画面）は、見えている広さにぴったり収め、送らずに全部が見える。
  * 狭い画面（縦に置いたタブレット）では、上から順に、縦に積む。「いまの様子」は、いちばん上に 1 行の札（`NowPill`）にして出す。
  * 面を押すと、その面だけが、ホームいっぱいに広がる（レールは、そのまま）。広げた面では、詳しく見られる
@@ -107,7 +106,7 @@ export function HomeBoard({
         </div>
       );
     }
-    return <p className="font-display font-extrabold text-ink-soft">読み込んでいます</p>;
+    return <PageNote>読み込んでいます</PageNote>;
   }
 
   const { settings, photos } = home.data;
@@ -136,25 +135,23 @@ export function HomeBoard({
     return (
       <section
         aria-label={`${WIDGETS[wide.kind].name}（広げています）`}
-        className={cx("flex flex-col gap-3", fit && "min-h-0 flex-1")}
+        className={cx("flex flex-col gap-4", fit && "min-h-0 flex-1")}
       >
-        {/* 狭い時は、見出しを折らずに、次の段へ回す */}
-        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex shrink-0">
           {/* キーボードで来た人は、ここから続けられる（指で広げた時は、枠を出さない） */}
           <Button autoFocus={opened?.keyboard} className="pl-4!" onClick={close}>
             <ChevronLeftIcon />
             ホームに戻る
           </Button>
-          <h2 className="whitespace-nowrap font-display text-2xl font-extrabold">
-            {WIDGETS[wide.kind].name}
-          </h2>
         </div>
+        {/* 広げた升の名前は、升の中の見出しが言う */}
         <div
           className={cx(
-            "min-h-0 min-w-0 animate-rise",
+            HOME_OPENED,
+            wide.kind !== "photos" && HOME_CELL_DENSE,
             // 縦に積んだホームでも、見えている高さを、ほぼ使い切る（入りきらない分は、面の中で送る）。
             // 引く分: 上下の余白・「ホームに戻る」の段・地震の帯
-            fit ? "flex-1" : "h-[max(24rem,calc(100dvh-var(--alert-space,0px)-9rem))]",
+            fit ? "flex-1" : "h-[max(24rem,calc(100dvh-var(--alert-space,0px)-9.5rem))]",
           )}
         >
           {content[wide.kind](true)}
@@ -174,8 +171,8 @@ export function HomeBoard({
       {/* 狭い画面: 「いまの様子」は、上に 1 行の札で。置いていなくても、サーバーとつながっていない知らせは出す */}
       {!fit && (hasNow ? <NowPill calling={calling} /> : <ConnectionNotice />)}
       {fit && !hasNow && <ConnectionNotice className="shrink-0" />}
-      <div
-        className={fit ? "grid min-h-0 flex-1 gap-4" : "flex flex-col gap-4"}
+      <HomeGrid
+        fit={fit}
         style={
           fit
             ? {
@@ -185,7 +182,7 @@ export function HomeBoard({
             : undefined
         }
       >
-        {ordered.map((widget, index) => (
+        {ordered.map((widget) => (
           // biome-ignore lint/a11y/noStaticElementInteractions: 面のどこを押しても広がるのは、指とマウスのための近道。キーボードと読み上げには、中の「…を広げる」のボタンがある
           // biome-ignore lint/a11y/useKeyWithClickEvents: 同じ（キーボードは、中のボタンで）
           <div
@@ -196,43 +193,30 @@ export function HomeBoard({
               if (event.target instanceof Element && event.target.closest(INTERACTIVE)) return;
               open(widget.kind, false);
             }}
-            style={{
-              ...(fit ? cellOf(widget) : undefined),
-              animationDelay: `${index * STAGGER_MS}ms`,
-            }}
+            style={fit ? cellOf(widget) : undefined}
             className={cx(
-              "group relative min-h-0 min-w-0 animate-spring-in cursor-pointer",
+              HOME_CELL,
+              // 写真は、升いっぱいに出す（余白を置かない）
+              !(widget.kind === "photos" && photos.length > 0) && HOME_CELL_DENSE,
               !fit && STACKED[widget.kind],
             )}
           >
             {content[widget.kind](false)}
-            {/* 押すと広がる、の印（飾り。静かに）。キーボードで来た時は、同じ所に、ボタンが出る */}
-            <span
-              aria-hidden="true"
-              className={cx(
-                "pointer-events-none absolute flex size-9 items-center justify-center rounded-full group-focus-within:opacity-0",
-                widget.kind === "photos"
-                  ? // 写真の上では、見えるように、うすい地を敷く
-                    "right-6 bottom-6 bg-surface/75 text-ink-soft"
-                  : "right-3 bottom-3 text-ink-soft/55",
-              )}
-            >
-              <ExpandIcon className="size-5" />
-            </span>
-            <button
-              type="button"
-              // biome-ignore lint/a11y/noAutofocus: 広げた面から戻った時に、元いた所から続けられるように
+            {/* キーボードで来た時だけ、升の右下に出る（指とマウスは、升のどこを押しても広がる） */}
+            <Button
+              variant="frame"
+              // 広げた面から戻った時に、元いた所から続けられるように
               autoFocus={returned === widget.kind}
               // 見えていない時に、指やマウスで押された分（detail が 1 以上）は、キーボードとは数えない
               onClick={(event) => open(widget.kind, event.detail === 0)}
-              className="absolute right-2 bottom-3 flex min-h-touch items-center gap-1.5 rounded-full bg-frame px-4 font-display font-extrabold text-on-frame opacity-0 focus-visible:opacity-100"
+              className="absolute right-3 bottom-3 opacity-0 focus-visible:opacity-100"
             >
-              <ExpandIcon className="size-5" />
+              <ExpandIcon className="size-5 shrink-0" />
               {WIDGETS[widget.kind].name}を広げる
-            </button>
+            </Button>
           </div>
         ))}
-      </div>
+      </HomeGrid>
     </>
   );
 }
