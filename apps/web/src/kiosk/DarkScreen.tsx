@@ -36,7 +36,7 @@ export function DarkScreen({ onWake }: { onWake: () => void }) {
       <time
         dateTime={`${hours}:${minutes}`}
         style={{ top: `${1.5 + nudge}rem`, right: `${1.5 + nudge}rem` }}
-        className="absolute mt-[env(safe-area-inset-top)] mr-[env(safe-area-inset-right)] font-display text-5xl font-medium leading-none tracking-[-0.02em] tabular-nums md:text-6xl"
+        className="absolute mt-[env(safe-area-inset-top)] mr-[env(safe-area-inset-right)] font-display text-6xl font-medium leading-none tracking-[-0.02em] tabular-nums"
       >
         <span className="sr-only">{`${now.getHours()} 時 ${now.getMinutes()} 分`}</span>
         <span aria-hidden="true">

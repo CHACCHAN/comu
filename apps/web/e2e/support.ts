@@ -153,7 +153,7 @@ export async function openPage(
   return context.newPage();
 }
 
-// --- 行き先（キオスクは、広い画面は左のレール、狭い画面は下のタブ。クライアントは、上の帯） ---
+// --- 行き先（キオスクは、左のレール。クライアントは、上の帯） ---
 //
 // 側は 2 つ（道で分かれる）:
 //   キオスク（`/kiosk`。壁のタブレット）… レールに、ホーム・部屋（1 つずつ）・人・「その他」。ホームは掲示板（時計・天気・ニュース・写真）
@@ -161,7 +161,7 @@ export async function openPage(
 //     部屋は、広い画面でも「部屋」の一覧から開く。「管理」と「その他」は、「設定」の面にまとまっている
 // 下の道具は、名前は同じで、ページの道を見て、側ごとの操作をする。
 
-/** スマホの幅か（48rem より狭い）。キオスクは、この幅で、行き先が下のタブになり、部屋は「部屋」のタブの一覧から開く。 */
+/** スマホの幅か（48rem より狭い）。キオスクは、どの幅でも、左のレール（この幅では、枠ごと横に送れる）。 */
 export function isPhone(page: Page): boolean {
   return (page.viewportSize()?.width ?? VIEWPORT.desktop.width) < 768;
 }
@@ -171,12 +171,12 @@ export function isKiosk(page: Page): boolean {
   return new URL(page.url(), ORIGIN).pathname.startsWith("/kiosk");
 }
 
-/** 部屋を、「部屋」の一覧から開くページか（クライアントは、いつも。キオスクは、スマホの幅の時だけ）。 */
+/** 部屋を、「部屋」の一覧から開くページか（クライアントだけ。キオスクは、レールに部屋が並ぶ）。 */
 function usesRoomIndex(page: Page): boolean {
-  return !isKiosk(page) || isPhone(page);
+  return !isKiosk(page);
 }
 
-/** 行き先の並び（キオスクのレール・下のタブ、クライアントの上の帯）。どれも名前は「行き先」。 */
+/** 行き先の並び（キオスクのレール、クライアントの上の帯）。どれも名前は「行き先」。 */
 export function places(page: Page): Locator {
   return page.getByRole("navigation", { name: "行き先" });
 }
@@ -187,8 +187,8 @@ function literal(text: string): string {
 }
 
 /**
- * 部屋を開くボタン。キオスクの広い画面ではレールの項目（名前は、部屋の名前に、いまの様子「呼べる」「通話中」などが続く）、
- * クライアント（と、スマホの幅のキオスク）では「部屋」の一覧の行（名前は部屋の名前、説明がいまの様子）。
+ * 部屋を開くボタン。キオスクではレールの項目（名前は、部屋の名前に、いまの様子「呼べる」「通話中」などが続く）、
+ * クライアントでは「部屋」の一覧の行（名前は部屋の名前、説明がいまの様子）。
  */
 export function roomPlace(page: Page, room: string): Locator {
   if (usesRoomIndex(page)) {
@@ -219,11 +219,11 @@ export async function openHome(page: Page): Promise<void> {
 
 /**
  * 「部屋」の一覧（部屋の行と「放送・まとめて呼ぶ」）を開く。クライアントは、どの幅でも。
- * キオスクの広い画面には、部屋の一覧は無い（部屋は、左のレールに並ぶ）。
+ * キオスクには、部屋の一覧は無い（部屋は、左のレールに並ぶ）。
  */
 export async function openRooms(page: Page): Promise<void> {
   if (!usesRoomIndex(page))
-    throw new Error("キオスクの広い画面には、部屋の一覧は無い（レールの部屋を openRoom で開く）");
+    throw new Error("キオスクには、部屋の一覧は無い（レールの部屋を openRoom で開く）");
   await places(page).getByRole("button", { name: "部屋", exact: true }).click();
   await expect(page.getByRole("heading", { name: "部屋", exact: true, level: 1 })).toBeVisible();
 }
@@ -235,7 +235,7 @@ export function roomHeading(page: Page, room: string): Locator {
 
 /**
  * 1 つの部屋の面を開く（その部屋の端末の大きなカードと、「放送・まとめて呼ぶ」）。
- * キオスクの広い画面ではレールの部屋を、クライアント（と、スマホの幅のキオスク）では「部屋」の一覧の行を押す。
+ * キオスクではレールの部屋を、クライアントでは「部屋」の一覧の行を押す。
  */
 export async function openRoom(page: Page, room: string): Promise<void> {
   if (usesRoomIndex(page)) await openRooms(page);
@@ -417,7 +417,7 @@ export async function closeDialog(page: Page): Promise<void> {
 
 // --- いまの様子 ---
 
-/** キオスクの「いまの様子」の札（部屋の面の下の帯・狭い画面のホームの上）。押すと、ダイアログ「いまの様子」が開く。クライアントには無い。 */
+/** キオスクの「いまの様子」の札（部屋の面の下の帯・縦に積んだホームの上）。押すと、ダイアログ「いまの様子」が開く。クライアントには無い。 */
 export function nowPill(page: Page): Locator {
   return page.getByRole("button", { name: /^いまの様子：/ });
 }
@@ -439,8 +439,8 @@ export function startCallDialog(page: Page): Locator {
 
 /**
  * 「放送・まとめて呼ぶ」を開く。ボタンがあるのは、部屋の面の下の帯と、「部屋」の一覧と、クライアントのホーム。
- * `from` を渡すと、その部屋の面から開く。渡さず、いま出ていなければ、「部屋」の一覧（クライアント・スマホの幅）か、
- * キオスクの広い画面ではレールのいちばん上の部屋を開いてから押す。
+ * `from` を渡すと、その部屋の面から開く。渡さず、いま出ていなければ、「部屋」の一覧（クライアント）か、
+ * キオスクではレールのいちばん上の部屋を開いてから押す。
  */
 export async function openStartCall(page: Page, from?: string): Promise<Locator> {
   const button = page.getByRole("button", { name: "放送・まとめて呼ぶ" });

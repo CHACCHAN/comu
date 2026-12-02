@@ -20,11 +20,11 @@ comu は、1 つのリポジトリ（Bun の workspaces）に、サーバー・�
 | `apps/api/test/` | 試験の準備と、モジュールの決まりの検査 | [api の全体](api/README.md) |
 | `apps/web/` | 画面（React + Vite）。タブレットも、スマホ・パソコンも、同じアプリを開き、道で側が分かれる（`/kiosk`＝キオスク、`/ui`＝クライアント。`/` は振り分けるだけ） | [web の全体](web/README.md) |
 | `apps/web/src/entry/` | 送り主が、まだ分からない時（確かめている間・api に届かない時） | [入口](web/entry.md) |
-| `apps/web/src/kiosk/` | キオスク（壁のタブレット）の側。道は `/kiosk`。タブレットの登録も、ここ | [キオスク](web/kiosk.md) |
+| `apps/web/src/kiosk/` | キオスク（壁のタブレット）の側。道は `/kiosk`。タブレットの登録と、キオスクの面（ホーム・部屋・カメラ・人・いまの様子）も、ここ | [キオスク](web/kiosk.md) |
 | `apps/web/src/client/` | クライアント（スマホ・パソコン）の側。道は `/ui`。ログインと管理も、ここ | [クライアント](web/client.md) |
 | `apps/web/src/ui/` | 共通の部品（型）と、色・大きさの値 | [部品](web/ui.md) |
 | `apps/web/src/client/manage/` | 管理のダイアログ | [管理の操作](web/manage.md) |
-| `apps/web/src/screens/` | 両方の側が使う物（様子の決め方・人の一覧・続いている通話）と、キオスクの面（部屋・カメラ・人・ホームに置く面） | [両方が使う面](web/screens.md) |
+| `apps/web/src/screens/` | 両方の側が使う物（様子の決め方・カメラの面の働き・人の一覧・続いている通話・出られなかった呼び出し）。キオスクの面は、2026-12-02 に `kiosk/` へ移した | [両方が使う面](web/screens.md) |
 | `apps/web/src/calls/` | 通話 | [通話](web/calls.md) |
 | `apps/web/src/cameras/` | カメラの映像 | [カメラの映像](web/cameras.md) |
 | `apps/web/src/alerts/` | 地震の知らせ | [地震の知らせ](web/alerts.md) |

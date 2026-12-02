@@ -4,18 +4,18 @@ import type { useStartCall } from "../../calls/CallProvider";
 import { errorMessage } from "../../messages";
 import { useHome } from "../../queries";
 import { ConnectionNotice } from "../../realtime/ConnectionNotice";
+import { WIDGETS } from "../../screens/home/widgets";
+import { MissedCalls } from "../../screens/MissedCalls";
 import { Button } from "../../ui/Button";
 import { cx } from "../../ui/cx";
 import { EmptyState } from "../../ui/EmptyState";
 import { ChevronLeftIcon, ExpandIcon } from "../../ui/icons";
 import { Notice } from "../../ui/Notice";
-import { MissedCalls } from "../MissedCalls";
 import { NowPanel, NowPill } from "../NowPanel";
 import { ClockWidget, type HomeOwner } from "./ClockWidget";
 import { NewsWidget } from "./NewsWidget";
 import { PhotoWidget } from "./PhotoWidget";
 import { WeatherWidget } from "./WeatherWidget";
-import { WIDGETS } from "./widgets";
 
 /** 狭い画面（縦に積む時）の、面の高さ。広い画面では、ます目が決める。 */
 const STACKED: Record<HomeWidgetKind, string> = {
@@ -52,8 +52,8 @@ function cellOf(widget: HomeWidget): CSSProperties {
  * キオスクのホーム（スマートホームのトップ画面）。管理者が決めた配置の通りに、時計・天気予報・ニュース・写真・いまの様子を並べる。
  * 見た目は静か: 大きな時計と、やわらかいカード。読み込むと、面が順に弾んで出る。
  * `fit` の時（広い画面）は、見えている広さにぴったり収め、送らずに全部が見える。
- * 狭い画面（スマホ）では、上から順に、縦に積む。「いまの様子」は、いちばん上に 1 行の札（`NowPill`）にして出す。
- * 面を押すと、その面だけが、ホームいっぱいに広がる（レール・下のタブは、そのまま）。広げた面では、詳しく見られる
+ * 狭い画面（縦に置いたタブレット）では、上から順に、縦に積む。「いまの様子」は、いちばん上に 1 行の札（`NowPill`）にして出す。
+ * 面を押すと、その面だけが、ホームいっぱいに広がる（レールは、そのまま）。広げた面では、詳しく見られる
  * （予報の全部・見出しの全部と分野・写真を自分で送る）。「ホームに戻る」か Esc で、元の配置に戻る。
  */
 export function HomeBoard({
@@ -152,11 +152,9 @@ export function HomeBoard({
         <div
           className={cx(
             "min-h-0 min-w-0 animate-rise",
-            // 狭い画面でも、見えている高さを、ほぼ使い切る（入りきらない分は、面の中で送る）。
-            // 引く分: 上下の余白・「ホームに戻る」の段・地震の帯・下のタブ（広い画面では、タブは無い）
-            fit
-              ? "flex-1"
-              : "h-[max(24rem,calc(100dvh-var(--alert-space,0px)-7.5rem-var(--spacing-bar)))] md:h-[max(24rem,calc(100dvh-var(--alert-space,0px)-9rem))]",
+            // 縦に積んだホームでも、見えている高さを、ほぼ使い切る（入りきらない分は、面の中で送る）。
+            // 引く分: 上下の余白・「ホームに戻る」の段・地震の帯
+            fit ? "flex-1" : "h-[max(24rem,calc(100dvh-var(--alert-space,0px)-9rem))]",
           )}
         >
           {content[wide.kind](true)}

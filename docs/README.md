@@ -50,10 +50,10 @@ comu の仕様書。**ディレクトリごとに 1 ページ**あり、そこ�
 | [web の全体](web/README.md) | `apps/web/` | 起動の流れ（道 `/kiosk`・`/ui` で側を分ける）・`src/` の直下のファイル・`public/`・`scripts/`・ビルド |
 | [部品](web/ui.md) | `apps/web/src/ui/` | 共通の部品（型）と `index.css` の値・色合い・クライアントの見た目（`client.css`） |
 | [入口](web/entry.md) | `apps/web/src/entry/` | 送り主が、まだ分からない時: 確かめている間・api に届かない時 |
-| [キオスク](web/kiosk.md) | `apps/web/src/kiosk/` | 壁のタブレットの側（`/kiosk`）: タブレットの登録・組み立て・行き先（レールと下のタブ）・「その他」・暗い画面・通話の音量・効果音を受ける |
+| [キオスク](web/kiosk.md) | `apps/web/src/kiosk/` | 壁のタブレットの側（`/kiosk`）: タブレットの登録・組み立て・行き先（左のレール）・「その他」・暗い画面・通話の音量・効果音を受ける・キオスクの面（ホーム `home/`・部屋の面とカメラの面 `room/`・人・いまの様子） |
 | [クライアント](web/client.md) | `apps/web/src/client/` | スマホ・パソコンの側（`/ui`。見た目は「ふつうの Web」）: ログインの画面・組み立て・行き先（上の帯）・ホーム（すぐ呼べる一覧）・設定・管理の面 |
 | [管理の操作](web/manage.md) | `apps/web/src/client/manage/` | 管理のダイアログ |
-| [両方が使う面](web/screens.md) | `apps/web/src/screens/` | 部屋・カメラ・人・いまの様子・出られなかった呼び出しと、キオスクのホームに置く面 |
+| [両方が使う面](web/screens.md) | `apps/web/src/screens/` | 両方の側が使う物: 部屋とタブレットの様子の決め方・カメラの面の働き・人の一覧・続いている通話・出られなかった呼び出し・音のダイアログ・ホームに置ける物の名前 |
 | [通話](web/calls.md) | `apps/web/src/calls/` | 通話の状態・映像と音声・通話の画面 |
 | [カメラの映像](web/cameras.md) | `apps/web/src/cameras/` | WebRTC で映す・首振り |
 | [地震の知らせ](web/alerts.md) | `apps/web/src/alerts/` | 緊急地震速報・地震情報の出し方 |

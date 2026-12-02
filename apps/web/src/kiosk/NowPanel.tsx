@@ -4,6 +4,15 @@ import type { Activity } from "../calls/ongoing";
 import { useDevices, useRooms } from "../queries";
 import { ConnectionNotice } from "../realtime/ConnectionNotice";
 import { type Presence, useConnectionLost, usePresence } from "../realtime/RealtimeProvider";
+import { TILE, TILE_FOOT, TileHeading } from "../screens/home/widgets";
+import {
+  ActivityChip,
+  OngoingCalls,
+  SUBHEADING,
+  useActivity,
+  useOngoingSummary,
+  WhoText,
+} from "../screens/OngoingCalls";
 import { cx } from "../ui/cx";
 import { Dialog } from "../ui/Dialog";
 import { PhoneIcon, PulseIcon } from "../ui/icons";
@@ -12,15 +21,6 @@ import { Presence as Appear, Roll, Stagger } from "../ui/motion";
 import { Plate } from "../ui/Plate";
 import { StatusLamp, StatusWord } from "../ui/Status";
 import { StatusPill } from "../ui/StatusPill";
-import { TILE, TILE_FOOT, TileHeading } from "./home/widgets";
-import {
-  ActivityChip,
-  OngoingCalls,
-  SUBHEADING,
-  useActivity,
-  useOngoingSummary,
-  WhoText,
-} from "./OngoingCalls";
 
 const TITLE = "いまの様子";
 
@@ -183,7 +183,7 @@ function NowDetail({ calling, columns = false }: { calling?: Calling; columns?: 
       className={cx(
         "flex flex-col gap-5",
         // 広い所では、左に通話、右に端末
-        columns && "md:grid md:grid-cols-2 md:items-start md:gap-x-8",
+        columns && "grid grid-cols-2 items-start gap-x-8",
       )}
     >
       <div className="flex flex-col gap-5">
@@ -198,7 +198,7 @@ function NowDetail({ calling, columns = false }: { calling?: Calling; columns?: 
               SUBHEADING,
               TILE_FOOT,
               "flex items-baseline justify-between gap-3",
-              columns && "md:border-t-0 md:pt-0",
+              columns && "border-t-0 pt-0",
             )}
           >
             つながっている端末

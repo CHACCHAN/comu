@@ -9,7 +9,9 @@
  *
  *   bun e2e/design-preview/shoot.ts            全部の画面
  *   bun e2e/design-preview/shoot.ts pair home  名前にその字を含む画面だけ
- *   SHOOT_SIZES=small,phone bun e2e/design-preview/shoot.ts rooms   大きさを絞る（small・phone・tablet・desktop）
+ *   SHOOT_SIZES=small,phone bun e2e/design-preview/shoot.ts rooms   大きさを絞る（small・phone・portrait・tablet・desktop）
+ *   キオスク（登録済みのタブレット）の画面は、壁のタブレットの大きさだけで撮る（portrait＝縦置き・tablet＝横置き・desktop）。
+ *   ほかの画面は、portrait では撮らない。スマホの幅のキオスク（枠ごと横に送れる）は、`narrowKiosk` の場面だけ撮り、崩れは数えない
  *   SHOOT_SCROLL=1 …                           送った先も撮る（`<写真>.p2.png`…。スマホの、下に隠れている所）
  *   SHOOT_PORT=5201 SHOOT_DIR=mine …           ほかの人と同時に撮る（ポートと、写真の置き場 `shots/mine/` を分ける）
  *   SHOOT_PALETTE=navy SHOOT_DIR=navy …        色合いを替えて撮る（navy・plum・gray。言わなければ茶）
@@ -55,6 +57,8 @@ const SCROLL_PAGES = process.env.SHOOT_SCROLL ? 5 : 0;
 
 const VIEWPORTS = {
   tablet: { width: 1280, height: 800 },
+  // 縦に置いた、壁のタブレット（キオスクの、いちばん狭い形）
+  portrait: { width: 800, height: 1280 },
   // いちばん小さいスマホ（崩れは、ここで先に出る）
   small: { width: 360, height: 640 },
   phone: { width: 390, height: 844 },
@@ -561,6 +565,8 @@ type Scene = {
   api: Api;
   /** 端末トークンを持った状態（登録済みのタブレット）で開く。 */
   deviceToken?: boolean;
+  /** スマホの幅でも撮る、キオスクの場面（枠ごと横に送れる所を見る。崩れは数えない）。 */
+  narrowKiosk?: boolean;
   /** 合図（WebSocket）でつながっている端末。"down" は、サーバーとつながらない。既定は `ONLINE`。 */
   online?: string[] | "down";
   /** 合図がつながった直後に、サーバーから届くメッセージ（通話の呼び出しなど）。 */
@@ -577,7 +583,7 @@ type Scene = {
 };
 
 const open = (label: string) => (page: Page) => page.getByRole("button", { name: label }).click();
-/** 見えている方の行き先の列（広い画面は左のレール、狭い画面は下のタブ）で、行き先を選ぶ。 */
+/** 行き先の列（キオスクは左のレール、クライアントは上の帯）で、行き先を選ぶ。 */
 const go = (name: string) => (page: Page) =>
   page
     .getByRole("navigation", { name: "行き先" })
@@ -589,9 +595,9 @@ const go = (name: string) => (page: Page) =>
 const onKiosk = (page: Page) => new URL(page.url()).pathname.startsWith("/kiosk");
 /**
  * 部屋を、「部屋」の一覧から開く画面か。クライアントは、どの幅でも（レールに、部屋は並ばない）。
- * キオスクは、狭い画面だけ（広い画面は、レールの部屋から）。
+ * キオスクは、どの幅でも、レールの部屋から。
  */
-const viaRoomIndex = (page: Page) => !onKiosk(page) || (page.viewportSize()?.width ?? 0) < 768;
+const viaRoomIndex = (page: Page) => !onKiosk(page);
 /** クライアントの「設定」（管理者には、部屋と端末を、追加する・変える所も）を開く。 */
 const manage = go("設定");
 /** 管理のタブを開いてから、ボタンを押す。 */
@@ -614,7 +620,7 @@ const addTablet = async (page: Page) => {
 const LIVING = { kind: "room", roomId: ROOM.living } as const;
 /**
  * タブレットのある部屋の面を開いて、そのタブレットのカード（大きな 1 枚）が出るまで待つ
- * （キオスクの広い画面はレールの部屋、クライアントと狭い画面は「部屋」の一覧から）。
+ * （キオスクはレールの部屋、クライアントは「部屋」の一覧から）。
  */
 const openTablet = (device: string) => async (page: Page) => {
   const roomId = devices.find((each) => each.name === device)?.roomId;
@@ -1002,7 +1008,7 @@ const SCENES: Scene[] = [
     act: (page) => page.getByText("分からない").filter({ visible: true }).first().waitFor(),
   },
 
-  { name: "tablet-home", path: "/", api: apiFor(tablet), deviceToken: true },
+  { name: "tablet-home", path: "/", api: apiFor(tablet), deviceToken: true, narrowKiosk: true },
   {
     // ニュースのフィードを選んだが、見出しが、まだ 1 つも届いていない時
     name: "tablet-home-news-empty",
@@ -1043,7 +1049,16 @@ const SCENES: Scene[] = [
     path: "/",
     api: apiFor(tablet),
     deviceToken: true,
+    narrowKiosk: true,
     place: LIVING,
+  },
+  // タブレットの画面の「人」（大きなカード。置くのは、キオスクだけ）
+  {
+    name: "tablet-people",
+    path: "/",
+    api: apiFor(tablet),
+    deviceToken: true,
+    place: { kind: "people" },
   },
 
   {
@@ -1849,6 +1864,14 @@ async function shoot(
   return inspection;
 }
 
+/** キオスク（登録済みのタブレット）の場面か。登録の番号の画面（端末トークンが無い）は、入らない。 */
+const kioskScene = (scene: Scene) => scene.deviceToken === true;
+/** その場面を、その大きさで撮るか。キオスクは、壁のタブレットの大きさだけ。ほかは、縦置きのタブレットでは撮らない。 */
+function shotAt(scene: Scene, size: Size): boolean {
+  if (kioskScene(scene)) return !NARROW.includes(size) || scene.narrowKiosk === true;
+  return size !== "portrait" || scene.path.startsWith("/kiosk");
+}
+
 const filters = process.argv.slice(2);
 const scenes = SCENES.filter(
   (scene) => filters.length === 0 || filters.some((f) => scene.name.includes(f)),
@@ -1883,9 +1906,12 @@ try {
         hasTouch: size !== "desktop",
       });
       for (const scene of scenes) {
+        if (!shotAt(scene, size)) continue;
         const file = join(SHOTS, `${scene.name}.${size}.${colorScheme}.png`);
+        // スマホの幅のキオスクは、枠ごと横に送る形（はみ出すのが、決めた形）なので、崩れは数えない
+        const inspected = colorScheme === "light" && !(kioskScene(scene) && NARROW.includes(size));
         try {
-          const inspection = await shoot(context, scene, file, colorScheme === "light");
+          const inspection = await shoot(context, scene, file, inspected);
           if (inspection) inspections.push({ scene: scene.name, size, ...inspection });
         } catch (cause) {
           console.error(`撮れなかった: ${scene.name} (${size}, ${colorScheme})`, cause);

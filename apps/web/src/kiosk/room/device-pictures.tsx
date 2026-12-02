@@ -49,14 +49,14 @@ export function FinderCorners({ lit }: { lit: boolean }) {
   return (
     <span
       className={cx(
-        "pointer-events-none absolute inset-4 transition-opacity duration-500 md:inset-5",
+        "pointer-events-none absolute inset-5 transition-opacity duration-500",
         lit ? "text-ink" : "text-ink-soft opacity-60",
       )}
     >
-      <span className="absolute top-0 left-0 size-7 rounded-tl-sm border-current border-t-4 border-l-4 md:size-9" />
-      <span className="absolute top-0 right-0 size-7 rounded-tr-sm border-current border-t-4 border-r-4 md:size-9" />
-      <span className="absolute bottom-0 left-0 size-7 rounded-bl-sm border-current border-b-4 border-l-4 md:size-9" />
-      <span className="absolute right-0 bottom-0 size-7 rounded-br-sm border-current border-r-4 border-b-4 md:size-9" />
+      <span className="absolute top-0 left-0 size-9 rounded-tl-sm border-current border-t-4 border-l-4" />
+      <span className="absolute top-0 right-0 size-9 rounded-tr-sm border-current border-t-4 border-r-4" />
+      <span className="absolute bottom-0 left-0 size-9 rounded-bl-sm border-current border-b-4 border-l-4" />
+      <span className="absolute right-0 bottom-0 size-9 rounded-br-sm border-current border-r-4 border-b-4" />
     </span>
   );
 }

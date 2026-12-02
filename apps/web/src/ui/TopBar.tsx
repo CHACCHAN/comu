@@ -14,7 +14,7 @@ export type TopBarItem<T extends string> = {
 /**
  * 上の帯の行き先（クライアント。ふつうの Web のヘッダーの形）。左に `brand`（「comu」）、続けて行き先が、細い線で区切った升に並ぶ。
  * 選んである升は、骨組みの色で塗りつぶす。狭い画面（スマホ）では、升が、残りの幅を等しく分け合う。
- * 画面を送っても、上に付いたまま。キオスクの行き先は、レール（`Rail`）と下のタブ（`BottomTabs`）。
+ * 画面を送っても、上に付いたまま。キオスクの行き先は、レール（`Rail`）。
  */
 export function TopBar<T extends string>({
   label,

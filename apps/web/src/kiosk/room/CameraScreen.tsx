@@ -2,6 +2,7 @@ import type { Camera, Device, Room } from "@comu/shared";
 import type { useStartCall } from "../../calls/CallProvider";
 import { CameraStage } from "../../cameras/CameraStage";
 import { errorMessage } from "../../messages";
+import { useCameraFace } from "../../screens/room/use-camera-face";
 import { Button } from "../../ui/Button";
 import {
   CloseIcon,
@@ -13,7 +14,6 @@ import {
 } from "../../ui/icons";
 import { Notice } from "../../ui/Notice";
 import { Plate } from "../../ui/Plate";
-import { useCameraFace } from "./use-camera-face";
 
 /**
  * キオスクの、カメラの映像の面（クライアントの物は `client/ClientCamera.tsx`。部屋の面と入れ替わる。レールでは、その部屋が選ばれたまま）。
@@ -62,9 +62,9 @@ export function CameraScreen({
           {room.name}
         </Plate>
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 max-lg:order-last max-lg:basis-full">
-          <h1 className="min-w-0 font-display text-xl font-extrabold md:text-2xl">{camera.name}</h1>
+          <h1 className="min-w-0 font-display text-2xl font-extrabold">{camera.name}</h1>
           {camera.panTilt && (
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border-[0.09rem] border-line bg-surface py-0.5 pr-3 pl-2 font-display text-lg font-bold text-ink md:text-xl">
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border-[0.09rem] border-line bg-surface py-0.5 pr-3 pl-2 font-display text-xl font-bold text-ink">
               <PanTiltIcon className="size-6 shrink-0 text-ink-soft" />
               首振り
             </span>
@@ -78,8 +78,9 @@ export function CameraScreen({
 
       <CameraStage camera={camera} moving={moving} />
 
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3 md:flex-1">
+      {/* 縦に置いたタブレットでは、黄のボタンが、次の行（右）へ折り返す */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 flex-auto flex-wrap items-center gap-x-4 gap-y-3">
           {/* 元の向き（真ん中）へ戻す。戻せるカメラ（HA が、向きを数で決めて動かせると言っている）だけ */}
           {camera.panTilt && camera.panTiltHome && (
             <Button
@@ -96,7 +97,7 @@ export function CameraScreen({
           {problem !== null ? (
             <Notice tone="danger">{errorMessage(problem)}</Notice>
           ) : (
-            <p className="flex items-center gap-2 whitespace-nowrap font-bold text-ink-soft md:text-xl">
+            <p className="flex items-center gap-2 whitespace-nowrap text-xl font-bold text-ink-soft">
               <SpeakerOffIcon className="size-7 shrink-0" />
               音は聞こえません
             </p>
@@ -106,7 +107,7 @@ export function CameraScreen({
           // 呼べるようになった・なくなった時は、入れ替わった黄のボタンが跳ねて出る
           <div
             key={callable ? "call" : "broadcast"}
-            className="flex shrink-0 animate-pop flex-col [animation-delay:200ms] md:flex-row"
+            className="ml-auto flex shrink-0 animate-pop [animation-delay:200ms]"
           >
             {callable ? (
               <Button

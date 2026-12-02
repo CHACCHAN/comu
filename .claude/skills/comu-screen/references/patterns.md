@@ -24,7 +24,7 @@
 | ダイアログ | `Dialog`・`DialogLead`・`DialogActions`・`DialogFooter`（下に付く段） | 見出しの帯は動かさず、中身だけ送る。下の段は、画面の高さの 1/3 まで |
 | 入力 | `Field.tsx` の `TextField`・`SelectField`・`SwitchField`・`CodeField`、`CheckChips`、まとまりは `FieldGroup` | 枠は `frame` |
 | 絵の候補から 1 つを選ぶ（LLM が作った部屋の絵） | `PictureChoices` | 細い線で区切った、2 列の格子（升は 4:3。平らで、角は立てる）。選んだ升は、濃い縁と、角のチェック。待っている間は、空の升と、まん中に 1 言。絵は `<img>` で出す |
-| 画面の枠・行き先（キオスク） | `AppShell`・`Rail`・`BottomTabs` | 変えない |
+| 画面の枠・行き先（キオスク） | `AppShell`・`Rail`（どの幅でも左のレール。下のタブは無い。2026-12-02） | 変えない |
 | 画面の枠・行き先（クライアント） | `WebShell`・`WebFrame`（行き先の無い画面）・`TopBar` | 上の帯に行き先。ページの全体を送る。変えない |
 | 面を組む（クライアント） | `ui/WebPage.tsx` の `PageHead`（h1 と操作。`back` は、見出しの上の、字だけの戻り道）・`PageSection`（h2 の段。`aside` に、段の操作）・`PageActions`（並べたボタン）・`PageBand`（知らせの帯）・`PageGrid`＋`PageCell`（2 列の升。`aside` に、升の小さな操作）・`PageStage`（大きな 1 つの物＝カメラの映像と、その下の細い帯。1 つの枠になる。帯の左に道具、右に 1 言）・`PageNote`・`PageBody`（段にしない中身の余白）・`PageHero`（入口の顔） | 段と升の間は、細い線。画面で、余白や線を書かない。クライアントの面は、どれも、この部品と下の `LineList` で組む（利用者が頼んだ。2026-12-01。カード・絵・表札は置かない） |
 | 線で区切る一覧の 1 行（クライアントの、どの面の行も: タブレット・カメラ・人・部屋・管理の項目） | `LineList`・`LineRow`。タブレット・カメラ・人・部屋の行は `client/rows.tsx` の `TabletRow`・`CameraRow`・`PersonRow`・`RoomRow` | 全体で 1 つの枠。左に名前と様子、右に、その行の操作。ボタンが 2 つある行は `stack`（狭い画面では、ボタンを下の段へ）。押せない訳は `hint`。押して次の面・ダイアログへ進む行は `onOpen`（行の全部がボタン。右に「進む」の印。読み上げの名前は `label`。印の手前に、小さな物＝部屋の画像 `RoomThumb` を置く時は `aside`）。動かない行にも `key` を付ける |
@@ -33,7 +33,7 @@
 | 動き | `ui/motion.tsx`・`index.css` の `animate-*` | 画面で `motion` を直に組まない |
 
 型に無い見た目（点線の枠・黄の枠・色の付いた行・自分で作った札）を、画面で足さない。要るなら、型の props にする。
-使い方の実例: `screens/room/TabletCard.tsx`（`ObjectCard`）・`client/ClientRoom.tsx`（`PageHead`・`PageBand`・`LineList`）・`client/ClientCamera.tsx`（`PageStage`）・`client/Manage.tsx`（`PageGrid`・`PageCell`・押して開く `LineRow`）・`screens/room/RoomIndex.tsx`（`ListRow`。キオスク）・`calls/StartCallDialog.tsx`（`ChoiceRow`）。
+使い方の実例: `kiosk/room/TabletCard.tsx`（`ObjectCard`）・`client/ClientRoom.tsx`（`PageHead`・`PageBand`・`LineList`）・`client/ClientCamera.tsx`（`PageStage`）・`client/Manage.tsx`（`PageGrid`・`PageCell`・押して開く `LineRow`）・`screens/room/RoomIndex.tsx`（`ListRow`。キオスク）・`calls/StartCallDialog.tsx`（`ChoiceRow`）。
 
 ## 見た目は 2 つ（部品は 1 つ）
 
@@ -99,4 +99,4 @@
 - 通話: 360×640 で 3 人より多い時、自分の窓が下に回って、場面の中を送る。文字サイズ「大」の 360 では、呼ばれた時の「出ない」が、送らないと見えない。
 - 検査（`inspect.ts`）が拾わない物: 「…」で切れた字（わざとと数える）・英字の途中で折れた字。写真で見る。
 - `shoot.ts` に場面が無いダイアログ: 音・効果音・天気とニュース・ホームの配置・写真・カメラの変更。
-- キオスク（`kiosk/`）とクライアント（`client/`）を分ける途中（利用者が決めた。2026-12-01 に、側だけの物を分けた）。両方が使う面は、まだ `screens/` にあり、1 つの面が、壁のタブレットとスマホの両方に伸び縮みしている。側ごとに作り直したら、この表の「スマホ／広い画面」を「クライアント／キオスク」に書き直す。それまでも、片方の側だけの物を `screens/`・`ui/` に足さない。
+- キオスク（`kiosk/`）とクライアント（`client/`）を分ける途中（利用者が決めた。2026-12-01 に、側だけの物を分けた）。キオスクだけの面は、2026-12-02 に `kiosk/` へ移し（キオスクは、壁のタブレットの大きさだけ。どの幅でも左のレール）、`screens/` には、両方の側が使う物だけが残る。側ごとに作り直したら、この表の「スマホ／広い画面」を「クライアント／キオスク」に書き直す。それまでも、片方の側だけの物を `screens/`・`ui/` に足さない。

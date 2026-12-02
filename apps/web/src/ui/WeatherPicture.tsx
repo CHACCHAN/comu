@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Sky } from "../screens/home/weather";
+import type { Sky } from "../kiosk/home/weather";
 import { cx } from "./cx";
 
 const CLOUD = "fill-well";

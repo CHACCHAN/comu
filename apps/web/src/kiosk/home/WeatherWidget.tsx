@@ -1,5 +1,6 @@
 import type { Weather } from "@comu/shared";
 import { useWeather } from "../../queries";
+import { TILE, TILE_FOOT, TileHeading, TileNote } from "../../screens/home/widgets";
 import { cx } from "../../ui/cx";
 import { WeatherIcon } from "../../ui/icons";
 import { Swap } from "../../ui/motion";
@@ -7,7 +8,6 @@ import { Spinner } from "../../ui/Spinner";
 import { WeatherPicture } from "../../ui/WeatherPicture";
 import { WeatherDetail } from "./WeatherDetail";
 import { degrees, nearDayLabel, skyOf } from "./weather";
-import { TILE, TILE_FOOT, TileHeading, TileNote } from "./widgets";
 
 /**
  * 天気予報。いまの天気と気温、きょうの最高・最低・雨の確率。面が高い時は、あす・あさっても出す。

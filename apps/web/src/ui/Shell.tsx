@@ -52,21 +52,19 @@ function BottomBar({ children }: { children: ReactNode }) {
 }
 
 /**
- * ログインした人とタブレットの画面の枠（のれん＋まど）:
- *   広い画面 … 左に行き先のレール（`rail`。のれん）、右に中身（まど）。レールは動かず、中身だけが送られる
- *   狭い画面 … 中身の下に、行き先のタブ（`tabs`）
+ * キオスク（壁のタブレット）の画面の枠（のれん＋まど）。左に行き先のレール（`rail`。のれん）、右に中身（まど）。
+ * レールは動かず、中身だけが送られる。どの幅でも、この形（下のタブは持たない。壁のタブレットの大きさだけに合わせる）。
+ * タブレットより狭い画面（スマホの幅で `/kiosk` を開いた時）では、形を縮めず、枠ごと横に送れるようにする。
  * `fit` の時は、中身を、見えている広さにぴったり収める（送らない。ホームの配置）。
  * `page` が変わると（行き先を選び直すと）、中身の面が、下からふわっと出る。
  */
 export function AppShell({
   rail,
-  tabs,
   fit = false,
   page,
   children,
 }: {
   rail: ReactNode;
-  tabs: ReactNode;
   fit?: boolean;
   /** いまの行き先を表す文字。変わると、中身が出直す。 */
   page: string;
@@ -74,12 +72,17 @@ export function AppShell({
 }) {
   return (
     // 地震情報の帯が出ている間は、その高さの分だけ、全体を下げる（帯が中身に重ならない。alerts/AlertProvider.tsx）
-    <div className="box-border flex h-dvh overflow-hidden bg-ground pt-[var(--alert-space,0px)]">
-      <div className="hidden md:flex">{rail}</div>
-      <div className="flex min-w-0 flex-1 flex-col">
+    <div className="box-border h-dvh overflow-x-auto overflow-y-hidden bg-ground pt-[var(--alert-space,0px)]">
+      {/*
+        いちばん狭い形は、縦に置いたタブレット。それより狭い画面では、この幅のまま、横に送る。
+        幅は、画面の幅で形を切り替える境目（`md`＝768px）と同じにするので、px で書く
+        （rem で書くと、文字サイズ「大」の時に、縦に置いたタブレットの幅を越える）
+      */}
+      <div className="flex h-full min-w-[768px]">
+        {rail}
         <main
           className={cx(
-            "page-gutter min-h-0 flex-1 overscroll-contain pt-[max(1.25rem,env(safe-area-inset-top))] pb-5 md:pt-[max(1.5rem,env(safe-area-inset-top))] md:pb-6",
+            "page-gutter min-h-0 min-w-0 flex-1 overscroll-contain pt-[max(1.5rem,env(safe-area-inset-top))] pb-6",
             fit ? "flex flex-col overflow-hidden" : "overflow-y-auto",
           )}
         >
@@ -93,7 +96,6 @@ export function AppShell({
             {children}
           </div>
         </main>
-        <div className="md:hidden">{tabs}</div>
       </div>
     </div>
   );

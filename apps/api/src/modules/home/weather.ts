@@ -21,7 +21,7 @@ const DAYTIME = { from: "06:00", to: "18:00" } as const;
 
 /**
  * HA の天気の言葉（https://www.home-assistant.io/integrations/weather/ の condition）を、WMO の番号にする。
- * 画面（`apps/web/src/screens/home/weather.ts`）が知っている番号だけを使う。
+ * 画面（`apps/web/src/kiosk/home/weather.ts`）が知っている番号だけを使う。
  * 風だけを言う言葉（windy）は、空の様子が分からないので、近い物にする。知らない言葉は -1（画面は「—」を出す）。
  */
 const CODES: Record<string, number> = {
