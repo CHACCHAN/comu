@@ -1,6 +1,6 @@
 # 管理の操作（`apps/web/src/client/manage/`）
 
-> 管理者が、部屋・端末（タブレット・カメラ）・ホームの画面・地震の知らせ・家の音を、足す・変える・削除するダイアログの置き場。
+> 管理者が、部屋・端末（タブレット・カメラ・照明・スイッチ）・ホームの画面・地震の知らせ・家の音を、足す・変える・削除するダイアログの置き場。
 > 画面の「管理」（`apps/web/src/client/Manage.tsx`）の行やボタンを押すと、ここのダイアログが 1 つ開く。
 > クライアント（ログインした人の側。[クライアント](client.md)）の中にある。キオスク（壁のタブレット）からは、開けない。
 
@@ -8,7 +8,7 @@
 
 受け持つ事:
 
-- 管理者だけができる変更の、入力・確かめ・保存（ダイアログ 10 個と、共通の欄 `CameraForm`）。
+- 管理者だけができる変更の、入力・確かめ・保存（ダイアログ 11 個と、共通の欄 `HomeAssistantForm`）。
 - 画面に触らない決まり 2 つ: ホームの配置の動かし方（`home-layout.ts`）と、送る前の画像の縮め方（`room-image.ts`）。
 
 受け持たない事:
@@ -26,9 +26,10 @@
 
 | ファイル | 見出し（画面に出る字） | すること |
 | --- | --- | --- |
-| `AddDeviceDialog.tsx` | 「端末を追加」→「タブレットを追加」／「Home Assistant の機器を追加」 | 足す物を選ぶ → タブレットは 6 桁の番号で登録、HA の機器（いまはカメラ）は選んで部屋に置く |
-| `CameraForm.tsx` | （ダイアログではない） | カメラを置く・変える時の欄（HA の機器の一覧・置く部屋・名前）。`AddDeviceDialog` と `CameraDialog` が使う。`SuggestButton`（名前の候補の札）もここ |
+| `AddDeviceDialog.tsx` | 「端末を追加」→「タブレットを追加」／「Home Assistant の機器を追加」 | 足す物を選ぶ → タブレットは 6 桁の番号で登録、HA の機器（カメラ・照明・スイッチ）は選んで部屋に置く |
+| `HomeAssistantForm.tsx` | （ダイアログではない） | HA の物（カメラ・照明・スイッチ）を置く・変える時の欄（HA の機器の一覧・置く部屋・名前）。`AddDeviceDialog`・`CameraDialog`・`SwitchDialog` が使う。`SuggestButton`（名前の候補の札）もここ。2026-12-02 に `CameraForm.tsx` から名前を変えた（照明・スイッチも置くため。作った側が決めた） |
 | `CameraDialog.tsx` | 「カメラの変更」／「カメラ「…」を削除しますか？」 | 置いたカメラの名前・部屋・HA のカメラを変える・削除する |
+| `SwitchDialog.tsx` | 「照明の変更」「スイッチの変更」／「照明「…」を削除しますか？」 | 置いた照明・スイッチの名前・部屋を変える・削除する（2026-12-02） |
 | `DeviceDialog.tsx` | 「端末の変更」／「端末「…」を削除しますか？」 | タブレットの名前・部屋・設定（自動で出る・暗くする・押した時の音・通話の音量）を変える・削除する。アプリ（APK）が古ければ、上に、その知らせ（版と、要る版） |
 | `RoomDialog.tsx` | 「部屋を追加」／「部屋の変更」／「部屋「…」を削除しますか？」／「部屋の絵を作る」 | 部屋を足す・名前と画像を変える・削除する。LLM が使える時は、絵を作る所（下）へ進める |
 | `RoomPictureStep.tsx` | （`RoomDialog` の中身。見出しは「部屋の絵を作る」） | LLM が作った絵の候補を、格子に並べて 1 つ選ぶ・希望を書いて作り直す |
@@ -53,11 +54,12 @@
 | --- | --- | --- |
 | `AddDeviceDialog` | `AddDeviceDialog.tsx` | `{ rooms: Room[]; onClose }` |
 | `CameraDialog` | `CameraDialog.tsx` | `{ camera: Camera; rooms: Room[]; onClose }` |
-| `CameraForm` | `CameraForm.tsx` | `{ rooms; camera?; busy; failure; submitLabel; onSubmit(fields); onCancel; cancelLabel? }`。`camera` を渡すと、変える形。`cancelLabel` の初めは「やめる」 |
-| `CameraFields` | `CameraForm.tsx` | `{ name: string; roomId: string; entityId: string }`（確かめた後の値。`name` は前後の空白を落としてある） |
-| `SuggestButton` | `CameraForm.tsx` | `{ onClick; children }`。作った名前を、押すだけで入れる札（`Button` の `quiet`） |
+| `SwitchDialog` | `SwitchDialog.tsx` | `{ item: Switch; rooms: Room[]; onClose }` |
+| `HomeAssistantForm` | `HomeAssistantForm.tsx` | `{ rooms; mode; busy; failure; submitLabel; onSubmit(fields); onCancel; cancelLabel? }`。`mode`（型 `HomeAssistantFormMode`）は `{ kind: "add" }`（置く）・`{ kind: "camera"; camera }`（カメラを変える）・`{ kind: "switch"; item }`（照明・スイッチを変える）。`cancelLabel` の初めは「やめる」 |
+| `HomeAssistantFields` | `HomeAssistantForm.tsx` | `{ kind: PlaceKind; name: string; roomId: string; entityId: string }`（確かめた後の値。`kind` は `"camera" \| "light" \| "switch"`。`name` は前後の空白を落としてある） |
+| `SuggestButton` | `HomeAssistantForm.tsx` | `{ onClick; children }`。作った名前を、押すだけで入れる札（`Button` の `quiet`） |
 | `DeviceDialog` | `DeviceDialog.tsx` | `{ device: Device; rooms: Room[]; onClose }` |
-| `RoomDialog` | `RoomDialog.tsx` | `{ room?: Room; deviceCount: number; onClose }`。`room` が無ければ、新しく作る。`deviceCount` は、その部屋のタブレットとカメラの数（0 でないと削除できない） |
+| `RoomDialog` | `RoomDialog.tsx` | `{ room?: Room; deviceCount: number; onClose }`。`room` が無ければ、新しく作る。`deviceCount` は、その部屋のタブレット・カメラ・照明・スイッチの数（0 でないと削除できない） |
 | `HomeLayoutDialog`・`HomeSettingsDialog`・`HomePhotosDialog`・`QuakeSettingsDialog` | 各ファイル | `{ home: Home; onClose }` |
 | `SoundsDialog`・`SoundEffectsDialog` | 各ファイル | `{ onClose }` |
 | `moveWidget`・`resizeWidget`・`removeWidget`・`addWidget`・`sameLayout`・`placeText` | `home-layout.ts` | 下の「`home-layout.ts`」 |
@@ -77,6 +79,7 @@
 | `AddDeviceDialog` | 「管理」の上の「端末を追加」（部屋が 1 つ以上ある時だけ出る） |
 | `DeviceDialog` | 「管理」のタブレットの行（「端末「…」を変更」） |
 | `CameraDialog` | 「管理」のカメラの行（「カメラ「…」を変更」） |
+| `SwitchDialog` | 「管理」の照明・スイッチの行（「照明「…」を変更」「スイッチ「…」を変更」） |
 | `HomeLayoutDialog` | 「ホームの画面」の「ホームの配置を変える」 |
 | `HomeSettingsDialog` | 「ホームの画面」の「天気・ニュース」 |
 | `HomePhotosDialog` | 「ホームの画面」の「写真を入れる」 |
@@ -94,10 +97,14 @@
 | フック | 道 | 終わった後に取り直す物 | 使う所 |
 | --- | --- | --- | --- |
 | `useApprovePairing` | `POST /api/pairing/approve` | 端末・部屋 | `AddDeviceDialog` |
-| `useCameraSources` | `GET /api/cameras/sources` | （10 秒ごとに取り直す。失敗しても、やり直さない） | `CameraForm` |
+| `useCameraSources` | `GET /api/cameras/sources` | （10 秒ごとに取り直す。失敗しても、やり直さない） | `HomeAssistantForm`（照明・スイッチを変える時は、取らない） |
+| `useSwitchSources` | `GET /api/switches/sources` | （10 秒ごとに取り直す。失敗しても、やり直さない） | `HomeAssistantForm`（置く時だけ） |
 | `useAddCamera` | `POST /api/cameras` | カメラ（`sources` も、鍵の先が同じなので一緒に） | `AddDeviceDialog` |
 | `useUpdateCamera` | `PATCH /api/cameras/:id` | カメラ | `CameraDialog` |
 | `useDeleteCamera` | `DELETE /api/cameras/:id` | カメラ | `CameraDialog` |
+| `useAddSwitch` | `POST /api/switches` | 照明・スイッチ（`sources` も一緒に） | `AddDeviceDialog` |
+| `useUpdateSwitch` | `PATCH /api/switches/:id` | 照明・スイッチ | `SwitchDialog` |
+| `useDeleteSwitch` | `DELETE /api/switches/:id` | 照明・スイッチ | `SwitchDialog` |
 | `useUpdateDevice` | `PATCH /api/devices/:id` | 端末・部屋 | `DeviceDialog` |
 | `useDeleteDevice` | `DELETE /api/devices/:id` | 端末 | `DeviceDialog` |
 | `useRooms` | `GET /api/rooms` | — | `RoomDialog`（もうある名前を知る） |
@@ -127,14 +134,14 @@ api の失敗は `ApiError` の `code` で届き、`apps/web/src/messages.ts` �
 
 ### 共通の形
 
-- **形は 2 つ。**「保存する」を押すまで何も変わらない物（端末・カメラ・部屋・ホームの配置・天気とニュース・地震）と、
+- **形は 2 つ。**「保存する」を押すまで何も変わらない物（端末・カメラ・照明・部屋・ホームの配置・天気とニュース・地震）と、
   「保存する」が無く、選んだ時にすぐ変わる物（家の音・効果音・写真）。後の方は、下のボタンが「閉じる」だけ。
   （地震の「自分で入れた音」のファイルだけは、前の方のダイアログの中にあるのに、入れた時にサーバーに置かれる。下の「地震の知らせを決める」）
 - **変えたものだけを送る。** 変える形のダイアログは、初めの値と比べて、変わった欄だけを本文に入れる。
   何も変えずに「保存する」を押した時は、api を呼ばずに閉じる。
 - **できた時は、`useToast()` の知らせを出す。**「保存する」のある物は、そこで閉じる。すぐ変わる物は、開いたまま。
   失敗は、ダイアログの中に `Notice`（`tone="danger"`）で出し、閉じない。
-- **削除は、確かめる。** 部屋・端末・カメラは、下の「この…を削除する」（`danger-quiet`）で、赤い見出しのダイアログ
+- **削除は、確かめる。** 部屋・端末・カメラ・照明は、下の「この…を削除する」（`danger-quiet`）で、赤い見出しのダイアログ
   （`Dialog tone="danger"`）に入れ替わり、「削除する」で消える。「やめる」で、変える形に戻る。
 - **待っている間**は、押したボタンが `busy` になる。
 - **見た目は、クライアントの「ふつうの Web」の形**（2026-12-02 に、そろえた。このダイアログは、クライアントの「設定」からだけ開く）。
@@ -151,7 +158,7 @@ api の失敗は `ApiError` の `code` で届き、`apps/web/src/messages.ts` �
 flowchart TD
   A["管理の「端末を追加」"] --> B{"端末を追加<br/>何を足すか"}
   B -->|"タブレット<br/>（6 桁の番号を入れます）"| C["タブレットを追加<br/>番号・置く部屋・端末の名前"]
-  B -->|"Home Assistant の機器<br/>（いまは、カメラを置けます）"| D["Home Assistant の機器を追加<br/>機器の一覧・置く部屋・カメラの名前"]
+  B -->|"Home Assistant の機器<br/>（カメラ・照明・スイッチを置けます）"| D["Home Assistant の機器を追加<br/>機器の一覧・置く部屋・〈物〉の名前"]
   B -->|やめる| X[閉じる]
   C -->|もどる| B
   D -->|もどる| B
@@ -160,11 +167,14 @@ flowchart TD
   E -->|よい| F["POST /api/pairing/approve"]
   F -->|"pairing_not_found<br/>pairing_already_approved"| C
   F -->|できた| G["知らせ: 端末「…」を登録しました"] --> X
-  D -->|登録する| H{"CameraForm の確かめ"}
+  D -->|登録する| H{"HomeAssistantForm の確かめ"}
   H -->|足りない| D
-  H -->|よい| I["POST /api/cameras"]
+  H -->|"よい（カメラ）"| I["POST /api/cameras"]
+  H -->|"よい（照明・スイッチ）"| K["POST /api/switches"]
   I -->|失敗| D
+  K -->|失敗| D
   I -->|できた| J["知らせ: カメラ「…」を登録しました"] --> X
+  K -->|できた| L["知らせ: 照明「…」を登録しました<br/>（スイッチ「…」を登録しました）"] --> X
 ```
 
 - 初めの面は、`LineList`（名前は「追加する物」）に、押して進む `LineRow` が 2 行（「タブレット」「Home Assistant の機器」）。行を押すと、見出しが変わり、中身が入れ替わる。
@@ -185,39 +195,58 @@ flowchart TD
 
 **Home Assistant の機器（`AddFromHomeAssistant`）**
 
-- 上に「機器は、先に Home Assistant の画面で足しておきます。」。その下は `CameraForm`（「登録する」「もどる」）。
+- 上に「機器は、先に Home Assistant の画面で足しておきます。」。その下は `HomeAssistantForm`（`mode` は `add`。「登録する」「もどる」）。選んだ物がカメラなら `useAddCamera`、照明・スイッチなら `useAddSwitch` で置く（2026-12-02）。
 
-### カメラの欄（`CameraForm.tsx`）
+### HA の物の欄（`HomeAssistantForm.tsx`）
 
-1. `useCameraSources()` で、HA のカメラ（`sources`）・カメラの無い機器（`otherDevices`）・api と HA のつながり（`status`）を取る。開いている間は、10 秒ごとに取り直す（HA で足したカメラが、開いたまま出る）。
+カメラ・照明・スイッチを置く・変える時の、共通の欄（2026-12-02 に、`CameraForm.tsx` から名前を変え、照明・スイッチも置けるようにした）。使い方は `mode` で 3 つ:
+
+| `mode` | 使う所 | 機器の一覧 | 選べる物 |
+| --- | --- | --- | --- |
+| `add` | 「Home Assistant の機器を追加」 | 出す（添える 1 言「いま部屋に置けるのは、カメラ・照明・スイッチです。」） | カメラ・照明・スイッチ |
+| `camera` | 「カメラの変更」 | 出す（添える 1 言「ここで選べるのは、カメラだけです。」） | カメラだけ（いまのカメラは選べる。照明・スイッチは出さない。作った側が決めた） |
+| `switch` | 「照明の変更」「スイッチの変更」 | 出さない（置く物そのものは替えられない。替えたい時は、削除して置き直す。作った側が決めた） | — |
+
+1. `useCameraSources()`（`switch` のほか）と `useSwitchSources()`（`add` だけ）で、HA のカメラ（`sources`）・照明とスイッチ（`sources`）・置ける物の無い機器（`otherDevices`）・api と HA のつながり（`status`）を取る。開いている間は、10 秒ごとに取り直す（HA で足した物が、開いたまま出る）。
 2. 取れるまでは「Home Assistant の機器を読んでいます…」。取れなければ、失敗の `Notice`。
-3. 取れたら、機器の一覧（`DevicePicker`。ラジオの `ChoiceRow`。組の名前は「Home Assistant の機器」、添える 1 言は「いま部屋に置けるのは、カメラだけです。」）。
+3. 取れたら、機器の一覧（`DevicePicker`。ラジオの `ChoiceRow`。組の名前は「Home Assistant の機器」）。
 
 一覧の並びと、選べない訳:
 
 | 行 | 名前の下 | 選べるか |
 | --- | --- | --- |
 | カメラ（名前の順） | エンティティ（`camera.…`） | 選べる。HA で使えない間は「いまは使えません」と添える（選べはする） |
-| ほかの部屋に置いたカメラ（`cameraId` が、いま変えている物でない） | エンティティと「ほかの部屋に置いてあります」 | 選べない |
-| HA につながっていない間のカメラの全部 | エンティティと「Home Assistant につながっていません」 | 選べない |
-| カメラの無い機器（名前の順。カメラの後） | メーカーと型番（HA が知っていれば）と「カメラではないので、いまは置けません」 | 選べない |
+| 照明・スイッチ（名前の順。カメラの後。`add` だけ） | エンティティ（`light.…`・`switch.…`） | カメラと同じ |
+| ほかの部屋に置いた物（カメラは、いま変えている物でない時） | エンティティと「ほかの部屋に置いてあります」 | 選べない |
+| HA につながっていない間の全部 | エンティティと「Home Assistant につながっていません」 | 選べない |
+| 置ける物の無い機器（名前の順。いちばん後） | メーカーと型番（HA が知っていれば）と「カメラ・照明・スイッチが無いので、置けません」 | 選べない（照明かスイッチのある機器は、api が、ここに入れない） |
 | 変えているカメラが、HA から消えている時 | 名前の所にエンティティ。「Home Assistant にありません」 | いちばん上に足して、選んだままにする |
 
 - つながりが `connected` でない時は、一覧の下に訳を出す（`STATUS_TEXT`。`unconfigured`・`connecting`・`auth_failed`・`unreachable` の 4 つ）。
-  つながっていてカメラが 1 台も無い時は「Home Assistant に、カメラがまだありません。Home Assistant の画面で、カメラを足してください。」
-- 「置く部屋」（`SelectField`。添える 1 言「カメラの映像は、この部屋を開いた所に出ます。」）。部屋が 1 つだけなら、初めから選んである。
-- 「カメラの名前」（`TextField`。`maxLength` 40）。名前が空の間は、候補の札が出る: 選んだカメラの HA での名前と、「〈部屋〉のカメラ」（同じ物は 1 つに。40 字で切る）。
-- 確かめ: 部屋が空 →「カメラを置く部屋を選んでください。」、カメラが空 →「置くカメラを、一覧から選んでください。」、
-  名前が `cameraNameSchema`（1〜40 字）に合わない →「カメラの名前を、40 文字までで入れてください。」。よければ `onSubmit({ name, roomId, entityId })`。
-- エンティティの形（`camera.` で始まる）と、HA にあるかは、api が確かめる。
+  つながっていて置ける物が 1 つも無い時は「Home Assistant に、部屋に置ける物（カメラ・照明・スイッチ）が、まだありません。…」（`camera` では「Home Assistant に、カメラがまだありません。…」）。
+- 欄の名前と言葉は、選んだ物の種類に合わせる（`NOUN`・`ROOM_HINT`）。まだ何も選んでいない間は「名前」。
+  - 「置く部屋」（`SelectField`）。添える 1 言: カメラ「カメラの映像は、この部屋を開いた所に出ます。」、照明「この部屋を開いた所で、点ける・消すことができます。」、スイッチ「…入れる・切ることができます。」。部屋が 1 つだけなら、初めから選んである。
+  - 「カメラの名前」「照明の名前」「スイッチの名前」（`TextField`。`maxLength` 40）。名前が空の間は、候補の札が出る: 選んだ物の HA での名前と、「〈部屋〉の〈物〉」（同じ物は 1 つに。40 字で切る）。
+- 確かめ: 部屋が空 →「〈物〉を置く部屋を選んでください。」（選ぶ前は「置く部屋を選んでください。」）、物が空 →「置く物を、一覧から選んでください。」（`camera` は「置くカメラを、一覧から選んでください。」）、
+  名前が `cameraNameSchema`・`switchNameSchema`（1〜40 字）に合わない →「〈物〉の名前を、40 文字までで入れてください。」。よければ `onSubmit({ kind, name, roomId, entityId })`。
+- エンティティの形（`camera.`・`light.`・`switch.` で始まる）と、HA にあるかは、api が確かめる。
 
 ### 「カメラの変更」（`CameraDialog.tsx`）
 
-- 上に「Home Assistant のカメラ」と、いまのエンティティ。その下は `CameraForm`（`camera` を渡すので、いまの値から始まる。「保存する」「やめる」）。
+- 上に「Home Assistant のカメラ」と、いまのエンティティ。その下は `HomeAssistantForm`（`mode` は `camera`。いまの値から始まる。「保存する」「やめる」）。
 - 送るのは、変えた物だけ（`name`・`roomId`・`entityId`）。できたら「カメラの変更を保存しました」。
 - 「このカメラを削除する」→「カメラ「…」を削除しますか？」→「削除する」で `useDeleteCamera`。できたら「カメラ「…」を削除しました」。
   確かめの面には「削除すると、部屋を開いても、このカメラの映像は出なくなります。カメラそのものの設定は、変わりません。」と出る（HA のカメラは消さない）。
-- 穴: 削除の確かめに入ると `CameraForm` が外れるので、「やめる」で戻った時、入れかけの値は、元の値に戻っている。
+- 穴: 削除の確かめに入ると `HomeAssistantForm` が外れるので、「やめる」で戻った時、入れかけの値は、元の値に戻っている。
+
+### 「照明の変更」「スイッチの変更」（`SwitchDialog.tsx`）
+
+- 2026-12-02 に足した。開くのは、「管理」の部屋の升の、照明・スイッチの行（読み上げは「照明「…」を変更」）。
+- 上に `DialogLead`: 照明か壁のスイッチの絵と、「Home Assistant の照明」（スイッチは「…のスイッチ」）と、いまのエンティティ。その下は `HomeAssistantForm`（`mode` は `switch`。機器の一覧は出ない。「保存する」「やめる」）。
+- 送るのは、変えた物だけ（`name`・`roomId`）。できたら「照明の変更を保存しました」（スイッチは「スイッチの…」）。
+- 「この照明を削除する」→「照明「…」を削除しますか？」→「削除する」で `useDeleteSwitch`。できたら「照明「…」を削除しました」。
+  確かめの面には「削除すると、部屋を開いても、この照明は出なくなります。照明そのものと、Home Assistant の設定は、変わりません。」と出る（HA の照明は消さない。点いていれば、点いたまま）。
+- 穴は、カメラと同じ（確かめから戻ると、入れかけの値は元に戻る）。
 
 ### 「端末の変更」（`DeviceDialog.tsx`）
 
@@ -257,7 +286,7 @@ flowchart TD
 - 部屋はできたが、画像で失敗した時は、できた部屋を `added` に覚える。もう一度押した時は、部屋を作り直さず、画像だけを送る（名前の候補も、もう出さない）。
 - 同じ名前（`room_name_taken`）は、名前の欄の下に出す。ほかの失敗は `Notice`。
 - 知らせは 5 通り:「部屋「…」を追加しました」「部屋の名前を変えました」「部屋の名前と画像を変えました」「部屋の画像を変えました」「部屋の画像を外しました」。
-- 削除: 端末かカメラがある部屋（`deviceCount > 0`）は、ボタンの代わりに訳が出る（「この部屋には端末（タブレット・カメラ）が N 台あるので、削除できません。…」）。
+- 削除: 端末・カメラ・照明・スイッチがある部屋（`deviceCount > 0`）は、ボタンの代わりに訳が出る（「この部屋には端末（タブレット・カメラ・照明など）が N 台あるので、削除できません。…」）。
   無ければ「この部屋を削除する」→「部屋「…」を削除しますか？」（「削除した部屋は、元に戻せません。」）→「削除する」。
 
 ### 「部屋の絵を作る」（`RoomPictureStep.tsx`・`room-picture.ts`）
@@ -431,18 +460,18 @@ flowchart TD
 ## 決まりと、その訳
 
 - **管理者だけ。** 画面は、管理者でない人に「管理」を出さない。api も断る（`forbidden`）。画面で隠すだけにしない。
-- **変えたものだけを送り、何も変えていなければ呼ばない。** api の `PATCH` は、変える物が 1 つも無い本文を断る（`updateDeviceRequestSchema`・`updateCameraRequestSchema`・`updateHomeSettingsRequestSchema` の `refine`）。
-- **確かめは、共有のスキーマで。** 長さや形を、画面で書き直さない（`approvePairingRequestSchema`・`deviceNameSchema`・`cameraNameSchema`・`saveRoomRequestSchema`・`soundEffectNameSchema`）。
+- **変えたものだけを送り、何も変えていなければ呼ばない。** api の `PATCH` は、変える物が 1 つも無い本文を断る（`updateDeviceRequestSchema`・`updateCameraRequestSchema`・`updateSwitchRequestSchema`・`updateHomeSettingsRequestSchema` の `refine`）。
+- **確かめは、共有のスキーマで。** 長さや形を、画面で書き直さない（`approvePairingRequestSchema`・`deviceNameSchema`・`cameraNameSchema`・`switchNameSchema`・`saveRoomRequestSchema`・`soundEffectNameSchema`）。
   訳の言葉は、欄ごとに、ここで付ける。欄の `maxLength` は、スキーマと同じ数にしてある（名前は 40、効果音の名前は `SOUND_EFFECT_NAME_MAX`）。
 - **ファイルは、送る前に、画面で確かめる。** 音は、大きさと「このブラウザで鳴らせるか」（`decodeSound`）。画像は、縮めて書き直す（`room-image.ts`）。
   開けない物は、サーバーに送らずに、その場で断る。
 - **LLM の作った絵は、`<img>` でだけ見せ、画像に焼いてから保存する。** api が、決まった要素だけに組み直した SVG でも、ページの中に、そのまま（`innerHTML` などで）は置かない。部屋の画像は、写真と同じ形式（WebP か JPEG）だけ（api の `PUT /api/rooms/:id/image` は、SVG を受けない）。LLM の鍵は、画面には来ない（[llm](../api/modules/llm.md)）。
 - **絵を頼むのは、押した時だけ。** 頼むたびに、LLM の費用がかかる。開いた時・描き直した時に、ひとりでに頼まない。
-- **カメラそのものは、ここでは足さない。** IP アドレスやカメラのアカウントは、HA の画面で入れる。ここで選ぶのは、HA にある機器だけ。
+- **カメラや照明そのものは、ここでは足さない。** IP アドレスやカメラのアカウント・照明のつなぎ方は、HA の画面で入れる。ここで選ぶのは、HA にある機器だけ。
   選ぶ所は、カメラに限った言い方にしない（「Home Assistant の機器」）。置けない物も、グレーにして訳を添えて出す（どちらも、利用者が決めた）。
-- **HA のトークンは、画面には来ない。** 画面が受け取るのは、`cameraSourcesResponseSchema` の物だけ: つながり（`status`）、カメラ（エンティティ・名前・使えるか・置いてあるカメラの id）、ほかの機器（id・名前・メーカーと型番）（[cameras](../api/modules/cameras.md)・[homeassistant](../api/modules/homeassistant.md)）。
+- **HA のトークンは、画面には来ない。** 画面が受け取るのは、`cameraSourcesResponseSchema` の物だけ: つながり（`status`）、カメラ（エンティティ・名前・使えるか・置いてあるカメラの id）、ほかの機器（id・名前・メーカーと型番）と、`switchSourcesResponseSchema` の照明・スイッチ（エンティティ・名前・種類・使えるか・置いてある物の id）（[cameras](../api/modules/cameras.md)・[switches](../api/modules/switches.md)・[homeassistant](../api/modules/homeassistant.md)）。
 - **押せない時は、訳を言葉で。** 選べない機器（3 通りの訳）・削除できない部屋（端末の数）・いっぱいの効果音・置けない配置（盤の下の 1 行）。
-- **立ったまま字を打たなくて済むように。** 部屋の名前の候補（`COMMON_NAMES`）・「〈部屋〉のタブレット」・「〈部屋〉のカメラ」・HA での名前を、押すだけで入れられる。
+- **立ったまま字を打たなくて済むように。** 部屋の名前の候補（`COMMON_NAMES`）・「〈部屋〉のタブレット」・「〈部屋〉のカメラ」・「〈部屋〉の照明」・HA での名前を、押すだけで入れられる。
 - **聞く・試すのは、この画面だけ。** 「聞く」も「試す」も、家じゅうには鳴らさない・出さない。
 - **画像を `<img src>` に、api の URL で直に書かない。** `useRoomImage`・`useHomePhoto` が、画面の中の URL（`blob:`）にして渡す（`queries.ts` に訳がある: タブレットのアプリは、端末トークンのヘッダを付けないと取れない）。
   その場で見せる URL（部屋の画像の見本）は、選び直した時・閉じた時に、`URL.revokeObjectURL` で手放す。
@@ -457,12 +486,12 @@ flowchart TD
 - 「タブレットを追加」の番号の欄の `data-autofocus` は、いまは効かない（コードを読んで分かった事。動かしては確かめていない）。
   `ui/Dialog.tsx` が `[data-autofocus]` の欄へ行くのは、ダイアログを初めに前へ出した 1 度だけ。「端末を追加」は、その時、選ぶ所（欄が無い）を出している。
   「タブレット」を選んで中身が入れ替わっても、同じ `Dialog` のままなので、もう行かない。`RoomDialog` の「部屋を追加」は、初めから欄があるので効く。
-- 「端末を追加」の「もどる」と、「カメラの変更」の削除の確かめは、中の部品が外れるので、入れかけの値が消える。
+- 「端末を追加」の「もどる」と、「カメラの変更」「照明の変更」の削除の確かめは、中の部品が外れるので、入れかけの値が消える。
   `DeviceDialog`・`RoomDialog` は、値をダイアログ自身が持つので、確かめから戻っても残る。
 - `RoomDialog` の「画像を外す」は、まだ保存していない画像を外す時と、保存してある画像を外す時で、意味が違う（前の方は、選ぶ前に戻るだけ）。
 - `QuakeSettingsDialog` の音のファイルは、「保存する」を押さなくても、入れた時にサーバーに置かれる。「やめる」で閉じても、ファイルは残る（鳴らす音の選び方が、変わらないだけ）。
 - `HomeLayoutDialog` の盤は、割合（%）で物を置く。ますの大きさを px で決め打ちしない。
-- `useCameraSources` は 10 秒ごとに取り直す。一覧の行は、開いている間に、選べる・選べないが変わりうる。
+- `useCameraSources`・`useSwitchSources` は 10 秒ごとに取り直す。一覧の行は、開いている間に、選べる・選べないが変わりうる。
 
 ## 試験
 
@@ -482,8 +511,9 @@ flowchart TD
 | --- | --- | --- |
 | `AddDeviceDialog`（タブレット） | `acceptance.spec.ts` | 「管理者（…）がタブレットを登録し、削除すると、タブレットは未登録に戻る」 |
 | 〃 | `devices.spec.ts` | 「違う番号を入れると理由が出て、正しい番号に直せば登録できる」「番号・名前・部屋が足りないと、欄ごとに理由が出る」「期限が切れた番号は使えず、タブレットで取り直した番号なら登録できる」 |
-| `AddDeviceDialog`（HA の機器）・`CameraForm` | `cameras.spec.ts` | 「管理者が、HA にあるカメラを選んで部屋に置くと、部屋の面にカメラが出て、「映す」で映像が出る」（足りない欄の訳・機器の一覧・選べない訳・名前の候補・置いたカメラは、もう選べない） |
+| `AddDeviceDialog`（HA の機器）・`HomeAssistantForm` | `cameras.spec.ts` | 「管理者が、HA にあるカメラを選んで部屋に置くと、部屋の面にカメラが出て、「映す」で映像が出る」（足りない欄の訳・機器の一覧（カメラ・照明・スイッチ・置けない機器）・選べない訳・名前の候補・置いたカメラは、もう選べない） |
 | `CameraDialog` | `cameras.spec.ts` | 「カメラの名前と HA のカメラを変え、削除する。カメラが残っている部屋は、消せない」 |
+| `AddDeviceDialog`（照明）・`SwitchDialog` | `switches.spec.ts` | 「管理者が、HA の照明を選んで部屋に置き、名前と部屋を変え、削除する。照明が残っている部屋は、消せない」（欄の名前が「照明の名前」になる・名前の候補・置いた照明は、もう選べない・変える時は機器の一覧が出ない・削除しても HA の照明はそのまま） |
 | `DeviceDialog` | `devices.spec.ts` | 「端末の名前を変え、別の部屋へ移す」 |
 | 〃（自動で出る） | `calls.spec.ts` | 「自動で出るタブレットは、呼び出されると、ひとりでに入り、そのことが画面に出る」 |
 | 〃（通話の音量） | `tablet-app.spec.ts` | 「管理者が「通話の音量」を変えると、次の通話から、その音量になる」 |
@@ -509,10 +539,11 @@ e2e の道具（`apps/web/e2e/support.ts`）: `openManage`・`openAddDevice(page
 | --- | --- |
 | `RoomDialog` | `dialog-add-room`・`dialog-add-room-taken`・`dialog-edit-room`・`dialog-edit-room-in-use`・`dialog-delete-room`・`toast-room-added`・`dialog-edit-room-llm`（「絵を作る」が出ている） |
 | `RoomPictureStep` | `dialog-room-pictures`（候補の格子）・`dialog-room-pictures-waiting`（作っている途中）・`dialog-room-pictures-failed`（できなかった時）・`dialog-room-pictures-chosen`（選んで戻った所） |
-| `AddDeviceDialog` | `dialog-add-device`（選ぶ所）・`dialog-add-tablet`・`dialog-add-device-wrong-code`・`dialog-add-device-invalid`・`dialog-add-ha` |
+| `AddDeviceDialog` | `dialog-add-device`（選ぶ所）・`dialog-add-tablet`・`dialog-add-device-wrong-code`・`dialog-add-device-invalid`・`dialog-add-ha`（カメラ・照明・スイッチ・置けない機器の一覧）・`dialog-add-ha-light`（照明を選んだ所。「照明の名前」と候補）・`dialog-add-ha-invalid`（何も選ばずに「登録する」） |
 | `DeviceDialog` | `dialog-edit-device`・`dialog-delete-device` |
 | `QuakeSettingsDialog` | `dialog-edit-quake` |
 | `CameraDialog` | `dialog-edit-camera` |
+| `SwitchDialog` | `dialog-edit-switch`・`dialog-delete-switch`。管理の行は `manage-switches` |
 | `HomeLayoutDialog` | `dialog-home-layout` |
 | `HomePhotosDialog` | `dialog-home-photos`・`dialog-home-photos-selecting`（「選んで削除」で 1 枚を選んだ所） |
 | `SoundsDialog` | `dialog-sounds` |
@@ -535,8 +566,8 @@ e2e の道具（`apps/web/e2e/support.ts`）: `openManage`・`openAddDevice(page
 - [サウンドパネル](sound-panel.md) … 足した効果音を鳴らす所。
 - [カメラの映像](cameras.md) … 置いたカメラを映す所。
 - [合図の受け取り](realtime.md) … 変えた事が、ほかの画面に届く道。
-- [shared](../packages/shared.md) … スキーマと上限の数（`rooms.ts`・`devices.ts`・`pairing.ts`・`cameras.ts`・`home.ts`・`sounds.ts`）。
-- api: [rooms](../api/modules/rooms.md)・[devices](../api/modules/devices.md)・[cameras](../api/modules/cameras.md)・[homeassistant](../api/modules/homeassistant.md)・[home](../api/modules/home.md)・[sounds](../api/modules/sounds.md)。
+- [shared](../packages/shared.md) … スキーマと上限の数（`rooms.ts`・`devices.ts`・`pairing.ts`・`cameras.ts`・`switches.ts`・`home.ts`・`sounds.ts`）。
+- api: [rooms](../api/modules/rooms.md)・[devices](../api/modules/devices.md)・[cameras](../api/modules/cameras.md)・[switches](../api/modules/switches.md)・[homeassistant](../api/modules/homeassistant.md)・[home](../api/modules/home.md)・[sounds](../api/modules/sounds.md)。
 - [画面を通した試験](e2e.md) … spec と、写真を撮る道具。
 - 型の表: `.claude/skills/comu-screen/references/patterns.md`（[エージェントの道具](../operations/agents.md)）。
 
@@ -551,5 +582,4 @@ e2e の道具（`apps/web/e2e/support.ts`）: `openManage`・`openAddDevice(page
 - **`Button` の中の絵の大きさ。** `big` のほかは、ここで `className="size-5 shrink-0"` のように書いている。
 - **写真の無い様子。** `shoot.ts` に、天気とニュースのダイアログ（`HomeSettingsDialog`）の場面が無い。
 - **効かない `data-autofocus`。** `AddDeviceDialog.tsx` の番号の欄（上の「踏みやすい穴」）。
-- **古い注釈。** `CameraDialog.tsx` の頭の注釈は、つなぐ先（IP・ポート・アカウント）を変えると書いているが、いま変えられるのは、名前・部屋・HA のカメラだけ。
-  `home-layout.ts` の `moveWidget` の注釈は、置けない時として「3 つ以上に重なる」も挙げているが、コードは、いくつに重なっても、いちばん広く重なる 1 つと入れ替える（元がよい配置なら、`null` を返すのは、入れ替えた先が小さすぎる時だけ）。
+- **古い注釈。** `home-layout.ts` の `moveWidget` の注釈は、置けない時として「3 つ以上に重なる」も挙げているが、コードは、いくつに重なっても、いちばん広く重なる 1 つと入れ替える（元がよい配置なら、`null` を返すのは、入れ替えた先が小さすぎる時だけ）。

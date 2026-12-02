@@ -4,7 +4,7 @@ import { isApiError } from "./api";
 const MESSAGES: Record<string, string> = {
   room_name_taken: "同じ名前の部屋が、もうあります。別の名前にしてください。",
   room_in_use:
-    "この部屋には、まだ端末かカメラがあります。別の部屋へ移すか削除してから、もう一度試してください。",
+    "この部屋には、まだ端末（タブレット・カメラ・照明など）があります。別の部屋へ移すか削除してから、もう一度試してください。",
   camera_not_found: "そのカメラが見つかりません。もう削除されているかもしれません。",
   home_assistant_unavailable:
     "Home Assistant につながっていません。Home Assistant が動いているかと、comu に入れたトークンを確かめてください。",
@@ -21,6 +21,11 @@ const MESSAGES: Record<string, string> = {
   camera_cannot_pan_tilt: "このカメラは、首振りできません。",
   camera_pan_tilt_failed:
     "カメラを動かせませんでした。Home Assistant で、カメラが動くかを確かめてください。",
+  switch_not_found: "その照明・スイッチが見つかりません。もう削除されているかもしれません。",
+  switch_not_in_home_assistant:
+    "Home Assistant に、その照明・スイッチがありません。Home Assistant で消されたか、名前（エンティティ）が変わったかもしれません。",
+  switch_failed: "操作できませんでした。Home Assistant で、その機器が動くかを確かめてください。",
+  switch_already_placed: "その照明・スイッチは、もうほかの部屋に置いてあります。",
   llm_unavailable: "絵を作る働きは、いま使えません。サーバーに、LLM の接続先が入っていません。",
   llm_failed: "絵を作れませんでした。サーバーの、LLM の設定を確かめてください。",
   llm_timeout: "絵を作るのに、時間がかかりすぎました。少し待ってから、もう一度試してください。",

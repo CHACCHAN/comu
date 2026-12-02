@@ -1,8 +1,8 @@
-import type { Camera, Device, Room, UserPrincipal } from "@comu/shared";
+import type { Camera, Device, Room, Switch, UserPrincipal } from "@comu/shared";
 import { useState } from "react";
 import { useStartCall } from "../calls/CallProvider";
 import { StartCallDialog } from "../calls/StartCallDialog";
-import { useCameras, useDevices, useHome, useRooms } from "../queries";
+import { useCameras, useDevices, useHome, useRooms, useSwitches } from "../queries";
 import { ConnectionNotice } from "../realtime/ConnectionNotice";
 import { Lists } from "../screens/Lists";
 import { useOnlinePeopleCount } from "../screens/PeopleList";
@@ -28,6 +28,7 @@ import { QuakeSettingsDialog } from "./manage/QuakeSettingsDialog";
 import { RoomDialog } from "./manage/RoomDialog";
 import { SoundEffectsDialog } from "./manage/SoundEffectsDialog";
 import { SoundsDialog } from "./manage/SoundsDialog";
+import { SwitchDialog } from "./manage/SwitchDialog";
 import { clientPlaceKey, useClientPlace } from "./place";
 import { Settings } from "./Settings";
 
@@ -37,6 +38,7 @@ type Open =
   | { kind: "add-device" }
   | { kind: "edit-device"; device: Device }
   | { kind: "edit-camera"; camera: Camera }
+  | { kind: "edit-switch"; item: Switch }
   | { kind: "sounds" }
   | { kind: "sound-effects" }
   | { kind: "home-layout" }
@@ -49,7 +51,7 @@ type Open =
  * ログインした人の画面（クライアント。スマホ・パソコン）。ふつうの Web の形: 上の帯に行き先が並び、下に、ページが続く。
  * 行き先は 4 つ（どの幅でも同じ）:
  *   ホーム … すぐ呼べる一覧（出られなかった呼び出し・いまの通話・部屋ごとのタブレットとカメラ・つながっている人）
- *   部屋   … 部屋の一覧から、1 部屋ずつ。細い線の行の上で、呼ぶ・タブレットで音を鳴らす・映す（カメラの面）・放送
+ *   部屋   … 部屋の一覧から、1 部屋ずつ。細い線の行の上で、呼ぶ・タブレットで音を鳴らす・映す（カメラの面）・照明を点ける・放送
  *   人     … いま comu を開いている、ほかの人（押して呼び出す）
  *   設定   … この画面の見え方（文字サイズ・画面の色・色合い）・ログアウト。管理者には、部屋と端末・ホームの画面・家の音も
  * 壁のタブレットの画面（キオスク）とは、別の組み立て（`kiosk/KioskApp.tsx`）。時計・天気の掲示板は、キオスクだけ。
@@ -63,6 +65,7 @@ export function ClientApp({ user }: { user: UserPrincipal }) {
   const rooms = roomsQuery.data ?? [];
   const devices = useDevices().data ?? [];
   const cameras = useCameras().data ?? [];
+  const switches = useSwitches().data ?? [];
   const home = useHome().data;
   const online = useOnlinePeopleCount(user.userId);
   // 消えた部屋は、ホームに戻す（一覧が取れるまでは、そのまま待つ）
@@ -125,11 +128,13 @@ export function ClientApp({ user }: { user: UserPrincipal }) {
                   rooms={rooms}
                   devices={devices}
                   cameras={cameras}
+                  switches={switches}
                   onAddRoom={() => setOpen({ kind: "add-room" })}
                   onAddDevice={() => setOpen({ kind: "add-device" })}
                   onEditRoom={(room) => setOpen({ kind: "edit-room", room })}
                   onEditDevice={(device) => setOpen({ kind: "edit-device", device })}
                   onEditCamera={(camera) => setOpen({ kind: "edit-camera", camera })}
+                  onEditSwitch={(item) => setOpen({ kind: "edit-switch", item })}
                   onEditSounds={() => setOpen({ kind: "sounds" })}
                   onEditSoundEffects={() => setOpen({ kind: "sound-effects" })}
                   onEditHomeLayout={() => setOpen({ kind: "home-layout" })}
@@ -150,6 +155,7 @@ export function ClientApp({ user }: { user: UserPrincipal }) {
                   rooms={rooms}
                   devices={devices}
                   cameras={cameras}
+                  switches={switches}
                   onOpen={(roomId) => setPlace({ kind: "room", roomId })}
                   onBroadcast={broadcast}
                   empty={empty}
@@ -174,6 +180,7 @@ export function ClientApp({ user }: { user: UserPrincipal }) {
                 room={room}
                 devices={roomDevices}
                 cameras={cameras.filter((each) => each.roomId === room.id)}
+                switches={switches.filter((each) => each.roomId === room.id)}
                 calling={calling}
                 canManage={user.isAdmin}
                 onOpenCamera={(cameraId) => setPlace({ kind: "room", roomId: room.id, cameraId })}
@@ -193,7 +200,8 @@ export function ClientApp({ user }: { user: UserPrincipal }) {
             room={open.room}
             deviceCount={
               devices.filter((d) => d.roomId === open.room.id).length +
-              cameras.filter((camera) => camera.roomId === open.room.id).length
+              cameras.filter((camera) => camera.roomId === open.room.id).length +
+              switches.filter((item) => item.roomId === open.room.id).length
             }
             onClose={close}
           />
@@ -206,6 +214,9 @@ export function ClientApp({ user }: { user: UserPrincipal }) {
         )}
         {open?.kind === "edit-camera" && (
           <CameraDialog key="edit-camera" camera={open.camera} rooms={rooms} onClose={close} />
+        )}
+        {open?.kind === "edit-switch" && (
+          <SwitchDialog key="edit-switch" item={open.item} rooms={rooms} onClose={close} />
         )}
         {open?.kind === "sounds" && <SoundsDialog key="sounds" onClose={close} />}
         {open?.kind === "sound-effects" && (

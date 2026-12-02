@@ -91,6 +91,7 @@ export function createSwitches(options: SwitchesOptions) {
       kind: switchKindOf(row.entityId),
       available,
       on: available && source?.on === true,
+      unavailableReason: available ? null : connected ? "entity" : "home_assistant",
       createdAt: row.createdAt.toISOString(),
     };
   }

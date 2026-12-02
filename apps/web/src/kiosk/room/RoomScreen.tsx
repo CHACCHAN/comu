@@ -1,4 +1,4 @@
-import type { Camera, Device, Room } from "@comu/shared";
+import type { Camera, Device, Room, Switch } from "@comu/shared";
 import { useState } from "react";
 import type { useStartCall } from "../../calls/CallProvider";
 import { errorMessage } from "../../messages";
@@ -16,21 +16,24 @@ import { Plate } from "../../ui/Plate";
 import { RoomPicture } from "../../ui/RoomPicture";
 import { NowPill } from "../NowPanel";
 import { CameraCard } from "./CameraCard";
+import { SwitchCard } from "./SwitchCard";
 import { TabletCard } from "./TabletCard";
 
 /**
  * キオスクの、1 つの部屋の面（のれん＋まど）。クライアントの部屋の面は、別（`client/ClientRoom.tsx`。細い線の一覧）。
- *上に部屋の表札と、端末の数。その下に、端末ごとの大きなカード
- * （タブレットは「呼ぶ」「音」、カメラは「映す」）。下の帯に「放送・まとめて呼ぶ」と、いまの様子。
+ * 上に部屋の表札。その下に、端末ごとの大きなカード
+ * （タブレットは「呼ぶ」「音」、カメラは「映す」、照明とスイッチは「点ける」「消す」）。下の帯に「放送・まとめて呼ぶ」と、いまの様子。
  * カードは、1 枚なら横に広く、2 枚なら横に並べ、もっと多ければます目に並べて、縦に送る（縦に置いたタブレットでは、縦に積む）。
  * この画面のタブレット自身は、先頭に置く。
  * 黄の主役は、1 つの面に 1 つ: 呼べるタブレットが 1 台だけなら、その「呼ぶ」。何台もあれば、見出しの
  * 「<部屋> を呼ぶ」（部屋のタブレットの全部が鳴る）で、カードの「呼ぶ」は白。タブレットが無ければ、カメラの「映す」。
+ * 照明とスイッチのボタンは、主役にしない（いつも白。並びは、タブレット・カメラの後）。
  */
 export function RoomScreen({
   room,
   devices,
   cameras,
+  switches,
   selfDeviceId,
   calling,
   onOpenCamera,
@@ -41,6 +44,8 @@ export function RoomScreen({
   devices: Device[];
   /** その部屋のカメラ。 */
   cameras: Camera[];
+  /** その部屋の照明とスイッチ。 */
+  switches: Switch[];
   selfDeviceId?: string;
   calling: ReturnType<typeof useStartCall>;
   onOpenCamera: (cameraId: string) => void;
@@ -62,7 +67,7 @@ export function RoomScreen({
     lampCamera: breatheCamera,
   } = roomPlanOf({ devices, cameras, selfDeviceId, presenceOf, activityOf, lost });
 
-  const total = tablets.length + cameras.length;
+  const total = tablets.length + cameras.length + switches.length;
   const wide = total === 1;
   const soundDevice = devices.find((device) => device.id === sounding);
   const roomWhere = `room:${room.id}`;
@@ -140,14 +145,20 @@ export function RoomScreen({
               />
             </Item>
           ))}
+          {switches.map((item) => (
+            <Item as="li" key={item.id} className="flex flex-col">
+              <SwitchCard item={item} wide={wide} />
+            </Item>
+          ))}
         </Stagger>
       )}
 
       {/*
-        下の帯。送っても下に付いたまま（下の余白の所も、地の色でふさぐ）。
-        文字サイズ「大」では、帯が 2 段になってカードを隠すので、付けたままにしない
+        下の帯。広い画面（lg から）では、送っても下に付いたまま（下の余白の所も、地の色でふさぐ）。
+        縦置きのタブレット（幅が足りない）と、文字サイズ「大」では、帯が 2 段になってカードを隠すので、付けたままにしない
+        （カードの後ろに置く。中身が少ない時は、mt-auto で下の端に来る）
       */}
-      <div className="z-10 mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-line border-t-[0.09rem] bg-ground pt-4 pb-1 sticky bottom-0 large-text:static! after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-ground">
+      <div className="relative z-10 mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-line border-t-[0.09rem] bg-ground pt-4 pb-1 lg:sticky lg:bottom-0 large-text:relative! after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-ground">
         {onBroadcast && (
           // 黄の塗りは、この面の主役の「呼ぶ」だけ。放送は、白いボタン
           <Button size="lg" onClick={onBroadcast}>

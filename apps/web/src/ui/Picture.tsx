@@ -11,6 +11,8 @@ export type PictureKind =
   | "tablet-expired"
   | "tablet-add"
   | "camera"
+  | "light"
+  | "switch"
   | "home-devices"
   | "phone-code"
   | "person"
@@ -43,8 +45,10 @@ function tablet(screen: string, inside?: ReactNode) {
   );
 }
 
-/** 絵の中身（80×64）。線は墨の色、`G` は灯りの所に付ける class。 */
-const PICTURES: Record<PictureKind, (G: string) => ReactNode> = {
+/**
+ * 絵の中身（80×64）。線は墨の色、`G` は灯りの所に付ける class。`lit` は、点いている時だけ描く物（照明の光）に使う。
+ */
+const PICTURES: Record<PictureKind, (G: string, lit: boolean) => ReactNode> = {
   // パソコンとスマホ（人が使う物）
   devices: (G) => (
     <>
@@ -113,6 +117,23 @@ const PICTURES: Record<PictureKind, (G: string) => ReactNode> = {
       <circle cx="54" cy="25.5" r="10" className={W} />
       <circle cx="54" cy="25.5" r="4.5" className={G} />
       <path d="M30 19h7" className={ON_B} />
+    </>
+  ),
+  // 天井から下がった照明。点いている間は、笠の下の電球が灯り、光の筋が出る
+  light: (G, lit) => (
+    <>
+      <path d="M40 3v12" />
+      <path d="M21 37 29.5 15h21L59 37Z" className={PICTURE_FILL.clay} />
+      <path d="M31.5 37a8.5 8.5 0 0 0 17 0Z" className={G} />
+      {lit && <path d="M40 52v7M25 48l-4.5 5M55 48l4.5 5" />}
+    </>
+  ),
+  // 壁のスイッチ（入っている間は、押す所の上が灯る）
+  switch: (G) => (
+    <>
+      <rect x="21" y="5" width="38" height="54" rx="7" className={W} />
+      <rect x="30.5" y="15" width="19" height="34" rx="4.5" className={B} />
+      <rect x="34" y="18.5" width="12" height="13.5" rx="2.5" className={G} />
     </>
   ),
   // 家と、家につながった機器（Home Assistant にある物。カメラに限らない）
@@ -252,7 +273,7 @@ export function Picture({
       strokeLinejoin="round"
       className={cx("shrink-0 text-ink", className)}
     >
-      {PICTURES[kind](cx("transition-[fill] duration-500", lit ? "fill-sun" : "fill-line"))}
+      {PICTURES[kind](cx("transition-[fill] duration-500", lit ? "fill-sun" : "fill-line"), lit)}
     </svg>
   );
 }

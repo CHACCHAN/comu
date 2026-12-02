@@ -5,6 +5,7 @@ import {
   type CameraPanTiltMove,
   type ClaimPairingResponse,
   type CreateCameraRequest,
+  type CreateSwitchRequest,
   cameraListResponseSchema,
   cameraResponseSchema,
   cameraSourcesResponseSchema,
@@ -37,14 +38,19 @@ import {
   type SoundEffect,
   type SoundSlot,
   type StartPairingResponse,
+  type Switch,
   soundEffectListResponseSchema,
   soundEffectResponseSchema,
   soundListResponseSchema,
   soundResponseSchema,
   startPairingResponseSchema,
+  switchListResponseSchema,
+  switchResponseSchema,
+  switchSourcesResponseSchema,
   type UpdateCameraRequest,
   type UpdateDeviceRequest,
   type UpdateHomeSettingsRequest,
+  type UpdateSwitchRequest,
   weatherResponseSchema,
   weatherSourcesResponseSchema,
 } from "@comu/shared";
@@ -69,6 +75,9 @@ const keys = {
   cameras: ["cameras"],
   /** 先が `cameras` と同じなので、`cameras` を取り直すと、これも取り直す */
   cameraSources: ["cameras", "sources"],
+  switches: ["switches"],
+  /** 先が `switches` と同じなので、`switches` を取り直すと、これも取り直す */
+  switchSources: ["switches", "sources"],
   people: ["people"],
   ongoingCalls: ["ongoing-calls"],
   missedCalls: ["missed-calls"],
@@ -240,6 +249,84 @@ export function useDeleteCamera() {
   return useMutation({
     mutationFn: (id: string) => call(api.cameras[":id"].$delete({ param: { id } })),
     onSettled: () => client.invalidateQueries({ queryKey: keys.cameras }),
+  });
+}
+
+/**
+ * 部屋に置いた照明とスイッチ（作った順。Home Assistant の `light.*`・`switch.*`）。
+ * 点いた・消えた・HA のつながりが変わった時は、`switches` の合図で取り直す（`on`・`available` が変わる）。
+ */
+export function useSwitches() {
+  return useQuery({
+    queryKey: keys.switches,
+    queryFn: async () => (await call(api.switches.$get(), switchListResponseSchema)).switches,
+    refetchInterval: LIST_REFRESH_MS,
+    retry: false,
+  });
+}
+
+/**
+ * 照明・スイッチを、点ける・消す（入れる・切る）。部屋を見られる人と端末の全部ができる。
+ * 先回りして様子を変えない（押したボタンが、返事を待つ形になる）。返事のいまの様子で一覧を直し、合図の取り直しが追いかける。
+ */
+export function useTurnSwitch() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, on }: { id: string; on: boolean }): Promise<Switch> =>
+      (
+        await call(
+          api.switches[":id"].state.$post({ param: { id }, json: { on } }),
+          switchResponseSchema,
+        )
+      ).switch,
+    onSuccess: (updated) =>
+      client.setQueryData<Switch[]>(keys.switches, (list) =>
+        list?.map((each) => (each.id === updated.id ? updated : each)),
+      ),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.switches, exact: true }),
+  });
+}
+
+/**
+ * Home Assistant にある照明とスイッチと、api と HA のつながり（管理者だけ）。部屋に置く物を選ぶ所で使う。
+ * 開いている間は、HA で足した物が出るように、少しずつ取り直す。
+ */
+export function useSwitchSources(enabled = true) {
+  return useQuery({
+    queryKey: keys.switchSources,
+    queryFn: () => call(api.switches.sources.$get(), switchSourcesResponseSchema),
+    enabled,
+    refetchInterval: 10_000,
+    retry: false,
+  });
+}
+
+/** 照明・スイッチを部屋に置く（管理者）。api は、HA にその物があるかを確かめる。 */
+export function useAddSwitch() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (json: CreateSwitchRequest): Promise<Switch> =>
+      (await call(api.switches.$post({ json }), switchResponseSchema)).switch,
+    onSettled: () => client.invalidateQueries({ queryKey: keys.switches }),
+  });
+}
+
+/** 照明・スイッチの名前・部屋を変える（管理者）。置く物そのものは替えられない（外して、置き直す）。 */
+export function useUpdateSwitch() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...json }: UpdateSwitchRequest & { id: string }): Promise<Switch> =>
+      (await call(api.switches[":id"].$patch({ param: { id }, json }), switchResponseSchema))
+        .switch,
+    onSettled: () => client.invalidateQueries({ queryKey: keys.switches }),
+  });
+}
+
+export function useDeleteSwitch() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => call(api.switches[":id"].$delete({ param: { id } })),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.switches }),
   });
 }
 
@@ -751,6 +838,11 @@ export function refreshOngoingCalls(client: QueryClient): void {
 /** カメラの一覧を取り直す（カメラが変わった・合図がつながり直した）。 */
 export function refreshCameras(client: QueryClient): void {
   client.invalidateQueries({ queryKey: keys.cameras });
+}
+
+/** 照明とスイッチの一覧を取り直す（点いた・消えた・置き換えた・合図がつながり直した）。 */
+export function refreshSwitches(client: QueryClient): void {
+  client.invalidateQueries({ queryKey: keys.switches });
 }
 
 export function refreshDevices(client: QueryClient): void {

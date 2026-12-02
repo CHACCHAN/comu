@@ -20,6 +20,7 @@ import {
   refreshOngoingCalls,
   refreshPeople,
   refreshSounds,
+  refreshSwitches,
   useMe,
 } from "../queries";
 import { noteServedBuild } from "../web-build";
@@ -106,6 +107,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           refreshSounds(client);
           refreshHome(client);
           refreshCameras(client);
+          refreshSwitches(client);
           // サーバーが入れ替わって、新しい画面が出ているかもしれない
           noteServedBuild(event.webBuild);
         } else if (event.type === "presence") {
@@ -131,6 +133,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           else if (event.topic === "calls") refreshOngoingCalls(client);
           else if (event.topic === "home") refreshHome(client);
           else if (event.topic === "cameras") refreshCameras(client);
+          else if (event.topic === "switches") refreshSwitches(client);
           else refreshLists(client, kind);
         }
         for (const listener of listeners.current) listener(event);

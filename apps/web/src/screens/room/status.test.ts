@@ -43,8 +43,21 @@ test("この端末の部屋は「ここ」。つながっているタブレッ�
   });
 });
 
-test("タブレットの無い部屋は、カメラがあれば「カメラ」、何も無ければ「端末なし」", () => {
+test("タブレットの無い部屋は、カメラがあれば「カメラ」、照明・スイッチだけなら「照明」「スイッチ」、何も無ければ「端末なし」", () => {
   const base = { devices: [], presenceOf: () => "online" as const, activityOf: none };
   expect(roomStatusOf({ ...base, cameras: [camera("c")] })).toEqual({ kind: "camera" });
   expect(roomStatusOf({ ...base, cameras: [] })).toEqual({ kind: "empty" });
+  const light = { kind: "light" as const };
+  const fan = { kind: "switch" as const };
+  expect(roomStatusOf({ ...base, cameras: [camera("c")], switches: [light] })).toEqual({
+    kind: "camera",
+  });
+  expect(roomStatusOf({ ...base, cameras: [], switches: [fan, light] })).toEqual({
+    kind: "switch",
+    light: true,
+  });
+  expect(roomStatusOf({ ...base, cameras: [], switches: [fan] })).toEqual({
+    kind: "switch",
+    light: false,
+  });
 });

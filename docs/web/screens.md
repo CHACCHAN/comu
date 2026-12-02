@@ -58,6 +58,8 @@
 | `room-status.tsx` | `useRoomStatus`（部屋ごとの様子。切れている間は、古い様子を言わない）。クライアントの部屋の一覧の行と、キオスクのレール（`kiosk/KioskNav.tsx`）が使う。様子の 1 行の出し方（`RoomStatusLine`）は、2026-12-02 に `kiosk/RoomStatusLine.tsx` へ分けた |
 | `status.ts`・`status.test.ts` | `roomStatusOf`。部屋の様子の 1 言を決める。React にもブラウザにも頼らない |
 | `tablet-state.ts`・`tablet-state.test.ts` | `tabletStateOf`・`canSoundOf`・`callReasonOf`・`offlineSinceShort`。タブレット 1 台の様子と、押せない訳 |
+| `switch-state.ts`・`switch-state.test.ts` | `switchStateOf`・`switchWordOf`・`switchReasonOf`・`canTurnOf`。照明・スイッチ 1 つの様子（点いている・消えている・使えない・分からない）と、押せない訳。React にもブラウザにも頼らない |
+| `use-switch-control.ts` | `useSwitchControl`。照明・スイッチ 1 つの、様子・ボタンの言葉・押した時の働き（`useTurnSwitch`）。キオスクの `SwitchCard` と、クライアントの `SwitchRow` が、同じ物を使う |
 | `room-plan.ts`・`room-plan.test.ts` | `roomPlanOf`。部屋の面の、タブレットの並べる順（自分が先頭）・「〈部屋〉 を呼ぶ」を出すか・主役（黄）はどれか・息をする灯りはどれか。React にもブラウザにも頼らない。キオスクの `RoomScreen` と、クライアントの `ClientRoom` が、同じ物を使う |
 
 ## 外との約束
@@ -104,7 +106,7 @@ e2e は、役割と名前と文言で書いてある。画面の側で決めて�
 | 出られなかった呼び出し | `region`「出られなかった呼び出し」。中に「〈相手〉から 呼び出しがありました」（「から 呼び出しがありました」は、読み上げだけ） |
 | いまの様子 | `region`「いまの様子」・`dialog`「いまの様子」・`region`「端末の様子」・`list`「端末」 |
 | 広げた面 | `region`「〈面の名前〉（広げています）」・ボタン「〈面の名前〉を広げる」・「ホームに戻る」 |
-| 部屋の面 | `list`「端末」・ボタン「「〈端末〉」を呼び出す」「「〈端末〉」で音を鳴らす」「カメラ「〈名前〉」を映す」「部屋「〈名前〉」を呼び出す」「部屋の一覧に戻る」 |
+| 部屋の面 | `list`「端末」・ボタン「「〈端末〉」を呼び出す」「「〈端末〉」で音を鳴らす」「カメラ「〈名前〉」を映す」「「〈照明〉」を点ける」「「〈照明〉」を消す」（スイッチは「入れる」「切る」）「部屋「〈名前〉」を呼び出す」「部屋の一覧に戻る」 |
 | 人 | ボタン「〈名前〉 さんを呼び出す」 |
 | 続いている通話 | ボタン「〈誰と誰〉 の通話に参加する」 |
 
@@ -271,12 +273,13 @@ flowchart LR
 | 1 | 部屋の端末が、通話・呼び出し・放送の途中 | `activity` | 札「通話中」「呼び出し中」「放送中」 |
 | 2 | この画面のタブレットの部屋 | `self` | 札「ここ」 |
 | 3 | タブレットが無く、カメラがある | `camera` | カメラの印と「カメラ」 |
-| 4 | 何も無い | `empty` | 「端末なし」 |
-| 5 | つながっているタブレットがある | `callable` | 点いた灯りと「呼べる」 |
-| 6 | どれかの在席が、まだ分からない | `unknown` | 「分からない」 |
-| 7 | どれもつながっていない | `offline` | 消えた灯りと「つながらない」（行は薄くなる） |
+| 4 | タブレットもカメラも無く、照明・スイッチがある | `switch` | 照明が 1 つでもあれば、電球の印と「照明」。スイッチだけなら、電源の印と「スイッチ」（2026-12-02。作った側が決めた） |
+| 5 | 何も無い | `empty` | 「端末なし」 |
+| 6 | つながっているタブレットがある | `callable` | 点いた灯りと「呼べる」 |
+| 7 | どれかの在席が、まだ分からない | `unknown` | 「分からない」 |
+| 8 | どれもつながっていない | `offline` | 消えた灯りと「つながらない」（行は薄くなる） |
 
-`useRoomStatus`（`room/room-status.tsx`）が、もう 1 つ足す: サーバーとつながっていない間（`useConnectionLost()`）は、`self`・`camera`・`empty` のほかを、全部 `unknown` にする（通話や「呼べる」は、古いかもしれないので言わない）。
+`useRoomStatus`（`room/room-status.tsx`）が、もう 1 つ足す: サーバーとつながっていない間（`useConnectionLost()`）は、`self`・`camera`・`switch`・`empty` のほかを、全部 `unknown` にする（通話や「呼べる」は、古いかもしれないので言わない）。
 
 タブレット 1 台の様子（`room/tablet-state.ts` の `tabletStateOf`。キオスクの部屋の面のカードと、クライアントのホーム・部屋の面の行）。上から順に:
 
@@ -302,9 +305,10 @@ flowchart LR
 使う物: `usePresence()`・`useActivity()`・`useConnectionLost()`・`useStartCall()`（渡される）。一覧は、`Lists` が取った物を、`KioskApp` が部屋で絞って渡す。並べる順・主役・息をする灯りは、`roomPlanOf`（`room/room-plan.ts`）が決める。
 
 - 上: 部屋の表札（`Plate size="hero"`）。一覧へ戻るボタンは無い（部屋は、レールに並ぶ）。
-- 中: 端末ごとのカード（`list`「端末」）。タブレット（`TabletCard`）が先、カメラ（`CameraCard`）が後。この画面のタブレット自身は、先頭。1 枚だけなら横に広く（`wide`）、何枚もあれば、横に置いたタブレットでは、ます目（1 枚 22rem 以上）に並べる。縦に置いたタブレットでは、縦に積む。
-- 下の帯: 「放送・まとめて呼ぶ」（白いボタン）と、「いまの様子」の札（`NowPill`）。送っても下に付いたまま。文字サイズ「大」では、帯が 2 段になってカードを隠すので、付けたままにしない（`large-text:static!`）。
-- 端末もカメラも無い部屋:「この部屋には、まだ端末がありません」。
+- 中: 端末ごとのカード（`list`「端末」）。タブレット（`TabletCard`）が先、カメラ（`CameraCard`）、照明・スイッチ（`SwitchCard`）の順。この画面のタブレット自身は、先頭。1 枚だけなら横に広く（`wide`）、何枚もあれば、横に置いたタブレットでは、ます目（1 枚 22rem 以上）に並べる。縦に置いたタブレットでは、縦に積む。
+- 下の帯: 「放送・まとめて呼ぶ」（白いボタン）と、「いまの様子」の札（`NowPill`）。広い画面（`lg` から）では、送っても下に付いたまま。縦置きのタブレットと文字サイズ「大」では、帯が 2 段になってカードを隠すので、付けたままにせず、カードの後ろに置く（`lg:sticky`・`large-text:relative!`）。
+- 照明・スイッチのカード（`kiosk/room/SwitchCard.tsx`。2026-12-02）: 絵（吊るした照明か、壁のスイッチ。点いている時だけ、灯りが点く）・名前・様子の大きな 1 言（灯りの形と「点いている」「消えている」。スイッチは「入っている」「切れている」）・ボタン 1 つ（「点ける」「消す」。スイッチは「入れる」「切る」。絵と言葉）。ボタンは、いつも白（黄は、その面の主役。緑と赤は、通話と削除の物。点いているかは、言葉と灯りの形で言い、色だけに頼らない。作った側が決めた）。押すと、返事が来るまで、ボタンが待つ形（くるくると「消しています」）になり、先回りして様子を変えない。HA が断ると、カードの下に訳。HA で使えない時は「使えない」と言い、ボタンを押せなくして、訳（「Home Assistant につながっていません」「機器が応答しません」）を言う。サーバーと切れている間は「分からない」で、押せない（訳は帯が言う）。働きは、クライアントの行と同じ `useSwitchControl`。
+- 端末もカメラも照明も無い部屋:「この部屋には、まだ端末がありません」。
 
 黄の主役は、1 つの面に 1 つ（`roomPlanOf`。クライアントの部屋の面も、同じ決め方）:
 
@@ -400,7 +404,8 @@ flowchart LR
 | ファイル | 確かめる事 |
 | --- | --- |
 | `screens/when.test.ts` | きょう・きのうは言葉で、それより前は日付で言う |
-| `screens/room/status.test.ts` | 通話している端末がある部屋は、先に、していることを言う。自分の部屋は「ここ」。つながっていれば「呼べる」、無ければ「つながらない」。タブレットの無い部屋は「カメラ」か「端末なし」 |
+| `screens/room/status.test.ts` | 通話している端末がある部屋は、先に、していることを言う。自分の部屋は「ここ」。つながっていれば「呼べる」、無ければ「つながらない」。タブレットの無い部屋は「カメラ」、照明・スイッチだけなら「照明」「スイッチ」、何も無ければ「端末なし」 |
+| `screens/room/switch-state.test.ts` | 点いている・消えている（スイッチは、入っている・切れている）。使えない時は「使えない」と、訳（HA につながっていない・機器が応答しない）。切れている間は「分からない」で、押せない |
 | `screens/room/tablet-state.test.ts` | 「この端末」が先。切れている間は古い様子を言わない。通話の途中は呼べないが、音は鳴らせる。つながらなくなった時の言い方 |
 | `screens/room/room-plan.test.ts` | 自分のタブレットが先頭。呼べるタブレットが 1 台なら、その「呼ぶ」が主役。2 台からは「〈部屋〉 を呼ぶ」が出て、行の主役は無い。タブレットが無ければ、映せる最初のカメラが主役。切れている間は、主役も灯りも無い |
 | `kiosk/home/weather.test.ts`（[キオスク](kiosk.md)） | 天気の番号を言葉と絵に直す（知らない番号でも止まらない）。気温は整数（-0 と言わない）。日の言葉。日本の時計で、いまから先だけ。気温の棒 |
@@ -417,6 +422,7 @@ flowchart LR
 | `calls.spec.ts` | 部屋の面から呼ぶ・出られなかった呼び出し（「見ました」「呼び返す」）ほか、通話の全部 |
 | `people.spec.ts` | 「人」の面から呼ぶ・人から人へ・同じ人の 2 つの画面 |
 | `cameras.spec.ts` | 部屋の面のカメラ・「映す」・首振り・元の向き |
+| `switches.spec.ts` | 部屋の面の照明・スイッチ（点ける・消す・ほかの画面にすぐ出る・使えない時の訳）。→ [管理の操作](manage.md) |
 | `sound-panel.spec.ts` | 「音」から鳴らす |
 | `realtime.spec.ts` | 灯りが点く・消える、ほかの画面にすぐ出る、端末を削除されると登録の番号へ戻る、つながらない知らせ |
 | `tablet-app.spec.ts` | アプリの中のタブレットの画面（`expectTabletHome`: 行き先があり、「その他」に、「この端末」と名前が出る）。暗い画面などは [キオスク](kiosk.md) |
@@ -428,10 +434,10 @@ e2e の `login`・`openTablet` は、ホームが出た所で終わる。部屋�
 | 画面 | 場面 |
 | --- | --- |
 | クライアントのホーム（[クライアント](client.md) の面。ここの `MissedCalls`・`OngoingCalls` が出る） | `home-admin`・`home-member`・`home-admin-empty`・`home-member-empty`・`home-list-error`・`home-member-large`・`home-connection-lost`・`home-member-call`・`home-member-lower`・`home-member-missed`・`home-call-refused` |
-| 部屋 | `rooms-admin`・`rooms-member`・`rooms-large`・`rooms-two-callable`・`rooms-in-call`・`rooms-lost`・`rooms-kitchen`・`rooms-kids`・`rooms-study-empty`・`rooms-index`・`rooms-admin-empty`・`rooms-member-empty`・`rooms-sounds`・`rooms-sound-played`（`rooms-index`・`rooms-*-empty` のほかは、クライアントの部屋の面＝`client/ClientRoom.tsx`。キオスクの部屋の面は `tablet-rooms`・`tablet-rooms-here` など） |
+| 部屋 | `rooms-admin`・`rooms-member`・`rooms-large`・`rooms-two-callable`・`rooms-in-call`・`rooms-lost`・`rooms-kitchen`・`rooms-kids`・`rooms-study-empty`・`rooms-index`・`rooms-admin-empty`・`rooms-member-empty`・`rooms-sounds`・`rooms-sound-played`・`rooms-switches`・`rooms-switches-large`・`rooms-switches-ha-off`・`rooms-switch-failed`・`rooms-index-switches`（`rooms-index`・`rooms-*-empty` のほかは、クライアントの部屋の面＝`client/ClientRoom.tsx`。キオスクの部屋の面は `tablet-rooms`・`tablet-rooms-here`・`tablet-room-switches` など） |
 | カメラの面 | `camera-pan-tilt`・`camera-unavailable`・`camera-large`・`camera-tablet`・`camera-moving`・`camera-move-failed`・`camera-connecting`・`camera-failed` |
 | 人 | `people`・`people-empty`・`people-one`・`people-in-call`・`people-large` |
-| キオスクで見た時（ホームの掲示板も、ここ） | `tablet-home`・`tablet-home-large`・`tablet-home-connection-lost`・`tablet-home-call`・`tablet-home-now-open`・`home-missed`・`home-open-clock`・`home-open-weather`・`tablet-rooms`・`tablet-rooms-here`・`camera-tablet` |
+| キオスクで見た時（ホームの掲示板も、ここ） | `tablet-home`・`tablet-home-large`・`tablet-home-connection-lost`・`tablet-home-call`・`tablet-home-now-open`・`home-missed`・`home-open-clock`・`home-open-weather`・`tablet-rooms`・`tablet-rooms-here`・`tablet-room-switches`・`tablet-room-switches-ha-off`・`tablet-room-light-only`・`tablet-room-switch-failed`・`camera-tablet` |
 
 ログインの画面・「設定」と管理の場面は [クライアント](client.md)、登録と「その他」の場面は [キオスク](kiosk.md)、届かない時の場面は [入口](entry.md) に並べてある。
 
@@ -446,7 +452,7 @@ e2e の `login`・`openTablet` は、ホームが出た所で終わる。部屋�
 - [合図の受け取り](realtime.md)（在席 `usePresence`・`useUserPresence`、`useConnectionLost`、`ConnectionNotice`）
 - [地震の知らせ](alerts.md)（`--alert-space`）・[サウンドパネル](sound-panel.md)（`SoundDialog` が置く `SoundPanel`）
 - [画面を通した試験](e2e.md)
-- api の側: [calls](../api/modules/calls.md)（続いている通話・不在着信）・[devices](../api/modules/devices.md)・[rooms](../api/modules/rooms.md)・[cameras](../api/modules/cameras.md)・[home](../api/modules/home.md)（配置・天気・ニュース・写真）・[auth](../api/modules/auth.md)（人の一覧）
+- api の側: [calls](../api/modules/calls.md)（続いている通話・不在着信）・[devices](../api/modules/devices.md)・[rooms](../api/modules/rooms.md)・[cameras](../api/modules/cameras.md)・[switches](../api/modules/switches.md)（照明・スイッチ）・[home](../api/modules/home.md)（配置・天気・ニュース・写真）・[auth](../api/modules/auth.md)（人の一覧）
 - [型の表](../../.claude/skills/comu-screen/references/patterns.md)・[開発計画](../plan.md)
 
 ## まだの事

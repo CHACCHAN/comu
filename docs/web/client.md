@@ -44,14 +44,14 @@
 | `ClientNav.tsx` | 行き先を選ぶ所。上の帯（`ui/TopBar.tsx`）に、「comu」と、ホーム・部屋・人（いまいる人の数）・設定。「設定」は、広い画面では、右の端 |
 | `ClientHome.tsx` | ホーム（すぐ呼べる一覧）。見出しと「放送・まとめて呼ぶ」→ 出られなかった呼び出し・いまの通話 → 部屋ごとの升に、タブレット（「呼ぶ」）とカメラ（「映す」）の行 → つながっている人（「呼ぶ」） |
 | `ClientRooms.tsx` | 部屋の一覧。見出し「部屋」と「放送・まとめて呼ぶ」→ 部屋ごとの行（名前と、いまの様子。押すと、部屋の面）。部屋が無ければ、案内（`empty`） |
-| `ClientRoom.tsx` | 1 つの部屋の面。見出し（部屋の名前。上に、一覧へ戻る「部屋」）と「〈部屋〉 を呼ぶ」「放送・まとめて呼ぶ」→ いまの通話 → タブレット（「呼ぶ」「音」）とカメラ（「映す」）の行。「音」で、効果音を選ぶダイアログ（`screens/room/SoundDialog.tsx`）を開く |
+| `ClientRoom.tsx` | 1 つの部屋の面。見出し（部屋の名前。上に、一覧へ戻る「部屋」）と「〈部屋〉 を呼ぶ」「放送・まとめて呼ぶ」→ いまの通話 → タブレット（「呼ぶ」「音」）・カメラ（「映す」）・照明とスイッチ（「点ける」「消す」）の行。「音」で、効果音を選ぶダイアログ（`screens/room/SoundDialog.tsx`）を開く |
 | `ClientCamera.tsx` | カメラの映像の面。見出し（カメラの名前。上に、部屋の面へ戻る「〈部屋〉」）と、主役（「〈部屋〉 を呼ぶ」か「ほかの部屋に知らせる」）→ 映像と首振り（`cameras/CameraStage.tsx`）→「元の向き」「音は聞こえません」 |
 | `ClientPeople.tsx` | 「人」。見出し「つながっている人」→ いま comu を開いている人の行（「呼ぶ」）。誰もいなければ、案内 |
-| `rows.tsx` | どの面も使う、行の部品（`ui/LineList.tsx` の `LineRow` に、中身を入れた物）: `TabletRow`（タブレット 1 台。様子・「呼ぶ」。`onSound` を渡すと、部屋の面の形＝「音」・いつからつながらないか・押せない訳）・`CameraRow`（カメラ 1 台。「映す」。`full` は、部屋の面の形＝首振りの印）・`PersonRow`（1 人。「呼ぶ」。`full` は、人の面の形＝押せない訳も言う）・`RoomRow`（部屋 1 つ。押すと開く。様子の 1 行）・`CallButton`（行の「呼ぶ」） |
+| `rows.tsx` | どの面も使う、行の部品（`ui/LineList.tsx` の `LineRow` に、中身を入れた物）: `TabletRow`（タブレット 1 台。様子・「呼ぶ」。`onSound` を渡すと、部屋の面の形＝「音」・いつからつながらないか・押せない訳）・`CameraRow`（カメラ 1 台。「映す」。`full` は、部屋の面の形＝首振りの印）・`PersonRow`（1 人。「呼ぶ」。`full` は、人の面の形＝押せない訳も言う）・`SwitchRow`（照明・スイッチ 1 つ。様子と「点ける」「消す」（スイッチは「入れる」「切る」）。使えない時の訳。2026-12-02）・`RoomRow`（部屋 1 つ。押すと開く。様子の 1 行）・`CallButton`（行の「呼ぶ」） |
 | `Settings.tsx` | 「設定」の面。「この画面」（文字サイズ・画面の色・色合い）・管理者の `Manage`（`children`）・「ログイン」（名前と「ログアウト」）・版 |
 | `Manage.tsx` | 部屋と端末の管理（管理者だけ。「設定」の面の中）。段「部屋と端末の管理」（「端末を追加」「部屋を追加」）→ 部屋ごとの升（`RoomLedger`。名前・「変更」・つながるかの 1 言・端末とカメラの行）→ 家じゅうで同じ設定の升（ホームの画面・地震の知らせ・家の音） |
 | `manage-parts.tsx` | `Manage` の部屋の升が使う物: 部屋につながるか（`useRoomState`・`ReachLine`）・端末の行の様子（`DeviceDetail`）・`devicesOf`・`camerasOf` |
-| `manage/` | 管理のダイアログ 10 個と、共通の欄・決まり（`home-layout.ts`・`room-image.ts`）。→ [管理の操作](manage.md) |
+| `manage/` | 管理のダイアログ 11 個と、共通の欄・決まり（`home-layout.ts`・`room-image.ts`）。→ [管理の操作](manage.md) |
 
 `client/` の直下に、試験のファイル（`*.test.ts`）は無い（`client/manage/` には 2 つある。[管理の操作](manage.md)）。
 
@@ -66,11 +66,11 @@
 | `ClientApp` | `{ user: UserPrincipal }` | `ClientSide.tsx`（送り主が利用者＝`me.data.kind === "user"` の時） |
 | `ClientNav` | `{ place; onChoose(place); online }` | `ClientApp.tsx` だけ |
 | `ClientHome` | `{ userId; cameras; calling; onOpenCamera(roomId, cameraId); onBroadcast?; empty }`（部屋と端末は、中の `Lists` が取る） | `ClientApp.tsx` だけ |
-| `ClientRoom` | `{ room; devices; cameras; calling; canManage; onOpenCamera(cameraId); onBroadcast?; onBack }`（`devices`・`cameras` は、その部屋の物だけ） | `ClientApp.tsx` だけ |
-| `ClientRooms` | `{ rooms; devices; cameras; onOpen(roomId); onBroadcast?; empty }` | `ClientApp.tsx` だけ |
+| `ClientRoom` | `{ room; devices; cameras; switches; calling; canManage; onOpenCamera(cameraId); onBroadcast?; onBack }`（`devices`・`cameras`・`switches` は、その部屋の物だけ） | `ClientApp.tsx` だけ |
+| `ClientRooms` | `{ rooms; devices; cameras; switches; onOpen(roomId); onBroadcast?; empty }` | `ClientApp.tsx` だけ |
 | `ClientCamera` | `{ camera; room; devices; calling; onClose; onBroadcast? }`（`devices` は、その部屋の物だけ） | `ClientApp.tsx` だけ |
 | `ClientPeople` | `{ userId; calling }` | `ClientApp.tsx` だけ |
-| `TabletRow`・`CameraRow`・`PersonRow`・`RoomRow`・`CallButton`（`rows.tsx`） | `TabletRow`: `{ device; state; calling; primary?; onSound? }`。`CameraRow`: `{ camera; onOpen; primary?; full? }`。`PersonRow`: `{ person; activity; calling; online?; primary?; full? }`。`RoomRow`: `{ name; status; onOpen }`。`CallButton`: `{ label; pending; disabled; onCall; primary? }` | `ClientHome.tsx`・`ClientRoom.tsx`・`ClientRooms.tsx`・`ClientPeople.tsx` |
+| `TabletRow`・`CameraRow`・`PersonRow`・`RoomRow`・`CallButton`（`rows.tsx`） | `TabletRow`: `{ device; state; calling; primary?; onSound? }`。`CameraRow`: `{ camera; onOpen; primary?; full? }`。`PersonRow`: `{ person; activity; calling; online?; primary?; full? }`。`SwitchRow`: `{ item }`。`RoomRow`: `{ name; status; onOpen }`。`CallButton`: `{ label; pending; disabled; onCall; primary? }` | `ClientHome.tsx`・`ClientRoom.tsx`・`ClientRooms.tsx`・`ClientPeople.tsx` |
 | `Settings` | `{ user; children? }`（`children` は、管理者の `Manage`） | `ClientApp.tsx` だけ |
 | `Manage` | `{ rooms; devices; cameras; onAddRoom; onAddDevice; onEditRoom(room); onEditDevice(device); onEditCamera(camera); onEditSounds; onEditSoundEffects; onEditHomeLayout; onEditHomeSettings; onEditQuakeSettings; onEditHomePhotos }` | `ClientApp.tsx` だけ |
 
@@ -114,6 +114,7 @@ type ClientPlace =
 | `MissedCalls`・`OngoingCalls`・`useActivity` | `ClientHome` が、いちばん上に置く（`OngoingCalls` は `heading="h2"`）。`ClientRoom` も、見出しの下に `OngoingCalls` を置く |
 | `useOnlinePeople`・`whereOf`・`useOnlinePeopleCount`（`PeopleList.tsx`） | 自分の id（自分は出さない・数えない）。ホームの「つながっている人」と、人の面（`ClientPeople`）が、同じ一覧を、行（`PersonRow`）で出す。上の帯の「人」の数も、同じ物 |
 | `tabletStateOf`・`callReasonOf`・`canSoundOf`・`offlineSinceShort`（`room/tablet-state.ts`） | ホームと部屋の面のタブレットの行（`rows.tsx`）が、キオスクのカードと同じ決め方で、様子・「呼べるか」・押せない訳・「音を鳴らせるか」を決める（`self: false`） |
+| `useSwitchControl`（`room/use-switch-control.ts`）・`switchStateOf` など（`room/switch-state.ts`） | 部屋の面の照明・スイッチの行（`SwitchRow`）が、キオスクのカードと同じ物で、様子・ボタンの言葉・押せない訳・押した時の働きを決める |
 | `roomPlanOf`（`room/room-plan.ts`） | `ClientRoom` が、並べる順・主役（どの「呼ぶ」か、見出しの「〈部屋〉 を呼ぶ」か、カメラの「映す」か）を、キオスクの部屋の面と同じ決め方で決める |
 | `SoundDialog`（`room/SoundDialog.tsx`） | `ClientRoom` の「音」で開く（効果音を選ぶ） |
 | `Lists` | ホーム・部屋・設定（管理者）の、待つ・取れない。ホームでは、`wrap` で、待つ間の物に、面の余白（`PageBody`）を付ける |
@@ -121,7 +122,7 @@ type ClientPlace =
 | `useCameraFace`（`room/use-camera-face.ts`） | カメラの面（`ClientCamera`）の働き: 首振り・「元の向き」・その部屋を呼べるか・呼ぶ（始まったら、面を閉じる）。キオスクのカメラの面と同じ物 |
 | `Lists`（もう 1 度） | 部屋の一覧・部屋の面・カメラの面は、1 つの `Lists` の中で、行き先から選ぶ |
 
-ほかの場所から借りる物: `calls/` の `useStartCall`・`useCallView`・`StartCallDialog`・`ACTIVITY_WORDS`、`queries.ts` の `useRooms`・`useDevices`・`useCameras`・`useHome`・`useLogout`、`realtime/` の `usePresence`・`useConnectionLost`・`ConnectionNotice`、`cameras/` の `CameraStage`、`status-words.ts`、`ui/` の `WebShell`・`WebFrame`・`PageHead`・`PageSection`・`PageBand`・`PageGrid`・`PageCell`・`PageNote`・`PageBody`・`PageHero`（`WebPage.tsx`）・`TopBar`・`PageActions`・`PageStage`・`LineList`・`LineRow`・`Wordmark`・`Presence`・`Button`・`EmptyState`・`Notice`・`TextSizeSwitch`・`ThemeSwitch`・`PaletteSwitch`・`Picture`。押した時の音（`useTapSound`）は、使わない。
+ほかの場所から借りる物: `calls/` の `useStartCall`・`useCallView`・`StartCallDialog`・`ACTIVITY_WORDS`、`queries.ts` の `useRooms`・`useDevices`・`useCameras`・`useSwitches`・`useHome`・`useLogout`、`realtime/` の `usePresence`・`useConnectionLost`・`ConnectionNotice`、`cameras/` の `CameraStage`、`status-words.ts`、`ui/` の `WebShell`・`WebFrame`・`PageHead`・`PageSection`・`PageBand`・`PageGrid`・`PageCell`・`PageNote`・`PageBody`・`PageHero`（`WebPage.tsx`）・`TopBar`・`PageActions`・`PageStage`・`LineList`・`LineRow`・`Wordmark`・`Presence`・`Button`・`EmptyState`・`Notice`・`TextSizeSwitch`・`ThemeSwitch`・`PaletteSwitch`・`Picture`。押した時の音（`useTapSound`）は、使わない。
 
 ### e2e が頼っている名前（変える時は、先に `grep -rn "その文言" apps/web/e2e/*.ts`）
 
@@ -130,13 +131,13 @@ type ClientPlace =
 | ログインの画面 | `link`「ログイン…」（札の全部がリンク。e2e は `/^ログイン/` で探す）・`link`「タブレットとして登録する」・`alert`「ログインできませんでした。もう一度試してください。」 |
 | 行き先 | `navigation`「行き先」の中の、ボタン「ホーム」「部屋」「人」「設定」（上の帯。どの幅でも同じ。「人」は、いる時に「人 2（いま 2 人）」のように、数が付く） |
 | ホーム | 見出し「ホーム」・部屋ごとの見出し（部屋の名前）・ボタン「「〈端末の名前〉」を呼び出す」「カメラ「〈名前〉」を映す」「〈名前〉 さんを呼び出す」「放送・まとめて呼ぶ」・見出し「つながっている人」 |
-| 部屋の面 | 見出し（部屋の名前。h1）・ボタン「部屋の一覧に戻る」（目に見える字は「部屋」）・「部屋「〈名前〉」を呼び出す」（目に見える字は「〈名前〉 を呼ぶ」）・「放送・まとめて呼ぶ」・`list`「端末」の中の `article`（名前は、端末の名前。説明が、いまの様子）・ボタン「「〈端末の名前〉」を呼び出す」「「〈端末の名前〉」で音を鳴らす」「カメラ「〈名前〉」を映す」・`list`「いまの通話」 |
+| 部屋の面 | 見出し（部屋の名前。h1）・ボタン「部屋の一覧に戻る」（目に見える字は「部屋」）・「部屋「〈名前〉」を呼び出す」（目に見える字は「〈名前〉 を呼ぶ」）・「放送・まとめて呼ぶ」・`list`「端末」の中の `article`（名前は、端末の名前。説明が、いまの様子）・ボタン「「〈端末の名前〉」を呼び出す」「「〈端末の名前〉」で音を鳴らす」「カメラ「〈名前〉」を映す」「「〈照明の名前〉」を点ける」「「〈照明の名前〉」を消す」（スイッチは「入れる」「切る」。押している間も、名前は押した時のまま）・`list`「いまの通話」 |
 | つながっていない時 | `status`「サーバーとつながっていません。つなぎ直しています。」（上の帯のすぐ下。どの行き先でも） |
 | 部屋の一覧 | 見出し「部屋」（h1）・`list`「部屋」の中のボタン（名前は、部屋の名前。説明が、いまの様子）・ボタン「放送・まとめて呼ぶ」 |
 | カメラの面 | 見出し（カメラの名前。h1）・ボタン「〈部屋〉に戻る」（目に見える字は、部屋の名前）・「「〈部屋〉」を呼び出す」（目に見える字は「〈部屋〉 を呼ぶ」）・「ほかの部屋に知らせる」・「元の向きに戻す」（目に見える字は「元の向き」）・首振りのボタン（[カメラの映像](cameras.md)） |
 | 人 | `region`「つながっている人」（見出しは h1）の中の `article`（名前は「〈名前〉 さん」。説明が、いまの様子）・ボタン「〈名前〉 さんを呼び出す」 |
 | 設定 | `region`「設定」・見出し
-| 管理（「設定」の中） | 見出し「部屋と端末の管理」・ボタン「端末を追加」「部屋を追加」「部屋「〈名前〉」を変更」「端末「〈名前〉」を変更」「カメラ「〈名前〉」を変更」・部屋の升は `region`（名前は、部屋の名前）で、端末とカメラの行は、その中の `listitem` |
+| 管理（「設定」の中） | 見出し「部屋と端末の管理」・ボタン「端末を追加」「部屋を追加」「部屋「〈名前〉」を変更」「端末「〈名前〉」を変更」「カメラ「〈名前〉」を変更」「照明「〈名前〉」を変更」「スイッチ「〈名前〉」を変更」・部屋の升は `region`（名前は、部屋の名前）で、端末とカメラの行は、その中の `listitem` |
 
 名前は、キオスクの面（[両方が使う面](screens.md)）と、できるだけ同じにしてある（e2e の helper `roomPlace`・`deviceCard`・`callButton`・`soundButton`・`watchButton`・`personCard` が、どちらの側でも同じに働く）。違うのは、カメラの面を閉じる所（キオスクは「閉じる」、クライアントは「〈部屋〉に戻る」。helper は `closeCamera`）。
 
@@ -211,11 +212,12 @@ Web の入口のページの形（枠は `ui/WebPage.tsx` の `WebFrame` と `Pa
    - 「〈部屋〉 を呼ぶ」（主役）。呼べるタブレットが 2 台から出る。その部屋のタブレットの全部が鳴る（`target: { type: "rooms" }`）。
    - 「放送・まとめて呼ぶ」。端末が 1 台でもあれば出る（`onBroadcast`）。
 1. **いまの通話**（`OngoingCalls`。ある時だけ。「参加する」）と、「〈部屋〉 を呼ぶ」が失敗した時の訳。1 つの帯（`PageBand`）に入り、どちらも無ければ、帯ごと出ない。
-2. **端末の一覧**（`LineList`。名前は「端末」）。タブレットの行、その下にカメラの行。
+2. **端末の一覧**（`LineList`。名前は「端末」）。タブレットの行、その下にカメラの行、その下に照明・スイッチの行（同じ一覧に入れる。作った側が決めた）。
    - タブレットの行（`TabletRow` に `onSound`）: 名前・いまの様子（つながらない時は「つながらない 18:21 から」）・押せない訳（「つながると、呼べます」「終わると、呼べます」。`callReasonOf`）・「呼ぶ」と「音」。「音」は、つながっていれば、通話の途中でも押せる（`canSoundOf`）。
    - カメラの行（`CameraRow` に `full`）: 名前・「映せる」「映せない」・首振りできるカメラには「首振り」の印・「映す」。
+   - 照明・スイッチの行（`SwitchRow`。2026-12-02）: 名前・灯りの形と「点いている」「消えている」（スイッチは「入っている」「切れている」）・白いボタン 1 つ（「点ける」「消す」。スイッチは「入れる」「切る」。電球か電源の印と言葉）。押すと、返事が来るまで、ボタンが待つ形（「消しています」）になり、先回りして様子を変えない。HA が断ると、行の下に訳。HA で使えない時は「使えない」と訳（「Home Assistant につながっていません」「機器が応答しません」）を言い、ボタンを押せなくして、行を薄くする。主役（黄）には、ならない。
    - スマホでは、名前と様子を上の段に、ボタンを下の段に並べる（`LineRow` の `stack`。ボタンは、段の幅を分け合う）。広い画面では、ボタンは行の右。
-3. 端末が 1 つも無い部屋:「この部屋には、まだ端末がありません」。管理者には「設定で、端末を追加できます」を添える。
+3. 端末もカメラも照明も無い部屋:「この部屋には、まだ端末がありません」。管理者には「設定で、端末を追加できます」を添える。
 
 - **主役（黄の印）は 1 つ。** 決め方は、キオスクと同じ（`roomPlanOf`）: 呼べるタブレットが 1 台だけなら、その行の「呼ぶ」。何台もあれば、見出しの「〈部屋〉 を呼ぶ」。タブレットが無い部屋は、いま映せる最初のカメラの「映す」。
 - キオスクの部屋の面にあって、ここに無い物: 部屋の絵・端末の絵・表札・下の帯の「いまの様子」の札（押すと、端末ごとの様子のダイアログが開く）。クライアントでは、続いている通話は、見出しの下に、そのまま出す。端末ごとの様子は、ホームと、この一覧の行に出ている。
@@ -237,7 +239,7 @@ Web の入口のページの形（枠は `ui/WebPage.tsx` の `WebFrame` と `Pa
 
 - 見出し「部屋」（`PageHead`）。右（スマホでは下）に「放送・まとめて呼ぶ」（端末がある時だけ）。主役の印は、付けない（この面でしたい事は、部屋を選ぶ事）。
 - 部屋ごとの行（`RoomRow`。`LineList` の名前は「部屋」）: 部屋の名前と、いまの様子の 1 行。行の全部が押せて、右に「進む」の印。押すと、その部屋の面。管理者が画像を入れた部屋は、印の手前に、その画像の小さな四角（`ui/RoomPhoto.tsx` の `RoomThumb`。3rem）。
-- 様子の決め方は、キオスクのレールと同じ（`useRoomStatus`）: 「通話中」などの札・灯りと「呼べる」・「つながらない」・カメラだけの部屋は「カメラ」・「端末なし」・「分からない」。つながらない・分からない・端末なしの部屋は、様子の字が薄くなる。
+- 様子の決め方は、キオスクのレールと同じ（`useRoomStatus`）: 「通話中」などの札・灯りと「呼べる」・「つながらない」・カメラだけの部屋は「カメラ」・照明・スイッチだけの部屋は「照明」「スイッチ」・「端末なし」・「分からない」。つながらない・分からない・端末なしの部屋は、様子の字が薄くなる。
 - 名前から選んだ部屋の絵・表札は、置かない。出すのは、管理者が入れた画像だけ（利用者が入れた物なので。行の右に置くので、画像の無い行と、名前の頭がそろう）。
 - 部屋が 1 つも無い時は、案内（`empty`。下の節）。
 
@@ -294,9 +296,10 @@ Web の入口のページの形（枠は `ui/WebPage.tsx` の `WebFrame` と `Pa
 
 - 段「部屋と端末の管理」（`PageSection`）。見出しの右（スマホでは下）に、ボタン: 「端末を追加」（主役。部屋が 1 つでもある時だけ出る）と「部屋を追加」。部屋がまだ無い時は、「部屋を追加」が主役（いちばんしてほしい事）。
 - 部屋が無い時は、「まだ部屋がありません」。
-- 部屋ごとの升（`RoomLedger`。`PageGrid` と `PageCell`）: 部屋の名前（見出し）・右に「変更」（読み上げは「部屋「〈名前〉」を変更」。管理者が画像を入れた部屋は、その手前に、画像の小さな四角＝`RoomThumb`。入れた画像が、保存してすぐ、ここで見える）・「呼べる」などの 1 言（`STATUS_WORDS`）。その下に、端末とカメラの行（1 つの `LineList`。`LineRow` の `onOpen`）。行を押すと、変えるダイアログが開く。部屋の絵・表札・行の左の印は、置かない（2026-12-01 に、ほかの面と同じ形にそろえた）。
+- 部屋ごとの升（`RoomLedger`。`PageGrid` と `PageCell`）: 部屋の名前（見出し）・右に「変更」（読み上げは「部屋「〈名前〉」を変更」。管理者が画像を入れた部屋は、その手前に、画像の小さな四角＝`RoomThumb`。入れた画像が、保存してすぐ、ここで見える）・「呼べる」などの 1 言（`STATUS_WORDS`）。その下に、端末・カメラ・照明とスイッチの行（1 つの `LineList`。`LineRow` の `onOpen`）。行を押すと、変えるダイアログが開く。部屋の絵・表札・行の左の印は、置かない（2026-12-01 に、ほかの面と同じ形にそろえた）。
   - 端末の行: 名前と、様子（`DeviceDetail`）。つながっていれば「つながっています」、いなければ「3 時間前から、つながっていません」（`offlineSinceText`）、分からない間は「3 時間前につながりました」（`lastSeenText`）。通話の途中は、していることの札。自動で出る端末（`autoAnswer`）は、「自動で出る」の印を添える。アプリ（APK）が、画面が要る版（`TABLET_APP_MIN_VERSION`）より古い端末は、「アプリが古い」の印を添え、「端末の変更」の上に「この端末のアプリ（版 …）は古くなっています。…」と出す（版は、api が覚えた `appVersion`）。
   - カメラの行: 名前と、カメラの印・「映せる」「映せない」。Home Assistant のどのカメラか（`entityId`）は、目には出さない（読み上げと e2e のためだけに残す）。
+  - 照明・スイッチの行（`SwitchLedgerRow`。2026-12-02）: 名前と、電球か電源の印・「点いている」「消えている」「使えない」など（`switchStateOf`・`switchWordOf`。部屋の面と同じ言葉。合図が切れていても、最後に取れた様子のまま）。`entityId` は、カメラと同じく、読み上げだけ。押すと「照明の変更」（`SwitchDialog`。[管理の操作](manage.md)）。HA で使えない物は、行が薄くなる。
   - 何も無い部屋:「この部屋には、まだ端末がありません。」
 - 部屋の升の様子（1 言）の決め方は、`manage-parts.tsx` の `useRoomState`: 端末が無ければ `offline`、どれかがつながっていれば `online`、分からない物があれば `unknown`、ほかは `offline`。言葉（`ReachLine`:「呼べる」「つながらない」「分からない」。`status-words.ts` の `STATUS_WORDS`。ホーム・部屋の面と同じ言葉。2026-12-02 にそろえた）で出す。
 - 家じゅうで同じになる物（升ごとに、`LineList`。行を押すと、ダイアログが開く）:
@@ -360,6 +363,7 @@ Web の入口のページの形（枠は `ui/WebPage.tsx` の `WebFrame` と `Pa
 | `access.spec.ts` | `/` を開くと `/ui` のログインの画面になる・登録（`/kiosk`）へ行って「やめる」で戻る・ログインの失敗の知らせ（ログインし直すと、道は `/ui`）・知らない道はログインの画面へ・管理者でない人には、変える操作が出ない（「設定」は、見え方とログアウトだけ）・部屋が無い時の案内（ホームと「部屋」）・ログアウトすると、ログインの画面へ |
 | `home.spec.ts` | クライアントのホームには、掲示板（時計・天気予報・ニュース・写真）を出さず、家の外にも尋ねない・クライアントでは、押しても音が鳴らない |
 | `ongoing.spec.ts`・`people.spec.ts`・`calls.spec.ts` | ホームと部屋の面の「いまの通話」・部屋の面の行の様子（「呼び出し中」「通話中」）・部屋の面の「呼ぶ」と「〈部屋〉 を呼ぶ」・上の帯の「人」の数・人から人への呼び出し |
+| `switches.spec.ts` | 部屋の面の照明・スイッチの行: 「消す」で HA の照明が消え、ほかの画面（タブレット）にも、読み込み直さずに出る・HA の側で変えても出る・HA が断った時と、使えない時の訳・照明だけの部屋は、一覧で「照明」 |
 | `sound-panel.spec.ts`・`cameras.spec.ts` | 部屋の面の「音」（効果音を選んで鳴らす）・「映す」（カメラの面が開く）・カメラの面（映像・首振り・「元の向き」・「〈部屋〉 を呼ぶ」「ほかの部屋に知らせる」・「〈部屋〉に戻る」） |
 | `realtime.spec.ts` | ログインが切れていた時は、つなぎ直そうとした所で、ログインの画面へ戻る・管理者が変えたことが、ほかの画面にも、読み込み直さずに出る・サーバーと切れている間、部屋の面の行が「分からない」になり（呼べない・音も鳴らせない）、上の帯の下に知らせが出て、つながり直すと消える |
 | `pwa.spec.ts` | 入れた comu が開く所（`start_url`）は `/ui` |
@@ -373,10 +377,10 @@ e2e では、`e2e/support.ts` の `login` でログインし、`openManage` で�
 | --- | --- |
 | ログインの画面 | `login`・`login-failed`・`login-large` |
 | ホーム | `home-admin`・`home-member`・`home-admin-empty`・`home-member-empty`・`home-list-error`・`home-member-large`・`home-connection-lost`・`home-member-call`・`home-member-lower`・`home-member-missed`・`home-call-refused` |
-| 部屋の面 | `rooms-admin`・`rooms-member`・`rooms-large`・`rooms-two-callable`（見出しに「リビング を呼ぶ」）・`rooms-in-call`（いまの通話と、「通話中」の行）・`rooms-lost`（つながっていない時の知らせ）・`rooms-kitchen`・`rooms-kids`・`rooms-study-empty`・`rooms-sounds`・`rooms-sound-played` |
+| 部屋の面 | `rooms-admin`・`rooms-member`・`rooms-large`・`rooms-two-callable`（見出しに「リビング を呼ぶ」）・`rooms-in-call`（いまの通話と、「通話中」の行）・`rooms-lost`（つながっていない時の知らせ）・`rooms-kitchen`・`rooms-kids`・`rooms-study-empty`・`rooms-sounds`・`rooms-sound-played`・`rooms-switches`（照明・スイッチの行。点いている・消えている・使えない）・`rooms-switches-large`・`rooms-switches-ha-off`（HA につながっていない）・`rooms-switch-failed`（HA が断った） |
 | 設定 | `settings-member`・`settings-member-large` |
 | 設定の中の管理 | `manage`・`manage-empty`・`manage-large`・`manage-photo`（部屋に画像を入れてある時） |
-| 部屋の一覧 | `rooms-index`・`rooms-photo`（部屋に画像を入れてある時） |
+| 部屋の一覧 | `rooms-index`・`rooms-photo`（部屋に画像を入れてある時）・`rooms-index-switches`（照明だけの部屋は「照明」） |
 | カメラの面 | `camera-pan-tilt`・`camera-unavailable`・`camera-large`・`camera-moving`・`camera-move-failed`・`camera-connecting`・`camera-failed` |
 | 人 | `people`・`people-empty`・`people-one`・`people-in-call`・`people-large` |
 | 部屋が無い時の案内 | `rooms-admin-empty`・`rooms-member-empty` |
@@ -403,7 +407,7 @@ e2e では、`e2e/support.ts` の `login` でログインし、`openManage` で�
 
 - **1 つ目は済んだ**（2026-12-01）。人の画面だけのファイル（組み立て・管理の面・管理のダイアログ）を、ここへ集め、道を分けた（`/ui`。入口の `ClientSide`・ログインの画面 `Login`）。
 - **2 つ目は、ここの分は、ほぼ済んだ**（2026-12-01）。クライアントは、キオスクの物（レール・下のタブ・「その他」のダイアログ・掲示板のホーム・`fit`）を、使わなくなった。管理だけが使う物（`manage-parts.tsx`）は、`screens/` から、ここへ移した。クライアントは、キオスクの面を、1 つも借りなくなった（2026-12-01）。`alerts/AlertProvider.tsx` は、キオスクの本物の知らせと、ここの管理者の「試す」の、両方を受け持っている。
-- **3 つ目（一部）: クライアントを、スマホから作り直す。** 枠・行き先（上の帯）・ホーム・「設定」・ログインは、作り直した（2026-12-01。見た目は「ふつうの Web」。利用者が頼んだ）。部屋の面も、細い線の一覧に作り直した（`ClientRoom`。2026-12-01。利用者が「線で区切るようにつくる」と決めた）。続けて、部屋の一覧・カメラの面・人・「設定」の中の管理も、同じ形にそろえた（2026-12-01。利用者が「基本すべて統一して、そういったデザインにしてほしい」と言った）。ダイアログ（管理の 10 個のうち、`HomeSettingsDialog` を除く 9 個・「放送・まとめて呼ぶ」）と、通話の画面と、何も無い時の案内（`EmptyState`）も、2026-12-02 に、クライアントの形にした（形の決まりは [部品](ui.md) の「クライアントの見た目」、通話は [通話](calls.md) の「通話の画面」）。**まだ、そろえていない物: 「音を鳴らす」のダイアログ（`screens/room/SoundDialog.tsx`。両方の側が使う面の物なので、`screens/` の作り直しの時に）。「天気・ニュース」（`HomeSettingsDialog`）は、この時は触っていない。**
+- **3 つ目（一部）: クライアントを、スマホから作り直す。** 枠・行き先（上の帯）・ホーム・「設定」・ログインは、作り直した（2026-12-01。見た目は「ふつうの Web」。利用者が頼んだ）。部屋の面も、細い線の一覧に作り直した（`ClientRoom`。2026-12-01。利用者が「線で区切るようにつくる」と決めた）。続けて、部屋の一覧・カメラの面・人・「設定」の中の管理も、同じ形にそろえた（2026-12-01。利用者が「基本すべて統一して、そういったデザインにしてほしい」と言った）。ダイアログ（管理の 11 個のうち、`HomeSettingsDialog` を除く 10 個（照明・スイッチの `SwitchDialog` は、2026-12-02 に、初めからこの形で足した）・「放送・まとめて呼ぶ」）と、通話の画面と、何も無い時の案内（`EmptyState`）も、2026-12-02 に、クライアントの形にした（形の決まりは [部品](ui.md) の「クライアントの見た目」、通話は [通話](calls.md) の「通話の画面」）。**まだ、そろえていない物: 「音を鳴らす」のダイアログ（`screens/room/SoundDialog.tsx`。両方の側が使う面の物なので、`screens/` の作り直しの時に）。「天気・ニュース」（`HomeSettingsDialog`）は、この時は触っていない。**
 - **4 つ目（一部）: 「設定」。** 面はできた（この画面・管理・ログイン）。細かい設定と、キオスクの画面の編集（ホームの配置・写真・天気とニュース・地震・音・端末ごとの設定）は、まだ、管理の行から、ダイアログで開く。
 - **クライアントの形は、利用者が見て決めた物ではない**（「裁量に任せる」と言われ、作った側が決めた。利用者が決めたのは、見た目の手本＝mistral.ai と、どの面も「線で区切る」形にそろえる事。名前から選んだ部屋の絵・表札・行の印を置かない事、管理者が入れた画像だけを小さな四角で出す事、カメラの面の並べ方、管理の升の形は、作った側が決めた。2026-12-02 のダイアログ・通話の画面・案内の形＝通話の映像の場面は暗い地のまま・のれんの布と皿の輪を出さない・「出る」「出ない」を、ふつうの大きさにする、なども、作った側が決めた）。写真を見て、直しが入るかもしれない。
 - **クライアントには、「端末の様子」（何台のうち何台がつながっているか）をまとめて見る所が無くなった。** 前は、部屋の面の「いまの様子」の札から、ダイアログで開けた。いまは、ホームと部屋の面の行ごとの様子だけ（管理者は、「設定」の管理の行でも見られる）。

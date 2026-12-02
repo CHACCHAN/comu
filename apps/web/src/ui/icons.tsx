@@ -448,3 +448,23 @@ export function RecenterIcon(props: Props) {
     </Icon>
   );
 }
+
+/** 電球（照明を点ける・消す）。 */
+export function LightIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M9 17.5h6M10 21h4" />
+      <path d="M9 17.5c0-2.5-3.5-4.2-3.5-8a6.5 6.5 0 0 1 13 0c0 3.8-3.5 5.5-3.5 8" />
+    </Icon>
+  );
+}
+
+/** 電源の印（スイッチを入れる・切る）。 */
+export function PowerIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3v8.5" />
+      <path d="M7 6.2a7.5 7.5 0 1 0 10 0" />
+    </Icon>
+  );
+}

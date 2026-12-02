@@ -146,10 +146,11 @@ stateDiagram-v2
 | `calls` | `refreshOngoingCalls` | `ongoing-calls`（続いている通話）・`missed-calls`（不在着信） |
 | `home` | `refreshHome` | `home`・`home-weather`・`home-news` の鍵（`keys.home`・`keys.weather`・`keys.news`） |
 | `cameras` | `refreshCameras` | `cameras`（`["cameras", "sources"]` も、頭が同じなので、一緒に取り直す） |
+| `switches` | `refreshSwitches` | `switches`（`["switches", "sources"]` も、頭が同じなので、一緒に取り直す） |
 
-`RealtimeProvider` の分け方は、「`sounds`・`users`・`calls`・`home`・`cameras` でなければ、`refreshLists`」。だから `rooms` と `devices` は、同じ道を通る。
+`RealtimeProvider` の分け方は、「`sounds`・`users`・`calls`・`home`・`cameras`・`switches` でなければ、`refreshLists`」。だから `rooms` と `devices` は、同じ道を通る。
 
-`hello`（つながった・つなぎ直した）の時は、**全部**を取り直す: `refreshLists`・`refreshPeople`・`refreshOngoingCalls`・`refreshSounds`・`refreshHome`・`refreshCameras`。
+`hello`（つながった・つなぎ直した）の時は、**全部**を取り直す: `refreshLists`・`refreshPeople`・`refreshOngoingCalls`・`refreshSounds`・`refreshHome`・`refreshCameras`・`refreshSwitches`。
 つながっていなかった間の変化は、届いていないため。あわせて `noteServedBuild(event.webBuild)`（`apps/web/src/web-build.ts`）で、
 サーバーが配っている画面の版を伝える（タブレットは、新しい画面が出ていたら、自分で読み込み直す）。
 

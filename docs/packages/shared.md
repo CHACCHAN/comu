@@ -37,6 +37,7 @@
 | `src/calls.ts` | 通話・放送・不在着信 |
 | `src/sounds.ts` | 家の音と、サウンドパネルの効果音 |
 | `src/cameras.ts` | 部屋に置くカメラ・HA のカメラの一覧・映像のつなぎ（WebRTC）の合図・首振り |
+| `src/switches.ts` | 部屋に置く照明とスイッチ・HA の照明とスイッチの一覧・点ける・消す |
 | `src/home.ts` | ホームの画面（配置・設定・写真）・天気・ニュース・地震の知らせの形 |
 | `src/quake.ts` | 地震の知らせの読み方（P2P地震情報から届いた物を、家の設定で絞る）と、タブレットが api に渡す口 |
 | `src/llm.ts` | LLM（部屋の絵の候補） |
@@ -197,6 +198,22 @@
 | `cameraSignalSchema` | `CameraSignal` | その答えの流れ（NDJSON）の 1 行: `answer`・`candidate`・`error` |
 | `encodeCameraSignal` | — | 流れの 1 行に直す（api が使う） |
 | `CameraSignalReader` | — | 届いた字を、行ごとの合図に分ける（画面が使う）。ちぎれて届いた行は、次に届くまで持つ。読めない行・知らない種類の行・空の行は飛ばす |
+
+### `switches.ts`
+
+| 出している物 | 型 | 使う所 |
+| --- | --- | --- |
+| `SWITCH_KINDS`・`switchKindSchema` | `SwitchKind` | 置ける物の種類（`light`・`switch`。HA のドメイン） |
+| `switchNameSchema` | — | 照明・スイッチの名前（1〜40 字） |
+| `switchEntityIdSchema` | — | HA の照明かスイッチのエンティティ（`light.`・`switch.` で始まる、255 字まで） |
+| `switchKindOf` | — | エンティティから種類を出す |
+| `switchSchema` | `Switch` | 部屋に置いた照明・スイッチ（`id`・`name`・`roomId`・`entityId`・`kind`・`available`・`on`・`unavailableReason`・`createdAt`）。`unavailableReason` は、操作できない訳（`home_assistant`＝api が HA につながっていない、`entity`＝HA が使えないと言っている。操作できる時は `null`。型は `SwitchUnavailableReason`）。画面が、押せない訳を言葉で言うため |
+| `createSwitchRequestSchema` | `CreateSwitchRequest` | `POST /api/switches` の本文 |
+| `updateSwitchRequestSchema` | `UpdateSwitchRequest` | `PATCH /api/switches/:id` の本文（名前・部屋。変える物だけ） |
+| `switchStateRequestSchema` | `SwitchStateRequest` | `POST /api/switches/:id/state` の本文（`on`） |
+| `switchListResponseSchema`・`switchResponseSchema` | `SwitchListResponse`・`SwitchResponse` | `GET /api/switches` と、作る・変える・点ける・消す操作の返事 |
+| `switchSourceSchema` | `SwitchSource` | HA にある照明かスイッチ（`entityId`・`name`・`kind`・`available`・`switchId`） |
+| `switchSourcesResponseSchema` | `SwitchSourcesResponse` | `GET /api/switches/sources`（管理者だけ。`status`・`sources`） |
 
 ### `home.ts`
 

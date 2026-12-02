@@ -55,7 +55,8 @@
 | `sounds.spec.ts` | 4 | 家の音。管理者が入れた呼び出し音が、呼び出されたタブレットで、くり返し鳴る・初めの音に戻す・読み込み直しても残る・「聞く」・開けない／大きすぎるファイルを断る・家族には出ない |
 | `sound-panel.spec.ts` | 3 | サウンドパネル。選んだタブレットだけで鳴り、誰が鳴らしたかが出る・入れた効果音を、ほかの部屋で鳴らせる・外すと消える・家族には、入れる所が出ない |
 | `home.spec.ts` | 9 | キオスクのホーム（掲示板）。送らずに全部が見える・クライアントのホームには、掲示板を出さない（家の外にも尋ねない）・天気とニュース・配置を、つかんで動かす・面を広げる・写真・押した音（キオスクでは鳴り、クライアントでは鳴らない）・緊急地震速報と地震情報（タブレットだけ）・速報の音を選ぶ・家族には設定が出ない（api も断る） |
-| `cameras.spec.ts` | 5 | カメラ。HA のカメラを選んで部屋に置く・「映す」で映像が出る・ほかの人とタブレットでも映せる・HA で使えない間は、そう言う・WebRTC で映せないカメラ・名前と HA のカメラを変える・削除・首振りと「元の向き」 |
+| `cameras.spec.ts` | 5 | カメラ。HA のカメラを選んで部屋に置く（機器の一覧には、照明・スイッチと、置けない機器も並ぶ）・「映す」で映像が出る・ほかの人とタブレットでも映せる・HA で使えない間は、そう言う・WebRTC で映せないカメラ・名前と HA のカメラを変える・削除・首振りと「元の向き」 |
+| `switches.spec.ts` | 3 | フェーズ 5。照明とスイッチ。管理者が HA の照明を選んで部屋に置く（欄の名前・候補・置いた物はもう選べない）・照明だけの部屋は、一覧で「照明」・照明が残る部屋は消せない・名前と部屋を変える・削除しても HA の照明はそのまま・スマホで「消す」と HA の照明が消え、タブレットにも読み込み直さずに出る・タブレットで「点ける」・HA の側で変えても出る・スイッチの言葉（入れる・切る）・HA が断った時と、使えない時の訳 |
 | `tablet-app.spec.ts` | 16 | フェーズ 4。アプリの中の画面。登録の番号から始まる・端末トークンは、アプリの保存先に・起動し直しても残る・古いアプリには「新しいアプリを入れて」と出る（管理の端末の行にも）・通話の音量・暗くする／起こす（呼び出し・緊急地震速報）・サーバーに届かない時・つなぐ先を決める／変える・新しい画面が出たら、ひとりでに読み込み直す（通話の間は待つ） |
 | `pwa.spec.ts` | 2 | PWA。manifest の名前・開く所・アイコン（書いた大きさで取れる）・Chromium が「入れられる」と判断する（入れられない訳が、1 つも無い） |
 | `shots.spec.ts` | 4 | 本物の api を相手にした写真を `real-shots/` に残す（各画面・通話・カメラ・ホーム）。見た目を人が確かめるための物 |
@@ -210,7 +211,8 @@ LiveKit は、e2e のためには立てない。e2e の api は、コンテナ�
 
 | 道具 | すること |
 | --- | --- |
-| `deviceCard(scope, name)`・`deviceCards(page)` | 部屋の面の、端末のカード（キオスクは大きなカード、クライアントは細い線の行。どちらも `article`）。いまの様子は、説明（accessible description）で読む |
+| `deviceCard(scope, name)`・`deviceCards(page)` | 部屋の面の、端末のカード（照明・スイッチも。キオスクは大きなカード、クライアントは細い線の行。どちらも `article`）。いまの様子は、説明（accessible description）で読む |
+| `turnButton(scope, name, verb)` | 照明・スイッチの「点ける」「消す」「入れる」「切る」（名前は「「〈名前〉」を〈verb〉」） |
 | `callButton(scope, device)`・`callTablet(page, room, device)` | カードの「呼ぶ」（名前は「「<端末>」を呼び出す」） |
 | `soundButton(scope, device)`・`openSoundDialog(page, tablet)`・`soundDialog(page)` | カードの「音」と、「音を鳴らす」のダイアログ |
 | `watchButton(scope, camera)`・`openCamera(page, room, camera)`・`closeCamera(page, room)` | カードの「映す」と、カメラの面。`closeCamera` は、道で側を見分ける（キオスクは「閉じる」、クライアントは、見出しの上の「〈部屋〉に戻る」） |
@@ -239,7 +241,9 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
 | --- | --- |
 | `fakeHomeAssistant()` | 開いている WebRTC のつなぎの数・これまでの数・api からのつながりの数 |
 | `setHomeAssistantCameraState(entityId, state)` | カメラの状態を変える |
-| `homeAssistantServiceCalls()` | HA が受けた、首振りの呼び出し |
+| `homeAssistantSwitches()` | 照明とスイッチの、HA の側のいまの状態（`GET /home-assistant/switches`） |
+| `setHomeAssistantSwitchState(entityId, state)` | 照明・スイッチの状態を、HA の側で変える（`on`・`off`・`unavailable`。中身は `setHomeAssistantCameraState` と同じ） |
+| `homeAssistantServiceCalls()` | HA が受けた呼び出し（首振り・照明とスイッチの `turn_on`・`turn_off`） |
 | `failHomeAssistantServices(on)`・`failHomeAssistantSessions()` | 呼び出しを、しくじらせる・映像のつなぎを、失敗で終える |
 
 作り物の LLM:
@@ -300,7 +304,7 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
   （開いていないと、HA は、映像の無い、決まった answer を返す）。api は、取り次ぐだけ。
   作り物のカメラは 3 台（`FAKE_HOME_ASSISTANT.cameras`）: `living`（首振りでき、元の向きへも戻せる）・`entrance`・`hlsOnly`（WebRTC で映せない。首振りは、ONVIF の ContinuousMove だけの物で、元の向きへは戻せない）。
   カメラも照明もスイッチも無い機器（`FAKE_HOME_ASSISTANT.otherDevices`: 温度計・玄関のセンサー）と、一覧に出ない機器（サービス・止めてある機器）も入れてある。
-- **照明とスイッチ**: 作り物の HA に、照明 `light.living_room`（「リビングの照明」）とスイッチ `switch.fan`（「扇風機」）がある（`FAKE_HOME_ASSISTANT.switches`。どちらも、同じ名前の HA の機器にあり、初めは消えている）。管理者が部屋に置き（`POST /api/switches`）、点ける・消す（`POST /api/switches/:id/state`）と、作り物の HA が、本物と同じく状態を変えて知らせる。HA の側の様子は `GET /home-assistant/switches`、受けた呼び出しは `/home-assistant/service-calls`、HA の側で変える時は `/home-assistant/state`。画面と、それを確かめる試験（spec）は、まだ無い（[switches](../api/modules/switches.md) の「まだの事」）。
+- **照明とスイッチ**: 作り物の HA に、照明 `light.living_room`（「リビングの照明」）とスイッチ `switch.fan`（「扇風機」）がある（`FAKE_HOME_ASSISTANT.switches`。どちらも、同じ名前の HA の機器にあり、初めは消えている）。管理者が部屋に置き（`POST /api/switches`）、点ける・消す（`POST /api/switches/:id/state`）と、作り物の HA が、本物と同じく状態を変えて知らせる。HA の側の様子は `GET /home-assistant/switches`、受けた呼び出しは `/home-assistant/service-calls`、HA の側で変える時は `/home-assistant/state`。画面は、部屋の面の照明・スイッチのカードと行（`switches.spec.ts`。2026-12-02）。ボタンは `support.ts` の `turnButton(scope, 名前, "点ける" | "消す" | "入れる" | "切る")` で探す（読み上げの名前は「「〈名前〉」を点ける」。押している間も変わらない）。
 
 ### 写真と検査の道具（`design-preview/`）
 

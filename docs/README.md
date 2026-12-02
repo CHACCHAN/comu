@@ -38,7 +38,7 @@ comu の仕様書。**ディレクトリごとに 1 ページ**あり、そこ�
 | [realtime](api/modules/realtime.md) | `…/modules/realtime/` | WebSocket・在席・画面への合図 |
 | [calls](api/modules/calls.md) | `…/modules/calls/` | 通話・放送・LiveKit・不在着信 |
 | [cameras](api/modules/cameras.md) | `…/modules/cameras/` | 部屋に置いたカメラ・映像の取り次ぎ・首振り |
-| [switches](api/modules/switches.md) | `…/modules/switches/` | 部屋に置いた照明とスイッチ・点ける・消す（作っている所） |
+| [switches](api/modules/switches.md) | `…/modules/switches/` | 部屋に置いた照明とスイッチ・点ける・消す |
 | [homeassistant](api/modules/homeassistant.md) | `…/modules/homeassistant/` | Home Assistant とのつながり |
 | [llm](api/modules/llm.md) | `…/modules/llm/` | LLM（LiteLLM）とのつながり・部屋の絵の候補を作る |
 | [home](api/modules/home.md) | `…/modules/home/` | ホームの画面・天気・ニュース・写真・地震の知らせ |

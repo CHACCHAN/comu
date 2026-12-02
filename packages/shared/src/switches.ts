@@ -31,6 +31,11 @@ export const switchSchema = z.object({
   available: z.boolean(),
   /** 点いているか。操作できない時は false */
   on: z.boolean(),
+  /**
+   * 操作できない訳（操作できる時は null）。画面が、押せない訳を言葉で言うため。
+   * `home_assistant`＝api が HA につながっていない、`entity`＝HA が、その物を使えないと言っている（HA に無い時も）
+   */
+  unavailableReason: z.enum(["home_assistant", "entity"]).nullable(),
   createdAt: z.iso.datetime(),
 });
 
@@ -77,6 +82,9 @@ export const switchSourcesResponseSchema = z.object({
 });
 
 export type SwitchKind = z.infer<typeof switchKindSchema>;
+export type SwitchUnavailableReason = NonNullable<
+  z.infer<typeof switchSchema>["unavailableReason"]
+>;
 export type Switch = z.infer<typeof switchSchema>;
 export type CreateSwitchRequest = z.infer<typeof createSwitchRequestSchema>;
 export type UpdateSwitchRequest = z.infer<typeof updateSwitchRequestSchema>;

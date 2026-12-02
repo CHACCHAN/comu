@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useAlertShowing } from "../alerts/AlertProvider";
 import { useCallView, useStartCall } from "../calls/CallProvider";
 import { StartCallDialog } from "../calls/StartCallDialog";
-import { useCameras, useDevices, useRooms } from "../queries";
+import { useCameras, useDevices, useRooms, useSwitches } from "../queries";
 import { Lists } from "../screens/Lists";
 import { useOnlinePeopleCount } from "../screens/PeopleList";
 import { Presence } from "../ui/motion";
@@ -28,7 +28,7 @@ import { useSoundEffectReceiver } from "./use-sound-effect-receiver";
  * 壁のタブレットの大きさだけに合わせる（縦に置いても、横に置いても、左のレール。下のタブは持たない）。
  * 左のレールで行き先を選ぶ:
  *   ホーム … 家の入口の画面（時計・天気予報・ニュース・写真・いまの様子）。管理者が決めた配置で、送らずに全部が見える
- *   部屋   … 1 部屋ずつ。大きなカードの上で、そのまま呼ぶ・音を鳴らす・映す。下の帯に「放送・まとめて呼ぶ」
+ *   部屋   … 1 部屋ずつ。大きなカードの上で、そのまま呼ぶ・音を鳴らす・映す・照明を点ける。下の帯に「放送・まとめて呼ぶ」
  *   人     … いま comu を開いている人（スマホ・パソコン）。押して呼び出す
  *   その他 … 文字サイズと画面の色（自動・明・暗）。この端末の部屋と名前
  * アプリの中では、しばらく誰も触らないと、ディスプレイが暗くなり、真っ黒な画面に時計だけになる
@@ -45,6 +45,7 @@ export function KioskApp({ device }: { device: DevicePrincipal }) {
   const rooms = roomsQuery.data ?? [];
   const devices = useDevices().data ?? [];
   const cameras = useCameras().data ?? [];
+  const switches = useSwitches().data ?? [];
   const online = useOnlinePeopleCount();
   const [place, setPlace] = useRememberedPlace(
     // 消えた部屋は、ホームに戻す（一覧が取れるまでは、そのまま待つ）
@@ -102,6 +103,7 @@ export function KioskApp({ device }: { device: DevicePrincipal }) {
           rooms={rooms}
           devices={devices}
           cameras={cameras}
+          switches={switches}
           selfDeviceId={device.deviceId}
         />
       }
@@ -141,6 +143,7 @@ export function KioskApp({ device }: { device: DevicePrincipal }) {
                 room={room}
                 devices={roomDevices}
                 cameras={cameras.filter((each) => each.roomId === room.id)}
+                switches={switches.filter((each) => each.roomId === room.id)}
                 selfDeviceId={device.deviceId}
                 calling={calling}
                 onOpenCamera={(cameraId) => setPlace({ kind: "room", roomId: room.id, cameraId })}
