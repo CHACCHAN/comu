@@ -176,7 +176,7 @@ flowchart TD
 | | `notify` | `realtime` の `sendRealtime` |
 | `createHomeAssistant({ url, token })` | （ports は無い） | `env.HOME_ASSISTANT_URL`・`env.HOME_ASSISTANT_TOKEN` |
 | `createCameras({ homeAssistant })`（`CameraPorts`） | `homeAssistant` | 上で作った `homeAssistant` をそのまま |
-| `createHome({ quakeUrl })` | （ports は無い） | `env.QUAKE_WS_URL` |
+| `createHome({ quakeUrl })` | （ports は無い） | `env.QUAKE_WS_URL`（タブレットに教える口。api は、つながない） |
 | `createLlm({ baseUrl, model, apiKey, effort })` | （ports は無い） | `env.LLM_BASE_URL`・`env.LLM_MODEL`・`env.LLM_API_KEY`・`env.LLM_EFFORT` |
 
 `auth`・`devices`・`rooms`・`realtime`・`llm` は、ports を持たない（ルートと関数を、そのまま出している）。
@@ -278,8 +278,8 @@ flowchart TD
 
 ## まだの事
 
-- **地震の知らせは、HA を通さず、タブレットのアプリが直に受け取る形にする**（2026-12-01 に決まった。まだ作っていない）。いまは `home` が P2P地震情報へ直につなぐ。Home Assistant は、必ず要る物にした（2026-12-02。`HOME_ASSISTANT_URL` と `HOME_ASSISTANT_TOKEN` が無ければ、api は起きない。天気とニュースは HA から）。→ [開発計画](../plan.md) の 9 章
-- **地震の知らせだけは、HA を通さない**（2026-12-01 に決まった。まだ作っていない）。タブレットに固有の機能なので、タブレットのアプリが、直に受け取る形にする。いまは、api の `home` が P2P地震情報（`QUAKE_WS_URL`）へつなぎ、`home.alert` を `realtime` が端末（タブレット）にだけ送っている。→ [開発計画](../plan.md) の 9 章
+- **地震の知らせは、HA を通さず、タブレットが直に受け取る**（2026-12-01 に決まり、2026-12-02 に作った）。api は、家の外へ直にはつながない。Home Assistant は、必ず要る物にした（2026-12-02。`HOME_ASSISTANT_URL` と `HOME_ASSISTANT_TOKEN` が無ければ、api は起きない。天気とニュースは HA から）。→ [開発計画](../plan.md) の 9 章
+- **地震の知らせだけは、HA を通さない**（2026-12-01 に決まり、2026-12-02 に作った）。タブレットが P2P地震情報（`QUAKE_WS_URL`）へ直につなぎ、受けた物を `POST /api/home/quake` で api に渡す。api は、同じ物を 1 度だけにして `home.alert` に出し、`realtime` が端末（タブレット）にだけ送る（つなげなかったタブレットにも届く）。→ [home](modules/home.md) の「地震の知らせ」
 - **画面を、キオスクとクライアントに分けている途中**（2026-12-01 に決まった。分ける鍵は、送り主＝端末トークンか、ログインした人か。画面のファイルを分ける所までは済んだ。[web の全体](../web/README.md)）。api は、変えていない。この先、api の道が変わるかは、まだ決まっていない。→ [開発計画](../plan.md) の 9 章
 - `requireUser`・`requireDevice`（`platform/principal.ts`）を使っているルートは、いまは無い（どのルートも `requirePrincipal` か `requireAdmin`）。タブレット専用の道を足す時に `requireDevice` を使う。
 - Hono の `hono/bun`（WebSocket）は、v5 で `@hono/bun` に移る予定。Hono を 5 に上げる時に、`src/index.ts` に渡す `websocket` の出どころ（`modules/realtime/index.ts`）を直す。→ [開発計画](../plan.md) の 7 章「分かっていて、まだ直していないこと」

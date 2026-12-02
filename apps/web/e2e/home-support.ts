@@ -122,11 +122,23 @@ export async function seedHomeSettings(admin: Page, data: Record<string, unknown
   expect(response.status()).toBe(200);
 }
 
-/** api が、作り物の地震の配信に、つないで来るまで待つ（管理者が「受ける」にした後）。 */
-export async function expectQuakeFeedOpen(): Promise<void> {
-  await expect
-    .poll(async () => (await (await fetch(`${SUPPORT_URL}/quake-listeners`)).json()).count)
-    .toBeGreaterThan(0);
+/** 作り物の地震の配信に、いまつないでいる口の数（タブレットの画面ごとに 1 つ。api と人の画面は、つながない）。 */
+export async function quakeListeners(): Promise<number> {
+  return (await (await fetch(`${SUPPORT_URL}/quake-listeners`)).json()).count;
+}
+
+/** タブレットが、作り物の地震の配信に、つないで来るまで待つ（管理者が「受ける」にした後）。`count` は、待つ数。 */
+export async function expectQuakeFeedOpen(count = 1): Promise<void> {
+  await expect.poll(quakeListeners).toBe(count);
+}
+
+/** これからつないで来る口を、`limit` までしか受けない（本物の「同じ IP から 2 本まで」の代わり）。null は、限らない。 */
+export async function limitQuakeListeners(limit: number | null): Promise<void> {
+  const response = await fetch(`${SUPPORT_URL}/quake-limit`, {
+    method: "POST",
+    body: limit === null ? "" : String(limit),
+  });
+  if (!response.ok) throw new Error(`地震の配信の数を限れなかった: ${response.status}`);
 }
 
 /** 作り物の地震の配信から、知らせを 1 つ流す（P2P地震情報の形）。 */

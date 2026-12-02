@@ -11,6 +11,8 @@ import {
   newsResponseSchema,
   newsSourcesResponseSchema,
   type Principal,
+  QUAKE_MESSAGE_MAX_BYTES,
+  quakeSourceResponseSchema,
   type Weather,
   type WeatherSourcesResponse,
   weatherResponseSchema,
@@ -57,7 +59,7 @@ const SOURCES: WeatherSourcesResponse = {
 /** Home Assistant の天気と、覚えてあるニュースの代わり。尋ねられた事を覚える。 */
 let asked: string[] = [];
 let weatherUp = true;
-let settingsChanges = 0;
+let relayed: unknown[] = [];
 const weather: HomeWeather = {
   sources: () => SOURCES,
   forecast: async (source) => {
@@ -75,8 +77,11 @@ const news: Pick<HomeNews, "read" | "sources"> = {
 const routes = createHomeRoutes({
   weather,
   news,
-  onSettingsChanged: async () => {
-    settingsChanges += 1;
+  quake: {
+    url: "wss://quake.test/ws",
+    relay: async (raw) => {
+      relayed.push(raw);
+    },
   },
 });
 
@@ -84,7 +89,7 @@ beforeEach(async () => {
   await resetDb();
   asked = [];
   weatherUp = true;
-  settingsChanges = 0;
+  relayed = [];
 });
 
 function call(principal: Principal | null, method: string, path: string, body?: unknown) {
@@ -185,15 +190,12 @@ test("前の版の形の配置が残っていたら、初めの配置を出す",
 
 test("設定を変えられるのは、管理者だけ。変えた物だけが変わる", async () => {
   expect((await call(memberUser, "PATCH", "/settings", { photoSeconds: 30 })).status).toBe(403);
-  expect(settingsChanges).toBe(0);
 
   const seen = await eventsDuring(async () => {
     const res = await call(adminUser, "PATCH", "/settings", { weatherSource: "weather.home" });
     expect(res.status).toBe(200);
   });
   expect(seen).toEqual([{ name: "home.changed", payload: {} }]);
-  // 地震の知らせの口を、つなぐ・やめるために、変えたことを伝える
-  expect(settingsChanges).toBe(1);
   await call(adminUser, "PATCH", "/settings", {
     newsSources: ["event.sports", "event.top"],
     photoSeconds: 60,
@@ -372,4 +374,38 @@ test("写真: 画像でない物・大きすぎる物・上限を越える枚数
   expect(full.status).toBe(409);
   expect(await errorCode(full)).toBe("too_many_photos");
   expect(await db.homePhoto.count()).toBe(HOME_PHOTO_MAX_COUNT);
+});
+
+test("地震の知らせの口は、端末だけが聞ける。受けない設定の間は null（タブレットは、家の外へ、つながない）", async () => {
+  for (const principal of [adminUser, memberUser]) {
+    expect((await call(principal, "GET", "/quake")).status).toBe(403);
+  }
+  expect((await call(null, "GET", "/quake")).status).toBe(401);
+
+  const source = async () =>
+    quakeSourceResponseSchema.parse(await (await call(devicePrincipal(), "GET", "/quake")).json())
+      .quake.url;
+  expect(await source()).toBeNull();
+  await call(adminUser, "PATCH", "/settings", { quakeScope: "all" });
+  expect(await source()).toBe("wss://quake.test/ws");
+  await call(adminUser, "PATCH", "/settings", { quakeScope: "off" });
+  expect(await source()).toBeNull();
+});
+
+test("タブレットが受けた地震の知らせを、渡せるのは端末だけ。大きすぎる物は、断る", async () => {
+  const message = { code: 556, _id: "eew-1" };
+  for (const principal of [adminUser, memberUser]) {
+    expect((await call(principal, "POST", "/quake", { message })).status).toBe(403);
+  }
+  expect(relayed).toEqual([]);
+
+  expect((await call(devicePrincipal(), "POST", "/quake", { message })).status).toBe(204);
+  expect(relayed).toEqual([message]);
+
+  expect((await call(devicePrincipal(), "POST", "/quake", {})).status).toBe(400);
+  const big = await call(devicePrincipal(), "POST", "/quake", {
+    message: { code: 556, text: "あ".repeat(QUAKE_MESSAGE_MAX_BYTES) },
+  });
+  expect(big.status).toBe(413);
+  expect(relayed).toHaveLength(1);
 });

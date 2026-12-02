@@ -66,7 +66,7 @@ docs/                    wiki（仕様書）。入口は README.md。ディレ�
 - テーブルは持ち主のモジュールだけが読み書きする。`schema.prisma` のモデルの上に持ち主を書く。
 - api と web で共有する型とスキーマは `packages/shared` に置く。
 - 送り主は「利用者（OIDC のセッション）」か「端末（ヘッダの端末トークン）」。タブレット専用の機能は、端末トークンで来たリクエストにだけ出す。ルートの入口では `platform/principal.ts` の `requirePrincipal`・`requireUser`・`requireAdmin`・`requireDevice` を使う。
-- 地震の知らせ（緊急地震速報・地震情報など、家に向けた知らせ）は、タブレットだけの機能（利用者が決めた）。api は、端末にだけ送る（`realtime` の `only: "devices"`）。スマホやパソコンで開いている画面には、出さない（管理者が「地震の知らせを決める」で見え方を試す時だけ、別）。
+- 地震の知らせ（緊急地震速報・地震情報など、家に向けた知らせ）は、タブレットだけの機能（利用者が決めた）。P2P地震情報へ直につなぐのはタブレット（`apps/web/src/alerts/useQuakeFeed.ts`）で、api はつながない（利用者が決めた。2026-12-02）。タブレットは受けた物を api にも渡し（`POST /api/home/quake`）、api は同じ物を 1 度だけにして、端末にだけ送る（`realtime` の `only: "devices"`。つなげなかったタブレットにも届く）。絞り方は `packages/shared/src/quake.ts`。スマホやパソコンで開いている画面には、出さない（管理者が「地震の知らせを決める」で見え方を試す時だけ、別）。
 - モジュールどうしは import しない。2 つのモジュールにまたがる組み立て（送り主の決定など）は `app.ts` に置く。ほかのモジュールに「起きたこと」を伝える時は `platform/events` に出す（名前と中身は `DomainEvents` に足す）。
 - 画面に出ている一覧（部屋・端末・人・続いている通話）や家の音・ホームの画面を変えたら、`events.emit("rooms.changed" | "devices.changed" | "sounds.changed" | "users.changed" | "calls.changed" | "home.changed" | "cameras.changed" | "switches.changed", {})` で知らせる。`realtime` が全部の画面へ `changed` を送り、画面が取り直す。新しい一覧を足す時は、`packages/shared/src/realtime.ts` の `topic` と、画面の `apps/web/src/realtime/` も足す。
 - モジュールが、ほかのモジュールの持ち物（端末の一覧・在席・画面への合図）を要る時は、要るものを自分の `ports.ts` に型で書き、中身は `app.ts` が渡す（`calls` がその形）。試験では、その ports を手で書いた代わりにする。

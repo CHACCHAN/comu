@@ -1,14 +1,15 @@
 import { expect, test } from "bun:test";
 import type { HomeAlert } from "@comu/shared";
-import { homeAlertSchema } from "@comu/shared";
 import {
-  createQuakeFeed,
+  homeAlertSchema,
   parseJst,
   type QuakeSettings,
-  type QuakeSocket,
   quakeIdOf,
+  quakeSettingsOf,
   toAlert,
-} from "./quake";
+} from "@comu/shared";
+
+// 読み方そのものは `packages/shared/src/quake.ts`（タブレットと api が、同じ物で絞る）。shared には試験の道具が無いので、ここで確かめる
 
 // P2P地震情報から、実際に届く形（2026-11 に取った物を、短くした）
 const EEW = {
@@ -203,66 +204,20 @@ test("WebSocket から届く物は、id が `_id` に入っている", () => {
   expect(toAlert(live, settings())).toMatchObject({ kind: "eew", id });
 });
 
-// --- つなぎ続ける ---
-
-function fakeSockets() {
-  const made: Array<QuakeSocket & { url: string; closed: boolean }> = [];
-  const connect = (url: string) => {
-    const socket = {
-      url,
-      closed: false,
-      onopen: null,
-      onmessage: null,
-      onclose: null,
-      onerror: null,
-      close() {
-        this.closed = true;
-      },
-    } as QuakeSocket & { url: string; closed: boolean };
-    made.push(socket);
-    return socket;
-  };
-  return { made, connect };
-}
-
-test("つなぐと、届いた JSON を渡す。JSON でない物は、捨てる。やめると、閉じる", () => {
-  const { made, connect } = fakeSockets();
-  const got: unknown[] = [];
-  const feed = createQuakeFeed({
-    url: "ws://quake.test/ws",
-    connect,
-    onMessage: (raw) => got.push(raw),
+test("ホームの設定から、絞り込みに使う設定を作る。知らない場所は、決めていない扱い", () => {
+  expect(
+    quakeSettingsOf({ quakeScope: "area", quakePlace: "chiba", quakeInfoMinScale: 30 }),
+  ).toEqual({
+    scope: "area",
+    place: "chiba",
+    infoMinScale: 30,
   });
-  expect(made).toHaveLength(0);
-
-  feed.open();
-  feed.open();
-  expect(made.map((socket) => socket.url)).toEqual(["ws://quake.test/ws"]);
-  expect(feed.isOpen).toBe(true);
-
-  made[0]?.onmessage?.({ data: JSON.stringify({ code: 555 }) });
-  made[0]?.onmessage?.({ data: "こわれた" });
-  made[0]?.onmessage?.({ data: new Uint8Array([1]) });
-  expect(got).toEqual([{ code: 555 }]);
-
-  feed.close();
-  expect(made[0]?.closed).toBe(true);
-  expect(feed.isOpen).toBe(false);
-  // やめた後に届いた物は、渡さない
-  expect(made[0]?.onmessage).toBeNull();
-});
-
-test("切れたら、少し空けて、つなぎ直す。やめた後は、つなぎ直さない", async () => {
-  const { made, connect } = fakeSockets();
-  const feed = createQuakeFeed({ url: "ws://quake.test/ws", connect, onMessage: () => {} });
-  feed.open();
-  made[0]?.onclose?.({});
-  expect(made).toHaveLength(1);
-  await Bun.sleep(1_100);
-  expect(made).toHaveLength(2);
-
-  made[1]?.onerror?.({});
-  feed.close();
-  await Bun.sleep(2_200);
-  expect(made).toHaveLength(2);
+  expect(
+    quakeSettingsOf({ quakeScope: "なにか", quakePlace: "atlantis", quakeInfoMinScale: null }),
+  ).toEqual({
+    scope: "off",
+    place: null,
+    infoMinScale: null,
+  });
+  expect(quakeSettingsOf({ quakeScope: "all", quakeInfoMinScale: 40 }).place).toBeNull();
 });

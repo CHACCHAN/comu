@@ -37,7 +37,8 @@
 | `src/calls.ts` | 通話・放送・不在着信 |
 | `src/sounds.ts` | 家の音と、サウンドパネルの効果音 |
 | `src/cameras.ts` | 部屋に置くカメラ・HA のカメラの一覧・映像のつなぎ（WebRTC）の合図・首振り |
-| `src/home.ts` | ホームの画面（配置・設定・写真）・天気・ニュース・地震の知らせ |
+| `src/home.ts` | ホームの画面（配置・設定・写真）・天気・ニュース・地震の知らせの形 |
+| `src/quake.ts` | 地震の知らせの読み方（P2P地震情報から届いた物を、家の設定で絞る）と、タブレットが api に渡す口 |
 | `src/llm.ts` | LLM（部屋の絵の候補） |
 | `src/tablet.ts` | タブレットのアプリ（APK）と、サーバーの間の決まり |
 | `tsconfig.json` | 型の検査（`bun run typecheck`） |
@@ -226,6 +227,22 @@
 | `newsResponseSchema` | `NewsResponse`・`News` | `GET /api/home/news`。HA から届いて api が覚えた見出し（`sourceName` は「Home Assistant」・`topic` はフィードの名前・まだ届いていなければ `items` は空） |
 | `homeAlertSchema` | `HomeAlert` | 地震の知らせ（`eew`＝緊急地震速報、`quake`＝地震情報）。合図 `alert` に入る |
 
+### `quake.ts`
+
+地震の知らせを、タブレット（`apps/web/src/alerts/useQuakeFeed.ts`）と api の `home`（[home](../api/modules/home.md)）が、同じ読み方で絞るための物（2026-12-02 に、api から移した）。
+
+| 出している物 | 型 | 使う所 |
+| --- | --- | --- |
+| `toAlert(raw, settings, now?)` | `HomeAlert \| null` | P2P地震情報から届いた 1 つを、画面に出す知らせにする。家に関わらない物・知らない物・訓練は `null` |
+| `quakeIdOf(raw)` | `string \| null` | 知らせになりうる種類（緊急地震速報 556・地震情報 551）なら、その id（`_id` か `id`）。ほかは `null`（タブレットは、`null` の物を api に渡さない） |
+| `parseJst(text)` | `string \| null` | P2P地震情報の日本の時刻を ISO 8601 に |
+| `quakeScopeOf(value)`・`quakeSettingsOf(settings)` | `QuakeScope`・`QuakeSettings` | DB の値・ホームの設定（`GET /api/home` の `settings`）から、絞り込みに使う設定を作る。知らない値は、知らせない側に倒す |
+| `QUAKE_MESSAGE_MAX_BYTES` | — | タブレットが渡す 1 つの大きさの上限（64 KB） |
+| `quakeRelayRequestSchema` | `QuakeRelayRequest` | `POST /api/home/quake` の本文（`{ message }`。中身は信じず、api が絞り直す。端末だけ） |
+| `quakeSourceResponseSchema` | `QuakeSourceResponse` | `GET /api/home/quake` の返事（`{ quake: { url } }`。受けない設定の間は `null`。端末だけ） |
+
+試験は、api の `apps/api/src/modules/home/quake.test.ts`（shared には、試験の道具が無い）。
+
 ### `llm.ts`
 
 api の `llm` モジュール（[llm](../api/modules/llm.md)）と、管理の「部屋の絵を作る」（[管理の操作](../web/manage.md)）の約束。
@@ -300,5 +317,4 @@ api の `llm` モジュール（[llm](../api/modules/llm.md)）と、管理の�
 ## まだの事
 
 - **Home Assistant を窓口にする載せ替え**（2026-12-01 に決まった → [開発計画](../plan.md#9-決まったこと決めてほしいこと)）。天気は済んだ（`weatherSource`・`weatherSourcesResponseSchema`）。`NEWS_SOURCES`（Google ニュースの分野）は、api が Google ニュースへ直につなぐ前提の形で、ニュースを載せ替える時に変わる。
-- **地震の知らせは、HA を通さず、タブレットのアプリが直に受け取る形にする**（2026-12-01 に決まった。まだ作っていない → 同じ 9 章）。いまは、api が P2P地震情報から受けて、合図 `alert`（`homeAlertSchema`）でタブレットへ送る。
 - 使われていない定数がある（2026-12-01 に、`apps/` の中を名前で探した限り）: `ROOM_IMAGE_TYPES`・`SOUND_TYPES`・`HOME_PHOTO_TYPES`・`QUAKE_SCOPES`・`CAMERA_PAN_TILT_DIRECTIONS`・`HOME_ASSISTANT_STATUSES`・`CAMERA_SDP_MAX_LENGTH` は、このパッケージの中（スキーマや型を作る所）でしか使っていない。形式の確かめを api がどこでしているかは、各モジュールのページを見る。

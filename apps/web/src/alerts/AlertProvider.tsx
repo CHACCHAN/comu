@@ -16,6 +16,7 @@ import { Button } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { AlertIcon, BangIcon, CheckIcon, CloseIcon, PinIcon } from "../ui/icons";
 import { PopIn, Presence } from "../ui/motion";
+import { useQuakeFeed } from "./useQuakeFeed";
 import {
   type EewAlert,
   type QuakeAlert,
@@ -36,6 +37,8 @@ const CANCEL_SHOW_MS = 20_000;
 const QUAKE_SHOW_MS = 2 * 60_000;
 /** 一覧に出す地域の数。越えた分は、「ほか n 地域」。 */
 const MAX_AREAS = 10;
+/** 覚えておく、出した知らせの数（同じ物が、自分の口と api の両方から届くので、2 度目を捨てる）。 */
+const SEEN_MAX = 50;
 /** 試しに出す時の長さ（速報の画面と音・地震情報の帯）。本番より短い。 */
 const PREVIEW_MS = { eewScreen: 30_000, eewSound: 10_000, quake: 10_000 } as const;
 
@@ -96,8 +99,9 @@ function sampleQuake(local: string | null): QuakeAlert {
 }
 
 /**
- * 地震の知らせ（合図の `alert`）を受けて、画面に出す。どの画面（ホーム・通話の途中・暗くしている間）の上にも出る。
- * 地震の知らせは、タブレットだけ（api が、端末にだけ送る。人の画面で出るのは、設定の画面の「試す」だけ）。
+ * 地震の知らせを受けて、画面に出す。どの画面（ホーム・通話の途中・暗くしている間）の上にも出る。
+ * 地震の知らせは、タブレットだけ: タブレットは、P2P地震情報に直につなぎ（`useQuakeFeed`）、api からも受ける
+ * （合図の `alert`。api は、端末にだけ送る）。人の画面で出るのは、設定の画面の「試す」だけ。
  * - 緊急地震速報: 画面いっぱいに出して、音をくり返す。閉じるか、3 分たつと消える。続報は、中身を入れ替える
  *   （音は、鳴らし直さない）。取り消しが届いたら、そのことを言って、消える
  * - 地震情報: 画面の上に、しばらく出す。音は 1 度だけ
@@ -114,6 +118,8 @@ export function AlertProvider({ children }: { children: ReactNode }) {
   const current = useRef<{ eventId: string; stopSound: () => void } | null>(null);
   /** さいごに知らせた地震（地震情報）。 */
   const lastQuake = useRef<string | null>(null);
+  /** 出した知らせ（中身の JSON）。同じ物が 2 度届いたら、2 度目は捨てる（閉じた後に、もう 1 度出さない）。 */
+  const seen = useRef<string[]>([]);
   const eewTimer = useRef<number | undefined>(undefined);
   const quakeTimer = useRef<number | undefined>(undefined);
 
@@ -152,6 +158,9 @@ export function AlertProvider({ children }: { children: ReactNode }) {
   );
 
   const onAlert = (alert: HomeAlert) => {
+    const key = JSON.stringify(alert);
+    if (seen.current.includes(key)) return;
+    seen.current = [...seen.current.slice(1 - SEEN_MAX), key];
     if (alert.kind === "quake") {
       // 同じ地震の続きの情報は、中身だけを入れ替える（音は、初めの 1 度だけ）
       if (lastQuake.current !== alert.id) playUiSound("notice");
@@ -182,9 +191,11 @@ export function AlertProvider({ children }: { children: ReactNode }) {
     eewTimer.current = window.setTimeout(closeEew, EEW_SHOW_MS);
   };
 
+  // api から（ほかのタブレットが受けた物）と、自分で直に受けた物（タブレットだけ）
   useRealtimeEvents((event) => {
     if (event.type === "alert") onAlert(event.alert);
   });
+  useQuakeFeed(onAlert);
 
   useEffect(
     () => () => {

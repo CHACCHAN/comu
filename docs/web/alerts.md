@@ -1,12 +1,14 @@
 # 地震の知らせ（`apps/web/src/alerts/`）
 
-> 合図 `{ type: "alert", alert }` を受けて、緊急地震速報（画面いっぱいの赤い面と、くり返す音）と、地震情報（上の帯）を出す所。
+> タブレットが P2P地震情報に直につないで受けた知らせと、合図 `{ type: "alert", alert }`（ほかのタブレットが受けて api に渡した物）から、緊急地震速報（画面いっぱいの赤い面と、くり返す音）と、地震情報（上の帯）を出す所。
 > 地震の知らせは、タブレットだけの働き。
 
 ## 役目
 
 受け持つ事:
 
+- タブレット（端末トークンの画面）が、P2P地震情報に直につなぐ（`useQuakeFeed.ts`・`feed.ts`）。受けた物を、ホームの設定で絞って出し、api にも渡す（`POST /api/home/quake`）。
+- 同じ知らせが、自分の口と合図の両方から届いた時に、1 度だけ出す。
 - 緊急地震速報（`eew`）を、どの画面の上にも、画面いっぱいに出す。音を、くり返す。続報・取り消しを扱う。
 - 地震情報（`quake`）を、画面の上に、帯で、しばらく出す。音は 1 度。
 - 管理者が、見え方と音を、その画面だけで試す口（`useAlertPreview`）。
@@ -15,7 +17,8 @@
 
 受け持たない事:
 
-- 地震の知らせを受ける・絞る・1 度だけにする → api の [home](../api/modules/home.md)（P2P地震情報とつなぐ）。
+- 絞り方そのもの（`toAlert`） → `packages/shared/src/quake.ts`（[shared](../packages/shared.md)。api と同じ物）。
+- タブレットが渡した物を、家じゅうで 1 度だけにして、つなげなかったタブレットへ配る → api の [home](../api/modules/home.md)。
 - 誰に送るか → api の [realtime](../api/modules/realtime.md)。**api は、端末（タブレット）にだけ送る**（`only: "devices"`）。
 - 設定の画面（受けるか・場所・震度の下限・音を選ぶ・「試す」のボタン） → `apps/web/src/client/manage/QuakeSettingsDialog.tsx`（[管理の操作](manage.md)）。
 - 音そのもの → `apps/web/src/calls/sounds.ts` の `playAlarm`・`playUiSound`（[通話](calls.md) の「音」）。
@@ -24,7 +27,10 @@
 
 | ファイル | すること |
 | --- | --- |
-| `AlertProvider.tsx` | 合図を受けて、出す・消す・鳴らす・止める。`EewScreen`（速報の画面）と `QuakeBanner`（地震情報の帯）も、この中にある |
+| `AlertProvider.tsx` | 知らせ（自分の口と合図）を受けて、出す・消す・鳴らす・止める。同じ知らせは 1 度だけ（出した物の中身を 50 まで覚える）。`EewScreen`（速報の画面）と `QuakeBanner`（地震情報の帯）も、この中にある |
+| `useQuakeFeed.ts` | 端末トークンの画面だけが、`GET /api/home/quake` で聞いた口へ、直につなぐ（`null` の間は、つながない）。届いた物を、ホームの設定（`quakeSettingsOf`）で絞って出し、知らせになりうる物（`quakeIdOf`）を api に渡す（`relayQuake`） |
+| `feed.ts` | P2P地震情報に、つなぎ続ける口（`createQuakeFeed`）。切れた・断られたら 2 秒後から、倍にして 5 分まで空けて、つなぎ直す。何かが届いたら 2 秒に戻す。10 分黙ったら、つなぎ直す |
+| `feed.test.ts` | `feed.ts` の試験 |
 | `words.ts` | 言葉に直す関数（震度・震度の幅・津波の 1 行・いつどこで・震度と大きさ）。React にも、ブラウザにも頼らない |
 | `words.test.ts` | `words.ts` の試験 |
 
@@ -162,21 +168,23 @@
 | 試験 | 確かめる事 |
 | --- | --- |
 | `apps/web/src/alerts/words.test.ts`（4 件） | 震度の幅の言葉・地震情報の 2 行・津波の言葉（分からない時は言わない）・津波の出し方 |
-| `apps/web/e2e/home.spec.ts`「緊急地震速報を受けると…」 | タブレットの画面が赤くなって音が鳴る・取り消し・地震情報も届く・**人の画面には、どれも出ない** |
+| `apps/web/src/alerts/feed.test.ts`（4 件） | つなぐ・JSON でない物を捨てる・閉じる／切れたら、つなぎ直す・やめた後は、つなぎ直さない／断られ続けると間を倍に・届いたら戻す／黙ったら、つなぎ直す |
+| `apps/web/e2e/home.spec.ts`「緊急地震速報を受けると…」 | タブレットの画面が赤くなって音が鳴る・取り消し・地震情報も届く・**人の画面には、どれも出ない**・つなぐのはタブレットだけ・「受けない」にすると、つながない |
+| `apps/web/e2e/home.spec.ts`「P2P地震情報につなげなかったタブレットにも…」 | 2 台目が断られても、1 台目が受けた速報が、api から届く・閉じた後に、もう 1 度は出さない |
 | `apps/web/e2e/home.spec.ts`「管理者は、緊急地震速報の音を…」 | 音を聞き比べて選べる・自分で入れた音が鳴る |
 | `apps/web/e2e/tablet-app.spec.ts`「暗い間に緊急地震速報が届くと…」 | ひとりでに明るくなって、画面に出る。出ている間は、暗くならない |
 | `apps/web/src/realtime/client.test.ts` | 合図 `alert` を受けて渡す・形の違う知らせは捨てる |
 | `apps/web/e2e/design-preview/shoot.ts` の `quake-eew`・`quake-banner`・`dialog-edit-quake` | 見た目 |
 
-e2e は、本物の P2P地震情報には、つながない。`e2e/stack/support.ts` が、作り物の配信（WebSocket）を立て、
+e2e は、本物の P2P地震情報には、つながない。`e2e/stack/support.ts` が、作り物の配信（WebSocket）を立て、タブレットの画面が、そこへつなぐ。
 試験が `sendQuake(eew(…))`・`sendQuake(quakeInfo(…))`（`e2e/home-support.ts`）で流す。音は聞けないので、
 画面が鳴らし始めた音を、ページの中で数える（`HEAR_SOUNDS`）。くわしくは [画面を通した試験](e2e.md)。
 
 ## つながり
 
-- [api の home](../api/modules/home.md) … 地震の配信を受ける・絞る・`home.alert` を出す
+- [api の home](../api/modules/home.md) … タブレットが渡した知らせを絞る・1 度だけにする・`home.alert` を出す。つなぐ口（`GET /api/home/quake`）
 - [api の realtime](../api/modules/realtime.md) … `alert` を、端末にだけ送る
-- [shared](../packages/shared.md) … `HomeAlert`・`quakeScaleWord`・`QuakeAlarmChoice`（`packages/shared/src/home.ts`）
+- [shared](../packages/shared.md) … `HomeAlert`・`quakeScaleWord`・`QuakeAlarmChoice`（`packages/shared/src/home.ts`）・`toAlert`・`quakeIdOf`・`quakeSettingsOf`（`packages/shared/src/quake.ts`）
 - [通話](calls.md) … `sounds.ts`（`playAlarm`・`previewAlarm`・`playUiSound`）
 - [管理の操作](manage.md) … 「地震の知らせを決める」
 - [合図の受け取り](realtime.md) … 合図が届く道
@@ -186,11 +194,6 @@ e2e は、本物の P2P地震情報には、つながない。`e2e/stack/support
 
 ## まだの事
 
-- **地震の知らせは、タブレットのアプリが、直に受け取る形にする**（2026-12-01 に、利用者が決めた。**まだ作っていない**）。
-  地震の知らせは、タブレットに固有の働きなので、Home Assistant は通さない（同じ日に、初めは「HA を通す」と言い、変えた。ほかの家の外の物は、HA を窓口にする）。
-  いまは、api が P2P地震情報へつなぎ、合図 `alert` で、端末にだけ送っている。作り変えると、ここの「合図を受ける」所が変わる。
-  決まっていない事もある（P2P地震情報は、同じ IP からは 2 本までしかつなげない。家のタブレットは、外からは同じ IP に見える）。
-  [開発計画の 9 章](../plan.md#9-決まったこと決めてほしいこと)。
 - **キオスクとクライアントを分ける**（2026-12-01 に、利用者が決めた。分けるのは、幅ではなく、道＝`/kiosk` と `/ui`。作る順は 4 つ）。
   1 つ目は済んだ（2026-12-01）: 側だけのファイルを、`apps/web/src/entry/`・`kiosk/`・`client/` へ移した。両方が使う面は、まだ `screens/` にある。見た目と動きは、変えていない。
   道も分けた（2026-12-01）: キオスクは `/kiosk`、クライアントは `/ui`、`/` は振り分けるだけ。タブレットの登録は `kiosk/`、ログインの画面は `client/` へ移し、`entry/` に残るのは `Status.tsx`（確かめている間・届かない時）だけ。

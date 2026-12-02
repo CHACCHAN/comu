@@ -12,9 +12,11 @@ import {
   HEAR_SOUNDS,
   heard,
   japanHour,
+  limitQuakeListeners,
   mockOutside,
   publishFeed,
   quakeInfo,
+  quakeListeners,
   seedHomeSettings,
   sendQuake,
   tones,
@@ -711,7 +713,8 @@ test("緊急地震速報を受けると、タブレットの画面が赤くな�
     await dialog.getByLabel("地震情報（起きた地震の震度）").selectOption({ label: "震度 3 から" });
     await dialog.getByRole("button", { name: "保存する" }).click();
     await expect(admin.getByText("地震の知らせを保存しました")).toBeVisible();
-    await expectQuakeFeedOpen();
+    // P2P地震情報（の作り物）へは、タブレットが直につなぐ。人の画面（管理者のパソコン）は、つながない
+    await expectQuakeFeedOpen(1);
     // 天気予報の場所は、選んでいないまま
     await expect(tile(tablet, "天気予報")).toContainText("天気予報は、まだ出していません");
   });
@@ -816,7 +819,42 @@ test("緊急地震速報を受けると、タブレットの画面が赤くな�
     );
     await tablet.waitForTimeout(1_500);
     await expect(eewScreen(tablet)).toHaveCount(0);
+    // 受けない間は、タブレットも、家の外へ、つながない
+    await expect.poll(quakeListeners).toBe(0);
   });
+});
+
+test("P2P地震情報につなげなかったタブレットにも、ほかのタブレットが受けた緊急地震速報が、api から届く", async ({
+  browser,
+}) => {
+  const admin = await openPage(browser, "desktop");
+  await login(admin, "admin");
+  const room = await seedRoom(admin, TABLET.room);
+  // 本物は、同じ IP から 2 本までしか受けない。ここでは 1 本にして、2 台目を断らせる
+  await limitQuakeListeners(1);
+  const first = await openTablet(browser, admin, { name: TABLET.name, room });
+  const second = await openTablet(browser, admin, { name: "台所のタブレット", room });
+  await seedHomeSettings(admin, { quakeScope: "all" });
+  await expectQuakeFeedOpen(1);
+
+  await sendQuake(
+    eew({
+      eventId: `e2e-relay-${Date.now()}`,
+      areas: [{ pref: "千葉", name: "千葉県北東部", scaleFrom: 45, scaleTo: 50 }],
+    }),
+  );
+  for (const tablet of [first, second]) {
+    await expect(eewScreen(tablet)).toContainText("千葉県北東部", SOON);
+  }
+  // 2 台目は、断られたまま（つなぎ直しても、受けるのは 1 本）。人の画面には、出ない
+  expect(await quakeListeners()).toBe(1);
+  await expect(eewScreen(admin)).toHaveCount(0);
+
+  // 1 台目には、同じ知らせが、自分の口と api の両方から届く。閉じた後に、もう 1 度は出さない
+  await first.getByRole("button", { name: "閉じる" }).click();
+  await expect(eewScreen(first)).toHaveCount(0);
+  await first.waitForTimeout(1_000);
+  await expect(eewScreen(first)).toHaveCount(0);
 });
 
 test("管理者は、緊急地震速報の音を、聞き比べて選べる。自分で入れた音があれば、その音が鳴る", async ({

@@ -130,7 +130,7 @@
   - comu の入口（Ingress。HTTPS）。
   - LiveKit の合図（`livekit.publicUrl`）と、映像・音声の口（[開発計画](../plan.md#6-技術) では、UDP 1 つと控えの TCP を、MetalLB の専用の IP で LAN に出す）。
   - カメラを使う時は、Home Assistant の go2rtc の WebRTC の口（8555。TCP と UDP）。映像は、HA から端末へ直に流れ、api も Ingress も通らない。
-- **家の外へ出る通信**: 管理者が、管理の画面で「地震」を受けるにした時だけ、api が `api.p2pquake.net`（WebSocket）へ、HTTPS（443）でつなぐ。選ばなければ、外へは出ない。外へ出る通信を絞っている所では、これを通す。天気予報とニュースは、Home Assistant から取る（外へ尋ねるのは、HA の天気の連携と feedreader。2026-12-02 に Open-Meteo と Google ニュースから載せ替えた）。
+- **家の外へ出る通信**: api（Pod）は、家の外へ直にはつながない。天気予報とニュースは、Home Assistant から取る（外へ尋ねるのは、HA の天気の連携と feedreader。2026-12-02 に Open-Meteo と Google ニュースから載せ替えた）。地震の知らせは、管理者が「受ける」にした時だけ、壁のタブレットが `api.p2pquake.net`（WebSocket。443）へ直につなぐ（2026-12-02 に、api から移した。家の LAN から外へ出る通信を絞っている所では、タブレットから、これを通す）。
 
 ## 動き
 
@@ -231,6 +231,6 @@ helm template comu helm/comu -f helm/comu/ci/test-values.yaml
 ## まだの事
 
 - **k3s には、まだ入れていない。** infrastructure の側の作業（ロール `k3s_comu`・OIDC クライアント・LiveKit・LiveKit 用の IP・DNS・NetworkPolicy の表）は、あちらのリポジトリで行う（[開発計画](../plan.md#6-技術)）。
-- **地震の知らせは、タブレットのアプリが直に受ける形に変わる**（2026-12-01 に決まった。まだ作っていない → [開発計画](../plan.md#9-決まったこと決めてほしいこと)）。そうなれば、`values.yaml` の「家の外へ出る通信」（api が P2P地震情報へつなぐ）も変わる。Home Assistant は、必須にした（2026-12-02。`homeAssistant.url` と `HOME_ASSISTANT_TOKEN`）。
+- Home Assistant は、必須にした（2026-12-02。`homeAssistant.url` と `HOME_ASSISTANT_TOKEN`）。
 - **Home Assistant の WebRTC の口の出し方は、決まっていない。** `values.yaml` と [リリース](../release.md) は「LiveKit と同じく hostNetwork など」と書き、[開発計画](../plan.md#6-技術) は、LiveKit の映像・音声を「MetalLB の専用 IP」で出すと書いている。どちらにするかは、infrastructure の側で決める。
 - チャートのアイコンは無い（`helm lint` が、知らせだけ出す）。

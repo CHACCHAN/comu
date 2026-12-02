@@ -49,7 +49,7 @@
 | `HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` | URL・文字列 | 必ず要る（無ければ、api は起きない） | `src/app.ts` → `homeassistant` |
 | `LLM_BASE_URL`・`LLM_MODEL`・`LLM_API_KEY`・`LLM_EFFORT` | URL・文字列・文字列・文字列 | 無くてよい（URL かモデルの名前の片方でも無ければ、LLM は使わない。鍵は、要らない LiteLLM なら無くてよい。`LLM_EFFORT`＝どれだけ考えさせるかは、無ければ送らない） | `src/app.ts` → `llm` |
 | `CALL_RING_SECONDS` | 正の整数 | `packages/shared` の `CALL_RING_SECONDS` | `calls`（試験で短くする時だけ変える） |
-| `QUAKE_WS_URL` | URL | `wss://api.p2pquake.net/v2/ws` | `src/app.ts` → `home`（地震の知らせを受ける口） |
+| `QUAKE_WS_URL` | URL | `wss://api.p2pquake.net/v2/ws` | `src/app.ts` → `home`（タブレットに教える、地震の知らせの口。api は、つながない） |
 | `WEB_DIST` | 文字列 | 無くてよい（無ければ、画面は配らない） | `src/app.ts`（`serveWebDist`）・`realtime`（`hello` に入れる画面の版） |
 
 値の意味・開発と本番での入れ方・足す時の順番は [環境変数](../operations/env.md)。
@@ -220,5 +220,4 @@ sequenceDiagram
 ## まだの事
 
 - `HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` は、必ず要る（2026-12-02 に `optional` を外した。Home Assistant を必ず要る物にすると、2026-12-01 に決まった → [開発計画](../plan.md) の 9 章）。HA が止まっている・届かない間は、api は起きたまま、つなぎ直し続ける。
-- 地震の知らせは、HA を通さず、タブレットのアプリが直に受け取る形にすると決まった（2026-12-01。まだ作っていない）。いまは、api が `QUAKE_WS_URL` へつなぎ、`home.alert` を `events` に出している。作り替えた後に、`QUAKE_WS_URL` と `DomainEvents` の `home.alert` がどうなるかは、まだ決まっていない。→ [開発計画](../plan.md) の 9 章
 - `requireUser`・`requireDevice` を使っているルートは、いまは無い（試験 `principal.test.ts` は、4 つとも確かめている）。

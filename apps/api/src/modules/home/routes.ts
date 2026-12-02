@@ -4,6 +4,7 @@ import type {
   HomeResponse,
   NewsResponse,
   NewsSourcesResponse,
+  QuakeSourceResponse,
   WeatherResponse,
   WeatherSourcesResponse,
 } from "@comu/shared";
@@ -11,6 +12,8 @@ import {
   DEFAULT_HOME_LAYOUT,
   HOME_PHOTO_MAX_BYTES,
   HOME_PHOTO_MAX_COUNT,
+  QUAKE_MESSAGE_MAX_BYTES,
+  quakeRelayRequestSchema,
   saveHomeLayoutRequestSchema,
   updateHomeSettingsRequestSchema,
 } from "@comu/shared";
@@ -19,7 +22,12 @@ import { z } from "zod";
 import { db } from "../../platform/db";
 import { events } from "../../platform/events";
 import { jsonError, validate } from "../../platform/http";
-import { type AppEnv, requireAdmin, requirePrincipal } from "../../platform/principal";
+import {
+  type AppEnv,
+  requireAdmin,
+  requireDevice,
+  requirePrincipal,
+} from "../../platform/principal";
 import { fileResponse, imageTypeOf, uploadLimit } from "../../platform/upload";
 import { BOARD_ID, readHome, readSettings } from "./board";
 import type { HomeNews } from "./news";
@@ -38,12 +46,16 @@ export type HomeRouteParts = {
   weather: HomeWeather;
   /** ニュースの見出し（Home Assistant の feedreader が届けた物を、覚えてある） */
   news: Pick<HomeNews, "read" | "sources">;
-  /** 設定が変わった後に呼ぶ（地震の知らせを、つなぐ・やめる） */
-  onSettingsChanged: () => Promise<void>;
+  /** 地震の知らせ: タブレットがつなぐ口と、タブレットが受けた物を渡す先 */
+  quake: {
+    url: string;
+    /** 渡された物を、家の設定で絞り、同じ物を 1 度だけにして、タブレットへ配る（片付くまで待つ） */
+    relay: (raw: unknown) => Promise<void>;
+  };
 };
 
 /** ホームのルート。 */
-export function createHomeRoutes({ weather, news, onSettingsChanged }: HomeRouteParts) {
+export function createHomeRoutes({ weather, news, quake }: HomeRouteParts) {
   return (
     new Hono<AppEnv>()
       .get("/", requirePrincipal, async (c) => {
@@ -71,7 +83,6 @@ export function createHomeRoutes({ weather, news, onSettingsChanged }: HomeRoute
             create: { id: BOARD_ID, layout: DEFAULT_HOME_LAYOUT, ...data },
             update: data,
           });
-          await onSettingsChanged();
           return c.json(await changed(), 200);
         },
       )
@@ -104,6 +115,25 @@ export function createHomeRoutes({ weather, news, onSettingsChanged }: HomeRoute
       .get("/news/sources", requireAdmin, (c) => {
         return c.json(news.sources() satisfies NewsSourcesResponse);
       })
+      // 地震の知らせの口（端末だけ）。タブレットは、ここで聞いた所へ直につなぐ。受けない設定の間は null
+      .get("/quake", requireDevice, async (c) => {
+        const { quakeScope } = await readSettings();
+        return c.json({
+          quake: { url: quakeScope === "off" ? null : quake.url },
+        } satisfies QuakeSourceResponse);
+      })
+      // タブレットが、P2P地震情報から受けた物を渡す（端末だけ）。中身は信じず、api が設定で絞り直す。
+      // 送り主には、何も返さない（もう自分の画面に出している。ほかのタブレットへは、realtime が配る）
+      .post(
+        "/quake",
+        requireDevice,
+        uploadLimit(QUAKE_MESSAGE_MAX_BYTES),
+        validate("json", quakeRelayRequestSchema),
+        async (c) => {
+          await quake.relay(c.req.valid("json").message);
+          return c.body(null, 204);
+        },
+      )
       // 写真立ての写真。中身は、入れ替わらない（入れ替える時は、消して足す）ので、ブラウザが長く覚える
       .get("/photos/:id", requirePrincipal, idParam, async (c) => {
         const photo = await db.homePhoto.findUnique({ where: { id: c.req.valid("param").id } });

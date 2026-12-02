@@ -1,15 +1,16 @@
-// 地震の知らせ（緊急地震速報・地震情報）。P2P地震情報（https://www.p2pquake.net/）の WebSocket から受ける。
-// - つなぐのは、管理者が「地震の知らせ」を入れている間だけ（切ってある間は、家の外へ、つながない）
-// - 受けた物を、家に関わる分だけ、画面に渡す形（`HomeAlert`）に直す。画面へ送るのは、呼んだ側（home.ts）
+// 地震の知らせ（緊急地震速報・地震情報）の読み方。P2P地震情報（https://www.p2pquake.net/）の WebSocket から届いた物を、
+// 家に関わる分だけ、画面に出す形（`HomeAlert`）に直す。
+// - P2P地震情報につなぐのは、タブレット（端末トークンの画面）。受けた物を自分の画面に出し、api にも渡す。
+//   api は、同じ物を 1 度だけにして、ほかのタブレット（つなげなかった物）へ配る。どちらも、この読み方で絞る
 // - P2P地震情報の緊急地震速報は、無保証（遅れる・届かないことがある）。スマホやテレビの速報の代わりにはしない
+import { z } from "zod";
 import {
   type HomeAlert,
   type QuakeScope,
   quakeScopeSchema,
   WEATHER_PLACES,
   type WeatherPlaceId,
-} from "@comu/shared";
-import { z } from "zod";
+} from "./home";
 
 /** P2P地震情報の情報コード。 */
 const EEW = 556;
@@ -163,123 +164,34 @@ export function quakeIdOf(raw: unknown): string | null {
   return typeof _id === "string" ? _id : typeof id === "string" ? id : null;
 }
 
-// --- つなぎ続ける ---
-
-/** WebSocket のうち、ここで使う分（試験で、作り物に代える）。 */
-export type QuakeSocket = {
-  onopen: ((event: unknown) => void) | null;
-  onmessage: ((event: { data: unknown }) => void) | null;
-  onclose: ((event: unknown) => void) | null;
-  onerror: ((event: unknown) => void) | null;
-  close: () => void;
-};
-
-/** 切れた後、つなぎ直すまでの長さ（切れるたびに倍。上限まで）。 */
-const RETRY_MS = { first: 1_000, max: 30_000 } as const;
-/** 何も届かないまま、この長さが過ぎたら、つなぎ直す（切れたのに気づけていない時のため）。 */
-const SILENCE_MS = 10 * 60_000;
-
-/**
- * P2P地震情報に、つなぎ続ける口。`open()` でつなぎ始め、切れたら、間を空けてつなぎ直す。`close()` で、やめる。
- * 届いた物（JSON）は、そのまま `onMessage` に渡す。
- */
-export function createQuakeFeed(options: {
-  url: string;
-  onMessage: (raw: unknown) => void;
-  connect?: (url: string) => QuakeSocket;
-}) {
-  const connect = options.connect ?? ((url) => new WebSocket(url) as unknown as QuakeSocket);
-  let wanted = false;
-  let socket: QuakeSocket | null = null;
-  let retryTimer: ReturnType<typeof setTimeout> | null = null;
-  let silenceTimer: ReturnType<typeof setTimeout> | null = null;
-  let retryMs: number = RETRY_MS.first;
-
-  function clearTimers(): void {
-    if (retryTimer !== null) clearTimeout(retryTimer);
-    if (silenceTimer !== null) clearTimeout(silenceTimer);
-    retryTimer = null;
-    silenceTimer = null;
-  }
-
-  function drop(current: QuakeSocket): void {
-    current.onopen = current.onmessage = current.onclose = current.onerror = null;
-    try {
-      current.close();
-    } catch {
-      // もう閉じている
-    }
-    if (socket === current) socket = null;
-  }
-
-  function retryLater(): void {
-    if (!wanted || retryTimer !== null) return;
-    retryTimer = setTimeout(() => {
-      retryTimer = null;
-      dial();
-    }, retryMs);
-    retryMs = Math.min(retryMs * 2, RETRY_MS.max);
-  }
-
-  function watchSilence(current: QuakeSocket): void {
-    if (silenceTimer !== null) clearTimeout(silenceTimer);
-    silenceTimer = setTimeout(() => {
-      drop(current);
-      dial();
-    }, SILENCE_MS);
-  }
-
-  function dial(): void {
-    if (!wanted || socket !== null) return;
-    let current: QuakeSocket;
-    try {
-      current = connect(options.url);
-    } catch (error) {
-      console.warn("home: 地震の知らせの口に、つなげない", error);
-      retryLater();
-      return;
-    }
-    socket = current;
-    watchSilence(current);
-    current.onopen = () => {
-      retryMs = RETRY_MS.first;
-    };
-    current.onmessage = (event) => {
-      watchSilence(current);
-      if (typeof event.data !== "string") return;
-      try {
-        options.onMessage(JSON.parse(event.data));
-      } catch {
-        // JSON でない物は、捨てる
-      }
-    };
-    const lost = () => {
-      drop(current);
-      if (silenceTimer !== null) clearTimeout(silenceTimer);
-      silenceTimer = null;
-      retryLater();
-    };
-    current.onclose = lost;
-    current.onerror = lost;
-  }
-
+/** ホームの設定（`GET /api/home` の `settings`）から、絞り込みに使う設定を作る。知らない値は、知らせない側に倒す。 */
+export function quakeSettingsOf(settings: {
+  quakeScope: string;
+  quakePlace?: string | null;
+  quakeInfoMinScale: number | null;
+}): QuakeSettings {
   return {
-    /** つなぎ始める。もうつないでいれば、何もしない。 */
-    open(): void {
-      if (wanted) return;
-      wanted = true;
-      retryMs = RETRY_MS.first;
-      dial();
-    },
-    /** やめる。もうやめていれば、何もしない。 */
-    close(): void {
-      wanted = false;
-      clearTimers();
-      if (socket !== null) drop(socket);
-    },
-    /** つなごうとしている（つないでいる）か。 */
-    get isOpen(): boolean {
-      return wanted;
-    },
+    scope: quakeScopeOf(settings.quakeScope),
+    place: WEATHER_PLACES.find((place) => place.id === settings.quakePlace)?.id ?? null,
+    infoMinScale: settings.quakeInfoMinScale,
   };
 }
+
+/** 1 つの知らせ（P2P地震情報の JSON）の大きさの上限（バイト）。タブレットが api に渡す時に使う。 */
+export const QUAKE_MESSAGE_MAX_BYTES = 64 * 1024;
+
+/**
+ * `POST /api/home/quake` の本文（端末だけ）。タブレットが P2P地震情報から受けた物を、そのまま渡す。
+ * 中身は信じない: api が、知らせになる種類か・家に関わるかを、自分の設定で決め直す。
+ */
+export const quakeRelayRequestSchema = z.object({ message: z.unknown() });
+export type QuakeRelayRequest = z.infer<typeof quakeRelayRequestSchema>;
+
+/**
+ * `GET /api/home/quake` の返事（端末だけ）。タブレットがつなぐ P2P地震情報の口。
+ * 管理者が地震の知らせを「受けない」にしている間は null（家の外へ、つながない）。
+ */
+export const quakeSourceResponseSchema = z.object({
+  quake: z.object({ url: z.string().nullable() }),
+});
+export type QuakeSourceResponse = z.infer<typeof quakeSourceResponseSchema>;

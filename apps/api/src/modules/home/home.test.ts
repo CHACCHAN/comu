@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { adminUser, appAs, eventsDuring, resetDb, resetRedis } from "../../../test/helpers";
+import {
+  adminUser,
+  appAs,
+  devicePrincipal,
+  eventsDuring,
+  resetDb,
+  resetRedis,
+} from "../../../test/helpers";
 import { createHome } from "./home";
 import type { SourceHeadline } from "./ports";
-import type { QuakeSocket } from "./quake";
 
-// WebSocket から届く形（id は `_id`）
+// タブレットが P2P地震情報の WebSocket から受けて、渡してくる形（id は `_id`）
 const EEW = {
   code: 556,
   _id: "eew-1",
@@ -14,22 +20,6 @@ const EEW = {
   areas: [{ pref: "千葉", name: "千葉県北東部", scaleFrom: 45, scaleTo: 50 }],
 };
 
-/** P2P地震情報の代わり。つないできた口に、こちらから物を送る。 */
-let sockets: Array<QuakeSocket & { closed: boolean }> = [];
-const connect = () => {
-  const socket = {
-    closed: false,
-    onopen: null,
-    onmessage: null,
-    onclose: null,
-    onerror: null,
-    close() {
-      this.closed = true;
-    },
-  } as QuakeSocket & { closed: boolean };
-  sockets.push(socket);
-  return socket;
-};
 /** Home Assistant の代わり（天気は、ここでは確かめない）。記事を届ける相手を覚える。 */
 let headlineListeners: Array<(headlines: SourceHeadline[]) => void> = [];
 const homeAssistant = {
@@ -52,9 +42,8 @@ let home: ReturnType<typeof createHome>;
 beforeEach(async () => {
   await resetDb();
   await resetRedis();
-  sockets = [];
   headlineListeners = [];
-  home = createHome({ quakeUrl: "ws://quake.test/ws", connect, homeAssistant });
+  home = createHome({ quakeUrl: "ws://quake.test/ws", homeAssistant });
 });
 afterEach(() => home.stop());
 
@@ -67,43 +56,24 @@ async function setSettings(body: unknown) {
   expect(res.status).toBe(200);
 }
 
-const open = () => sockets.filter((socket) => !socket.closed);
-
-async function deliver(raw: unknown) {
-  open()[0]?.onmessage?.({ data: JSON.stringify(raw) });
+/** タブレット（`deviceId`）が、受けた物を渡す。 */
+async function deliver(raw: unknown, deviceId = "01900000-0000-7000-8000-0000000000d1") {
+  const res = await appAs(devicePrincipal({ deviceId }), home.routes).request("/quake", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ message: raw }),
+  });
+  expect(res.status).toBe(204);
   await home.settled();
 }
 
-test("地震の知らせを入れるまでは、家の外へ、つながない。入れると、つなぎ、切ると、やめる", async () => {
-  await home.start();
-  expect(sockets).toHaveLength(0);
-  expect(home.quakeOpen).toBe(false);
-
-  await setSettings({ quakeScope: "all" });
-  expect(open()).toHaveLength(1);
-  expect(home.quakeOpen).toBe(true);
-
-  await setSettings({ quakeScope: "off" });
-  expect(open()).toHaveLength(0);
-  expect(home.quakeOpen).toBe(false);
-});
-
-test("入れてある設定で立ち上がると、すぐにつなぐ。止めると、閉じる", async () => {
-  await setSettings({ quakeScope: "area", quakePlace: "chiba" });
-  await home.stop();
-  sockets = [];
-  await home.start();
-  expect(open()).toHaveLength(1);
-  await home.stop();
-  expect(open()).toHaveLength(0);
-});
-
-test("緊急地震速報が届くと、`home.alert` を、1 度だけ出す（同じ物が 2 度届いても）", async () => {
+test("タブレットが渡した緊急地震速報を、`home.alert` に 1 度だけ出す（何台から、何度届いても）", async () => {
   await setSettings({ quakeScope: "area", quakePlace: "chiba" });
   const seen = await eventsDuring(async () => {
     await deliver({ code: 555, _id: "peers", areas: [] });
     await deliver(EEW);
     await deliver(EEW);
+    await deliver(EEW, "01900000-0000-7000-8000-0000000000d2");
   });
   expect(seen).toHaveLength(1);
   expect(seen[0]).toMatchObject({

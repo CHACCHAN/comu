@@ -30,7 +30,8 @@ const schema = z.object({
   CALL_RING_SECONDS: z.coerce.number().int().positive().default(CALL_RING_SECONDS),
   /**
    * 地震の知らせ（緊急地震速報・地震情報）を受ける口。P2P地震情報の WebSocket。
-   * つなぐのは、管理者が「地震の知らせ」を入れている間だけ。試験では、作り物の口に向ける。
+   * つなぐのはタブレットで、api は、この URL をタブレットに教えるだけ（`GET /api/home/quake`）。
+   * 教えるのは、管理者が「地震の知らせ」を入れている間だけ。試験では、作り物の口に向ける。
    */
   QUAKE_WS_URL: z.url().default("wss://api.p2pquake.net/v2/ws"),
   /**

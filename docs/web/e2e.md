@@ -146,8 +146,9 @@ LiveKit は、e2e のためには立てない。e2e の api は、コンテナ�
       | `GET /ready` | 起きたか |
       | `POST /reset` | 片付ける（下） |
       | `POST /expire-pairings` | 進行中のペアリングを、期限が切れたのと同じにする（Redis の `devices:pairing:*` を消す。10 分は待てないので） |
-      | `GET /quake`（WebSocket） | 作り物の地震の配信。e2e の api の `QUAKE_WS_URL` は、ここを指す |
-      | `POST /quake` | 試験が頼んだ知らせ（P2P地震情報の形の JSON）を、つないでいる api へ流す |
+      | `GET /quake`（WebSocket） | 作り物の地震の配信。e2e の api の `QUAKE_WS_URL` は、ここを指し、タブレットの画面がつなぐ。`/quake-limit` で決めた数を越えると、429 で断る（本物の「同じ IP から 2 本まで」の代わり） |
+      | `POST /quake` | 試験が頼んだ知らせ（P2P地震情報の形の JSON）を、つないでいるタブレットへ流す |
+      | `GET /quake-listeners`・`POST /quake-limit` | いまつないでいる数・これから受ける数の上限（本文は数。空は、限らない。`/reset` で戻る） |
       | `GET /quake-listeners` | つないでいる api の数 |
       | `GET /home-assistant` | 作り物の HA の様子（開いている WebRTC のつなぎの数など） |
       | `POST /home-assistant/state` | カメラの状態を変える（`unavailable` で、使えなくなる） |
@@ -272,7 +273,7 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
   返るのは、画面が尋ねた回数。api が HA に尋ねる所は、api の試験が確かめている。`mockOutside(page, { realNews: true })` は、ニュースを横取りせず、数えるだけ（api の本物を通す）。
 - `publishFeed(entityId, entries)` … 作り物の HA の feedreader が、フィード（`FAKE_HOME_ASSISTANT.feeds`）に新しい記事を見つけた事にする（`stack/support.ts` の `/home-assistant/feed`）。api が覚え、`home` の `changed` で、タブレットが取り直す。
 - `seedHomeSettings(admin, data)` … `PATCH /api/home/settings`。
-- 地震: `expectQuakeFeedOpen()`（api が、作り物の配信につないで来るまで待つ）・`sendQuake(message)`・`eew(options)`・`quakeInfo(options)`（P2P地震情報の形を作る）・`eewScreen(page)`（`alertdialog`「緊急地震速報」）。
+- 地震: `expectQuakeFeedOpen(count = 1)`（タブレットが、作り物の配信につないで来て、その数になるまで待つ。人の画面は、数に入らない）・`quakeListeners()`・`limitQuakeListeners(limit)`・`sendQuake(message)`・`eew(options)`・`quakeInfo(options)`（P2P地震情報の形を作る）・`eewScreen(page)`（`alertdialog`「緊急地震速報」）。
 - 音: 音そのものは、聞けない。**画面が鳴らし始めた音を、ページの中で数える。** 開く前に `addInitScript` で入れる:
   - `COUNT_TONES` … `OscillatorNode#start` を数える（`tones(page)`・`forgetTones(page)`）。
   - `HEAR_SOUNDS` … その場で作る音（波の形と高さ）と、ファイルの音（長さ）を書き留める（`heard(page)`・`forgetHeard(page)`）。

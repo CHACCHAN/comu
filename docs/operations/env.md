@@ -56,7 +56,7 @@
 | `LLM_EFFORT` | モデルに、どれだけ考えさせるか。頼みに `reasoning_effort` として、そのまま付ける（例: `low`・`medium`・`high`・`max`。使える値は、モデルと LiteLLM が決める） | — | 無し（付けない。モデルの既定） | いいえ | `.env`（同じ） | `llm.effort`（空なら、入れない） |
 | `LLM_API_KEY` | LiteLLM の鍵。api だけが持ち、画面には渡さない。鍵の要らない LiteLLM なら、無くてよい | — | 無し（`Authorization` を付けない） | はい | `.env`（同じ） | Secret の `LLM_API_KEY`（`secret.values.llmApiKey`）。`llm.url` と `llm.model` を入れた時だけ |
 | `CALL_RING_SECONDS` | 呼び出してから、誰も出ないまま通話を終えるまでの秒数。試験で短くする時だけ変える | — | `45`（`packages/shared` の `CALL_RING_SECONDS`） | いいえ | 入れない | 入れない（要るなら `extraEnv`） |
-| `QUAKE_WS_URL` | 地震の知らせを受ける口（P2P地震情報の WebSocket）。つなぐのは、管理者が「地震の知らせ」を入れている間だけ | — | `wss://api.p2pquake.net/v2/ws` | いいえ | 入れない | 入れない（要るなら `extraEnv`） |
+| `QUAKE_WS_URL` | 地震の知らせを受ける口（P2P地震情報の WebSocket）。つなぐのはタブレットで、api は、管理者が「地震の知らせ」を入れている間だけ、この URL をタブレットに教える | — | `wss://api.p2pquake.net/v2/ws` | いいえ | 入れない | 入れない（要るなら `extraEnv`） |
 | `WEB_DIST` | ビルド済みの画面（`apps/web/dist`）の場所。**あれば、api が画面も配る**（`platform/web-dist.ts`）。合図の `hello` に入れる「配っている画面の版」も、ここから読む | — | 無し（画面は配らない。開発では Vite が配る） | いいえ | 入れない | 入れない。イメージの `ENV WEB_DIST=/comu/apps/web/dist` |
 
 - `HOME_ASSISTANT_URL` と `HOME_ASSISTANT_TOKEN` は、**必ず要る**（2026-12-02 から。片方でも無ければ、api は起きない）。HA が止まっている・届かない・トークンを断る間は、api は起きたまま、つなぎ直し続ける（画面は、天気・ニュース・カメラの所で、その訳を言う）。
@@ -181,6 +181,6 @@ compose のサービスそのものの設定（`postgres` の `POSTGRES_USER`・
 
 ## まだの事
 
-- **天気予報とニュースは、HA から取る**（2026-12-02。`HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` の HA。天気の連携とフィード（feedreader）は、HA の画面で足す）。ニュースの記事の知らせ（`feedreader`）を受けるには、HA の管理者のトークンが要る（ほかのトークンでは、フィードごとに、いちばん新しい記事だけになる）。api が家の外へ直につなぐのは、地震の `QUAKE_WS_URL` だけ。
-- **地震の知らせは、タブレットのアプリが、直に受け取る形にする**（2026-12-01 に決まった。まだ作っていない。同じ 9 章）。そうなれば、api の `QUAKE_WS_URL` の役目も変わる。
+- **天気予報とニュースは、HA から取る**（2026-12-02。`HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` の HA。天気の連携とフィード（feedreader）は、HA の画面で足す）。ニュースの記事の知らせ（`feedreader`）を受けるには、HA の管理者のトークンが要る（ほかのトークンでは、フィードごとに、いちばん新しい記事だけになる）。api は、家の外へ直にはつながない（地震の `QUAKE_WS_URL` へつなぐのは、タブレット）。
+- **地震の知らせは、タブレットが直に受け取る**（2026-12-02 に作った）。`QUAKE_WS_URL` は、api がタブレットに教える URL になった（タブレットから届く所を書く）。
 - `CALL_RING_SECONDS` と `QUAKE_WS_URL` は、チャートに専用の値が無い（本番で変える事を、考えていない。変えるなら `extraEnv`）。

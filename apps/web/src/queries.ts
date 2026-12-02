@@ -25,6 +25,7 @@ import {
   ongoingCallsResponseSchema,
   type Principal,
   playSoundEffectResponseSchema,
+  quakeSourceResponseSchema,
   type Room,
   type RoomPicture,
   type RoomPicturesRequest,
@@ -80,6 +81,7 @@ const keys = {
   weatherSources: ["home-weather-sources"],
   newsSources: ["home-news-sources"],
   news: ["home-news"],
+  quakeSource: ["home-quake"],
   homePhoto: (photoId: string) => [HOME_PHOTO, photoId],
   pairing: ["pairing"],
   claim: (pairingSecret: string) => ["pairing", "claim", pairingSecret],
@@ -541,6 +543,25 @@ export function refreshHome(client: QueryClient): void {
   client.invalidateQueries({ queryKey: keys.home });
   client.invalidateQueries({ queryKey: keys.weather });
   client.invalidateQueries({ queryKey: keys.news });
+  client.invalidateQueries({ queryKey: keys.quakeSource });
+}
+
+/**
+ * 地震の知らせの口（P2P地震情報の WebSocket の URL）。端末（タブレット）だけが取る。受けない設定の間は null。
+ * 管理者が設定を変えると、`home` の合図で取り直す。
+ */
+export function useQuakeSource(enabled: boolean) {
+  return useQuery({
+    queryKey: keys.quakeSource,
+    queryFn: async () => (await call(api.home.quake.$get(), quakeSourceResponseSchema)).quake.url,
+    enabled,
+    refetchInterval: LIST_REFRESH_MS,
+  });
+}
+
+/** タブレットが P2P地震情報から受けた物を、api に渡す（api が、つなげなかったタブレットへ配る）。 */
+export async function relayQuake(message: unknown): Promise<void> {
+  await call(api.home.quake.$post({ json: { message } }));
 }
 
 // --- 家の音 ---

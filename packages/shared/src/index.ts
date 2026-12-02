@@ -7,6 +7,7 @@ export * from "./home";
 export * from "./llm";
 export * from "./pairing";
 export * from "./principal";
+export * from "./quake";
 export * from "./realtime";
 export * from "./rooms";
 export * from "./sounds";

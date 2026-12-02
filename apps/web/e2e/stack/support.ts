@@ -126,9 +126,11 @@ const homeAssistant = await startFakeHomeAssistant({
 // 6. LLM。e2e の api は、絵を頼まれた時に、ここへ頼む
 const llm = startFakeLlm({ port: FAKE_LLM.port, apiKey: FAKE_LLM.apiKey });
 
-// 4. 地震の配信。api は、管理者が「受ける」にした時だけ、ここ（`QUAKE_WS_URL`）へつなぎに来る
+// 4. 地震の配信。タブレット（端末トークンの画面）が、管理者が「受ける」にした時だけ、ここ（`QUAKE_WS_URL`）へつなぎに来る
+//    （api は、つながない）。本物は、同じ IP から 2 本までしか受けないので、試験から、受ける数を限れる（`/quake-limit`）
 const QUAKE_TOPIC = "quake";
 let quakeListeners = 0;
+let quakeLimit = Number.POSITIVE_INFINITY;
 
 const server = Bun.serve({
   port: SUPPORT_PORT,
@@ -146,8 +148,13 @@ const server = Bun.serve({
   routes: {
     "/ready": new Response("ok"),
     "/quake": {
-      GET: (request, server) =>
-        server.upgrade(request) ? undefined : new Response("WebSocket だけ", { status: 426 }),
+      GET: (request, server) => {
+        // 限った数を越えたら、断る（本物が、同じ IP からの 3 本目を断るのと同じ）
+        if (quakeListeners >= quakeLimit) return new Response("多すぎる", { status: 429 });
+        return server.upgrade(request)
+          ? undefined
+          : new Response("WebSocket だけ", { status: 426 });
+      },
       // 試験が頼んだ知らせ（P2P地震情報の形の JSON）を、つないでいる api へ流す
       POST: async (request) => {
         server.publish(QUAKE_TOPIC, await request.text());
@@ -155,7 +162,20 @@ const server = Bun.serve({
       },
     },
     "/quake-listeners": () => Response.json({ count: quakeListeners }),
-    "/reset": { POST: () => reply(reset) },
+    // これからつないで来る口を、いくつまで受けるか（数を書く。空は、限らない）
+    "/quake-limit": {
+      POST: async (request) => {
+        const text = (await request.text()).trim();
+        quakeLimit = text === "" ? Number.POSITIVE_INFINITY : Number(text);
+        return Response.json({ ok: true });
+      },
+    },
+    "/reset": {
+      POST: () => {
+        quakeLimit = Number.POSITIVE_INFINITY;
+        return reply(reset);
+      },
+    },
     "/expire-pairings": { POST: () => reply(expirePairings) },
     // HA の様子（開いている WebRTC のつなぎの数）と、HA を変える（カメラが使えなくなる・つなぎが切れる）
     "/home-assistant": () =>

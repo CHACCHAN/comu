@@ -1,5 +1,5 @@
 // ホームの配置と設定（home_board の、ただ 1 つの行）と、写真の一覧（home_photos）を読む所。
-import type { Home, QuakeAlarmChoice, WeatherPlaceId } from "@comu/shared";
+import type { Home, QuakeAlarmChoice, QuakeSettings, WeatherPlaceId } from "@comu/shared";
 import {
   DEFAULT_HOME_LAYOUT,
   DEFAULT_HOME_PHOTO_SECONDS,
@@ -9,11 +9,11 @@ import {
   newsSourceIdSchema,
   QUAKE_SCALES,
   quakeAlarmChoiceSchema,
+  quakeScopeOf,
   WEATHER_PLACES,
   weatherSourceIdSchema,
 } from "@comu/shared";
 import { db } from "../../platform/db";
-import { type QuakeSettings, quakeScopeOf } from "./quake";
 
 /** 配置と設定の、ただ 1 つの行の id。 */
 export const BOARD_ID = 1;
