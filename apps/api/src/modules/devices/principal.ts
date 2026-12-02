@@ -2,6 +2,7 @@
 import { type DevicePrincipal, tabletAppBuildOf } from "@comu/shared";
 import type { Context } from "hono";
 import { db } from "../../platform/db";
+import { events } from "../../platform/events";
 import { hashDeviceToken, isDeviceToken } from "./token";
 
 /** `lastSeenAt` を書き直す間隔。リクエストのたびには書かない。 */
@@ -32,10 +33,16 @@ export async function resolveDevicePrincipal(c: Context): Promise<DevicePrincipa
   }
 
   // アプリ（APK）の版が変わっていたら、覚え直す（管理者が、古いアプリの入った端末を見つけられるように）。
-  // 名乗りの無い頼み（ブラウザで開いた端末）では、前の版を消さない
+  // 名乗りの無い頼み（ブラウザで開いた端末）では、前の版を消さない。
+  // 変わった時は、端末の一覧を知らせる（管理の端末の行の「アプリが古い」が、読み込み直さずに出る）。
+  // 同時に来たリクエストのうち、知らせるのは、書き換えた 1 つだけ（条件を付けた更新）
   const appVersion = tabletAppBuildOf(c.req.header("User-Agent") ?? "")?.version.slice(0, 32);
   if (appVersion && appVersion !== device.appVersion) {
-    await db.device.updateMany({ where: { id: device.id }, data: { appVersion } });
+    const { count } = await db.device.updateMany({
+      where: { id: device.id, OR: [{ appVersion: null }, { appVersion: { not: appVersion } }] },
+      data: { appVersion },
+    });
+    if (count > 0) await events.emit("devices.changed", {});
   }
 
   return { kind: "device", deviceId: device.id, name: device.name, roomId: device.roomId };

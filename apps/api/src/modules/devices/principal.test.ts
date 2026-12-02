@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "bun:test";
 import { devicePrincipalSchema } from "@comu/shared";
-import { adminUser, resetDb, resetRedis } from "../../../test/helpers";
+import { adminUser, eventsDuring, resetDb, resetRedis } from "../../../test/helpers";
 import { db } from "../../platform/db";
 import { createRoom, devices, pairDevice, whoami } from "./test-support";
 
@@ -138,12 +138,22 @@ test("アプリ（APK）が名乗る版を覚える。名乗りの無い頼み�
   const ask = (userAgent?: string) => whoami(`Bearer ${a.deviceToken}`, userAgent);
   const webView = "Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Chrome/140.0 Mobile";
 
+  const changed = async (fn: () => Promise<unknown>) =>
+    (await eventsDuring(fn)).filter((event) => event.name === "devices.changed").length;
+
   expect(await appVersion()).toBeNull();
-  await ask(`${webView} ComuTablet/0.1.0 (11/28 12:30)`);
+  // 覚え直した時だけ、端末の一覧を知らせる（同時に来ても 1 度）
+  expect(
+    await changed(() =>
+      Promise.all(
+        Array.from({ length: 3 }, () => ask(`${webView} ComuTablet/0.1.0 (11/28 12:30)`)),
+      ),
+    ),
+  ).toBe(1);
   expect(await appVersion()).toBe("0.1.0");
+  expect(await changed(() => ask(`${webView} ComuTablet/0.1.0 (11/28 12:30)`))).toBe(0);
   // ブラウザ（名乗りの無い頼み）
-  await ask(webView);
-  await ask();
+  expect(await changed(() => Promise.all([ask(webView), ask()]))).toBe(0);
   expect(await appVersion()).toBe("0.1.0");
   // 新しいアプリに入れ替えた
   await ask(`${webView} ComuTablet/1.2.3 (12/02 09:00)`);

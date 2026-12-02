@@ -83,7 +83,7 @@
 
 | 向き | 名前 | いつ |
 | --- | --- | --- |
-| 出す | `devices.changed` | 承認して端末ができた（`pairing.ts`）・変更した・削除した（`device-routes.ts`）。変わらなかった時（404・400）は出さない |
+| 出す | `devices.changed` | 承認して端末ができた（`pairing.ts`）・変更した・削除した（`device-routes.ts`）・アプリの版を覚え直した（`principal.ts`）。変わらなかった時（404・400）は出さない |
 | 出す | `device.deleted`（`{ deviceId }`） | 削除した時。**`devices.changed` より先**に出す。`realtime` が、その端末の WebSocket を閉じ、`calls` が、その端末を通話から外す |
 | 聞く | （自分では聞かない） | `device.offline` は `src/app.ts` が聞いて、`recordDeviceSeen` を呼ぶ |
 
@@ -159,7 +159,7 @@ sequenceDiagram
 2. 値が、トークンの形（`comu_dt_` ＋ 43 文字の base64url）でなければ `null`（DB は読まない）。
 3. `devices` を `tokenHash`（トークンの SHA-256）で引く。無ければ `null`（知らないトークン・消された端末）。
 4. `lastSeenAt` が無いか、60 秒より前なら、いまの時刻を書く。条件を付けた更新（`updateMany`）なので、同時に来たリクエストのうち、書くのは 1 つだけ。
-5. ブラウザの名乗り（`User-Agent`）に、アプリの印（`ComuTablet/<版> (<作った時>)`。`@comu/shared` の `tabletAppBuildOf`）があり、版が覚えている物と違えば、`appVersion` を書く（32 字まで）。名乗りの無い頼み（ブラウザで開いた端末）では、前の版を消さない。
+5. ブラウザの名乗り（`User-Agent`）に、アプリの印（`ComuTablet/<版> (<作った時>)`。`@comu/shared` の `tabletAppBuildOf`）があり、版が覚えている物と違えば、`appVersion` を書く（32 字まで。条件を付けた更新で、同時に来た頼みのうち 1 つだけが書く）。書いた時は `devices.changed` を出す（管理の端末の行の「アプリが古い」が、読み込み直さずに出る）。名乗りの無い頼み（ブラウザで開いた端末）では、前の版を消さない。
 6. `{ kind: "device", deviceId, name, roomId }` を返す。
 
 端末の名前と部屋は、**リクエストごとに DB から読む**（利用者のセッションと違い、写しではない）。管理者が名前や部屋を変えると、次のリクエストから変わる。
