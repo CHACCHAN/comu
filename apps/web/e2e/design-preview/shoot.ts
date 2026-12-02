@@ -32,6 +32,7 @@ import {
   type Room,
   type SoundEffect,
   type Weather,
+  type WeatherSourcesResponse,
 } from "@comu/shared";
 import { type BrowserContext, chromium, type Page, type Route } from "@playwright/test";
 import { createServer } from "vite";
@@ -207,7 +208,7 @@ const PHOTO = [
 const home: Home = {
   layout: DEFAULT_HOME_LAYOUT,
   settings: {
-    weatherPlace: "tokyo",
+    weatherSource: "weather.tokyo",
     newsTopics: ["google-top", "google-nation", "google-science"],
     photoSeconds: 20,
     quakeScope: "area",
@@ -255,6 +256,16 @@ const forecast = [
   { code: 0, max: 15.6, min: 5.1, rainChance: 0 },
   { code: 2, max: 14.8, min: 6.9, rainChance: 20 },
 ].map((day, index) => ({ date: japanDate(index), ...day, sunrise: "06:31", sunset: "16:28" }));
+/** Home Assistant にある天気（管理の「天気・ニュース」で選ぶ）。 */
+const weatherSources: WeatherSourcesResponse = {
+  homeAssistant: "connected",
+  sources: [
+    { id: "weather.tokyo", name: "東京", available: true },
+    { id: "weather.forecast_home", name: "Forecast Home", available: true },
+    { id: "weather.backyard", name: "庭の観測所", available: false },
+  ],
+};
+
 const weather: Weather = {
   placeName: "東京",
   current: { temperature: 14.6, code: 1, isDay: true },
@@ -1461,6 +1472,49 @@ const SCENES: Scene[] = [
       await manageThen("端末を追加")(page);
       await page.getByRole("button", { name: "Home Assistant の機器", exact: true }).click();
     },
+  },
+  {
+    // 天気・ニュース: Home Assistant にある天気から選ぶ
+    name: "dialog-home-settings",
+    path: "/",
+    api: apiFor(admin, { "GET /api/home/weather/sources": { body: weatherSources } }),
+    act: manageThen("天気・ニュース"),
+  },
+  {
+    // HA に、天気がまだ無い時
+    name: "dialog-home-settings-no-weather",
+    path: "/",
+    api: apiFor(admin, {
+      "GET /api/home/weather/sources": {
+        body: { homeAssistant: "connected", sources: [] },
+      },
+    }),
+    act: manageThen("天気・ニュース"),
+  },
+  {
+    // 選んである天気（weather.tokyo）が、HA から消えた時
+    name: "dialog-home-settings-missing",
+    path: "/",
+    api: apiFor(admin, {
+      "GET /api/home/weather/sources": {
+        body: {
+          homeAssistant: "connected",
+          sources: weatherSources.sources.filter((source) => source.id !== "weather.tokyo"),
+        },
+      },
+    }),
+    act: manageThen("天気・ニュース"),
+  },
+  {
+    // HA に届かない時
+    name: "dialog-home-settings-unreachable",
+    path: "/",
+    api: apiFor(admin, {
+      "GET /api/home/weather/sources": {
+        body: { homeAssistant: "unreachable", sources: weatherSources.sources },
+      },
+    }),
+    act: manageThen("天気・ニュース"),
   },
   {
     name: "dialog-edit-quake",

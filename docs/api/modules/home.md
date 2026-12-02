@@ -1,15 +1,15 @@
 # home（`apps/api/src/modules/home/`）
 
-> ホームの画面（家の入口の画面）の配置・設定・写真を持ち、天気予報とニュースを家の外から取って渡し、地震の知らせを受けてタブレットへ送るモジュール。
+> ホームの画面（家の入口の画面）の配置・設定・写真を持ち、天気予報（Home Assistant から）とニュース（家の外から）を取って渡し、地震の知らせを受けてタブレットへ送るモジュール。
 > 持つテーブルは `home_board` と `home_photos`。いま、comu の中で家の外へ出るのは、ここだけ。
 
 ## 役目
 
 受け持つ事:
 
-- ホームの配置（どの面を、ます目のどこに置くか）と設定（天気予報の場所・ニュースの分野・写真を替える間隔・地震の知らせ）を、家じゅうで 1 つ持つ。
+- ホームの配置（どの面を、ます目のどこに置くか）と設定（天気予報の出どころ・ニュースの分野・写真を替える間隔・地震の知らせ）を、家じゅうで 1 つ持つ。
 - 写真立ての写真（30 枚まで）を持ち、配る。
-- 天気予報（Open-Meteo）とニュースの見出し（Google ニュースの RSS）を、api が取って、画面に渡す形にして返す。
+- 天気予報（Home Assistant の `weather.*`。ports を通して）とニュースの見出し（Google ニュースの RSS）を、api が取って、画面に渡す形にして返す。
 - 地震の知らせ（P2P地震情報の WebSocket）を受け、家に関わる分だけを `home.alert` で知らせる。
 - 配置・設定・写真が変わったら、`home.changed` を知らせる。
 
@@ -19,26 +19,38 @@
 - 地震の知らせを、誰の画面へ届けるか。届けるのは `realtime` で、**端末トークンでつないだ画面（タブレット）にだけ送る**。
 - 地震の音のファイル。`sounds` の持ち物（家の音の `alarm`）。home が持つのは、「どの音を選んだか」（`quakeAlarmSound`）だけ。
 - 写真を縮める事。画面が、送る前に縮める。api は、形式と大きさと枚数を確かめるだけ。
+- HA とつなぐ事・HA の天気の単位をそろえる事。[homeassistant](homeassistant.md) がする（home は、`ports.ts` の形で受け取るだけ）。
 
 ## 中身
 
 | ファイル | すること |
 | --- | --- |
-| `index.ts` | 出口。`createHome` と、型 `HomeOptions` を出す。 |
+| `index.ts` | 出口。`createHome` と、型 `HomeOptions`・`HomePorts` を出す。 |
+| `ports.ts` | home が、ほかのモジュールに頼む事の形（`HomePorts`。HA の天気の一覧と予報）。中身は `app.ts` が渡す。 |
 | `home.ts` | 組み立て。`createHome(options)` が、ルートと、裏の仕事（地震の知らせを受ける・絞る・1 度だけにする・知らせる）を作る。 |
 | `routes.ts` | HTTP の道（`/api/home` の下）。`home_board` と `home_photos` を書くのは、ここだけ。 |
 | `board.ts` | `home_board` の、ただ 1 つの行と、写真の一覧を読む所（`readBoard`・`readSettings`・`readQuakeSettings`・`readHome`）。いまの版が知らない値を、「選んでいない」に直す。 |
-| `outside.ts` | 家の外に尋ねる口（`createOutside`）。天気予報とニュース。答えを覚える・取れない時に前の答えで代える・続けて尋ねない。 |
+| `weather.ts` | 天気予報（`createWeather`）。HA の予報を、画面に渡す形（`toWeather`。WMO の番号は `weatherCodeOf`）に直し、覚えておく。 |
+| `outside.ts` | 家の外に尋ねる口（`createOutside`）。ニュース。続けて尋ねない。 |
+| `keep.ts` | 取った答えを覚えておく所（`createKeeper`）。天気とニュースが使う。覚える・取れない時に前の答えで代える・同時に頼まれても 1 度。 |
 | `rss.ts` | ニュースの一覧（RSS 2.0・Atom）から、見出しを取り出す（`parseFeed`）。XML の道具は使わない。 |
 | `quake.ts` | 地震の知らせ。受けた物を画面に渡す形に直す（`toAlert`）・id を取り出す（`quakeIdOf`）・時刻を直す（`parseJst`）・つなぎ続ける口（`createQuakeFeed`）。 |
-| `home.test.ts`・`routes.test.ts`・`outside.test.ts`・`rss.test.ts`・`quake.test.ts` | 試験（下の「試験」）。 |
+| `home.test.ts`・`routes.test.ts`・`weather.test.ts`・`outside.test.ts`・`rss.test.ts`・`quake.test.ts` | 試験（下の「試験」）。 |
 
 ## 外との約束
 
 ### `index.ts` が出す物
 
-`createHome(options: HomeOptions)` — `options` は `{ quakeUrl, outside?, connect? }`。後ろの 2 つは、試験で代える物（家の外の口と、WebSocket のつなぎ方）。
-`apps/api/src/app.ts` が `createHome({ quakeUrl: env.QUAKE_WS_URL })` で作る。ports は無い（ほかのモジュールに、何も頼まない）。
+`createHome(options: HomeOptions)` — `options` は `{ homeAssistant, quakeUrl, outside?, connect?, now? }`。`homeAssistant` は ports（`HomePorts`）。後ろの 3 つは、試験で代える物（家の外の口・WebSocket のつなぎ方・時計）。
+`apps/api/src/app.ts` が `createHome({ quakeUrl: env.QUAKE_WS_URL, homeAssistant })` で作る（`homeAssistant` は、`homeassistant` モジュールの `createHomeAssistant` の物を、そのまま渡す）。
+
+`HomePorts.homeAssistant`（`ports.ts`）:
+
+| 物 | すること |
+| --- | --- |
+| `status` | api と HA のつながり（`HomeAssistantStatus`） |
+| `weatherSources()` | HA にある天気（`entityId`・`name`・`available`） |
+| `weatherForecast(entityId)` | その天気の、いまの様子と予報（`SourceForecast`: 名前・HA の時計・いまの天気の言葉と気温・日ごと・時間ごと・日の出と日の入り。単位は ℃・mm・m/秒）。出せない時は Error |
 
 | 返る物 | すること |
 | --- | --- |
@@ -56,8 +68,9 @@
 | --- | --- | --- | --- |
 | `GET /` | `requirePrincipal`（人と端末） | → 200 `homeResponseSchema`（`layout`・`settings`・`photos`） | — |
 | `PUT /layout` | `requireAdmin` | `saveHomeLayoutRequestSchema`（配置を丸ごと）→ 200 `homeResponseSchema` | 400（重なる・はみ出す・小さすぎる・同じ物が 2 つ） |
-| `PATCH /settings` | `requireAdmin` | `updateHomeSettingsRequestSchema`（変えるものだけ。どれか 1 つは要る）→ 200 `homeResponseSchema` | 400（知らない場所・分野・震度・音） |
-| `GET /weather` | `requirePrincipal` | → 200 `weatherResponseSchema` | 404 `weather_not_set`（場所を選んでいない）／502 `weather_unavailable`（取れなかった） |
+| `PATCH /settings` | `requireAdmin` | `updateHomeSettingsRequestSchema`（変えるものだけ。どれか 1 つは要る）→ 200 `homeResponseSchema` | 400（形の違う出どころ・知らない場所・分野・震度・音） |
+| `GET /weather` | `requirePrincipal` | → 200 `weatherResponseSchema` | 404 `weather_not_set`（出どころを選んでいない）／502 `weather_unavailable`（取れなかった） |
+| `GET /weather/sources` | `requireAdmin` | → 200 `weatherSourcesResponseSchema`（`homeAssistant`＝HA とのつながり・`sources`＝HA にある天気の `id`・`name`・`available`）。HA につながっていない時も 200（`sources` は、最後に知っていた物か、空） | — |
 | `GET /news` | `requirePrincipal` | → 200 `newsResponseSchema` | 404 `news_not_set`（分野を 1 つも選んでいない）／502 `news_unavailable`（1 つも取れなかった） |
 | `GET /photos/:id` | `requirePrincipal` | → 200 写真そのもの | 404 `photo_not_found` |
 | `POST /photos` | `requireAdmin` | 本文は、写真そのもの（PNG・JPEG・WebP）→ 201 `homeResponseSchema` | 413 `file_too_large`（2 MB = `HOME_PHOTO_MAX_BYTES` を越えた）／415 `unsupported_image`／409 `too_many_photos`（もう 30 枚 = `HOME_PHOTO_MAX_COUNT`） |
@@ -78,7 +91,7 @@
 
 ### テーブルと、Redis の鍵
 
-- `home_board`: 行は 1 つだけ（`id` は 1 = `BOARD_ID`）。`layout`（JSON）・`weatherPlace`・`newsTopics`・`photoSeconds`・`quakeScope`・`quakeInfoMinScale`・`quakePlace`・`quakeAlarmSound`。行が無い間は、初めの値で答える。
+- `home_board`: 行は 1 つだけ（`id` は 1 = `BOARD_ID`）。`layout`（JSON）・`weatherSource`・`newsTopics`・`photoSeconds`・`quakeScope`・`quakeInfoMinScale`・`quakePlace`・`quakeAlarmSound`。行が無い間は、初めの値で答える。
 - `home_photos`: `id`（UUID v7。作った順に並ぶ）・`contentType`・`bytes`・`createdAt`。
 - Redis の鍵: `home:quake:<P2P地震情報の id>`（値は `1`。15 分 = `SEEN_SECONDS` で消える）。同じ知らせを、もう 1 度送らないための印。
 - 詳しくは [データ](../data.md)。
@@ -87,13 +100,13 @@
 
 | 相手 | 何を取るか | 送る物 | 持つ物 |
 | --- | --- | --- | --- |
-| Open-Meteo（`https://api.open-meteo.com/v1/forecast`。鍵は要らない） | 天気予報 | 選んだ市（都道府県庁のある市）の緯度・経度と、欲しい項目だけ | 答えを、api のメモリに 15 分 |
+| Home Assistant（ports を通して。つなぐのは `homeassistant`） | 天気予報（選んだ `weather.*` の、いまの様子・日ごと・時間ごと）と、日の出・日の入り | 天気のエンティティの id と、予報の種類だけ | 答えを、api のメモリに 15 分 |
 | Google ニュースの RSS（`https://news.google.com/rss`。日本語・日本の版。鍵は要らない） | 見出し | 分野の名前だけ | 分野ごとに、api のメモリに 10 分 |
 | P2P地震情報の WebSocket（`QUAKE_WS_URL`。初めの値は `wss://api.p2pquake.net/v2/ws`） | 緊急地震速報（コード 556）・地震情報（コード 551） | 何も送らない（つないで、受けるだけ） | 届いた物は、置かない。Redis に、id の印だけ |
 
-- どれも、尋ねるのは api。画面（タブレット・ブラウザ）は、家の外へは何もつながない。
-- 家や人の事は、何も送らない。Open-Meteo と Google ニュースへの `User-Agent` は `comu (home display)`。
-- **管理者が選ぶまでは、どこにも尋ねない・つながない。** 初めは、天気予報の場所も、ニュースの分野も選んでいなくて、地震の知らせは `off`。
+- どれも、尋ねるのは api。画面（タブレット・ブラウザ）は、家の外へは何もつながない（HA にも、つながない）。
+- 家や人の事は、何も送らない。Google ニュースへの `User-Agent` は `comu (home display)`。天気予報の場所は、HA の天気の連携が持つ（comu は、緯度・経度を持たない）。
+- **管理者が選ぶまでは、どこにも尋ねない・つながない。** 初めは、天気予報の出どころも、ニュースの分野も選んでいなくて、地震の知らせは `off`。
 
 ## 動き
 
@@ -111,28 +124,40 @@
 
 | 項目 | 値 | 初めの値 |
 | --- | --- | --- |
-| `weatherPlace` | `WEATHER_PLACES` の id（都道府県庁のある 47 の市）か `null` | `null`（天気予報を出さない） |
+| `weatherSource` | HA の天気のエンティティの id（`weather.` で始まる。`weatherSourceIdSchema`）か `null`。HA にあるかは、確かめない（HA が止まっている間にも選べる） | `null`（天気予報を出さない） |
 | `newsTopics` | `NEWS_SOURCES` の id の並び（9 つの分野から、いくつでも。同じ物は 1 つまで） | 空（ニュースを出さない） |
 | `photoSeconds` | 写真 1 枚を出しておく秒数（5〜3600） | 20 |
 | `quakeScope` | `off`（受けない）・`area`（選んだ都道府県の物だけ）・`all`（全国） | `off` |
-| `quakePlace` | 地震の知らせを絞る都道府県（`WEATHER_PLACES` の id で言う）か `null` | `null`（この間は、`weatherPlace` の都道府県で絞る） |
+| `quakePlace` | 地震の知らせを絞る都道府県（`WEATHER_PLACES` の id で言う）か `null` | `null`（都道府県を決めていない） |
 | `quakeInfoMinScale` | 地震情報を知らせる、いちばん小さい震度（`QUAKE_SCALES`: 10・20・30・40・45・50・55・60・70）か `null`（知らせない） | `null` |
 | `quakeAlarmSound` | 緊急地震速報の音。`QUAKE_ALARM_SOUNDS` の id（`two-tone`・`hi-lo`・`buzzer`・`bell`）か `custom`（自分で入れた音） | `two-tone` |
 
-- DB には、字のまま置いてある。読む時（`board.ts`）に、いまの版が知らない値を、「選んでいない」（場所は `null`・分野は外す・震度は `null`・範囲は `off`・音は初めの音）に直す。前の版が置いた値で、落ちないため。
+- DB には、字のまま置いてある。読む時（`board.ts`）に、いまの版が知らない値を、「選んでいない」（出どころ・場所は `null`・分野は外す・震度は `null`・範囲は `off`・音は初めの音）に直す。前の版が置いた値で、落ちないため。
+- 前の版の「天気の場所」（`weatherPlace`。47 の市から選んでいた）は、migration `20261202012611_home_weather_source` で消した。地震の都道府県（`quakePlace`）が `null` だった家は、消す前に、その場所を `quakePlace` に写した（地震の知らせの絞り方が、変わらないように）。天気予報は、管理者が HA の天気を選び直すまで、出ない。
 - 返事（`homeSchema`）の側は、種類や id を、字のまま受ける形にしてある。画面が古くても、新しい api の返事を読める。
 
-### 天気予報（`GET /weather` → `outside.weather`）
+### 天気予報（`GET /weather` → `weather.ts` の `forecast`）
 
-1. `weatherPlace` が `null` なら、家の外へ尋ねずに 404 `weather_not_set`。
-2. その場所の答えを、15 分より新しく覚えていれば、それを返す。
-3. 無ければ、Open-Meteo に 1 度尋ねる（同じ場所を同時に頼まれても、尋ねるのは 1 度）。
-   - 送る物: `latitude`・`longitude`・`current`（気温・天気の番号・昼か）・`daily`（天気の番号・最高と最低の気温・降水確率・日の出・日の入り）・`hourly`（気温・天気の番号・昼か・降水確率・雨の量・風の速さ）・`wind_speed_unit=ms`・`timezone=Asia/Tokyo`・`forecast_days=4`。
-4. 返事を確かめて（`forecastSchema`）、`weatherResponseSchema` の形に直す: `placeName`・`current`・`days`（きょうから 4 日）・`hours`（時間ごと）・`fetchedAt`。
-   - 天気の種類は、WMO の番号のまま渡す（言葉と絵は、画面が決める）。
-   - 時刻は、日本の時計の字のまま渡す（`2026-11-29T06:00`。時差は付けない）。日の出・日の入りは `06:30` の形。
-   - 欠けた日・欠けた時間は、飛ばす。時間ごとの予報が無くても、日ごとの予報は出す。
-5. 取れなかった時は、3 時間前までの答えがあれば、それで代える。無ければ `null` で、道は 502 `weather_unavailable`。
+天気予報は、Home Assistant（HA）にある天気（`weather.*` のエンティティ。Met.no・気象庁・OpenWeatherMap など、HA の天気の連携が作る物）から取る（2026-12-01 に、利用者が決めた）。どの天気を使うかは、管理者が「天気・ニュース」で選ぶ（`GET /weather/sources` が、選べる物を返す）。
+
+1. `weatherSource` が `null` なら、HA に尋ねずに 404 `weather_not_set`。
+2. その出どころの答えを、15 分より新しく覚えていれば、それを返す。
+3. 無ければ、ports の `weatherForecast` で、HA に 1 度尋ねる（同じ物を同時に頼まれても、尋ねるのは 1 度）。HA は、日ごとと時間ごとの予報（`weather.get_forecasts`）と、日の出・日の入り（`sun.sun`）を返す（[homeassistant](homeassistant.md) の「天気」）。
+4. `toWeather` で、`weatherResponseSchema` の形に直す: `placeName`（HA の天気の名前）・`current`・`days`（きょうから 4 日）・`hours`（時間ごと）・`fetchedAt`。
+   - 天気の種類は、HA の言葉（`condition`）を、WMO の番号に直す（`weatherCodeOf`。下の表）。言葉と絵は、画面が番号から決める。知らない言葉は `-1`（画面は「—」）。
+   - 日付と時刻は、HA の時計（`time_zone`。読めなければ `Asia/Tokyo`）の字のまま渡す（`2026-11-29T06:00`。時差は付けない）。日の出・日の入りは `06:30` の形で、きょうの分だけ（`sun.sun` は、次の 1 回だけを言う）。
+   - いちばん高い・低い気温は、日ごとの予報の `temperature`・`templow`。日ごとの予報の無い天気は、時間ごとの予報から作る（いちばん高い・低い気温と、昼に近い時の天気）。
+   - 「昼か」（`isDay`）: いまは `sun.sun` が地平線の上か。時間ごとは、きょうの日の出から日の入りの間か（分からなければ 6 時〜18 時）。`clear-night` は、いつも夜。
+   - 時間ごとは、ちょうどの時（`:00`）だけ。欠けた日・欠けた時間は、飛ばす。時間ごとの予報が無くても、日ごとの予報は出す。出せる日が 1 つも無ければ、取れなかった事にする。
+5. 取れなかった時（HA につながっていない・その天気が HA に無い・HA が断った）は、3 時間前までの答えがあれば、それで代える。無ければ `null` で、道は 502 `weather_unavailable`。
+
+| HA の言葉 | WMO の番号 | HA の言葉 | WMO の番号 |
+| --- | --- | --- | --- |
+| `sunny`・`clear-night` | 0 | `pouring` | 65 |
+| `partlycloudy`・`windy` | 2 | `snowy-rainy` | 68 |
+| `cloudy`・`windy-variant` | 3 | `snowy` | 73 |
+| `fog` | 45 | `hail` | 77 |
+| `rainy` | 63 | `lightning`・`lightning-rainy` | 95 |
 
 ### ニュース（`GET /news` → `outside.news`）
 
@@ -146,18 +171,18 @@
 5. 取れた分野を、順に 1 つずつ混ぜて並べる（同じ見出しは 1 度だけ。全部で 24 件まで）。`sourceName` は「Google ニュース」。
 6. 取れない分野があっても、取れた分野を出す。1 つも取れなければ `null` で、道は 502 `news_unavailable`。
 
-### 天気とニュースに共通の事（`outside.ts` の `cached`）
+### 天気とニュースに共通の事（`keep.ts` の `createKeeper`）
 
 | 決まり | 値 |
 | --- | --- |
-| 覚えた答えを、そのまま出す長さ（`FRESH_MS`） | 天気 15 分・ニュース 10 分 |
-| 取れなかった時に、前の答えで代える長さ（`STALE_MS`） | どちらも 3 時間。これより古い答えは、出さない |
-| 取れなかった後、次に尋ねるまで空ける長さ（`RETRY_AFTER_MS`） | 1 分。相手が止まっている時に、何度も尋ねない |
-| 返事を待つ長さ（`TIMEOUT_MS`） | 6 秒 |
-| 読む返事の大きさ（`MAX_BODY`） | 200 万字まで |
+| 覚えた答えを、そのまま出す長さ（`freshMs`） | 天気 15 分・ニュース 10 分 |
+| 取れなかった時に、前の答えで代える長さ（`staleMs`） | どちらも 3 時間。これより古い答えは、出さない |
+| 取れなかった後、次に尋ねるまで空ける長さ（`retryAfterMs`） | 1 分。相手が止まっている時に、何度も尋ねない |
+| 返事を待つ長さ | 天気は、HA の予報 1 つにつき 10 秒（`homeassistant` の `FORECAST_TIMEOUT_MS`）。ニュースは 6 秒（`outside.ts` の `TIMEOUT_MS`） |
+| 読む返事の大きさ（ニュース。`MAX_BODY`） | 200 万字まで |
 
 - 覚える所は、api のプロセスのメモリ（Redis ではない）。api を立て直すと、忘れる。
-- 取れなかった訳は、ログに 1 行（`home: weather:<場所> を取れなかった（…）`）。
+- 取れなかった訳は、ログに 1 行（`home: weather:<エンティティの id> を取れなかった（…）`）。
 
 ### 写真
 
@@ -200,7 +225,7 @@ sequenceDiagram
 
 **絞る**（`quake.ts` の `toAlert`）。届いた物の多くは、関わりのない物（各地域のピア数など）。DB を読む前に、コードで捨てる（`quakeIdOf`）。
 
-絞る都道府県は、`quakePlace`。`null` の間は、`weatherPlace` の都道府県（前の版の設定のため）。「その都道府県か」は、地域の名前が、都道府県の名前（`WEATHER_PLACES` の `pref`。「県」などを外した形）で始まるかで見る（緊急地震速報は「熊本」、地震情報は「熊本県」と書いてある）。
+絞る都道府県は、`quakePlace`。「その都道府県か」は、地域の名前が、都道府県の名前（`WEATHER_PLACES` の `pref`。「県」などを外した形）で始まるかで見る（緊急地震速報は「熊本」、地震情報は「熊本県」と書いてある）。
 
 | 届いた物 | 出す時 | 出さない時 |
 | --- | --- | --- |
@@ -227,7 +252,8 @@ sequenceDiagram
 
 - **家の外に尋ねるのは、api。画面は、家の外へつながない。** 壁のタブレットが、外のページを開く事も無い（ニュースの記事へのリンクを、持たないのは、このため）。
 - **選ぶまでは、尋ねない。** 何も選んでいない家は、家の外へ、何も出さない。
-- **送る物は、少なく。** 天気予報に送るのは、都道府県庁のある市の緯度・経度。家の住所は、どこにも送らない。
+- **送る物は、少なく。** 家の外へ送るのは、ニュースの分野の名前だけ。天気予報は、家の中の HA に尋ねる（HA の天気の連携が、外へ尋ねる。その場所は、HA の設定）。家の住所は、comu からは、どこにも送らない。
+- **天気は、HA を窓口にする**（2026-12-01 に、利用者が決めた）。どこの天気の連携を使うか（鍵の要る物か、要らない物か）は、HA の画面で決める。comu には、天気の会社ごとの作りを持たない。
 - **外が止まっていても、ホームを出す。** 取れない時は、少し前の答えで代え、それも無ければ 502 を返すだけ（ほかの面は、そのまま出る）。続けて尋ねない（1 分空ける）ので、相手が止まっている時に、画面の数だけ尋ねる事も無い。
 - **P2P地震情報は、「内容や配信品質は無保証・緊急地震速報（警報）としての利活用は非推奨」と書いている**（[開発計画](../../plan.md) の 7 章）。遅れる・届かないことがある。**スマホやテレビの緊急地震速報の代わりには、ならない。** 画面にも、そのことを書いてある（設定の画面 `apps/web/src/client/manage/QuakeSettingsDialog.tsx` と、速報の画面 `apps/web/src/alerts/AlertProvider.tsx`）。この文は、消さない。
 - **P2P地震情報は、同じ IP からは 2 本までしか、つなげない**（[開発計画](../../plan.md) の「分かっていて、まだ直していないこと」に記録した決まり。2026-12-01 には、公式の仕様書で確かめ直せていない）。api は、1 台ごとに 1 本つなぐので、api を 3 台より多くは並べられない（いまは 1 台）。
@@ -238,7 +264,8 @@ sequenceDiagram
   - `quakeAlarmSound: "custom"` を、api は、音のファイルが無くても受ける（`sounds` を見ない。モジュールどうしは import しない）。ファイルが無いのに選んで保存できないようにしているのは、設定の画面（`apps/web/src/client/manage/QuakeSettingsDialog.tsx`）。`packages/shared` の `quakeAlarmChoiceSchema` の説明では、`custom` でファイルが無い・開けない画面は、初めの音で代える。
   - 天気とニュースの覚えは、api ごと。api が何台もあれば、台ごとに、外へ尋ねる。
   - 地震を 1 度だけにする印は、**絞った後**に付ける。設定を変えた後に、同じ id がもう 1 度届けば、新しい設定で見直される。
-  - `area` で、都道府県を 1 つも決めていない（`quakePlace` も `weatherPlace` も `null`）間は、取り消しのほかは、何も出ない。
+  - `area` で、都道府県を決めていない（`quakePlace` が `null`）間は、取り消しのほかは、何も出ない。
+  - HA の天気の名前（`placeName`）は、HA の画面で付けた名前のまま出る。Met.no の連携は、初めは「Met.no (緯度, 経度)」のような名前なので、HA の画面で直すと、画面に出る名前も変わる。
   - `home` は `home.alert` を出すだけで、誰に送るかは知らない。タブレットにだけ絞るのは `realtime`（`hub.ts` の `only: "devices"`）。
 
 ## 試験
@@ -247,14 +274,15 @@ sequenceDiagram
 
 | ファイル | 相手 | 確かめている事 |
 | --- | --- | --- |
-| `routes.test.ts` | DB は本物。家の外は、手で書いた `Outside`（尋ねられた事を覚える） | 初めは、初めの配置で、何も選んでいない／配置と設定を変えられるのは、管理者だけ・変えると `home.changed`／よくない配置は断る／前の版の形の配置は、初めの配置で出す／設定は、変えた物だけが変わる・知らない値は 400／場所・分野を選ぶまでは、家の外へ尋ねない／写真を入れる・並ぶ・消す／画像でない物（415）・大きすぎる物（413）・上限を越える枚数（409） |
-| `outside.test.ts` | 作り物の `fetch`・作り物の時計（`now`）・`newsGapMs: 0` | 天気予報に送るのは、緯度・経度だけ・画面に渡す形／答えを覚える・同時に頼まれても 1 度／取れない時は、前の答えで代える・古すぎる答えは出さない・続けては尋ねない／形の違う返事は `null`／ニュースを、分野を順に混ぜて並べる／取れない分野があっても、取れた分野を出す |
+| `routes.test.ts` | DB は本物。家の外は、手で書いた `Outside`、天気は、手で書いた `HomeWeather`（どちらも、尋ねられた事を覚える） | 初めは、初めの配置で、何も選んでいない／配置と設定を変えられるのは、管理者だけ・変えると `home.changed`／よくない配置は断る／前の版の形の配置は、初めの配置で出す／設定は、変えた物だけが変わる・知らない値は 400／出どころ・分野を選ぶまでは、HA にも家の外にも尋ねない／選んだ天気を HA に尋ね、取れなければ 502／HA の天気の一覧は、管理者だけ・見るだけでは予報を尋ねない／写真を入れる・並ぶ・消す／画像でない物（415）・大きすぎる物（413）・上限を越える枚数（409） |
+| `weather.test.ts` | 手で書いた ports・作り物の時計 | HA の言葉を WMO の番号に／HA の時計で日付を数える・きょうから 4 日・日の出と日の入りはきょうだけ／日ごとの無い天気は、時間ごとから作る／昼か夜か／答えを覚える・同時に頼まれても 1 度／取れない時は、前の答えで代える・古すぎる答えは出さない・続けては尋ねない |
+| `outside.test.ts` | 作り物の `fetch`・作り物の時計（`now`）・`newsGapMs: 0` | 形の違う返事は `null`／ニュースを、分野を順に混ぜて並べる／取れない分野があっても、取れた分野を出す |
 | `rss.test.ts` | 字だけ | RSS と Atom から、見出しと時刻を取り出す／長すぎる見出しは切る／書いた所を別に取り出す／同じ出来事の、ほかの見出しを取り出す |
 | `quake.test.ts` | 字と、作り物の WebSocket | `parseJst`／緊急地震速報を、全国・都道府県だけで絞る／訓練は出さない・取り消しは、いつも通す／地震情報を、震度で絞る・同じ地震は同じ id／震度の無い情報は出さない／関わりのない物は捨てる／`_id` を読む／つなぐ・捨てる・閉じる／切れたら、つなぎ直す・やめた後は、つなぎ直さない |
 | `home.test.ts` | DB と Redis は本物。P2P地震情報は、作り物の `connect` | 「受ける」にするまでは、つながない・入れると、つなぎ、切ると、やめる／入れてある設定で立ち上がると、すぐにつなぐ／速報が届くと、`home.alert` を 1 度だけ出す（同じ物が 2 度届いても）／家に関わらない速報は、出さない・設定を変えると、次から効く／絞る都道府県を、天気予報の場所とは別に決められる |
 
 - 知らせた事は、`test/helpers.ts` の `eventsDuring` で見る。「タブレットにだけ届く」事は、ここでなく、`realtime` の試験（`hub.test.ts`）と e2e が確かめる。
-- e2e（`apps/web/e2e/home.spec.ts`）は、天気とニュースを、画面が api に尋ねた所で、決めた返事に差し替える（`home-support.ts`）。地震は、作り物の配信（`e2e/stack/support.ts` の `/quake`）から流す。e2e の api は、`QUAKE_WS_URL` を、そこへ向けてある。
+- e2e（`apps/web/e2e/home.spec.ts`）は、天気とニュースを、画面が api に尋ねた所で、決めた返事に差し替える（`home-support.ts`）。「天気・ニュース」で選べる天気の一覧は、作り物の HA（`e2e/stack/env.ts` の `FAKE_HOME_ASSISTANT.weathers`）から来る。地震は、作り物の配信（`e2e/stack/support.ts` の `/quake`）から流す。e2e の api は、`QUAKE_WS_URL` を、そこへ向けてある。
 
 ## つながり
 
@@ -263,7 +291,7 @@ sequenceDiagram
 - [データ](../data.md) — `home_board`・`home_photos`・Redis の `home:quake:*`
 - [realtime](realtime.md) — `home.changed` を全部の画面へ・`home.alert` をタブレットへ
 - [sounds](sounds.md) — 家の音の `alarm`（`custom` で鳴る音のファイル）
-- [homeassistant](homeassistant.md) — これから、天気とニュースの窓口になる物
+- [homeassistant](homeassistant.md) — 天気の窓口（これから、ニュースも）
 - [shared](../../packages/shared.md) — `home.ts`（配置・設定・天気・ニュース・`homeAlertSchema`）
 - [両方が使う面](../../web/screens.md)（ホーム）・[管理の操作](../../web/manage.md)（配置・天気とニュース・写真・地震）・[地震の知らせ](../../web/alerts.md)
 - [環境変数](../../operations/env.md) — `QUAKE_WS_URL`
@@ -273,8 +301,7 @@ sequenceDiagram
 
 決まっていて、まだ作っていない事（2026-12-01 に、利用者が決めた。[開発計画](../../plan.md#9-決まったこと決めてほしいこと) の 9 章）:
 
-- **天気とニュースは、Home Assistant（HA）を窓口にして取る。HA を、comu に必ず要る物にする。** いまは、このモジュールが、Open-Meteo と Google ニュースへ直に尋ねていて、HA は無くても動く。
-  - 天気は、HA にある `weather.*` のエンティティから、出せる提供元を comu が見つけて並べ、管理者が、そこから選ぶ形にする（いまの「47 の市から選ぶ」は、変わる）。載せ替えは、天気から。
+- **ニュースも、Home Assistant（HA）を窓口にして取る。HA を、comu に必ず要る物にする。** 天気は、載せ替えた（2026-12-02）。ニュースは、いまも、このモジュールが Google ニュースへ直に尋ねていて、HA は無くても動く。
   - 地震のほかは、例外を作らない（ニュースも HA を通す）。
 - **地震の知らせだけは、HA を通さない。タブレットに固有の機能なので、タブレットのアプリが、直に受け取る形にする**（初めは「HA を通す」と決め、同じ日に変えた）。いまは、api の `quake.ts` が P2P地震情報へ 1 本つなぎ、`realtime` がタブレットにだけ送っている。
   - 決めてほしい事: P2P地震情報は、同じ IP からは 2 本まで。家のタブレットは、外からは同じ IP に見えるので、1 台ずつ直につなぐと、3 台目からは受けられない。

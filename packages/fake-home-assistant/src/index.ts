@@ -2,7 +2,9 @@
 // HA の WebSocket の API（/api/websocket）のうち、comu の api が使う所にだけ応える:
 // 認証・エンティティの購読（subscribe_entities）・カメラの WebRTC（camera/webrtc/offer など）・
 // 機器とエンティティの登録簿（config/device_registry/list・config/entity_registry/list）と、その変わりの知らせ
-// （subscribe_events の device_registry_updated・entity_registry_updated）・サービスを呼ぶ（call_service。onvif.ptz だけ）。
+// （subscribe_events の device_registry_updated・entity_registry_updated）・サービスを呼ぶ（call_service。onvif.ptz と、
+// 天気の予報 weather.get_forecasts）・HA の設定（get_config。時計の名前を読むため）。
+// 天気（weather.*）と、日の出・日の入り（sun.sun）は、渡した時だけ、エンティティに出る。
 // REST は、設定（config entry）の診断（/api/diagnostics/config_entry/<id>）だけ。首振りできるカメラ（ptz がある物）は、
 // 本物の HA の ONVIF の連携のカメラのように、エンティティの登録簿と診断に出る。
 // WebRTC の答え（answer と候補）は、映す側のページ（/peer）が開いていれば、そのページが作る（本物の映像が流れる）。
@@ -25,6 +27,53 @@ export type FakeCameraEntity = {
    * （多くのカメラ。元の向きへ戻せる）、"continuous" は ContinuousMove だけ。省けば、首振りできない（ONVIF でもない）
    */
   ptz?: "relative" | "continuous";
+};
+
+/**
+ * 予報の 1 つ（本物の HA の `weather.get_forecasts` の答えの 1 つと同じ形。単位は ℃・mm・km/h）。
+ * 連携が出さない物（Met.no の precipitation_probability など）は、省く。
+ */
+export type FakeForecast = {
+  /** その予報の時（ISO。本物の HA は UTC で言う） */
+  datetime: string;
+  condition?: string;
+  /** 気温（日ごとの予報では、いちばん高い気温） */
+  temperature?: number;
+  /** いちばん低い気温（日ごとの予報だけ） */
+  templow?: number;
+  precipitation?: number;
+  precipitation_probability?: number;
+  wind_speed?: number;
+  humidity?: number;
+  /** 昼と夜の予報（twice_daily）だけ */
+  is_daytime?: boolean;
+};
+
+/** HA の天気（weather.* のエンティティ）。 */
+export type FakeWeatherEntity = {
+  /** `weather.home` など */
+  entityId: string;
+  /** HA での名前（friendly_name） */
+  name: string;
+  /** いまの天気の言葉（エンティティの状態。sunny・rainy・unavailable など）。省けば sunny */
+  condition?: string;
+  /** いまの気温（℃）。省けば 15 */
+  temperature?: number;
+  /** 日ごとの予報。省けば、きょうから 5 日の決まった予報。null は、出せない天気 */
+  daily?: FakeForecast[] | null;
+  /** 時間ごとの予報。省けば、いまの時から 48 時間の決まった予報。null は、出せない天気 */
+  hourly?: FakeForecast[] | null;
+  /** 昼と夜の予報（twice_daily）。省けば、出せない天気 */
+  twiceDaily?: FakeForecast[];
+};
+
+/** 日の出・日の入り（sun.sun のエンティティ）。 */
+export type FakeSun = {
+  /** 省けば above_horizon */
+  state?: "above_horizon" | "below_horizon";
+  /** 次の日の出・日の入り（ISO） */
+  nextRising: string;
+  nextSetting: string;
 };
 
 /** HA の機器（デバイスの登録簿の 1 つ）。 */
@@ -85,6 +134,12 @@ export type FakeHomeAssistantOptions = {
   /** auth_ok で名乗る HA の版。省けば FAKE_HA_VERSION */
   haVersion?: string;
   cameras?: FakeCameraEntity[];
+  /** 天気（weather.*）。省けば、無い */
+  weathers?: FakeWeatherEntity[];
+  /** 日の出・日の入り（sun.sun）。省けば、無い */
+  sun?: FakeSun;
+  /** HA の時計（get_config の time_zone）。省けば Asia/Tokyo */
+  timeZone?: string;
   /** 省けば、機器は無い（エンティティの登録簿には、カメラといつもあるエンティティだけが、機器無しで入る） */
   devices?: FakeDevice[];
   /** true なら、登録簿を読む命令（config/device_registry/list・config/entity_registry/list）を unauthorized で断る */
@@ -109,7 +164,11 @@ export type FakeHomeAssistant = {
    * 本物の HA のように、変わった 1 つごとに知らせる（足した・変わった・消えた）
    */
   setDevices: (devices: FakeDevice[]) => void;
-  /** カメラの状態を変える（unavailable・streaming など） */
+  /** 天気を入れ替える。購読している相手には、違いだけを送る（足した・変わった・消えた） */
+  setWeathers: (weathers: FakeWeatherEntity[]) => void;
+  /** 日の出・日の入りを入れ替える（null は、無くす） */
+  setSun: (sun: FakeSun | null) => void;
+  /** カメラ・天気の状態を変える（unavailable・streaming・rainy など） */
   setState: (entityId: string, state: string) => void;
   /** カメラのアクセストークンを新しくする（本物の HA は、5 分ごとにする。属性だけが変わる） */
   rotateAccessTokens: () => void;
@@ -117,7 +176,7 @@ export type FakeHomeAssistant = {
   serviceCalls: () => FakeServiceCall[];
   /** 呼ばれたサービスの記録を、空にする */
   clearServiceCalls: () => void;
-  /** true の間は、サービスを呼ばれると、本物の HA が失敗した時のように home_assistant_error で断る */
+  /** true の間は、サービス（onvif.ptz・weather.get_forecasts）を呼ばれると、本物の HA が失敗した時のように home_assistant_error で断る */
   failServices: (on: boolean) => void;
   /** これまでの WebRTC のつなぎ（閉じた物も） */
   sessions: () => FakeWebRtcSession[];
@@ -160,6 +219,42 @@ export const CANNED_CANDIDATE: FakeIceCandidate = {
   sdpMLineIndex: 0,
 };
 
+/** 省いた時の予報の、天気の言葉（日ごとに、順に）。 */
+const DEFAULT_CONDITIONS = ["sunny", "partlycloudy", "rainy", "cloudy", "sunny"] as const;
+const HOUR_MS = 3_600_000;
+
+/**
+ * 省いた時の予報（いまの時から数える）。日ごとは、きょうから 5 日（日本の昼の 12 時＝UTC の 3 時）、
+ * 時間ごとは、いまの時から 48 時間。
+ */
+function defaultForecast(kind: "daily" | "hourly"): FakeForecast[] {
+  const hour = Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
+  if (kind === "hourly") {
+    return Array.from({ length: 48 }, (_, index) => ({
+      datetime: new Date(hour + index * HOUR_MS).toISOString(),
+      condition: index % 8 === 5 ? "rainy" : "cloudy",
+      temperature: 10 + (index % 6),
+      precipitation: index % 8 === 5 ? 1.2 : 0,
+      precipitation_probability: index % 8 === 5 ? 70 : 10,
+      wind_speed: 7.2,
+      humidity: 60,
+    }));
+  }
+  // 日本の時計で「きょう」の、昼の 12 時
+  const today =
+    Math.floor((Date.now() + 9 * HOUR_MS) / (24 * HOUR_MS)) * 24 * HOUR_MS + 3 * HOUR_MS;
+  return DEFAULT_CONDITIONS.map((condition, index) => ({
+    datetime: new Date(today + index * 24 * HOUR_MS).toISOString(),
+    condition,
+    temperature: 16 - index,
+    templow: 7 - index,
+    precipitation: condition === "rainy" ? 4.2 : 0,
+    precipitation_probability: condition === "rainy" ? 80 : 10,
+    wind_speed: 10.8,
+    humidity: 55,
+  }));
+}
+
 /** カメラのほかに、いつもあるエンティティ（カメラだけを選び出しているかを確かめるため）。 */
 const OTHER_ENTITIES = {
   "light.fake_lamp": { s: "on", a: { friendly_name: "照明（作り物）", supported_features: 0 } },
@@ -188,6 +283,14 @@ type CameraState = {
   lastUpdated: number;
 };
 
+/** カメラのほかの、変えられるエンティティ（天気・日の出）。 */
+type OtherState = {
+  state: string;
+  attributes: Record<string, unknown>;
+  lastChanged: number;
+  lastUpdated: number;
+};
+
 /** 届いた命令（id と type のほかは、命令ごとに違う）。 */
 type Command = { id: number; type: string; [key: string]: unknown };
 
@@ -203,6 +306,8 @@ export async function startFakeHomeAssistant(
   for (const camera of options.cameras ?? []) {
     cameras.set(camera.entityId, newCameraState(camera));
   }
+  const others = new Map<string, OtherState>();
+  const weathers = new Map<string, FakeWeatherEntity>();
   let devices = [...(options.devices ?? [])];
   /** エンティティの登録簿の id（エンティティごとに 1 つ。変わらない） */
   const entityRegistryIds = new Map<string, string>();
@@ -212,6 +317,8 @@ export async function startFakeHomeAssistant(
   const serviceCalls: FakeServiceCall[] = [];
   let failingServices = false;
   const startedAt = Date.now() / 1000;
+  setWeathers(options.weathers ?? []);
+  setSun(options.sun ?? null);
 
   const server: Server<SocketData> = Bun.serve({
     port: options.port ?? 0,
@@ -314,8 +421,31 @@ export async function startFakeHomeAssistant(
           added[entityId] = { ...entity, c: ulid(), lc: startedAt, lu: startedAt };
         }
         for (const camera of cameras.values()) added[camera.entity.entityId] = compressed(camera);
+        for (const [entityId, other] of others) added[entityId] = compressedOther(other);
         return send(ws, { id, type: "event", event: { a: added } });
       }
+      // 本物の HA の get_config のうち、comu が読む所（時計の名前）と、形を保つための少し
+      case "get_config":
+        return result(ws, id, {
+          latitude: 35.6895,
+          longitude: 139.6917,
+          elevation: 40,
+          unit_system: {
+            length: "km",
+            mass: "g",
+            temperature: "°C",
+            volume: "L",
+            wind_speed: "m/s",
+            accumulated_precipitation: "mm",
+          },
+          location_name: "作り物の家",
+          time_zone: options.timeZone ?? "Asia/Tokyo",
+          components: ["camera", "onvif", "weather", "sun"],
+          version: haVersion,
+          state: "RUNNING",
+          country: "JP",
+          language: "ja",
+        });
       case "subscribe_events": {
         const eventType = command.event_type;
         if (eventType !== undefined && typeof eventType !== "string") {
@@ -418,7 +548,7 @@ export async function startFakeHomeAssistant(
   }
 
   /**
-   * サービスを呼ぶ（本物の HA と同じ答え）。あるのは onvif.ptz だけ。本物の HA と同じく、
+   * サービスを呼ぶ（本物の HA と同じ答え）。あるのは onvif.ptz と weather.get_forecasts だけ。本物の HA と同じく、
    * カメラが首振りできなくても（ONVIF でない・PTZ が無い）、成功を返す（本物は、ログに書くだけ）。
    */
   function callService(ws: Socket, command: Command) {
@@ -430,6 +560,9 @@ export async function startFakeHomeAssistant(
       target: structuredClone(recordOf(command.target)),
     };
     serviceCalls.push(call);
+    if (call.domain === "weather" && call.service === "get_forecasts") {
+      return getForecasts(ws, command, call);
+    }
     if (call.domain !== "onvif" || call.service !== "ptz") {
       return send(ws, {
         id,
@@ -460,6 +593,67 @@ export async function startFakeHomeAssistant(
     }
     // 本物の HA は、return_response が無ければ、context だけを返す
     return result(ws, id, { context: { id: ulid(), parent_id: null, user_id: null } });
+  }
+
+  /**
+   * 天気の予報（weather.get_forecasts。HA 2026.11 で確かめた答え）: 答えを返すサービスなので、return_response が
+   * 無ければ断る。予報は `response.<エンティティ>.forecast` に入る。
+   */
+  function getForecasts(ws: Socket, command: Command, call: FakeServiceCall) {
+    const { id } = command;
+    if (command.return_response !== true) {
+      return failure(
+        ws,
+        id,
+        "service_validation_error",
+        "Validation error: An action which responds with data was called without return_response=True",
+      );
+    }
+    const kind = call.serviceData.type;
+    if (kind !== "daily" && kind !== "hourly" && kind !== "twice_daily") {
+      return failure(
+        ws,
+        id,
+        "invalid_format",
+        "value must be one of ['daily', 'hourly', 'twice_daily'] for dictionary value @ data['type']",
+      );
+    }
+    const target = call.target?.entity_id ?? call.serviceData.entity_id;
+    const entityIds = (Array.isArray(target) ? target : [target]).filter(
+      (entityId): entityId is string => typeof entityId === "string",
+    );
+    const found = entityIds.flatMap((entityId) => {
+      const weather = weathers.get(entityId);
+      return weather === undefined ? [] : [weather];
+    });
+    if (found.length === 0 || found.length !== entityIds.length) {
+      return failure(
+        ws,
+        id,
+        "home_assistant_error",
+        `Action weather.get_forecasts did not match any entities: ${entityIds.join(", ")}`,
+      );
+    }
+    if (failingServices) {
+      return failure(ws, id, "home_assistant_error", "Error fetching the forecast (fake)");
+    }
+    const response: Record<string, unknown> = {};
+    for (const weather of found) {
+      const forecast = forecastsOf(weather)[kind];
+      if (forecast === null) {
+        return failure(
+          ws,
+          id,
+          "home_assistant_error",
+          `Weather entity '${weather.entityId}' doesn't support '${kind}' forecast`,
+        );
+      }
+      response[weather.entityId] = { forecast: structuredClone(forecast) };
+    }
+    return result(ws, id, {
+      context: { id: ulid(), parent_id: null, user_id: null },
+      response,
+    });
   }
 
   // --- 設定の診断（REST） ---
@@ -617,6 +811,114 @@ export async function startFakeHomeAssistant(
     };
   }
 
+  function compressedOther(other: OtherState): Record<string, unknown> {
+    return {
+      s: other.state,
+      a: other.attributes,
+      c: ulid(),
+      lc: other.lastChanged,
+      lu: other.lastUpdated,
+    };
+  }
+
+  /** カメラのほかのエンティティを、足す・変える。購読している相手には、違いだけを送る。 */
+  function putOther(entityId: string, state: string, attributes: Record<string, unknown>): void {
+    const now = Date.now() / 1000;
+    const current = others.get(entityId);
+    if (current === undefined) {
+      const other = { state, attributes, lastChanged: now, lastUpdated: now };
+      others.set(entityId, other);
+      publish({ a: { [entityId]: compressedOther(other) } });
+      return;
+    }
+    const stateChanged = current.state !== state;
+    const attributesChanged = JSON.stringify(current.attributes) !== JSON.stringify(attributes);
+    if (!stateChanged && !attributesChanged) return;
+    current.state = state;
+    current.attributes = attributes;
+    current.lastUpdated = now;
+    if (stateChanged) current.lastChanged = now;
+    const plus: Record<string, unknown> = { c: ulid() };
+    if (stateChanged) {
+      plus.s = state;
+      plus.lc = now;
+    } else {
+      plus.lu = now;
+    }
+    if (attributesChanged) plus.a = attributes;
+    publish({ c: { [entityId]: { "+": plus } } });
+  }
+
+  function removeOther(entityId: string): void {
+    if (others.delete(entityId)) publish({ r: [entityId] });
+  }
+
+  /** その天気が出す予報（省いた物は、決まった予報。null は、出せない）。 */
+  function forecastsOf(weather: FakeWeatherEntity) {
+    return {
+      daily: weather.daily === undefined ? defaultForecast("daily") : weather.daily,
+      hourly: weather.hourly === undefined ? defaultForecast("hourly") : weather.hourly,
+      twice_daily: weather.twiceDaily ?? null,
+    };
+  }
+
+  /** 本物の HA の天気と同じ属性（Met.no の物にならった）。 */
+  function weatherAttributesOf(weather: FakeWeatherEntity): Record<string, unknown> {
+    const forecasts = forecastsOf(weather);
+    return {
+      temperature: weather.temperature ?? 15,
+      temperature_unit: "°C",
+      humidity: 55,
+      pressure: 1013,
+      pressure_unit: "hPa",
+      wind_bearing: 180,
+      wind_speed: 10.8,
+      wind_speed_unit: "km/h",
+      visibility_unit: "km",
+      precipitation_unit: "mm",
+      attribution: "作り物の天気",
+      friendly_name: weather.name,
+      supported_features:
+        (forecasts.daily === null ? 0 : 1) |
+        (forecasts.hourly === null ? 0 : 2) |
+        (forecasts.twice_daily === null ? 0 : 4),
+    };
+  }
+
+  function setWeathers(next: FakeWeatherEntity[]): void {
+    const before = registries();
+    const nextIds = new Set(next.map((weather) => weather.entityId));
+    for (const entityId of [...weathers.keys()]) {
+      if (nextIds.has(entityId)) continue;
+      weathers.delete(entityId);
+      removeOther(entityId);
+    }
+    for (const weather of next) {
+      weathers.set(weather.entityId, weather);
+      putOther(weather.entityId, weather.condition ?? "sunny", weatherAttributesOf(weather));
+    }
+    registriesChanged(before);
+  }
+
+  function setSun(sun: FakeSun | null): void {
+    if (sun === null) {
+      removeOther("sun.sun");
+      return;
+    }
+    putOther("sun.sun", sun.state ?? "above_horizon", {
+      next_dawn: sun.nextRising,
+      next_dusk: sun.nextSetting,
+      next_midnight: sun.nextSetting,
+      next_noon: sun.nextRising,
+      next_rising: sun.nextRising,
+      next_setting: sun.nextSetting,
+      elevation: sun.state === "below_horizon" ? -20 : 30,
+      azimuth: 180,
+      rising: false,
+      friendly_name: "Sun",
+    });
+  }
+
   /** エンティティを購読している相手の全部へ、違いを送る。 */
   function publish(event: Record<string, unknown>): void {
     for (const ws of clients) {
@@ -713,7 +1015,11 @@ export async function startFakeHomeAssistant(
       }
       for (const entityId of device.disabledEntityIds ?? []) addEntity(entityId, device.id, "user");
     }
-    for (const entityId of [...cameras.keys(), ...Object.keys(OTHER_ENTITIES)]) {
+    for (const entityId of [
+      ...cameras.keys(),
+      ...Object.keys(OTHER_ENTITIES),
+      ...weathers.keys(),
+    ]) {
       addEntity(entityId, null, null);
     }
     return {
@@ -806,6 +1112,11 @@ export async function startFakeHomeAssistant(
 
   function setState(entityId: string, state: string): void {
     const camera = cameras.get(entityId);
+    const other = others.get(entityId);
+    if (camera === undefined && other !== undefined) {
+      putOther(entityId, state, other.attributes);
+      return;
+    }
     if (camera === undefined) throw new Error(`${entityId} は無い`);
     if (camera.entity.state === state) return;
     camera.entity.state = state;
@@ -829,6 +1140,8 @@ export async function startFakeHomeAssistant(
     peerUrl: `${url}/peer`,
     setCameras,
     setDevices,
+    setWeathers,
+    setSun,
     setState,
     rotateAccessTokens,
     serviceCalls: () => structuredClone(serviceCalls),

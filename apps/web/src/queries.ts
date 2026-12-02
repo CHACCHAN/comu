@@ -44,6 +44,7 @@ import {
   type UpdateDeviceRequest,
   type UpdateHomeSettingsRequest,
   weatherResponseSchema,
+  weatherSourcesResponseSchema,
 } from "@comu/shared";
 import {
   MutationCache,
@@ -75,6 +76,7 @@ const keys = {
   home: ["home"],
   llm: ["llm"],
   weather: ["home-weather"],
+  weatherSources: ["home-weather-sources"],
   news: ["home-news"],
   homePhoto: (photoId: string) => [HOME_PHOTO, photoId],
   pairing: ["pairing"],
@@ -146,6 +148,7 @@ export function useLogout() {
       client.removeQueries({ queryKey: keys.missedCalls });
       client.removeQueries({ queryKey: keys.home });
       client.removeQueries({ queryKey: keys.weather });
+      client.removeQueries({ queryKey: keys.weatherSources });
       client.removeQueries({ queryKey: keys.news });
     },
   });
@@ -427,7 +430,18 @@ const FEED_REFRESH_MS = 5 * 60_000;
 /** 選んでいない（404）のは、繰り返しても同じ。取れない（502）時は、次の取り直しを待つ。 */
 const feedQuery = { refetchInterval: FEED_REFRESH_MS, staleTime: 60_000, retry: false } as const;
 
-/** 天気予報。`enabled` は、管理者が場所を選んでいる時だけ true にする。 */
+/** Home Assistant にある天気の一覧と、HA とのつながり（管理者が、天気の出どころを選ぶ）。 */
+export function useWeatherSources(enabled = true) {
+  return useQuery({
+    queryKey: keys.weatherSources,
+    queryFn: () => call(api.home.weather.sources.$get(), weatherSourcesResponseSchema),
+    enabled,
+    refetchInterval: 10_000,
+    retry: false,
+  });
+}
+
+/** 天気予報。`enabled` は、管理者が天気の出どころを選んでいる時だけ true にする。 */
 export function useWeather(enabled: boolean) {
   return useQuery({
     queryKey: keys.weather,

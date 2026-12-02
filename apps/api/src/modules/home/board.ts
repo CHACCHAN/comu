@@ -9,6 +9,7 @@ import {
   QUAKE_SCALES,
   quakeAlarmChoiceSchema,
   WEATHER_PLACES,
+  weatherSourceIdSchema,
 } from "@comu/shared";
 import { db } from "../../platform/db";
 import { type QuakeSettings, quakeScopeOf } from "./quake";
@@ -31,13 +32,13 @@ export function readBoard() {
 type Board = Awaited<ReturnType<typeof readBoard>>;
 
 function settingsOf(board: Board): Home["settings"] & {
-  weatherPlace: WeatherPlaceId | null;
+  weatherSource: string | null;
   newsTopics: NewsSourceId[];
   quakePlace: WeatherPlaceId | null;
   quakeAlarmSound: QuakeAlarmChoice;
 } {
   return {
-    weatherPlace: placeOf(board?.weatherPlace),
+    weatherSource: weatherSourceIdSchema.safeParse(board?.weatherSource).data ?? null,
     newsTopics: topicsOf(board?.newsTopics),
     photoSeconds: board?.photoSeconds ?? DEFAULT_HOME_PHOTO_SECONDS,
     quakeScope: quakeScopeOf(board?.quakeScope),
@@ -58,8 +59,7 @@ export async function readQuakeSettings(): Promise<QuakeSettings> {
   const settings = await readSettings();
   return {
     scope: quakeScopeOf(settings.quakeScope),
-    // 地震の都道府県を、まだ別に決めていない間（前の版の設定）は、天気予報の場所の都道府県
-    place: settings.quakePlace ?? settings.weatherPlace,
+    place: settings.quakePlace,
     infoMinScale: settings.quakeInfoMinScale,
   };
 }

@@ -37,6 +37,62 @@ export type HomeAssistantDevice = {
   cameraEntityIds: string[];
 };
 
+/** HA にある天気（weather.* のエンティティ）。 */
+export type HomeAssistantWeatherSource = {
+  entityId: string;
+  /** friendly_name（無ければ、エンティティ） */
+  name: string;
+  /** HA で、いま使えるか（状態が unavailable・unknown でない） */
+  available: boolean;
+};
+
+/** 予報の 1 つ（日ごとの 1 日か、時間ごとの 1 時間）。HA が出さない物は null。 */
+export type HomeAssistantForecastEntry = {
+  /** その予報の時（ISO。時差つき） */
+  datetime: string;
+  /** HA の天気の言葉（sunny・rainy など） */
+  condition: string | null;
+  /** 気温（℃）。日ごとの予報では、いちばん高い気温 */
+  temperature: number | null;
+  /** いちばん低い気温（℃。日ごとの予報だけ） */
+  templow: number | null;
+  /** 降水確率（%） */
+  precipitationProbability: number | null;
+  /** 雨の量（mm） */
+  precipitation: number | null;
+  /** 風の速さ（m/秒） */
+  windSpeed: number | null;
+};
+
+/**
+ * HA の天気の、いまの様子と予報。単位は、HA の設定に関わらず、℃・mm・m/秒にそろえて渡す。
+ * エンティティの属性は、ここに書いた物のほかは、外へ出さない。
+ */
+export type HomeAssistantForecast = {
+  entityId: string;
+  name: string;
+  /** HA の時計（IANA の名前。Asia/Tokyo など）。分からなければ null */
+  timeZone: string | null;
+  current: {
+    /** HA の天気の言葉（エンティティの状態） */
+    condition: string;
+    /** 気温（℃）。HA が出していなければ null */
+    temperature: number | null;
+  };
+  /** 日ごとの予報（HA が出す順＝きょうから）。その天気が日ごとの予報を出せなければ、空 */
+  daily: HomeAssistantForecastEntry[];
+  /** 時間ごとの予報（いまから）。出せなければ、空 */
+  hourly: HomeAssistantForecastEntry[];
+  /** 日の出・日の入り（HA の sun.sun）。HA に無ければ null */
+  sun: {
+    /** いま、日が出ているか */
+    aboveHorizon: boolean;
+    /** 次の日の出・日の入り（ISO）。分からなければ null */
+    nextRising: string | null;
+    nextSetting: string | null;
+  } | null;
+};
+
 /** HA の WebRTC のつなぎから届く物。 */
 export type WebRtcEvent =
   | { type: "answer"; answer: string }
@@ -60,7 +116,11 @@ export type HomeAssistantErrorCode =
   /** そのカメラは首振りできない（panTilt が false）。元の向きへは、panTiltHome が false */
   | "camera_cannot_pan_tilt"
   /** HA が、首振りを断った・しくじった */
-  | "camera_pan_tilt_failed";
+  | "camera_pan_tilt_failed"
+  /** HA に、その天気が無い */
+  | "weather_not_in_home_assistant"
+  /** HA が、その天気の予報を出せなかった（断った・答えない・予報が無い） */
+  | "weather_forecast_failed";
 
 export type HomeAssistant = {
   /** いまのつながり */
@@ -72,9 +132,18 @@ export type HomeAssistant = {
    * HA のトークンが登録簿を読めない（断られた）時は、空のまま（カメラは、それでも使える）。
    */
   devices: () => HomeAssistantDevice[];
+  /** HA にある天気（つながっていない間は、最後に知っていた物。初めは空） */
+  weatherSources: () => HomeAssistantWeatherSource[];
   /**
-   * つながり（status）か、カメラの一覧（entityId・name・available・panTilt）か、機器の一覧（devices の中身）が変わった時に呼ぶ。
-   * カメラの状態（idle・streaming など）が変わっただけでは呼ばない。返る関数で、やめる。
+   * その天気の、いまの様子と予報（HA の `weather.get_forecasts`。頼むたびに、HA に尋ねる）。
+   * 出せない時は `HomeAssistantError`（home_assistant_unavailable・weather_not_in_home_assistant・
+   * weather_forecast_failed）で断る。
+   */
+  weatherForecast: (entityId: string) => Promise<HomeAssistantForecast>;
+  /**
+   * つながり（status）か、カメラの一覧（entityId・name・available・panTilt）か、機器の一覧（devices の中身）か、
+   * 天気の一覧（entityId・name・available）が変わった時に呼ぶ。
+   * カメラの状態（idle・streaming など）や、天気（晴れ・気温）が変わっただけでは呼ばない。返る関数で、やめる。
    */
   onChange: (listener: () => void) => () => void;
   /**

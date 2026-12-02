@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { homeAssistantStatusSchema } from "./cameras";
 
 /**
  * ホームの画面（スマートホームのトップ画面）に置ける物。家じゅうで同じ配置になる。
  * - `clock`: 時計と日付
- * - `weather`: 天気予報（管理者が場所を選んでから出る）
+ * - `weather`: 天気予報（管理者が、Home Assistant にある天気の出どころを選んでから出る）
  * - `news`: ニュースの見出し（管理者が出どころを選んでから出る）
  * - `photos`: 写真立て（管理者が入れた写真が、順に出る）
  * - `now`: いまの様子（誰がどことつないでいるか・端末がつながっているか）
@@ -83,9 +84,10 @@ export const DEFAULT_HOME_LAYOUT: HomeLayout = [
 ];
 
 /**
- * 家のある場所として選べる所（都道府県庁のある市）。天気予報は、この緯度・経度で、家の外のサービスに尋ねる。
- * 家の住所そのものは、どこにも送らない。`pref` は都道府県（「県」などを外した名前）で、地震の知らせを、
- * この都道府県の物だけに絞る時に使う。
+ * 家のある場所として選べる所（都道府県庁のある市）。`pref` は都道府県（「県」などを外した名前）で、地震の知らせを、
+ * この都道府県の物だけに絞る時に使う（設定の `quakePlace`）。家の住所そのものは、どこにも送らない。
+ * 前は、天気予報の場所でもあった（Open-Meteo に、この緯度・経度で尋ねていた）。いまの天気予報は、
+ * Home Assistant の天気（`weather.*`）から取るので、ここは使わない（名前は、前のまま）。
  */
 export const WEATHER_PLACES = [
   { id: "sapporo", name: "札幌", pref: "北海道", latitude: 43.06, longitude: 141.35 },
@@ -243,18 +245,27 @@ export const HOME_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 export const HOME_PHOTO_MAX_COUNT = 30;
 
 /**
+ * 天気予報の出どころ（Home Assistant の `weather.*` のエンティティの id）。
+ * HA のエンティティの id は、小文字・数字・下線だけ。
+ */
+export const weatherSourceIdSchema = z
+  .string()
+  .max(255)
+  .regex(/^weather\.[a-z0-9_]+$/);
+
+/**
  * `PATCH /api/home/settings` の本文。変えるものだけを入れる（どれか 1 つは要る）。
- * 場所は、null で「選ばない」（天気予報を出さない。家の外へ尋ねない）。
+ * 天気予報の出どころは、null で「選ばない」（天気予報を出さない）。
  */
 export const updateHomeSettingsRequestSchema = z
   .object({
-    weatherPlace: z.enum(weatherPlaceIds).nullable().optional(),
+    weatherSource: weatherSourceIdSchema.nullable().optional(),
     newsTopics: newsTopicsSchema.optional(),
     photoSeconds: homePhotoSecondsSchema.optional(),
     quakeScope: quakeScopeSchema.optional(),
     /**
      * 地震の知らせを絞る都道府県（`WEATHER_PLACES` の id で言う。使うのは、その都道府県の名前だけ）。
-     * 天気予報の場所とは、別に持つ。null・まだ決めていない間は、天気予報の場所の都道府県で絞る（前の版の画面のため）。
+     * null は、決めていない（「選んだ都道府県だけ」にしても、絞れないので、知らせない）。
      */
     quakePlace: z.enum(weatherPlaceIds).nullable().optional(),
     quakeInfoMinScale: quakeInfoMinScaleSchema.optional(),
@@ -282,7 +293,6 @@ export const homeSchema = z.object({
     }),
   ),
   settings: z.object({
-    weatherPlace: z.string().nullable(),
     newsTopics: z.array(z.string()),
     photoSeconds: z.number().int(),
     quakeScope: z.string(),
@@ -290,6 +300,8 @@ export const homeSchema = z.object({
     // 後から足した物（前の版の api の返事には、無い）
     quakePlace: z.string().nullable().optional(),
     quakeAlarmSound: z.string().optional(),
+    /** 天気予報の出どころ（HA の `weather.*` のエンティティの id）。null は、選んでいない */
+    weatherSource: z.string().nullable().optional(),
   }),
   /** 写真立ての写真（入れた順）。中身は `GET /api/home/photos/:id`。 */
   photos: z.array(z.object({ id: z.uuid() })),
@@ -304,8 +316,28 @@ export function knownHomeWidgets(layout: z.infer<typeof homeSchema>["layout"]): 
 }
 
 /**
- * `GET /api/home/weather` の返事。天気の種類は、WMO の番号（`code`）のまま渡す（言葉と絵は、画面が決める）。
- * 場所を選んでいなければ 404 `weather_not_set`、取れなければ 502 `weather_unavailable`。
+ * `GET /api/home/weather/sources` の返事（管理者だけ）。Home Assistant（HA）にある天気（`weather.*`）の一覧。
+ * 管理の「天気・ニュース」で、出どころを選ぶのに使う。`homeAssistant` は、api と HA のつながり
+ * （つながっていない間の一覧は、最後に知っていた物。初めは空）。
+ */
+export const weatherSourcesResponseSchema = z.object({
+  homeAssistant: homeAssistantStatusSchema,
+  sources: z.array(
+    z.object({
+      /** HA のエンティティの id（`weather.home` など）。設定の `weatherSource` に入れる */
+      id: z.string(),
+      /** HA での名前 */
+      name: z.string(),
+      /** HA で、いま使えるか */
+      available: z.boolean(),
+    }),
+  ),
+});
+
+/**
+ * `GET /api/home/weather` の返事。天気の種類は、WMO の番号（`code`）で渡す（言葉と絵は、画面が決める。
+ * api が、HA の天気の言葉を、この番号に直す）。`placeName` は、HA での、その天気の名前。
+ * 出どころを選んでいなければ 404 `weather_not_set`、取れなければ 502 `weather_unavailable`。
  */
 export const weatherResponseSchema = z.object({
   weather: z.object({
@@ -429,6 +461,7 @@ export type UpdateHomeSettingsRequest = z.infer<typeof updateHomeSettingsRequest
 export type SaveHomeLayoutRequest = z.infer<typeof saveHomeLayoutRequestSchema>;
 export type Home = z.infer<typeof homeSchema>;
 export type HomeResponse = z.infer<typeof homeResponseSchema>;
+export type WeatherSourcesResponse = z.infer<typeof weatherSourcesResponseSchema>;
 export type Weather = z.infer<typeof weatherResponseSchema>["weather"];
 export type WeatherResponse = z.infer<typeof weatherResponseSchema>;
 export type News = z.infer<typeof newsResponseSchema>["news"];

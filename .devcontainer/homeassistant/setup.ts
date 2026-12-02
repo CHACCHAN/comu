@@ -7,6 +7,8 @@
 //      （もう入っていて、HA が受け付ける時は、作らない）。
 //   3. 仮想のカメラ（compose の camera。作り物の ONVIF のカメラで、首を振れる）を、HA の ONVIF の連携で足す
 //      （camera.comu_dev_camera。名前は「テスト用 カメラ」）。前の形（generic カメラ）は、消して足し直す。
+//   4. 天気（鍵の要らない Met.no の連携）を足す。HA の家の場所が入っていなければ（緯度・経度が 0）、東京にする
+//      （日の出・日の入りが、HA の家の場所から決まるため）。Met.no の連携が、もうあれば、足さない。
 //
 // 使い方: bun .devcontainer/homeassistant/setup.ts [.env の場所]
 // トークン・パスワードは、出力にも出さない。
@@ -527,6 +529,53 @@ async function addCamera(token: string, socket: Socket): Promise<void> {
   );
 }
 
+// ---------- 天気 ----------
+
+/**
+ * HA の家の場所が入っていない時（緯度・経度が 0）に入れる所。東京（都庁のあたり。だれでも知っている所で、
+ * 使う人の家ではない）。本物の家の場所は、HA の画面で入れる。
+ */
+const DEFAULT_HOME = { latitude: 35.6895, longitude: 139.6917, elevation: 40 };
+
+/**
+ * 天気を、鍵の要らない Met.no の連携で足す（comu の api は、HA の weather.* から天気予報を取る）。何度走らせてもよい:
+ * 家の場所が入っていなければ、東京を入れる。Met.no の連携が、もうあれば、足さない（場所も変えない）。
+ */
+async function ensureWeather(token: string, socket: Socket): Promise<void> {
+  const config = await socket.call<{ latitude: number; longitude: number; elevation: number }>({
+    type: "get_config",
+  });
+  let home = {
+    latitude: config.latitude,
+    longitude: config.longitude,
+    elevation: config.elevation,
+  };
+  if (config.latitude === 0 && config.longitude === 0) {
+    await socket.call({ type: "config/core/update", ...DEFAULT_HOME });
+    home = DEFAULT_HOME;
+    log("HA の家の場所が入っていなかったので、東京にしました（日の出・日の入りのため）");
+  }
+  const res = await request("/api/config/config_entries/entry", { token });
+  if (!res.ok) throw new Error(`連携の一覧を読めない: HTTP ${res.status}`);
+  const entries = (await res.json()) as Array<{ domain: string }>;
+  if (entries.some((entry) => entry.domain === "met")) return;
+  const form = await json<FlowStep>("/api/config/config_entries/flow", { handler: "met" }, token);
+  if (form.type !== "form")
+    throw new Error(`Met.no の連携を始められない: ${form.reason ?? form.type}`);
+  const done = await json<FlowStep>(
+    `/api/config/config_entries/flow/${form.flow_id}`,
+    {
+      location: { latitude: home.latitude, longitude: home.longitude },
+      elevation: Math.round(home.elevation),
+    },
+    token,
+  );
+  if (done.type !== "create_entry") {
+    throw new Error(`Met.no の連携を足せない: ${done.reason ?? JSON.stringify(done.errors ?? {})}`);
+  }
+  log("天気（Met.no の連携。鍵は要らない）を足しました");
+}
+
 // ---------- 全体 ----------
 
 async function main(): Promise<void> {
@@ -571,9 +620,15 @@ async function main(): Promise<void> {
     if (socket === null) throw new Error("作ったトークンを、HA が断った");
   }
 
-  // 3. 仮想のカメラと、片付け
+  // 3. 仮想のカメラ、4. 天気と、片付け
   try {
     await ensureCamera(apiToken as string, socket);
+    try {
+      await ensureWeather(apiToken as string, socket);
+    } catch (error) {
+      // 天気が無くても、ほかの事（通話・カメラ）は使える。HA の画面で足せる
+      log(`天気を足せませんでした: ${error instanceof Error ? error.message : error}`);
+    }
     await removeOldTokens(socket);
   } finally {
     socket.close();

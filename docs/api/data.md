@@ -89,12 +89,12 @@
 | --- | --- |
 | `HomeBoard.id` | いつも `1`（家じゅうで同じ配置なので、行は 1 つ） |
 | `layout`（JSON） | 置いてある物の並び（`packages/shared` の `homeLayoutSchema`） |
-| `weatherPlace` | 家のある場所（`WEATHER_PLACES` の id）。`NULL` は、選んでいない |
+| `weatherSource` | 天気予報の出どころ（Home Assistant の天気のエンティティの id。`weather.…`）。`NULL` は、選んでいない（天気予報を出さない） |
 | `newsTopics` | ニュースの分野（`NEWS_SOURCES` の id の並び）。空は、出さない（家の外へ尋ねない） |
 | `photoSeconds` | 写真立ての、1 枚を出しておく秒数（初めは 20） |
 | `quakeScope` | 地震の知らせを、どこの物まで受けるか（`QUAKE_SCOPES`）。`off` は、受けない（家の外へ、つながない） |
 | `quakeInfoMinScale` | 地震情報を知らせる、いちばん小さい震度。`NULL` は、知らせない |
-| `quakePlace` | 地震の知らせを絞る都道府県。`NULL` の間は、`weatherPlace` の都道府県で絞る（前の版の設定のため） |
+| `quakePlace` | 地震の知らせを絞る都道府県（`WEATHER_PLACES` の id）。`NULL` は、決めていない（前の版の `weatherPlace` は、migration `20261202012611_home_weather_source` が、`NULL` の家に写してから消した） |
 | `quakeAlarmSound` | 緊急地震速報の音（`QUAKE_ALARM_SOUNDS` の id か、`custom`＝家の音の `alarm`）。初めは `two-tone` |
 | `HomePhoto.contentType`・`bytes`・`createdAt` | 形式・写真そのもの・入れた時 |
 
@@ -298,6 +298,5 @@ Redis の 15 番は e2e が使うので、`COMU_TEST_SLOT` は 13 まで（`test
 ## まだの事
 
 - セッションの中の利用者（名前・管理者かどうか）は、ログインした時の写し。IdP でグループを外しても、`users.isAdmin` も Redis のセッションも、次のログインまで変わらない。→ [開発計画](../plan.md) の 7 章「分かっていて、まだ直していないこと」
-- `home_board.quakePlace` が `NULL` の間は `weatherPlace` で絞る、という前の版のための読み替えが残っている。
-- ホームの天気・ニュースの設定（`weatherPlace`・`newsTopics`）は、Home Assistant を窓口にする（2026-12-01 に決まった。まだ作っていない）時に、形が変わる（HA から貰った一覧から、管理者が選ぶ形になる）。→ [開発計画](../plan.md) の 9 章
+- ホームのニュースの設定（`newsTopics`）は、Home Assistant を窓口にする（2026-12-01 に決まった。天気は済んだ）時に、形が変わる（HA から貰った一覧から、管理者が選ぶ形になる）。→ [開発計画](../plan.md) の 9 章
 - 地震の知らせは、HA を通さず、タブレットのアプリが直に受け取る形にすると決まった（2026-12-01。まだ作っていない）。いまは、api の `home` が受けて、`home:quake:<id>`（Redis）で「同じ知らせを 1 度だけ」にしている。作り替えた後に、この鍵と `home_board.quake*` がどうなるかは、まだ決まっていない。→ [開発計画](../plan.md) の 9 章

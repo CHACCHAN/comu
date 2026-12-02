@@ -1,6 +1,11 @@
-// ホームの画面（スマートホームのトップ画面）のルート。配置・設定・写真立ての写真を持ち、天気予報とニュースを、家の外から取って渡す。
+// ホームの画面（スマートホームのトップ画面）のルート。配置・設定・写真立ての写真を持ち、天気予報（Home Assistant から）とニュースを取って渡す。
 // 読み書きするのは home_board と home_photos のテーブルだけ。配置と設定は、家じゅうで同じ（行は 1 つ）。
-import type { HomeResponse, NewsResponse, WeatherResponse } from "@comu/shared";
+import type {
+  HomeResponse,
+  NewsResponse,
+  WeatherResponse,
+  WeatherSourcesResponse,
+} from "@comu/shared";
 import {
   DEFAULT_HOME_LAYOUT,
   HOME_PHOTO_MAX_BYTES,
@@ -17,6 +22,7 @@ import { type AppEnv, requireAdmin, requirePrincipal } from "../../platform/prin
 import { fileResponse, imageTypeOf, uploadLimit } from "../../platform/upload";
 import { BOARD_ID, readHome, readSettings } from "./board";
 import type { Outside } from "./outside";
+import type { HomeWeather } from "./weather";
 
 const idParam = validate("param", z.object({ id: z.uuid() }));
 
@@ -26,11 +32,17 @@ async function changed(): Promise<HomeResponse> {
   return { home: await readHome() };
 }
 
-/**
- * ホームのルート。`outside` は、家の外に尋ねる口。
- * `onSettingsChanged` は、設定が変わった後に呼ぶ（地震の知らせを、つなぐ・やめる）。
- */
-export function createHomeRoutes(outside: Outside, onSettingsChanged: () => Promise<void>) {
+export type HomeRouteParts = {
+  /** 天気予報の口（Home Assistant から取る） */
+  weather: HomeWeather;
+  /** 家の外に尋ねる口（ニュース） */
+  outside: Outside;
+  /** 設定が変わった後に呼ぶ（地震の知らせを、つなぐ・やめる） */
+  onSettingsChanged: () => Promise<void>;
+};
+
+/** ホームのルート。 */
+export function createHomeRoutes({ weather, outside, onSettingsChanged }: HomeRouteParts) {
   return (
     new Hono<AppEnv>()
       .get("/", requirePrincipal, async (c) => {
@@ -62,17 +74,22 @@ export function createHomeRoutes(outside: Outside, onSettingsChanged: () => Prom
           return c.json(await changed(), 200);
         },
       )
-      // 天気予報。場所を選んでいない間は、家の外へ尋ねない
+      // 天気予報。出どころを選んでいない間は、Home Assistant にも尋ねない
       .get("/weather", requirePrincipal, async (c) => {
-        const { weatherPlace } = await readSettings();
-        if (weatherPlace === null) {
-          return jsonError(c, 404, "weather_not_set", "天気予報の場所を、まだ選んでいない");
+        const { weatherSource } = await readSettings();
+        if (weatherSource === null) {
+          return jsonError(c, 404, "weather_not_set", "天気予報の出どころを、まだ選んでいない");
         }
-        const weather = await outside.weather(weatherPlace);
-        if (weather === null) {
+        const forecast = await weather.forecast(weatherSource);
+        if (forecast === null) {
           return jsonError(c, 502, "weather_unavailable", "天気予報を取れなかった");
         }
-        return c.json({ weather } satisfies WeatherResponse);
+        return c.json({ weather: forecast } satisfies WeatherResponse);
+      })
+      // Home Assistant にある天気の一覧（管理者が、出どころを選ぶ）。つながっていない時も 200 で、
+      // つながり（`homeAssistant`）と、最後に知っていた一覧を返す（画面が、訳を言う）
+      .get("/weather/sources", requireAdmin, (c) => {
+        return c.json(weather.sources() satisfies WeatherSourcesResponse);
       })
       // ニュースの見出し。分野を選んでいない間は、家の外へ尋ねない
       .get("/news", requirePrincipal, async (c) => {

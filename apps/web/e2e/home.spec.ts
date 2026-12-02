@@ -18,7 +18,7 @@ import {
   sendQuake,
   tones,
 } from "./home-support";
-import { MEDIA_BROWSER_ARGS, ORIGIN } from "./stack/env";
+import { FAKE_HOME_ASSISTANT, MEDIA_BROWSER_ARGS, ORIGIN } from "./stack/env";
 import {
   callButton,
   closeDialog,
@@ -105,7 +105,7 @@ test("タブレットのホームは、送らずに全部が見える。スマ�
   await test.step("選ぶまでは、天気予報もニュースも出さない（家の外には、何も尋ねない）", async () => {
     await expect(tile(tablet, "天気予報")).toContainText("天気予報は、まだ出していません");
     // タブレットからは変えられないので、管理の案内ではなく、待つように言う
-    await expect(tile(tablet, "天気予報")).toContainText("管理者が場所を選ぶと、ここに出ます。");
+    await expect(tile(tablet, "天気予報")).toContainText("管理者が天気を選ぶと、ここに出ます。");
     await expect(tile(tablet, "ニュース")).toContainText("ニュースは、まだ出していません");
     await expect(tile(tablet, "写真")).toContainText("写真は、まだありません");
     await expect(tile(tablet, "写真")).toContainText("管理者が写真を入れると、ここに順に出ます。");
@@ -140,7 +140,7 @@ test("タブレットのホームは、送らずに全部が見える。スマ�
   });
 });
 
-test("管理者が、家のある所とニュースの分野を選ぶと、タブレットのホームに、天気予報とニュースが出る", async ({
+test("管理者が、天気（Home Assistant の）とニュースの分野を選ぶと、タブレットのホームに、天気予報とニュースが出る", async ({
   page: admin,
   browser,
 }) => {
@@ -162,10 +162,17 @@ test("管理者が、家のある所とニュースの分野を選ぶと、タ�
   expect(askedByAdmin).toEqual({ weather: 0, news: 0 });
   expect(askedByTablet).toEqual({ weather: 0, news: 0 });
 
-  await test.step("場所と分野を選んで、保存する", async () => {
+  await test.step("Home Assistant にある天気と、分野を選んで、保存する", async () => {
     const dialog = await openHomeDialog(admin, "天気・ニュース");
-    await expect(dialog.getByLabel("家のある所（天気予報）")).toHaveValue("none");
-    await dialog.getByLabel("家のある所（天気予報）").selectOption({ label: "千葉" });
+    const source = dialog.getByLabel("天気の出どころ");
+    await expect(source).toHaveValue("none");
+    // HA にある天気が並ぶ。HA で使えない物は、そう言う
+    await expect(source.getByRole("option")).toHaveText([
+      "選ばない（天気予報を出さない）",
+      "千葉",
+      "庭の観測所（いまは使えません）",
+    ]);
+    await source.selectOption({ label: "千葉" });
     await dialog.getByRole("checkbox", { name: "主なニュース" }).check();
     await dialog.getByRole("checkbox", { name: "スポーツ" }).check();
     await dialog.getByRole("button", { name: "保存する" }).click();
@@ -197,7 +204,7 @@ test("管理者が、家のある所とニュースの分野を選ぶと、タ�
     expect(askedByAdmin).toEqual({ weather: 0, news: 0 });
 
     const dialog = await openHomeDialog(admin, "天気・ニュース");
-    await expect(dialog.getByLabel("家のある所（天気予報）")).toHaveValue("chiba");
+    await expect(dialog.getByLabel("天気の出どころ")).toHaveValue("weather.chiba");
     await expect(dialog.getByRole("checkbox", { name: "主なニュース" })).toBeChecked();
     await expect(dialog.getByRole("checkbox", { name: "スポーツ" })).toBeChecked();
     await expect(dialog.getByRole("checkbox", { name: "国際" })).not.toBeChecked();
@@ -206,7 +213,7 @@ test("管理者が、家のある所とニュースの分野を選ぶと、タ�
   await test.step("選ぶのをやめると、出なくなる", async () => {
     const dialog = admin.getByRole("dialog", { name: "天気・ニュース" });
     await dialog
-      .getByLabel("家のある所（天気予報）")
+      .getByLabel("天気の出どころ")
       .selectOption({ label: "選ばない（天気予報を出さない）" });
     await dialog.getByRole("checkbox", { name: "主なニュース" }).uncheck();
     await dialog.getByRole("checkbox", { name: "スポーツ" }).uncheck();
@@ -328,7 +335,7 @@ test("タブレットのホームの面を押すと、その面だけが、ホ�
   await login(admin, "admin");
   const room = await seedRoom(admin, TABLET.room);
   await seedHomeSettings(admin, {
-    weatherPlace: "chiba",
+    weatherSource: FAKE_HOME_ASSISTANT.weather.entityId,
     newsTopics: ["google-top", "google-sports"],
   });
   for (const [width, height] of [
@@ -376,7 +383,7 @@ test("タブレットのホームの面を押すと、その面だけが、ホ�
     await expectFills(tablet, "天気予報");
     await expectNoScroll(tablet);
     await expect(places(tablet)).toBeVisible();
-    await expect(tile(tablet, "天気予報")).toContainText("Open-Meteo の予報");
+    await expect(tile(tablet, "天気予報")).toContainText("Home Assistant の予報");
   });
 
   await test.step("広げた天気予報では、日を選んで、時間ごとの予報を見られる", async () => {
@@ -415,7 +422,7 @@ test("タブレットのホームの面を押すと、その面だけが、ホ�
     await expectNoScroll(tablet);
     await expect(weather.getByText("晴れ", { exact: true }).first()).toBeInViewport({ ratio: 1 });
     await expect(tomorrow.getByRole("rowheader", { name: /^風/ })).toBeInViewport({ ratio: 1 });
-    await expect(weather.getByText(/Open-Meteo の予報/)).toBeInViewport({ ratio: 1 });
+    await expect(weather.getByText(/Home Assistant の予報/)).toBeInViewport({ ratio: 1 });
     await expect(places(tablet)).toBeInViewport();
   });
 

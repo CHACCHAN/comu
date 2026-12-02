@@ -56,6 +56,7 @@ async function resetOnce(): Promise<void> {
   await redis.send("FLUSHDB", []);
   homeAssistant.setCameras(HA_CAMERAS);
   homeAssistant.setDevices(FAKE_HOME_ASSISTANT.devices);
+  homeAssistant.setWeathers(FAKE_HOME_ASSISTANT.weathers);
   homeAssistant.clearServiceCalls();
   homeAssistant.failServices(false);
   llm.reset();
@@ -113,6 +114,7 @@ const homeAssistant = await startFakeHomeAssistant({
   token: FAKE_HOME_ASSISTANT.token,
   cameras: HA_CAMERAS,
   devices: FAKE_HOME_ASSISTANT.devices,
+  weathers: FAKE_HOME_ASSISTANT.weathers,
 });
 
 // 6. LLM。e2e の api は、絵を頼まれた時に、ここへ頼む

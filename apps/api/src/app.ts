@@ -92,7 +92,7 @@ const homeAssistant = createHomeAssistant({
 const cameras = createCameras({ homeAssistant });
 
 // ホームの画面（配置・天気・ニュース・写真）と、地震の知らせ。知らせは、platform/events を通って realtime が画面へ送る
-const home = createHome({ quakeUrl: env.QUAKE_WS_URL });
+const home = createHome({ quakeUrl: env.QUAKE_WS_URL, homeAssistant });
 
 // 言葉のモデル（LLM）。窓口は LiteLLM（URL とモデルの名前が無ければ、使わない）。いまは、部屋の絵の候補を作るだけ
 const llm = createLlm({

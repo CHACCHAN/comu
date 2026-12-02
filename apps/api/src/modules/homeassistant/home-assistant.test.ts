@@ -4,8 +4,10 @@ import {
   CANNED_ANSWER,
   type FakeCameraEntity,
   type FakeDevice,
+  type FakeForecast,
   type FakeHomeAssistant,
   type FakeHomeAssistantOptions,
+  type FakeWeatherEntity,
   startFakeHomeAssistant,
 } from "@comu/fake-home-assistant";
 import { createHomeAssistant, HomeAssistantError } from "./home-assistant";
@@ -828,4 +830,180 @@ test("stop で、つながりを閉じ、開いていたつなぎを error で�
     "home_assistant_unavailable",
   );
   home.stop();
+});
+
+// --- 天気 ---
+
+const DAILY: FakeForecast[] = [
+  {
+    datetime: "2026-12-02T03:00:00+00:00",
+    condition: "rainy",
+    temperature: 14.5,
+    templow: 6,
+    precipitation: 3.2,
+    wind_speed: 18,
+    humidity: 70,
+  },
+  { datetime: "2026-12-03T03:00:00+00:00", condition: "sunny", temperature: 12, templow: 4 },
+];
+const HOURLY: FakeForecast[] = [
+  {
+    datetime: "2026-12-02T01:00:00+00:00",
+    condition: "cloudy",
+    temperature: 9.5,
+    precipitation: 0,
+    precipitation_probability: 20,
+    wind_speed: 7.2,
+  },
+];
+const HOME_WEATHER: FakeWeatherEntity = {
+  entityId: "weather.home",
+  name: "家の天気",
+  condition: "partlycloudy",
+  temperature: 11.5,
+  daily: DAILY,
+  hourly: HOURLY,
+};
+const SUN = {
+  state: "below_horizon" as const,
+  nextRising: "2026-12-02T21:33:00+00:00",
+  nextSetting: "2026-12-03T07:28:00+00:00",
+};
+
+test("天気: weather.* を、名前の順の一覧にする。増減・名前・使えるかが変わった時にだけ知らせる", async () => {
+  const ha = await startHa({
+    weathers: [
+      HOME_WEATHER,
+      { entityId: "weather.away", name: "いなか", condition: "unavailable" },
+    ],
+  });
+  const { home, changes } = connect(ha.url);
+  await until(() => home.weatherSources().length === 2, "天気の一覧が届く");
+  expect(home.weatherSources()).toEqual([
+    { entityId: "weather.away", name: "いなか", available: false },
+    { entityId: "weather.home", name: "家の天気", available: true },
+  ]);
+  // カメラの一覧には、入らない
+  expect(home.cameras().map((camera) => camera.entityId)).toEqual([LIVING.entityId, GATE.entityId]);
+
+  // 天気の言葉（状態）が変わっただけでは、知らせない。使えなくなったら、知らせる
+  const seen = changes.length;
+  ha.setState("weather.home", "rainy");
+  ha.setState("weather.home", "unavailable");
+  await until(() => changes.length === seen + 1, "使えなくなったことを知らせる");
+  expect(home.weatherSources()[1]).toMatchObject({ available: false });
+
+  ha.setWeathers([HOME_WEATHER]);
+  await until(() => home.weatherSources().length === 1, "減ったことを知らせる");
+  expect(home.weatherSources()).toEqual([
+    { entityId: "weather.home", name: "家の天気", available: true },
+  ]);
+});
+
+test("天気: 予報は、頼まれた時に HA に尋ね（日ごとと時間ごと）、単位をそろえて渡す。属性は出さない", async () => {
+  const ha = await startHa({ weathers: [HOME_WEATHER], sun: SUN, timeZone: "Asia/Tokyo" });
+  const { home } = connect(ha.url);
+  await until(() => home.weatherSources().length === 1, "天気の一覧が届く");
+  // 一覧を読むだけでは、予報を尋ねない
+  expect(ha.serviceCalls()).toEqual([]);
+
+  // 時計の名前は、つながった後に、別に読む（届くまでは null）
+  let forecast = await home.weatherForecast("weather.home");
+  for (let tries = 0; tries < 100 && forecast.timeZone === null; tries++) {
+    await Bun.sleep(5);
+    forecast = await home.weatherForecast("weather.home");
+  }
+  expect(forecast).toEqual({
+    entityId: "weather.home",
+    name: "家の天気",
+    timeZone: "Asia/Tokyo",
+    current: { condition: "partlycloudy", temperature: 11.5 },
+    daily: [
+      {
+        datetime: "2026-12-02T03:00:00+00:00",
+        condition: "rainy",
+        temperature: 14.5,
+        templow: 6,
+        precipitationProbability: null,
+        precipitation: 3.2,
+        windSpeed: 5,
+      },
+      {
+        datetime: "2026-12-03T03:00:00+00:00",
+        condition: "sunny",
+        temperature: 12,
+        templow: 4,
+        precipitationProbability: null,
+        precipitation: null,
+        windSpeed: null,
+      },
+    ],
+    hourly: [
+      {
+        datetime: "2026-12-02T01:00:00+00:00",
+        condition: "cloudy",
+        temperature: 9.5,
+        templow: null,
+        precipitationProbability: 20,
+        precipitation: 0,
+        windSpeed: 2,
+      },
+    ],
+    sun: {
+      aboveHorizon: false,
+      nextRising: "2026-12-02T21:33:00+00:00",
+      nextSetting: "2026-12-03T07:28:00+00:00",
+    },
+  });
+  expect(JSON.stringify(forecast)).not.toContain("attribution");
+  const calls = ha.serviceCalls().slice(-2);
+  expect(
+    calls.map((call) => `${call.domain}.${call.service}:${call.serviceData.type}`).sort(),
+  ).toEqual(["weather.get_forecasts:daily", "weather.get_forecasts:hourly"]);
+  expect(calls[0]?.target).toEqual({ entity_id: "weather.home" });
+});
+
+test("天気: 出せる予報だけを尋ねる。日の出（sun.sun）が無ければ null", async () => {
+  const ha = await startHa({ weathers: [{ ...HOME_WEATHER, hourly: null }] });
+  const { home } = connect(ha.url);
+  await until(() => home.weatherSources().length === 1, "天気の一覧が届く");
+  const forecast = await home.weatherForecast("weather.home");
+  expect(forecast.daily).toHaveLength(2);
+  expect(forecast.hourly).toEqual([]);
+  expect(forecast.sun).toBeNull();
+  expect(ha.serviceCalls().map((call) => call.serviceData.type)).toEqual(["daily"]);
+});
+
+test("天気: 無い天気・天気でないエンティティ・つながっていない HA・HA が断った時は、訳を付けて断る", async () => {
+  const unconfigured = createHomeAssistant({ retryMs: RETRY_MS });
+  cleanups.push(() => unconfigured.stop());
+  expect(unconfigured.weatherSources()).toEqual([]);
+  expect(await failureOf(unconfigured.weatherForecast("weather.home"))).toBe(
+    "home_assistant_unavailable",
+  );
+
+  const ha = await startHa({ weathers: [HOME_WEATHER] });
+  const { home } = connect(ha.url);
+  await until(() => home.weatherSources().length === 1, "天気の一覧が届く");
+  expect(await failureOf(home.weatherForecast("weather.nowhere"))).toBe(
+    "weather_not_in_home_assistant",
+  );
+  expect(await failureOf(home.weatherForecast(LIVING.entityId))).toBe(
+    "weather_not_in_home_assistant",
+  );
+  expect(ha.serviceCalls()).toEqual([]);
+
+  ha.failServices(true);
+  const refused = await home.weatherForecast("weather.home").catch((error) => error);
+  expect(refused).toBeInstanceOf(HomeAssistantError);
+  expect(refused.code).toBe("weather_forecast_failed");
+  expect(refused.message).toContain("home_assistant_error");
+  ha.failServices(false);
+  expect((await home.weatherForecast("weather.home")).daily).toHaveLength(2);
+
+  // HA が止まっても、最後の一覧は持つ。予報は、断る
+  await ha.stop();
+  await until(() => home.status === "unreachable", "切れたことに気づく");
+  expect(home.weatherSources()).toHaveLength(1);
+  expect(await failureOf(home.weatherForecast("weather.home"))).toBe("home_assistant_unavailable");
 });

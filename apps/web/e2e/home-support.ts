@@ -81,8 +81,8 @@ export const NEWS = {
 };
 
 /**
- * 家の外のサービス（天気予報・ニュース）の代わり。試験では、本物の Open-Meteo や Google ニュースには尋ねない:
- * 画面が api に尋ねた所で、決めた返事を返す（api が外に尋ねる所は、api の試験が、作り物の相手で確かめている）。
+ * 天気予報（Home Assistant から）とニュース（家の外から）の代わり。試験では、HA の予報や Google ニュースには尋ねない:
+ * 画面が api に尋ねた所で、決めた返事を返す（api が HA・外に尋ねる所は、api の試験が、作り物の相手で確かめている）。
  * 返るのは、画面が尋ねた回数。
  */
 export async function mockOutside(page: Page): Promise<{ weather: number; news: number }> {

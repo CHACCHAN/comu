@@ -3,20 +3,23 @@ import { events } from "../../platform/events";
 import { redis } from "../../platform/redis";
 import { readQuakeSettings } from "./board";
 import { createOutside, type Outside } from "./outside";
+import type { HomePorts } from "./ports";
 import { createQuakeFeed, type QuakeSocket, quakeIdOf, toAlert } from "./quake";
 import { createHomeRoutes } from "./routes";
+import { createWeather } from "./weather";
 
 /** 設定を見直す間隔（ほかのレプリカで変えた設定に、追いつくため）。 */
 const RESYNC_MS = 60_000;
 /** 同じ知らせを、もう 1 度送らない長さ（秒）。 */
 const SEEN_SECONDS = 15 * 60;
 
-export type HomeOptions = {
+export type HomeOptions = HomePorts & {
   /** 地震の知らせを受ける口（P2P地震情報の WebSocket）。 */
   quakeUrl: string;
-  /** 家の外に尋ねる口と、WebSocket のつなぎ方。試験で代える。 */
+  /** 家の外に尋ねる口・WebSocket のつなぎ方・いまの時。試験で代える。 */
   outside?: Outside;
   connect?: (url: string) => QuakeSocket;
+  now?: () => number;
 };
 
 export function createHome(options: HomeOptions) {
@@ -65,7 +68,11 @@ export function createHome(options: HomeOptions) {
   }
 
   return {
-    routes: createHomeRoutes(options.outside ?? createOutside(), sync),
+    routes: createHomeRoutes({
+      weather: createWeather(options, { now: options.now }),
+      outside: options.outside ?? createOutside(),
+      onSettingsChanged: sync,
+    }),
 
     /** 裏の仕事を始める。何度呼んでもよい。 */
     async start(): Promise<void> {

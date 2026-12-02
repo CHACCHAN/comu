@@ -1,13 +1,13 @@
 import {
   type Home,
+  type HomeAssistantStatus,
   NEWS_SOURCES,
   type NewsSourceId,
   type UpdateHomeSettingsRequest,
-  WEATHER_PLACES,
 } from "@comu/shared";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../messages";
-import { useUpdateHomeSettings } from "../../queries";
+import { useUpdateHomeSettings, useWeatherSources } from "../../queries";
 import { Button } from "../../ui/Button";
 import { CheckChips } from "../../ui/CheckChips";
 import { Dialog, DialogActions, DialogLead } from "../../ui/Dialog";
@@ -20,24 +20,35 @@ import { useToast } from "../../ui/Toast";
 /** 欄の値（選んでいない）。 */
 const NONE = "none";
 
-const placeOf = (id: string | null) => WEATHER_PLACES.find((place) => place.id === id) ?? null;
-/** 県庁のある市の名前に、都道府県を添える（「札幌（北海道）」。同じ名前なら、添えない）。 */
-const placeLabel = (place: (typeof WEATHER_PLACES)[number]) =>
-  place.name === place.pref ? place.name : `${place.name}（${place.pref}）`;
+/** Home Assistant とつながっていない時に、天気の欄の下に出す言葉。 */
+const STATUS_TEXT: Record<Exclude<HomeAssistantStatus, "connected">, string> = {
+  unconfigured:
+    "comu は、まだ Home Assistant につながっていません。comu の設定に、Home Assistant の URL とトークンを入れると、天気を選べます。",
+  connecting: "Home Assistant につないでいます…",
+  auth_failed:
+    "Home Assistant が、comu のトークンを断りました。Home Assistant で作ったトークンを、comu の設定に入れ直してください。",
+  unreachable: "Home Assistant に届きません。Home Assistant が動いているかを確かめてください。",
+};
 
 const sameSet = (a: ReadonlySet<string>, b: readonly string[]) =>
   a.size === b.length && b.every((item) => a.has(item));
 
 /**
- * ホームに出す物を選ぶ（管理者だけ）: 家のある所（天気予報）・ニュースの分野。
- * 選ぶまでは、comu は、家の外のサービスに何も尋ねない。選ぶと、ここに書いてある相手にだけ尋ねる。
+ * ホームに出す物を選ぶ（管理者だけ）: 天気予報の出どころ（Home Assistant にある天気）・ニュースの分野。
+ * 選ぶまでは、comu は、何も取りに行かない。天気の連携そのもの（Met.no など）は、Home Assistant の画面で足す。
  * 地震の知らせは、別の画面（`QuakeSettingsDialog`）。
  */
 export function HomeSettingsDialog({ home, onClose }: { home: Home; onClose: () => void }) {
   const toast = useToast();
   const update = useUpdateHomeSettings();
   const { settings } = home;
-  const [placeId, setPlaceId] = useState(placeOf(settings.weatherPlace)?.id ?? null);
+  const savedSource = settings.weatherSource ?? null;
+  const [source, setSource] = useState<string | null>(savedSource);
+  const sources = useWeatherSources();
+  const listed = sources.data?.sources ?? [];
+  const status = sources.data?.homeAssistant;
+  // 選んである出どころが、HA の一覧に無い時（消された・まだ一覧が届いていない）も、選んだまま見せる
+  const unlisted = source !== null && !listed.some((candidate) => candidate.id === source);
   const [topics, setTopics] = useState<Set<NewsSourceId>>(
     () => new Set(NEWS_SOURCES.map((s) => s.id).filter((id) => settings.newsTopics.includes(id))),
   );
@@ -46,7 +57,7 @@ export function HomeSettingsDialog({ home, onClose }: { home: Home; onClose: () 
     event.preventDefault();
     // 変えたものだけを送る
     const changes: UpdateHomeSettingsRequest = {
-      weatherPlace: placeId === (placeOf(settings.weatherPlace)?.id ?? null) ? undefined : placeId,
+      weatherSource: source === savedSource ? undefined : source,
       newsTopics: sameSet(topics, settings.newsTopics) ? undefined : [...topics],
     };
     if (Object.values(changes).every((value) => value === undefined)) {
@@ -65,25 +76,41 @@ export function HomeSettingsDialog({ home, onClose }: { home: Home; onClose: () 
     <Dialog title="天気・ニュース" onClose={onClose}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-5">
         <DialogLead picture={<Picture kind="sky" className="h-12 w-auto" />}>
-          選ぶと、comu
-          のサーバーが、家の外のサービスから取って来ます。選ばなければ、外には何も尋ねません。
+          天気は Home Assistant から、ニュースは Google
+          ニュースから取って来ます。選ばなければ、何も取りに行きません。
         </DialogLead>
 
         <FieldGroup legend="天気予報">
           <SelectField
-            label="家のある所（天気予報）"
-            hint="近い市を選ぶと、その市の予報を Open-Meteo から取ります。送るのは、その市の場所（緯度・経度）だけです。"
-            value={placeId ?? NONE}
-            onChange={(event) => setPlaceId(placeOf(event.target.value)?.id ?? null)}
+            label="天気の出どころ"
+            hint="Home Assistant にある天気から選びます。"
+            value={source ?? NONE}
+            onChange={(event) => setSource(event.target.value === NONE ? null : event.target.value)}
             className="bg-surface"
           >
             <option value={NONE}>選ばない（天気予報を出さない）</option>
-            {WEATHER_PLACES.map((candidate) => (
+            {listed.map((candidate) => (
               <option key={candidate.id} value={candidate.id}>
-                {placeLabel(candidate)}
+                {candidate.available ? candidate.name : `${candidate.name}（いまは使えません）`}
               </option>
             ))}
+            {unlisted && <option value={source}>{source}</option>}
           </SelectField>
+          {sources.isError ? (
+            <Notice>{errorMessage(sources.error)}</Notice>
+          ) : status !== undefined && status !== "connected" ? (
+            <Notice>{STATUS_TEXT[status]}</Notice>
+          ) : status === "connected" && listed.length === 0 ? (
+            <Notice>
+              Home Assistant に、天気がありません。Home Assistant の画面で、天気の連携（Met.no
+              など）を足してください。
+            </Notice>
+          ) : status === "connected" && unlisted ? (
+            <Notice>
+              選んである天気（{source}）が、Home Assistant
+              に見当たりません。ほかの天気を選んでください。
+            </Notice>
+          ) : null}
         </FieldGroup>
 
         <FieldGroup legend="ニュース">

@@ -10,7 +10,9 @@ import {
   newsResponseSchema,
   type Principal,
   type Weather,
+  type WeatherSourcesResponse,
   weatherResponseSchema,
+  weatherSourcesResponseSchema,
 } from "@comu/shared";
 import {
   adminUser,
@@ -23,6 +25,7 @@ import {
 import { db } from "../../platform/db";
 import type { Outside } from "./outside";
 import { createHomeRoutes } from "./routes";
+import type { HomeWeather } from "./weather";
 
 const UNKNOWN_ID = "01900000-0000-7000-8000-0000000000ff";
 /** いちばん小さい PNG の頭（中身は、形式を見分ける所までしか見ない）。 */
@@ -40,22 +43,34 @@ const NEWS: News = {
   fetchedAt: "2026-11-28T12:00:00.000Z",
 };
 
-/** 家の外の代わり。尋ねられた事を覚える。 */
+const SOURCES: WeatherSourcesResponse = {
+  homeAssistant: "connected",
+  sources: [{ id: "weather.home", name: "家の天気", available: true }],
+};
+
+/** Home Assistant の天気と、家の外の代わり。尋ねられた事を覚える。 */
 let asked: string[] = [];
 let outsideUp = true;
 let settingsChanges = 0;
-const outside: Outside = {
-  weather: async (place) => {
-    asked.push(`weather:${place}`);
+const weather: HomeWeather = {
+  sources: () => SOURCES,
+  forecast: async (source) => {
+    asked.push(`weather:${source}`);
     return outsideUp ? WEATHER : null;
   },
+};
+const outside: Outside = {
   news: async (topics) => {
     asked.push(`news:${topics.join("+")}`);
     return outsideUp ? NEWS : null;
   },
 };
-const routes = createHomeRoutes(outside, async () => {
-  settingsChanges += 1;
+const routes = createHomeRoutes({
+  weather,
+  outside,
+  onSettingsChanged: async () => {
+    settingsChanges += 1;
+  },
 });
 
 beforeEach(async () => {
@@ -98,7 +113,7 @@ test("初めは、初めの配置で、天気とニュースは選んでいな�
     expect(await home(principal)).toEqual({
       layout: DEFAULT_HOME_LAYOUT,
       settings: {
-        weatherPlace: null,
+        weatherSource: null,
         newsTopics: [],
         photoSeconds: 20,
         quakeScope: "off",
@@ -166,7 +181,7 @@ test("設定を変えられるのは、管理者だけ。変えた物だけが�
   expect(settingsChanges).toBe(0);
 
   const seen = await eventsDuring(async () => {
-    const res = await call(adminUser, "PATCH", "/settings", { weatherPlace: "chiba" });
+    const res = await call(adminUser, "PATCH", "/settings", { weatherSource: "weather.home" });
     expect(res.status).toBe(200);
   });
   expect(seen).toEqual([{ name: "home.changed", payload: {} }]);
@@ -179,7 +194,7 @@ test("設定を変えられるのは、管理者だけ。変えた物だけが�
     quakeInfoMinScale: 30,
   });
   expect((await home()).settings).toEqual({
-    weatherPlace: "chiba",
+    weatherSource: "weather.home",
     // 並びは、決まった順（選んだ順ではない）
     newsTopics: ["google-top", "google-sports"],
     photoSeconds: 60,
@@ -188,10 +203,10 @@ test("設定を変えられるのは、管理者だけ。変えた物だけが�
     quakePlace: null,
     quakeAlarmSound: "two-tone",
   });
-  // 地震の知らせの都道府県と、速報の音は、天気予報の場所とは別に持つ
+  // 地震の知らせの都道府県と、速報の音は、天気予報の出どころとは別に持つ
   await call(adminUser, "PATCH", "/settings", { quakePlace: "osaka", quakeAlarmSound: "buzzer" });
   expect((await home()).settings).toMatchObject({
-    weatherPlace: "chiba",
+    weatherSource: "weather.home",
     quakePlace: "osaka",
     quakeAlarmSound: "buzzer",
   });
@@ -201,13 +216,13 @@ test("設定を変えられるのは、管理者だけ。変えた物だけが�
   // 設定を変えても、配置は、そのまま
   expect((await home()).layout).toEqual(DEFAULT_HOME_LAYOUT);
 
-  await call(adminUser, "PATCH", "/settings", { weatherPlace: null, quakeInfoMinScale: null });
+  await call(adminUser, "PATCH", "/settings", { weatherSource: null, quakeInfoMinScale: null });
   expect((await home()).settings).toMatchObject({
-    weatherPlace: null,
+    weatherSource: null,
     newsTopics: ["google-top", "google-sports"],
     quakeScope: "area",
     quakeInfoMinScale: null,
-    // 天気予報の場所をやめても、地震の都道府県は、そのまま
+    // 天気予報の出どころをやめても、地震の都道府県は、そのまま
     quakePlace: "osaka",
   });
   await call(adminUser, "PATCH", "/settings", { newsTopics: [] });
@@ -215,7 +230,10 @@ test("設定を変えられるのは、管理者だけ。変えた物だけが�
 
   for (const body of [
     {},
-    { weatherPlace: "atlantis" },
+    // 天気予報の出どころは、Home Assistant の天気（weather.*）のエンティティだけ
+    { weatherSource: "camera.living" },
+    { weatherSource: "weather.Home Sweet" },
+    { weatherSource: "" },
     { newsTopics: ["x"] },
     { newsTopics: ["google-top", "google-top"] },
     { newsTopics: "google-top" },
@@ -229,23 +247,35 @@ test("設定を変えられるのは、管理者だけ。変えた物だけが�
   }
 });
 
-test("天気予報: 場所を選ぶまでは、家の外へ尋ねない。選ぶと、その場所で尋ねる", async () => {
+test("天気予報: 出どころを選ぶまでは、尋ねない。選ぶと、その出どころで尋ねる", async () => {
   const before = await call(memberUser, "GET", "/weather");
   expect(before.status).toBe(404);
   expect(await errorCode(before)).toBe("weather_not_set");
   expect(asked).toEqual([]);
 
-  await call(adminUser, "PATCH", "/settings", { weatherPlace: "chiba" });
+  await call(adminUser, "PATCH", "/settings", { weatherSource: "weather.home" });
   const res = await call(devicePrincipal(), "GET", "/weather");
   expect(res.status).toBe(200);
   expect(weatherResponseSchema.parse(await res.json()).weather).toEqual(WEATHER);
-  expect(asked).toEqual(["weather:chiba"]);
+  expect(asked).toEqual(["weather:weather.home"]);
 
   outsideUp = false;
   const down = await call(memberUser, "GET", "/weather");
   expect(down.status).toBe(502);
   expect(await errorCode(down)).toBe("weather_unavailable");
   expect((await call(null, "GET", "/weather")).status).toBe(401);
+});
+
+test("天気の出どころの一覧（Home Assistant の天気）を見られるのは、管理者だけ", async () => {
+  const res = await call(adminUser, "GET", "/weather/sources");
+  expect(res.status).toBe(200);
+  expect(weatherSourcesResponseSchema.parse(await res.json())).toEqual(SOURCES);
+  for (const principal of [memberUser, devicePrincipal()]) {
+    expect((await call(principal, "GET", "/weather/sources")).status).toBe(403);
+  }
+  expect((await call(null, "GET", "/weather/sources")).status).toBe(401);
+  // 一覧を見るだけでは、予報を尋ねない
+  expect(asked).toEqual([]);
 });
 
 test("ニュース: 分野を選ぶまでは、家の外へ尋ねない。選ぶと、その分野の見出しを返す", async () => {

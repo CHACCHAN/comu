@@ -53,8 +53,7 @@ export function QuakeSettingsDialog({ home, onClose }: { home: Home; onClose: ()
   const update = useUpdateHomeSettings();
   const saveSound = useSaveSound();
   const { settings } = home;
-  // 都道府県を、まだ別に決めていない間（前の版の設定）は、天気予報の場所の都道府県から始める
-  const savedPlace = placeOf(settings.quakePlace ?? settings.weatherPlace)?.id ?? null;
+  const savedPlace = placeOf(settings.quakePlace ?? null)?.id ?? null;
   const savedSound =
     quakeAlarmChoiceSchema.safeParse(settings.quakeAlarmSound).data ?? DEFAULT_QUAKE_ALARM_SOUND;
   const [scope, setScope] = useState<QuakeScope>(

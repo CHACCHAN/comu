@@ -6,6 +6,7 @@ import {
   createConnection,
   createLongLivedTokenAuth,
   ERR_INVALID_AUTH,
+  getConfig,
   type HassEntities,
   subscribeEntities,
 } from "home-assistant-js-websocket";
@@ -17,6 +18,7 @@ import {
   type FakeDevice,
   type FakeHomeAssistant,
   type FakeHomeAssistantOptions,
+  type FakeWeatherEntity,
   startFakeHomeAssistant,
 } from "./index";
 
@@ -733,4 +735,153 @@ test("stop で、つながりを全部切る", async () => {
   await ha.stop();
   await until(() => disconnected === 1, "切れる");
   conn.close();
+});
+
+// --- 天気 ---
+
+const HOME_WEATHER: FakeWeatherEntity = {
+  entityId: "weather.home",
+  name: "家の天気",
+  condition: "rainy",
+  temperature: 11.5,
+  daily: [
+    { datetime: "2026-12-02T03:00:00+00:00", condition: "rainy", temperature: 14, templow: 6 },
+  ],
+  hourly: null,
+};
+
+/** weather.get_forecasts を、本物の HA のように、答え付きで呼ぶ。 */
+function getForecasts(conn: Connection, entityId: string, type: string, returnResponse = true) {
+  return conn.sendMessagePromise<{ response: Record<string, { forecast: unknown[] }> }>({
+    type: "call_service",
+    domain: "weather",
+    service: "get_forecasts",
+    service_data: { type },
+    target: { entity_id: entityId },
+    ...(returnResponse ? { return_response: true } : {}),
+  });
+}
+
+test("天気: 渡した時だけ、weather.* と sun.sun がエンティティに出る。変えると、違いが届く", async () => {
+  const plain = await start();
+  const none = watchEntities(await plain.connect());
+  await until(() => none() !== undefined, "全部が届く");
+  expect(Object.keys(none() ?? {}).filter((id) => /^(weather|sun)\./.test(id))).toEqual([]);
+
+  const { ha, connect } = await start({
+    weathers: [HOME_WEATHER],
+    sun: { nextRising: "2026-12-02T21:33:00+00:00", nextSetting: "2026-12-02T07:28:00+00:00" },
+  });
+  const conn = await connect();
+  const entities = watchEntities(conn);
+  await until(() => entities()?.["weather.home"] !== undefined, "天気が届く");
+  expect(entities()?.["weather.home"]).toMatchObject({
+    state: "rainy",
+    attributes: {
+      friendly_name: "家の天気",
+      temperature: 11.5,
+      temperature_unit: "°C",
+      wind_speed_unit: "km/h",
+      precipitation_unit: "mm",
+      // 日ごとの予報だけ
+      supported_features: 1,
+    },
+  });
+  expect(entities()?.["sun.sun"]).toMatchObject({
+    state: "above_horizon",
+    attributes: { next_rising: "2026-12-02T21:33:00+00:00" },
+  });
+  // エンティティの登録簿にも、ある
+  const registry = await conn.sendMessagePromise<{ entity_id: string }[]>({
+    type: "config/entity_registry/list",
+  });
+  expect(registry.map((entry) => entry.entity_id)).toContain("weather.home");
+
+  ha.setState("weather.home", "unavailable");
+  await until(() => entities()?.["weather.home"]?.state === "unavailable", "状態が変わる");
+  ha.setWeathers([
+    { ...HOME_WEATHER, name: "うちの天気", hourly: [] },
+    { entityId: "weather.away", name: "いなか" },
+  ]);
+  await until(() => entities()?.["weather.away"] !== undefined, "足した天気が届く");
+  expect(entities()?.["weather.home"]).toMatchObject({
+    state: "rainy",
+    attributes: { friendly_name: "うちの天気", supported_features: 3 },
+  });
+  // 省いた天気は、晴れ・15 ℃ で、日ごとと時間ごとの予報を出す
+  expect(entities()?.["weather.away"]).toMatchObject({
+    state: "sunny",
+    attributes: { temperature: 15, supported_features: 3 },
+  });
+  ha.setWeathers([]);
+  ha.setSun(null);
+  await until(
+    () => entities()?.["weather.home"] === undefined && entities()?.["sun.sun"] === undefined,
+    "無くなる",
+  );
+  // カメラは、そのまま
+  expect(entities()?.[LIVING.entityId]).toBeDefined();
+});
+
+test("天気: weather.get_forecasts に、本物の HA の形で答える（return_response が要る）", async () => {
+  const { ha, connect } = await start({
+    weathers: [HOME_WEATHER, { entityId: "weather.away", name: "いなか" }],
+  });
+  const conn = await connect();
+  const daily = await getForecasts(conn, "weather.home", "daily");
+  expect(daily).toMatchObject({
+    context: { parent_id: null },
+    response: { "weather.home": { forecast: HOME_WEATHER.daily } },
+  });
+  expect(ha.serviceCalls()).toEqual([
+    {
+      domain: "weather",
+      service: "get_forecasts",
+      serviceData: { type: "daily" },
+      target: { entity_id: "weather.home" },
+    },
+  ]);
+
+  // 省いた予報は、きょうから 5 日・いまの時から 48 時間
+  const away = await getForecasts(conn, "weather.away", "daily");
+  const days = away.response["weather.away"]?.forecast as { datetime: string }[];
+  expect(days).toHaveLength(5);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date());
+  expect(
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(
+      new Date(days[0]?.datetime ?? ""),
+    ),
+  ).toBe(today);
+  const hours = (await getForecasts(conn, "weather.away", "hourly")).response["weather.away"]
+    ?.forecast as { datetime: string }[];
+  expect(hours).toHaveLength(48);
+  expect(Date.parse(hours[0]?.datetime ?? "")).toBeLessThanOrEqual(Date.now());
+
+  await expect(getForecasts(conn, "weather.home", "daily", false)).rejects.toMatchObject({
+    code: "service_validation_error",
+  });
+  // 出せない予報・無い天気・形の違う type・failServices の間は、断る
+  await expect(getForecasts(conn, "weather.home", "hourly")).rejects.toMatchObject({
+    code: "home_assistant_error",
+  });
+  await expect(getForecasts(conn, "weather.nowhere", "daily")).rejects.toMatchObject({
+    code: "home_assistant_error",
+  });
+  await expect(getForecasts(conn, "weather.home", "weekly")).rejects.toMatchObject({
+    code: "invalid_format",
+  });
+  ha.failServices(true);
+  await expect(getForecasts(conn, "weather.home", "daily")).rejects.toMatchObject({
+    code: "home_assistant_error",
+  });
+});
+
+test("HA の設定（get_config）: 時計の名前を答える", async () => {
+  const tokyo = await start();
+  expect(await getConfig(await tokyo.connect())).toMatchObject({
+    time_zone: "Asia/Tokyo",
+    version: FAKE_HA_VERSION,
+  });
+  const berlin = await start({ timeZone: "Europe/Berlin" });
+  expect((await getConfig(await berlin.connect())).time_zone).toBe("Europe/Berlin");
 });
