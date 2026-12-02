@@ -1,4 +1,4 @@
-import type { Camera, Device, Room } from "@comu/shared";
+import type { Camera, Device, Room, Switch } from "@comu/shared";
 import type { ReactNode } from "react";
 import { useRoomStatus } from "../screens/room/room-status";
 import { Button } from "../ui/Button";
@@ -16,6 +16,7 @@ export function ClientRooms({
   rooms,
   devices,
   cameras,
+  switches,
   onOpen,
   onBroadcast,
   empty,
@@ -23,13 +24,14 @@ export function ClientRooms({
   rooms: Room[];
   devices: Device[];
   cameras: Camera[];
+  switches: Switch[];
   onOpen: (roomId: string) => void;
   /** 「放送・まとめて呼ぶ」を押した時。呼べる端末が無い時は、渡さない。 */
   onBroadcast?: () => void;
   /** 部屋が 1 つも無い時に出す案内。 */
   empty: ReactNode;
 }) {
-  const statusOf = useRoomStatus(devices, cameras);
+  const statusOf = useRoomStatus(devices, cameras, switches);
   return (
     <>
       <PageHead

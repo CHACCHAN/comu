@@ -99,7 +99,7 @@ test("端末がある部屋は、削除できない理由が出る", async ({ pa
   await page.getByRole("button", { name: "部屋「リビング」を変更" }).click();
   const dialog = page.getByRole("dialog", { name: "部屋の変更" });
   await expect(dialog).toContainText(
-    "この部屋には端末（タブレット・カメラ）が 1 台あるので、削除できません。",
+    "この部屋には端末（タブレット・カメラ・照明など）が 1 台あるので、削除できません。",
   );
   await expect(dialog.getByRole("button", { name: "この部屋を削除する" })).toHaveCount(0);
 });

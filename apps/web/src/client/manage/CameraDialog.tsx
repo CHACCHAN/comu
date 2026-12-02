@@ -8,11 +8,11 @@ import { TrashIcon } from "../../ui/icons";
 import { Notice } from "../../ui/Notice";
 import { Picture } from "../../ui/Picture";
 import { useToast } from "../../ui/Toast";
-import { CameraForm } from "./CameraForm";
+import { HomeAssistantForm } from "./HomeAssistantForm";
 
 /**
- * カメラの名前・置く部屋・つなぐ先（IP・ポート・アカウント）を変える・削除する（管理者）。
- * つなぐ先を変えた時は、api が、保存する前に、カメラにつないで確かめる。
+ * カメラの名前・置く部屋・Home Assistant のどのカメラかを変える・削除する（管理者）。
+ * HA のカメラを替えた時は、api が、保存する前に、HA にそのカメラがあるかを確かめる。
  */
 export function CameraDialog({
   camera,
@@ -62,9 +62,9 @@ export function CameraDialog({
         Home Assistant のカメラ
         <span className="block">{camera.entityId}</span>
       </DialogLead>
-      <CameraForm
+      <HomeAssistantForm
         rooms={rooms}
-        camera={camera}
+        mode={{ kind: "camera", camera }}
         busy={update.isPending}
         failure={update.error}
         submitLabel="保存する"

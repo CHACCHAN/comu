@@ -1,4 +1,4 @@
-import type { Camera, Device, Person, Room } from "@comu/shared";
+import type { Camera, Device, Person, Room, Switch } from "@comu/shared";
 import { isApiError } from "../api";
 import type { useStartCall } from "../calls/CallProvider";
 import { ACTIVITY_WORDS, type Activity } from "../calls/ongoing";
@@ -12,9 +12,18 @@ import {
   offlineSinceShort,
   type TabletState,
 } from "../screens/room/tablet-state";
-import { STATUS_WORDS } from "../status-words";
+import { useSwitchControl } from "../screens/room/use-switch-control";
+import { STATUS_WORDS, SWITCH_WORDS } from "../status-words";
 import { Button } from "../ui/Button";
-import { CameraIcon, MegaphoneIcon, PanTiltIcon, PhoneIcon, SpeakerIcon } from "../ui/icons";
+import {
+  CameraIcon,
+  LightIcon,
+  MegaphoneIcon,
+  PanTiltIcon,
+  PhoneIcon,
+  PowerIcon,
+  SpeakerIcon,
+} from "../ui/icons";
 import { LineRow } from "../ui/LineList";
 import { Notice } from "../ui/Notice";
 import { RoomThumb } from "../ui/RoomPhoto";
@@ -171,6 +180,46 @@ export function CameraRow({
 }
 
 /**
+ * 照明・スイッチ 1 つの行（クライアントの部屋の面）。名前・いまの様子（「点いている」「消えている」「使えない」）と、
+ * 切り替えるボタン 1 つ（「点ける」「消す」。スイッチは「入れる」「切る」）。決め方と言葉は、キオスクのカードと同じ（`useSwitchControl`）。
+ * ボタンは、いつも白（主役にしない）。押すと、返事が来るまで待つ形になる。押せない時は、訳を言う。
+ * 狭い画面では、ボタンを下の段に回す（同じ一覧の、カメラの行と同じ形）。
+ */
+export function SwitchRow({ item }: { item: Switch }) {
+  const control = useSwitchControl(item);
+  const { state } = control;
+  const Icon = item.kind === "light" ? LightIcon : PowerIcon;
+  return (
+    <LineRow
+      stack
+      off={state.kind === "unavailable" || state.kind === "unknown"}
+      title={item.name}
+      detail={
+        <>
+          <StatusLamp state={state.kind === "on" ? "lit" : state.kind === "off" ? "off" : "dim"} />
+          {control.word}
+        </>
+      }
+      hint={control.reason}
+      action={
+        <Button
+          aria-label={control.label}
+          busy={control.pending}
+          disabled={!control.enabled}
+          onClick={control.toggle}
+        >
+          {!control.pending && <Icon className="size-6 shrink-0" />}
+          {control.verb}
+        </Button>
+      }
+      note={
+        control.failure !== null && <Notice tone="danger">{errorMessage(control.failure)}</Notice>
+      }
+    />
+  );
+}
+
+/**
  * 1 人の行（クライアントのホームと、「人」の面）。名前・いまの様子・「呼ぶ」。
  * 呼べない時（通話の途中・いなくなった）も、「呼ぶ」は同じ所に置いたまま押せなくし、訳を言う（`full` の時は、言葉でも）。
  * `online` が false なのは、かけて断られた後で、いなくなった人（訳を読めるように、行を残す）。
@@ -309,6 +358,17 @@ function RoomLine({ status }: { status: RoomStatus }) {
         <>
           <CameraIcon className="size-5 shrink-0" />
           カメラ
+        </>
+      );
+    case "switch":
+      return (
+        <>
+          {status.light ? (
+            <LightIcon className="size-5 shrink-0" />
+          ) : (
+            <PowerIcon className="size-5 shrink-0" />
+          )}
+          {SWITCH_WORDS[status.light ? "light" : "switch"].noun}
         </>
       );
     case "self":

@@ -2,7 +2,8 @@ import { approvePairingRequestSchema, type Room } from "@comu/shared";
 import { type FormEvent, useState } from "react";
 import { isApiError } from "../../api";
 import { errorMessage } from "../../messages";
-import { useAddCamera, useApprovePairing } from "../../queries";
+import { useAddCamera, useAddSwitch, useApprovePairing } from "../../queries";
+import { SWITCH_WORDS } from "../../status-words";
 import { Button } from "../../ui/Button";
 import { Dialog, DialogActions, DialogLead } from "../../ui/Dialog";
 import { CodeField, SelectField, TextField } from "../../ui/Field";
@@ -10,7 +11,7 @@ import { LineList, LineRow } from "../../ui/LineList";
 import { Notice } from "../../ui/Notice";
 import { Picture } from "../../ui/Picture";
 import { useToast } from "../../ui/Toast";
-import { CameraForm, SuggestButton } from "./CameraForm";
+import { HomeAssistantForm, SuggestButton } from "./HomeAssistantForm";
 
 type Errors = { code?: string; name?: string; roomId?: string };
 
@@ -24,8 +25,8 @@ type Kind = "tablet" | "home-assistant";
 /**
  * 端末を登録する（管理者）。初めに、何を足すかを選ぶ:
  *   タブレット             … タブレットに出ている番号を入れる
- *   Home Assistant の機器 … Home Assistant にある物を選んで、部屋に置く。いま置けるのはカメラ
- *                            （HA の画面で、IP アドレスとカメラのアカウントで足した物）。カメラに限った言い方にはしない
+ *   Home Assistant の機器 … Home Assistant にある物を選んで、部屋に置く。いま置けるのは、カメラ・照明・スイッチ
+ *                            （HA の画面で足した物）。どれかに限った言い方にはしない
  */
 export function AddDeviceDialog({ rooms, onClose }: { rooms: Room[]; onClose: () => void }) {
   const [kind, setKind] = useState<Kind | null>(null);
@@ -65,7 +66,7 @@ function Choose({ onChoose, onClose }: { onChoose: (kind: Kind) => void; onClose
           key="home-assistant"
           label="Home Assistant の機器"
           title="Home Assistant の機器"
-          detail="いまは、カメラを置けます"
+          detail="カメラ・照明・スイッチを置けます"
           onOpen={() => onChoose("home-assistant")}
         />
       </LineList>
@@ -76,7 +77,10 @@ function Choose({ onChoose, onClose }: { onChoose: (kind: Kind) => void; onClose
   );
 }
 
-/** Home Assistant にある機器を、部屋に置く。いま置けるのはカメラ。 */
+/**
+ * Home Assistant にある機器を、部屋に置く。1 つの一覧から選び、カメラは `POST /api/cameras`、
+ * 照明とスイッチは `POST /api/switches` で置く。
+ */
 function AddFromHomeAssistant({
   rooms,
   onBack,
@@ -87,27 +91,42 @@ function AddFromHomeAssistant({
   onClose: () => void;
 }) {
   const toast = useToast();
-  const add = useAddCamera();
+  const addCamera = useAddCamera();
+  const addSwitch = useAddSwitch();
+  // 最後に頼んだ方の失敗だけを出す
+  const [failure, setFailure] = useState<unknown>(null);
+  const done = (text: string) => {
+    toast(text);
+    onClose();
+  };
   return (
     <>
       <DialogLead picture={<Picture kind="home-devices" className="h-14 w-auto" />}>
         機器は、先に Home Assistant の画面で足しておきます。
       </DialogLead>
-      <CameraForm
+      <HomeAssistantForm
         rooms={rooms}
-        busy={add.isPending}
-        failure={add.error}
+        mode={{ kind: "add" }}
+        busy={addCamera.isPending || addSwitch.isPending}
+        failure={failure}
         submitLabel="登録する"
         cancelLabel="もどる"
         onCancel={onBack}
-        onSubmit={(fields) =>
-          add.mutate(fields, {
-            onSuccess: (camera) => {
-              toast(`カメラ「${camera.name}」を登録しました`);
-              onClose();
-            },
-          })
-        }
+        onSubmit={({ kind, ...fields }) => {
+          setFailure(null);
+          if (kind === "camera") {
+            addCamera.mutate(fields, {
+              onSuccess: (camera) => done(`カメラ「${camera.name}」を登録しました`),
+              onError: setFailure,
+            });
+          } else {
+            addSwitch.mutate(fields, {
+              onSuccess: (item) =>
+                done(`${SWITCH_WORDS[item.kind].noun}「${item.name}」を登録しました`),
+              onError: setFailure,
+            });
+          }
+        }}
       />
     </>
   );

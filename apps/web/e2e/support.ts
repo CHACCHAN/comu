@@ -64,6 +64,16 @@ export async function setHomeAssistantCameraState(entityId: string, state: strin
   if (!response.ok) throw new Error(`HA のカメラの状態を変えられない: ${await response.text()}`);
 }
 
+/** 作り物の HA の、照明とスイッチの、いまの状態（state は on・off・unavailable）。 */
+export async function homeAssistantSwitches(): Promise<
+  Array<{ entityId: string; name: string; state: string }>
+> {
+  return (await fetch(`${SUPPORT_URL}/home-assistant/switches`)).json();
+}
+
+/** 作り物の HA で、照明・スイッチの状態を変える（"on"・"off"・"unavailable"）。HA で人が操作した時と同じ知らせが届く。 */
+export const setHomeAssistantSwitchState = setHomeAssistantCameraState;
+
 /** 作り物の HA が受けた、サービスの呼び出し（首振りの `onvif.ptz`）。 */
 export async function homeAssistantServiceCalls(): Promise<
   Array<{
@@ -338,7 +348,7 @@ export function roomPanel(page: Page, name: string) {
 // --- 部屋の面（キオスクは、端末の大きなカード。クライアントは、細い線で区切った行。どちらも article） ---
 
 /**
- * 部屋の面の、端末（タブレット・カメラ）のカード（クライアントでは、行）。名前は端末の名前。いまの様子（「呼べます」「通話中」
+ * 部屋の面の、端末（タブレット・カメラ・照明・スイッチ）のカード（クライアントでは、行）。名前は端末の名前。いまの様子（「呼べます」「通話中」
  * 「この端末」「つながらない」「映せる」など）は、カードの説明（accessible description）として読む。
  */
 export function deviceCard(page: Page | Locator, name: string): Locator {
@@ -363,6 +373,14 @@ export function soundButton(scope: Page | Locator, device: string): Locator {
 /** カメラのカードの「映す」（押すと、部屋の面が、そのカメラの映像の面に替わる）。 */
 export function watchButton(scope: Page | Locator, camera: string): Locator {
   return scope.getByRole("button", { name: `カメラ「${camera}」を映す`, exact: true });
+}
+
+/**
+ * 照明・スイッチのカード（クライアントでは、行）の、切り替えるボタン。名前は「「〈名前〉」を〈する事〉」
+ * （する事は「点ける」「消す」「入れる」「切る」。いまの様子の逆）。
+ */
+export function turnButton(scope: Page | Locator, name: string, verb: string): Locator {
+  return scope.getByRole("button", { name: `「${name}」を${verb}`, exact: true });
 }
 
 /**

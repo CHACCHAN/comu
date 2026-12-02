@@ -78,7 +78,7 @@
 | `app-settings.ts` | アプリの設定（つなぐ先を変える画面）を開く口。`canOpenAppSettings`・`openAppSettings` |
 | `web-build.ts` | 画面の版。サーバーに新しい画面が出たら、タブレットが自分で読み込み直す（`noteServedBuild`・`useReloadOnNewBuild`・`newerBuild`）。`useReloadOnNewBuild` を置くのは `kiosk/KioskApp.tsx` だけ |
 | `web-build.test.ts` | `newerBuild` と、`@comu/shared` の `tabletAppBuildOf`（User-Agent から APK の版を読む）の試験 |
-| `status-words.ts` | `STATUS_WORDS`。いまの様子の 1 言（「呼べる」「つながらない」「分からない」「ここ」「この端末」「端末なし」「映せる」「映せない」「アプリが古い」） |
+| `status-words.ts` | `STATUS_WORDS`。いまの様子の 1 言（「呼べる」「つながらない」「分からない」「ここ」「この端末」「端末なし」「映せる」「映せない」「アプリが古い」「点いている」「消えている」「入っている」「切れている」「使えない」）と、`SWITCH_WORDS`（照明・スイッチの呼び方と、ボタンの言葉「点ける」「消す」「入れる」「切る」と、待つ間の言葉） |
 | `messages.ts` | api の失敗の `code` を、画面の言葉に直す（`errorMessage`・`messageForCode`） |
 | `time.ts` | 時の言葉（`lastSeenText`・`offlineSinceText`・`agoText`・`remainingText`・`WEEKDAYS`） |
 | `use-now.ts` | `useNow(intervalMs)`。いまの時刻を、決めた間隔で描き直す |
@@ -172,6 +172,8 @@ flowchart TD
 | `useDevices()` | `["devices"]` | `GET /api/devices` | 60 秒ごと |
 | `useCameras()` | `["cameras"]` | `GET /api/cameras` | 60 秒ごと。`retry: false`（古い api には無いので、画面は `?? []`） |
 | `useCameraSources(enabled)` | `["cameras", "sources"]` | `GET /api/cameras/sources` | 管理者だけ。10 秒ごと。鍵の頭が `cameras` と同じなので、`cameras` を取り直すと、これも取り直す |
+| `useSwitches()` | `["switches"]` | `GET /api/switches` | 部屋に置いた照明・スイッチと、いまの様子。60 秒ごと。`retry: false` |
+| `useSwitchSources(enabled)` | `["switches", "sources"]` | `GET /api/switches/sources` | 管理者だけ。10 秒ごと。鍵の頭が `switches` と同じなので、`switches` を取り直すと、これも取り直す |
 | `usePeople()` | `["people"]` | `GET /api/users` | 60 秒ごと |
 | `useOngoingCalls()` | `["ongoing-calls"]` | `GET /api/calls/ongoing` | 60 秒ごと。`retry: false` |
 | `useMissedCalls(enabled)` | `["missed-calls"]` | `GET /api/calls/missed` | 60 秒ごと。`retry: false` |
@@ -203,6 +205,10 @@ flowchart TD
 | `useUpdateCamera()` | `PATCH /api/cameras/:id` | `cameras` |
 | `useDeleteCamera()` | `DELETE /api/cameras/:id` | `cameras` |
 | `usePanTiltCamera()` | `POST /api/cameras/:id/pan-tilt`（`{ direction }`） | 何も取り直さない |
+| `useAddSwitch()` | `POST /api/switches` | `switches` |
+| `useUpdateSwitch()` | `PATCH /api/switches/:id` | `switches` |
+| `useDeleteSwitch()` | `DELETE /api/switches/:id` | `switches` |
+| `useTurnSwitch()` | `POST /api/switches/:id/state`（`{ on }`） | 先回りして様子を変えない（押したボタンが、返事まで待つ形になる）。返事の照明・スイッチを、手元の一覧に入れ、`switches` だけを取り直す（`exact`。HA の一覧は取らない） |
 | `useDismissMissedCalls()` | `POST /api/calls/missed/dismiss`（`{ until }`） | 待たずに、`until` までの物を手元から消す（届かなければ、取り直した時に戻る）。`missed-calls` を取り直す |
 | `useSaveHomeLayout()` | `PUT /api/home/layout` | 返事の `home` を鍵 `home` に入れる |
 | `useUpdateHomeSettings()` | `PATCH /api/home/settings` | 返事を入れ、`refreshHome`（天気とニュースも取り直す） |
@@ -404,7 +410,7 @@ QueryClientProvider     取る・変える（queries.ts）
 
 - 開発のポート（5173）に直接つないでも、`/api` と `/dev-oidc` はプロキシで届く。ただし HMR の WebSocket は、既定では 8443（Caddy）へ向かう。
 - `web-build.ts` は、読み込んだ時に `document` を見る。試験では、作り物の `document` を置いてから読む（`web-build.test.ts`）。
-- `useCameras`・`useOngoingCalls`・`useMissedCalls` は `retry: false`。古い api（その道が無い）でも、画面が空のまま動くようにするため。
+- `useCameras`・`useSwitches`・`useOngoingCalls`・`useMissedCalls` は `retry: false`。古い api（その道が無い）でも、画面が空のまま動くようにするため。
 - `usePairing` は `POST`（番号を作る）を `useQuery` で呼ぶ。`gcTime: 0`・窓に戻った時に取り直さない設定で、画面を開くたびに 1 度だけ作る。取り直す時は `refetch`。
 
 ## 試験

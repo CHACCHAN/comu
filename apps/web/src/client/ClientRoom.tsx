@@ -1,4 +1,4 @@
-import type { Camera, Device, Room } from "@comu/shared";
+import type { Camera, Device, Room, Switch } from "@comu/shared";
 import { useState } from "react";
 import type { useStartCall } from "../calls/CallProvider";
 import { errorMessage } from "../messages";
@@ -13,13 +13,13 @@ import { LineList } from "../ui/LineList";
 import { Presence } from "../ui/motion";
 import { Notice } from "../ui/Notice";
 import { PageActions, PageBand, PageBody, PageHead, PageSection } from "../ui/WebPage";
-import { CameraRow, TabletRow } from "./rows";
+import { CameraRow, SwitchRow, TabletRow } from "./rows";
 
 /**
- * クライアント（スマホ・パソコン）の、1 つの部屋の面。この部屋のタブレットを呼ぶ・音を鳴らす、カメラを映す。
+ * クライアント（スマホ・パソコン）の、1 つの部屋の面。この部屋のタブレットを呼ぶ・音を鳴らす、カメラを映す、照明を点ける・消す。
  * ホームと同じ、細い線で区切った一覧（キオスクの、大きなカードの面は `screens/room/RoomScreen.tsx`）。
  *   見出し（部屋の名前。上に、一覧へ戻る「部屋」）と、右に「<部屋> を呼ぶ」「放送・まとめて呼ぶ」
- *   → いまの通話（ある時だけ） → タブレット（呼ぶ・音）とカメラ（映す）の行
+ *   → いまの通話（ある時だけ） → タブレット（呼ぶ・音）・カメラ（映す）・照明とスイッチ（点ける・消す）の行
  * 主役（黄の印）は、1 つの面に 1 つ。決め方は、キオスクと同じ（`roomPlanOf`）: 呼べるタブレットが 1 台だけなら、
  * その「呼ぶ」。何台もあれば、見出しの「<部屋> を呼ぶ」（部屋のタブレットの全部が鳴る）。タブレットが無ければ、カメラの「映す」。
  */
@@ -27,6 +27,7 @@ export function ClientRoom({
   room,
   devices,
   cameras,
+  switches,
   calling,
   canManage,
   onOpenCamera,
@@ -38,6 +39,8 @@ export function ClientRoom({
   devices: Device[];
   /** その部屋のカメラ。 */
   cameras: Camera[];
+  /** その部屋の照明とスイッチ。 */
+  switches: Switch[];
   calling: ReturnType<typeof useStartCall>;
   /** 管理者か（端末の無い部屋で、追加する所を案内する）。 */
   canManage: boolean;
@@ -102,7 +105,7 @@ export function ClientRoom({
         {roomFailure !== null && <Notice tone="danger">{errorMessage(roomFailure)}</Notice>}
         <OngoingCalls calling={calling} heading="h2" />
       </PageBand>
-      {tablets.length + cameras.length === 0 ? (
+      {tablets.length + cameras.length + switches.length === 0 ? (
         <PageBody>
           <EmptyState title="この部屋には、まだ端末がありません">
             {canManage ? "設定で、端末を追加できます" : undefined}
@@ -129,6 +132,9 @@ export function ClientRoom({
                 full
                 onOpen={() => onOpenCamera(camera.id)}
               />
+            ))}
+            {switches.map((item) => (
+              <SwitchRow key={item.id} item={item} />
             ))}
           </LineList>
         </PageSection>

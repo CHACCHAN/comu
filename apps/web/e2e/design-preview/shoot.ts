@@ -34,6 +34,7 @@ import {
   type Person,
   type Room,
   type SoundEffect,
+  type Switch,
   type Weather,
   type WeatherSourcesResponse,
 } from "@comu/shared";
@@ -167,6 +168,39 @@ const cameras: Camera[] = [
     panTiltHome: false,
     createdAt: iso(10 * 24 * HOUR),
   },
+];
+
+const SWITCH = {
+  light: "6c8d0e1f-2a3b-4c4d-9e5f-a6b7c8d9e001",
+  fan: "6c8d0e1f-2a3b-4c4d-9e5f-a6b7c8d9e002",
+  stand: "6c8d0e1f-2a3b-4c4d-9e5f-a6b7c8d9e003",
+  study: "6c8d0e1f-2a3b-4c4d-9e5f-a6b7c8d9e004",
+};
+
+/** 部屋に置いた照明とスイッチ（場面が `withSwitches` で使う。既定の場面には、置いていない）。 */
+const switchOf = (
+  id: string,
+  name: string,
+  roomId: string,
+  entityId: string,
+  state: "on" | "off" | "entity" | "home_assistant",
+): Switch => ({
+  id,
+  name,
+  roomId,
+  entityId,
+  kind: entityId.startsWith("light.") ? "light" : "switch",
+  available: state === "on" || state === "off",
+  on: state === "on",
+  unavailableReason: state === "entity" || state === "home_assistant" ? state : null,
+  createdAt: iso(5 * 24 * HOUR),
+});
+/** リビング: 点いている照明・切れている扇風機・HA で使えない照明。書斎: 消えている照明だけ。 */
+const switches: Switch[] = [
+  switchOf(SWITCH.light, "リビングの照明", ROOM.living, "light.living_room", "on"),
+  switchOf(SWITCH.fan, "扇風機", ROOM.living, "switch.fan", "off"),
+  switchOf(SWITCH.stand, "フロアスタンド", ROOM.living, "light.floor_stand", "entity"),
+  switchOf(SWITCH.study, "書斎の照明", ROOM.study, "light.study", "off"),
 ];
 
 const admin = {
@@ -371,6 +405,7 @@ function apiFor(principal: unknown, overrides: Api = {}): Api {
     "GET /api/rooms": { body: { rooms } },
     "GET /api/devices": { body: { devices } },
     "GET /api/cameras": { body: { cameras } },
+    "GET /api/switches": { body: { switches: [] } },
     "GET /api/users": { body: { users: people } },
     "GET /api/sounds": { body: { sounds: [] } },
     "GET /api/sounds/effects": { body: { effects: soundEffects } },
@@ -413,6 +448,27 @@ const withLlm: Api = {
   "POST /api/llm/room-pictures": {
     body: { pictures: [0, 1, 2, 3].map((index) => ({ svg: fakePicture(index) })) },
   },
+};
+
+/** 照明とスイッチを置いてある家（リビングに 3 つ、書斎に 1 つ）。 */
+const withSwitches: Api = { "GET /api/switches": { body: { switches } } };
+/** api が Home Assistant につながっていない時（照明とスイッチは、どれも使えない）。 */
+const withSwitchesHaOff: Api = {
+  "GET /api/switches": {
+    body: {
+      switches: switches.map((item) => ({
+        ...item,
+        available: false,
+        on: false,
+        unavailableReason: "home_assistant",
+      })),
+    },
+  },
+};
+/** 点ける・消すを押すと、HA が断る。 */
+const withSwitchFailing: Api = {
+  ...withSwitches,
+  [`POST /api/switches/${SWITCH.fan}/state`]: error(502, "switch_failed"),
 };
 
 /** 部屋も端末も無い家（管理者が、まだ何も登録していない）。 */
@@ -617,6 +673,12 @@ const drawRoomPictures = async (page: Page) => {
   await open("絵を作る")(page);
   await page.getByRole("dialog", { name: "部屋の絵を作る" }).waitFor();
 };
+/** 管理の「端末を追加」で、Home Assistant の機器を選ぶ（HA の機器の一覧）。 */
+const addFromHomeAssistant = async (page: Page) => {
+  await manageThen("端末を追加")(page);
+  await page.getByRole("button", { name: "Home Assistant の機器", exact: true }).click();
+  await page.getByRole("group", { name: "Home Assistant の機器" }).waitFor();
+};
 /** 管理の「端末を追加」で、タブレットを選ぶ（番号を入れる所）。 */
 const addTablet = async (page: Page) => {
   await manageThen("端末を追加")(page);
@@ -744,7 +806,29 @@ const cameraSources = {
       cameraId: CAMERA.living,
     },
   ],
-  otherDevices: [{ id: "ha-light-1", name: "リビングの電球", detail: "Philips Hue" }],
+  otherDevices: [{ id: "ha-sensor-1", name: "玄関のセンサー", detail: "Aqara MS-S02" }],
+};
+
+/** Home Assistant にある照明とスイッチ（管理の「端末を追加」）。リビングの照明は、もう置いてある。 */
+const switchSources = {
+  status: "connected",
+  sources: [
+    {
+      entityId: "light.living_room",
+      name: "リビングの照明",
+      kind: "light",
+      available: true,
+      switchId: SWITCH.light,
+    },
+    {
+      entityId: "light.bedroom",
+      name: "寝室の照明",
+      kind: "light",
+      available: true,
+      switchId: null,
+    },
+    { entityId: "switch.fan", name: "扇風機", kind: "switch", available: false, switchId: null },
+  ],
 };
 
 const SCENES: Scene[] = [
@@ -800,6 +884,38 @@ const SCENES: Scene[] = [
     online: "down",
     place: LIVING,
     act: serverLost,
+  },
+  // リビングに、照明とスイッチ（点いている・切れている・使えない）
+  { name: "rooms-switches", path: "/", api: apiFor(member, withSwitches), place: LIVING },
+  {
+    // 照明だけの部屋（書斎）は、一覧の行で「照明」と言う
+    name: "rooms-index-switches",
+    path: "/",
+    api: apiFor(member, withSwitches),
+    place: { kind: "rooms" },
+  },
+  {
+    name: "rooms-switches-large",
+    path: "/",
+    api: apiFor(member, withSwitches),
+    place: LIVING,
+    textSize: "large",
+  },
+  {
+    name: "rooms-switches-ha-off",
+    path: "/",
+    api: apiFor(member, withSwitchesHaOff),
+    place: LIVING,
+  },
+  {
+    name: "rooms-switch-failed",
+    path: "/",
+    api: apiFor(member, withSwitchFailing),
+    place: LIVING,
+    act: async (page) => {
+      await open("「扇風機」を入れる")(page);
+      await page.getByRole("alert").filter({ hasText: "操作できませんでした" }).waitFor();
+    },
   },
   // キッチン: タブレット 1 台と、いま映せないカメラ
   {
@@ -1072,6 +1188,42 @@ const SCENES: Scene[] = [
     deviceToken: true,
     narrowKiosk: true,
     place: LIVING,
+  },
+  // タブレットの画面の部屋の面の、照明とスイッチのカード（点いている・切れている・使えない）
+  {
+    name: "tablet-room-switches",
+    path: "/",
+    api: apiFor(tablet, withSwitches),
+    deviceToken: true,
+    place: LIVING,
+  },
+  {
+    // api が Home Assistant につながっていない時（どれも「使えない」と、その訳）
+    name: "tablet-room-switches-ha-off",
+    path: "/",
+    api: apiFor(tablet, withSwitchesHaOff),
+    deviceToken: true,
+    place: LIVING,
+  },
+  {
+    // 照明だけの部屋（カードが 1 枚なので、横に広い）
+    name: "tablet-room-light-only",
+    path: "/",
+    api: apiFor(tablet, withSwitches),
+    deviceToken: true,
+    place: { kind: "room", roomId: ROOM.study },
+  },
+  {
+    // 押したが、HA が断った時（カードの中に訳）
+    name: "tablet-room-switch-failed",
+    path: "/",
+    api: apiFor(tablet, withSwitchFailing),
+    deviceToken: true,
+    place: LIVING,
+    act: async (page) => {
+      await open("「扇風機」を入れる")(page);
+      await page.getByRole("alert").filter({ hasText: "操作できませんでした" }).waitFor();
+    },
   },
   // タブレットの画面の「人」（大きなカード。置くのは、キオスクだけ）
   {
@@ -1539,14 +1691,62 @@ const SCENES: Scene[] = [
     textSize: "large",
   },
   {
+    // Home Assistant の機器を置く: カメラ・照明とスイッチ・置けない機器が、1 つの一覧に並ぶ
     name: "dialog-add-ha",
     path: "/",
     api: apiFor(admin, {
       "GET /api/cameras/sources": { body: cameraSources },
+      "GET /api/switches/sources": { body: switchSources },
+    }),
+    act: addFromHomeAssistant,
+  },
+  {
+    // 照明を選んだ所（欄の名前が「照明の名前」になり、名前の候補が出る）
+    name: "dialog-add-ha-light",
+    path: "/",
+    api: apiFor(admin, {
+      "GET /api/cameras/sources": { body: cameraSources },
+      "GET /api/switches/sources": { body: switchSources },
     }),
     act: async (page) => {
-      await manageThen("端末を追加")(page);
-      await page.getByRole("button", { name: "Home Assistant の機器", exact: true }).click();
+      await addFromHomeAssistant(page);
+      await page.getByRole("radio", { name: "寝室の照明", exact: true }).check();
+      await page.getByLabel("置く部屋").selectOption({ label: "書斎" });
+    },
+  },
+  {
+    // 何も選ばずに「登録する」を押した所（欄ごとの訳）
+    name: "dialog-add-ha-invalid",
+    path: "/",
+    api: apiFor(admin, {
+      "GET /api/cameras/sources": { body: cameraSources },
+      "GET /api/switches/sources": { body: switchSources },
+    }),
+    act: async (page) => {
+      await addFromHomeAssistant(page);
+      await open("登録する")(page);
+    },
+  },
+  {
+    // 管理の部屋の升に、照明とスイッチの行
+    name: "manage-switches",
+    path: "/",
+    api: apiFor(admin, withSwitches),
+    act: manage,
+  },
+  {
+    name: "dialog-edit-switch",
+    path: "/",
+    api: apiFor(admin, withSwitches),
+    act: manageThen("照明「リビングの照明」を変更"),
+  },
+  {
+    name: "dialog-delete-switch",
+    path: "/",
+    api: apiFor(admin, withSwitches),
+    act: async (page) => {
+      await manageThen("スイッチ「扇風機」を変更")(page);
+      await open("このスイッチを削除する")(page);
     },
   },
   {

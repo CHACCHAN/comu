@@ -80,8 +80,8 @@
 
 | ファイル | 出している物 | すること |
 | --- | --- | --- |
-| `icons.tsx` | 42 個の `〇〇Icon` | 24px の線のアイコン |
-| `Picture.tsx` | `Picture`・型 `PictureKind` | 部屋ではない物の絵（端末・人・足す・削除など 18 種） |
+| `icons.tsx` | 44 個の `〇〇Icon` | 24px の線のアイコン |
+| `Picture.tsx` | `Picture`・型 `PictureKind` | 部屋ではない物の絵（端末・照明・人・足す・削除など 20 種） |
 | `RoomPicture.tsx` | `RoomPicture` | 部屋の絵（名前から 11 種のどれかを選ぶ） |
 | `room-picture.ts` | `PICTURE_FILL`・`roomPictureKind`・型 `RoomPictureKind` | 絵の塗りの色と、部屋の名前から絵を選ぶ決まり |
 | `room-picture.test.ts` | — | `roomPictureKind` の試験 |
@@ -188,7 +188,7 @@
 | `picture`・`lit` | 小さな絵の窓（スマホ 3rem 角、広い画面 5rem×3.5rem）と、つながっている時の、あたたかい色 |
 | `action` | 行の右の、選ぶのとは別の操作（「聞く」） |
 
-例: `calls/StartCallDialog.tsx`（部屋を選ぶ）・`client/manage/CameraForm.tsx`（HA の機器を選ぶ）・`client/manage/QuakeSettingsDialog.tsx`。
+例: `calls/StartCallDialog.tsx`（部屋を選ぶ）・`client/manage/HomeAssistantForm.tsx`（HA の機器を選ぶ）・`client/manage/QuakeSettingsDialog.tsx`。
 
 **`ChoiceList`**（`as`: `div`（既定）｜`ul`・`columns`: `1`（既定）｜`2`・`className`・`children`）— `ChoiceRow` を並べる入れ物。キオスクは、行の間にすき間。クライアントは、すき間を無くし、隣どうしの線を重ねて、1 つの細い線の表にする（選んだ行の線は、上に出す）。`columns={2}` は、`sm` から 2 列。並びを動かす時（`Stagger`）は、同じ class を `choiceList(columns)` で取って、`Stagger` に渡す（`StartCallDialog`）。
 
@@ -211,7 +211,7 @@
 | `Callout` | `tone`: `sun`（してほしい事がある）｜`lamp`（いま起きている）、`badge`・`badgeMotion`、`title`・`titleId`、`big`、`status`、`detail`、`actions`、`stacked`、`as`（`div`｜`section`）、`role`・`aria-label`・`aria-labelledby` | 出られなかった呼び出し（`screens/MissedCalls.tsx`。`sun`）・続いている通話（`screens/OngoingCalls.tsx`。`lamp`）・つなぎ直している（`realtime/ConnectionNotice.tsx`。`lamp`）。スマホは、上に印と言葉・下に押す所。広い画面は、横に並ぶ（`stacked` で、縦のまま） |
 | `BigNotice` | `picture`・`title`（その画面の `h1` になる）・`tone`: `plain`（既定。`CARD` の面）｜`warm`（うまくいった時。面を敷かない）・`action`・`footer`・`children` | 画面のまん中に 1 つ。`entry/Status.tsx`（「いまは使えません」）・`kiosk/Pair.tsx`（登録できた・期限切れ） |
 | `EmptyState` | `title`（`h2`）・`picture`（無ければ、灯りの点いた家の絵）・`children`（短い 1 行）・`action` | 何も無い時。キオスクは、あたたかい色の窓の中で絵が浮き沈みするカード。クライアントは、細い線の箱に、左に小さな絵の升（高さ 3rem。窓の色・光の輪・浮き沈みは無い）、右に見出し・1 行・ボタン（左に寄せる。ダイアログの頭と同じ形）。`client/Manage.tsx`・`client/ClientApp.tsx`（部屋が無い時の案内）・`screens/PeopleList.tsx`・`kiosk/room/RoomScreen.tsx`・`kiosk/home/HomeBoard.tsx` |
-| `useToast()` | 返る関数に、言葉を渡す: `toast("保存しました")` | 終わった事を、4 秒だけ。`ToastProvider` は `App.tsx` に 1 つ。管理のダイアログの全部（`client/manage/` の 10 個）と、`kiosk/Pair.tsx`・`sound-panel/SoundPanel.tsx`・`kiosk/use-sound-effect-receiver.ts` が使う |
+| `useToast()` | 返る関数に、言葉を渡す: `toast("保存しました")` | 終わった事を、4 秒だけ。`ToastProvider` は `App.tsx` に 1 つ。管理のダイアログの全部（`client/manage/` の 11 個）と、`kiosk/Pair.tsx`・`sound-panel/SoundPanel.tsx`・`kiosk/use-sound-effect-receiver.ts` が使う |
 
 `Callout` は、細い入れ物（幅 17rem まで）の中では、印を上に、言葉をまん中に寄せる（`@container`）。これが効くのは、先祖にコンテナ（`TILE` など）がある時だけ。
 
@@ -275,10 +275,11 @@
 - **`icons.tsx`** — どれも `className` だけを受ける。既定は `size-6 shrink-0`。**`className` を渡すと既定が消える**ので、大きさも一緒に書く（`className="size-7 shrink-0"`）。線の太さ 2.2・丸い端。`aria-hidden`（読み上げない）。
   - 行き先・物: `HomeIcon`・`RoomsIcon`・`PeopleIcon`・`GearIcon`（管理）・`MoreIcon`（その他）・`TabletIcon`（`screen`: `lit`｜`off`｜`unknown`）・`BoardIcon`（配置）・`NewsIcon`・`WeatherIcon`・`ImageIcon`・`ClockIcon`・`PinIcon`（ここ）
   - 通話・音・カメラ: `PhoneIcon`・`PhoneDownIcon`・`MicIcon`（`off`）・`CameraIcon`（`off`）・`MegaphoneIcon`（放送）・`SpeakerIcon`・`SpeakerOffIcon`・`PlayIcon`・`StopIcon`・`PulseIcon`（いまの様子）・`PanTiltIcon`（首振り）・`RecenterIcon`（元の向き）
+  - 照明・スイッチ: `LightIcon`（電球。照明の「点ける」「消す」）・`PowerIcon`（電源の印。スイッチの「入れる」「切る」）
   - 操作: `PencilIcon`（変更）・`PlusIcon`・`TrashIcon`・`CloseIcon`・`CheckIcon`・`RetryIcon`・`LogoutIcon`・`GripIcon`（つかんで動かす）・`ResizeIcon`（大きさを変える角）・`ExpandIcon`（広げる）
   - 向き: `ChevronRightIcon`・`ChevronLeftIcon`・`ChevronUpIcon`・`ChevronDownIcon`
   - 知らせ: `AlertIcon`・`InfoIcon`（丸つき）・`BangIcon`・`InfoMarkIcon`（「！」「i」だけ。丸い地の上に置く時）
-- **`Picture`**（`kind`・`lit`（既定 `true`）・`className`）— 80×64 の線画。`kind` は `devices`・`tablet`・`tablet-code`・`tablet-done`・`tablet-expired`・`tablet-add`・`camera`・`home-devices`・`phone-code`・`person`・`room-add`・`server`・`bell`・`board`・`sky`・`photo`・`quake`・`bin`。`lit` で、絵の中の灯りの所（画面・印）が、はちみつ色に点く。
+- **`Picture`**（`kind`・`lit`（既定 `true`）・`className`）— 80×64 の線画。`kind` は `devices`・`tablet`・`tablet-code`・`tablet-done`・`tablet-expired`・`tablet-add`・`camera`・`light`（吊るした照明）・`switch`（壁のスイッチ）・`home-devices`・`phone-code`・`person`・`room-add`・`server`・`bell`・`board`・`sky`・`photo`・`quake`・`bin`。`lit` で、絵の中の灯りの所（画面・印）が、はちみつ色に点く（`light` は、`lit` の時だけ、光の線も描く）。
 - **`RoomPicture`**（`name`・`lit`（既定 `false`）・`className`）— 部屋の名前から、絵を選ぶ（下の「動き」）。
 - **`RoomPhoto`**（`src`・`lit`・`className`）— 入れ物をいっぱいに埋める（`absolute inset-0`・`object-cover`）。**入れ物の側に `relative` と `overflow-hidden` が要る**。`lit` でない時は薄くなる。**`RoomThumb`**（`src`）は、その入れ物まで付けた、小さな四角（3rem。細い線の枠）。クライアントの、線で区切る一覧の行（`LineRow` の `aside`）と、管理の部屋の見出しの右（`PageCell` の `picture`）に置く。
 - **`WeatherPicture`**（`sky`・`night`・`className`）— `sky` は `clear`・`partly`・`cloudy`・`fog`・`drizzle`・`rain`・`snow`・`thunder`。正方形。

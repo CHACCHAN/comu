@@ -238,19 +238,23 @@ test("HA につながっていない・HA が使えないと言う物は、操�
   const roomId = await seedRoom();
   await addSwitch(roomId, "switch.fan", "扇風機");
   await addSwitch(roomId, "light.porch", "玄関の照明");
-  expect((await list()).map((item) => [item.available, item.on])).toEqual([
-    [true, true],
-    [false, false],
+  // 押せない訳（画面が言葉で言う）: HA が使えないと言う物は `entity`、HA につながっていない時は `home_assistant`
+  expect((await list()).map((item) => [item.available, item.on, item.unavailableReason])).toEqual([
+    [true, true, null],
+    [false, false, "entity"],
   ]);
   ha.state.status = "unreachable";
-  expect((await list()).map((item) => [item.available, item.on])).toEqual([
-    [false, false],
-    [false, false],
+  expect((await list()).map((item) => [item.available, item.on, item.unavailableReason])).toEqual([
+    [false, false, "home_assistant"],
+    [false, false, "home_assistant"],
   ]);
   // HA から、置いていた物が無くなった
   ha.state.status = "connected";
   ha.state.switches = [];
-  expect((await list()).every((item) => !item.available)).toBe(true);
+  expect((await list()).map((item) => [item.available, item.unavailableReason])).toEqual([
+    [false, "entity"],
+    [false, "entity"],
+  ]);
 });
 
 test("HA の様子が変わると、画面に取り直してもらう。止めた後は知らせず、また始めると知らせる", async () => {

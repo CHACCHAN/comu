@@ -1,9 +1,10 @@
-import type { Camera, Device, Room } from "@comu/shared";
+import type { Camera, Device, Room, Switch } from "@comu/shared";
 import { useRoomImage } from "../queries";
-import { STATUS_WORDS } from "../status-words";
+import { switchStateOf, switchWordOf } from "../screens/room/switch-state";
+import { STATUS_WORDS, SWITCH_WORDS } from "../status-words";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
-import { CameraIcon, PlusIcon } from "../ui/icons";
+import { CameraIcon, LightIcon, PlusIcon, PowerIcon } from "../ui/icons";
 import { LineList, LineRow } from "../ui/LineList";
 import { RoomThumb } from "../ui/RoomPhoto";
 import { StatusWord } from "../ui/Status";
@@ -14,11 +15,13 @@ type Props = {
   rooms: Room[];
   devices: Device[];
   cameras: Camera[];
+  switches: Switch[];
   onAddRoom: () => void;
   onAddDevice: () => void;
   onEditRoom: (room: Room) => void;
   onEditDevice: (device: Device) => void;
   onEditCamera: (camera: Camera) => void;
+  onEditSwitch: (item: Switch) => void;
   onEditSounds: () => void;
   onEditSoundEffects: () => void;
   onEditHomeLayout: () => void;
@@ -28,10 +31,10 @@ type Props = {
 };
 
 /**
- * 管理（管理者だけ。「設定」の面の中）。部屋と端末（タブレット・カメラ）を、追加する・変える・削除する作業台。
+ * 管理（管理者だけ。「設定」の面の中）。部屋と端末（タブレット・カメラ・照明・スイッチ）を、追加する・変える・削除する作業台。
  * ほかの面と同じ、細い線で区切った段と一覧で組む:
  *   段「部屋と端末の管理」 … 見出しの右に「端末を追加」（主役。部屋がまだ無い時は、「部屋を追加」が主役）と「部屋を追加」
- *   部屋ごとの升           … 部屋の名前・つながるかの 1 言・「変更」。その下に、端末とカメラの行（押すと、変える画面が開く）
+ *   部屋ごとの升           … 部屋の名前・つながるかの 1 言・「変更」。その下に、端末・カメラ・照明とスイッチの行（押すと、変える画面が開く）
  *   家じゅうで同じ物の升   … ホームの画面・地震の知らせ・家の音（行を押すと、その設定の画面が開く）
  * スマホは 1 列。広い画面は、升を 2 列に並べる。
  */
@@ -39,11 +42,13 @@ export function Manage({
   rooms,
   devices,
   cameras,
+  switches,
   onAddRoom,
   onAddDevice,
   onEditRoom,
   onEditDevice,
   onEditCamera,
+  onEditSwitch,
   onEditSounds,
   onEditSoundEffects,
   onEditHomeLayout,
@@ -82,9 +87,11 @@ export function Manage({
               room={room}
               devices={devicesOf(devices, room)}
               cameras={camerasOf(cameras, room)}
+              switches={switches.filter((item) => item.roomId === room.id)}
               onEditRoom={onEditRoom}
               onEditDevice={onEditDevice}
               onEditCamera={onEditCamera}
+              onEditSwitch={onEditSwitch}
             />
           ))}
         </PageGrid>
@@ -116,22 +123,26 @@ export function Manage({
 
 /**
  * 1 つの部屋の升。上に、部屋の名前・「変更」・つながるかの 1 言。
- * 下に、その部屋の端末とカメラの行（1 つの一覧。押すと、変える画面が開く）。
+ * 下に、その部屋の端末・カメラ・照明とスイッチの行（1 つの一覧。押すと、変える画面が開く）。
  */
 function RoomLedger({
   room,
   devices,
   cameras,
+  switches,
   onEditRoom,
   onEditDevice,
   onEditCamera,
+  onEditSwitch,
 }: {
   room: Room;
   devices: Device[];
   cameras: Camera[];
+  switches: Switch[];
   onEditRoom: (room: Room) => void;
   onEditDevice: (device: Device) => void;
   onEditCamera: (camera: Camera) => void;
+  onEditSwitch: (item: Switch) => void;
 }) {
   const { reach, presences, lost } = useRoomState(devices);
   const image = useRoomImage(room);
@@ -150,7 +161,7 @@ function RoomLedger({
       }
     >
       {devices.length > 0 && <ReachLine reach={reach} lost={lost} />}
-      {devices.length === 0 && cameras.length === 0 ? (
+      {devices.length + cameras.length + switches.length === 0 ? (
         <PageNote>この部屋には、まだ端末がありません。</PageNote>
       ) : (
         <LineList>
@@ -184,8 +195,36 @@ function RoomLedger({
               }
             />
           ))}
+          {switches.map((item) => (
+            <SwitchLedgerRow key={item.id} item={item} onEdit={() => onEditSwitch(item)} />
+          ))}
         </LineList>
       )}
     </PageCell>
+  );
+}
+
+/**
+ * 照明・スイッチの行（管理の部屋の升）。名前と、いまの様子（点いているか・使えないか）。押すと「照明の変更」が開く。
+ * HA のどの物かは、目には出さない（読み上げと e2e のために残す。カメラの行と同じ）。
+ */
+function SwitchLedgerRow({ item, onEdit }: { item: Switch; onEdit: () => void }) {
+  // 管理の行は、合図が切れていても、最後に取れた様子のまま出す（端末の行の「分からない」は、別の段が言う）
+  const state = switchStateOf(item, false);
+  const Icon = item.kind === "light" ? LightIcon : PowerIcon;
+  return (
+    <LineRow
+      off={state.kind === "unavailable"}
+      label={`${SWITCH_WORDS[item.kind].noun}「${item.name}」を変更`}
+      onOpen={onEdit}
+      title={item.name}
+      detail={
+        <StatusWord id={state.kind}>
+          <Icon className="size-5 shrink-0" />
+          {switchWordOf(item, state)}
+          <span className="sr-only">{item.entityId}</span>
+        </StatusWord>
+      }
+    />
   );
 }

@@ -49,7 +49,7 @@
 | `RoomStatusLine.tsx` | レールの部屋の、様子の 1 行（`RoomStatusLine`。言葉と、灯り・札の形）。2026-12-02 に `screens/room/room-status.tsx` から分けた（決め方 `useRoomStatus` は、`screens/` に残る） |
 | `NowPanel.tsx` | 「いまの様子」。ホームに置く面（`NowPanel`）と、1 行の札（`NowPill`。押すとダイアログ）。2026-12-02 に `screens/` から移した |
 | `home/` | ホームの盤（`HomeBoard.tsx`）と、置く面（`ClockWidget`・`WeatherWidget`・`WeatherDetail`・`NewsWidget`・`PhotoWidget`）・天気の言い方（`weather.ts`・`weather.test.ts`）。2026-12-02 に `screens/home/` から移した（ホームに置ける物の名前 `widgets.tsx` は、管理の「ホームの配置を変える」も使うので、`screens/home/` に残る）。働きは [両方が使う面](screens.md) の「キオスクのホーム」 |
-| `room/` | 部屋の面（`RoomScreen.tsx`）・カメラの面（`CameraScreen.tsx`）・タブレットとカメラのカード（`TabletCard.tsx`・`CameraCard.tsx`）・その絵（`device-pictures.tsx`）。2026-12-02 に `screens/room/` から移した。働きは [両方が使う面](screens.md) の「部屋の面」「カメラの面」 |
+| `room/` | 部屋の面（`RoomScreen.tsx`）・カメラの面（`CameraScreen.tsx`）・タブレットとカメラのカード（`TabletCard.tsx`・`CameraCard.tsx`）・その絵（`device-pictures.tsx`）。2026-12-02 に `screens/room/` から移した。照明・スイッチのカード（`SwitchCard.tsx`。働きは `screens/room/use-switch-control.ts`）は、2026-12-02 に足した。働きは [両方が使う面](screens.md) の「部屋の面」「カメラの面」 |
 
 試験のファイル（`*.test.ts`）は、`home/weather.test.ts` だけ。ほかは e2e で確かめる（下の「試験」）。
 
@@ -126,7 +126,7 @@ type Place =
 
 キオスクの面が `screens/` から借りる物: `MissedCalls`（ホーム）・`OngoingCalls` の `useActivity` ほか（部屋の面・カメラの面・人・「いまの様子」）・`roomPlanOf`・`tabletStateOf`・`SoundDialog`（部屋の面）・`useCameraFace`（カメラの面）・`useOnlinePeople`・`whereOf`（人）・`home/widgets.tsx` の面の形と `WIDGETS`（ホーム）。
 
-ほかの場所から借りる物: `calls/` の `useStartCall`・`useCallView`・`StartCallDialog`（`selfDeviceId` を渡す）、`alerts/` の `useAlertShowing`、`queries.ts` の `useRooms`・`useDevices`・`useCameras`、`ui/` の `AppShell`・`Presence`・`useTapSound`・`useRoomy`、`web-build.ts` の `useReloadOnNewBuild`。
+ほかの場所から借りる物: `calls/` の `useStartCall`・`useCallView`・`StartCallDialog`（`selfDeviceId` を渡す）、`alerts/` の `useAlertShowing`、`queries.ts` の `useRooms`・`useDevices`・`useCameras`・`useSwitches`、`ui/` の `AppShell`・`Presence`・`useTapSound`・`useRoomy`、`web-build.ts` の `useReloadOnNewBuild`。
 
 ### 読む、端末ごとの設定
 
@@ -335,7 +335,7 @@ stateDiagram-v2
 | `sound-panel.spec.ts` | 選んだタブレットで効果音が鳴り、誰が鳴らしたかが出る。同じ部屋のほかのタブレット・ほかの部屋では鳴らない |
 | `home.spec.ts` | 押した時の音（キオスクでは鳴り、端末の設定で切れる。クライアントでは鳴らない）・緊急地震速報で、タブレットの画面が赤くなる |
 | `realtime.spec.ts` | 管理者が変えたことが、タブレットの画面にも出る・端末を削除されると、ひとりでに登録の番号へ戻る |
-| `calls.spec.ts`・`cameras.spec.ts`・`sounds.spec.ts`・`shell.spec.ts` など | `e2e/support.ts` の `openTablet` で、登録済みのタブレットの画面を開いて確かめる（呼ぶ・呼ばれる・映す・家の音。面の中身は [両方が使う面](screens.md)） |
+| `calls.spec.ts`・`cameras.spec.ts`・`switches.spec.ts`・`sounds.spec.ts`・`shell.spec.ts` など | `e2e/support.ts` の `openTablet` で、登録済みのタブレットの画面を開いて確かめる（呼ぶ・呼ばれる・映す・点ける・家の音。面の中身は [両方が使う面](screens.md)） |
 
 見た目（スキル `comu-screen` の手順 7）: `apps/web` で `SHOOT_SIZES=portrait,tablet,desktop SHOOT_SCROLL=1 bun e2e/design-preview/shoot.ts <名前>`（タブレットの画面は、縦に置いた `portrait`（800×1280）・横に置いた `tablet`・`desktop` で撮る。スマホの幅は、`narrowKiosk` の場面だけ撮り、崩れは数えない）。タブレットの画面の、場面の名前（`shoot.ts` の `SCENES`）:
 
@@ -343,7 +343,7 @@ stateDiagram-v2
 | --- | --- |
 | 登録 | `pair`・`pair-large`・`pair-done`・`pair-expired`・`pair-too-many`・`pair-offline` |
 | ホーム | `tablet-home`・`tablet-home-large`・`tablet-home-connection-lost`・`tablet-home-call`・`tablet-home-now-open`・`home-missed`・`home-open-clock`・`home-open-weather` |
-| 部屋 | `tablet-rooms`・`tablet-rooms-here` |
+| 部屋 | `tablet-rooms`・`tablet-rooms-here`・`tablet-room-switches`（照明・スイッチのカード。点いている・消えている・使えない）・`tablet-room-switches-ha-off`（HA につながっていない）・`tablet-room-light-only`（照明だけの部屋。1 枚なので横に広い）・`tablet-room-switch-failed`（HA が断った） |
 | 人 | `tablet-people` |
 | カメラの面 | `camera-tablet` |
 | その他 | `more-tablet` |

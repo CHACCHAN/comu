@@ -1,5 +1,5 @@
 // 部屋の、いまの様子の 1 言（レールの項目・スマホの部屋の一覧に出す）。React にも、ブラウザにも頼らない。
-import type { Camera, Device } from "@comu/shared";
+import type { Camera, Device, Switch } from "@comu/shared";
 import type { Activity } from "../../calls/ongoing";
 
 type Presence = "online" | "offline" | "unknown";
@@ -9,7 +9,8 @@ type Presence = "online" | "offline" | "unknown";
  * - `self`:     この画面を出しているタブレットの部屋（「ここ」）
  * - `callable`: 呼べる（自分のほかに、つながっているタブレットがある）
  * - `offline`:  タブレットはあるが、どれもつながっていない
- * - `camera`:   タブレットは無く、カメラだけ
+ * - `camera`:   タブレットは無く、カメラがある
+ * - `switch`:   タブレットもカメラも無く、照明・スイッチだけ（`light` は、照明が 1 つでもあるか）
  * - `empty`:    端末が無い
  * - `unknown`:  サーバーとつながっていないので、分からない
  */
@@ -19,12 +20,14 @@ export type RoomStatus =
   | { kind: "callable" }
   | { kind: "offline" }
   | { kind: "camera" }
+  | { kind: "switch"; light: boolean }
   | { kind: "empty" }
   | { kind: "unknown" };
 
 export function roomStatusOf({
   devices,
   cameras,
+  switches = [],
   presenceOf,
   activityOf,
   selfDeviceId,
@@ -33,6 +36,8 @@ export function roomStatusOf({
   devices: readonly Device[];
   /** その部屋のカメラ。 */
   cameras: readonly Camera[];
+  /** その部屋の照明・スイッチ（無ければ渡さなくてよい）。 */
+  switches?: readonly Pick<Switch, "kind">[];
   presenceOf: (deviceId: string) => Presence;
   activityOf: (id: string) => Activity | null;
   selfDeviceId?: string;
@@ -44,7 +49,13 @@ export function roomStatusOf({
   if (selfDeviceId !== undefined && devices.some((device) => device.id === selfDeviceId)) {
     return { kind: "self" };
   }
-  if (devices.length === 0) return cameras.length > 0 ? { kind: "camera" } : { kind: "empty" };
+  if (devices.length === 0) {
+    if (cameras.length > 0) return { kind: "camera" };
+    if (switches.length > 0) {
+      return { kind: "switch", light: switches.some((item) => item.kind === "light") };
+    }
+    return { kind: "empty" };
+  }
   const presences = devices.map((device) => presenceOf(device.id));
   if (presences.includes("online")) return { kind: "callable" };
   return presences.includes("unknown") ? { kind: "unknown" } : { kind: "offline" };

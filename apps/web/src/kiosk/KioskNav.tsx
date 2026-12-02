@@ -1,4 +1,4 @@
-import type { Camera, Device, Room } from "@comu/shared";
+import type { Camera, Device, Room, Switch } from "@comu/shared";
 import { useRoomStatus } from "../screens/room/room-status";
 import { HomeIcon, MoreIcon, PeopleIcon } from "../ui/icons";
 import { Rail, RailButton, RailItem, RailLamp } from "../ui/Rail";
@@ -11,6 +11,7 @@ type Props = {
   rooms: readonly Room[];
   devices: readonly Device[];
   cameras: readonly Camera[];
+  switches: readonly Switch[];
   /** いま comu を開いている、ほかの人の数。 */
   online: number;
   /** この画面を出しているタブレット自身。その部屋に「ここ」と出す。 */
@@ -30,11 +31,12 @@ export function KioskRail({
   rooms,
   devices,
   cameras,
+  switches,
   online,
   selfDeviceId,
   onMore,
 }: Props) {
-  const statusOf = useRoomStatus(devices, cameras, selfDeviceId);
+  const statusOf = useRoomStatus(devices, cameras, switches, selfDeviceId);
   return (
     <Rail
       label="行き先"

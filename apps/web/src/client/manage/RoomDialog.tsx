@@ -39,7 +39,7 @@ type ImageChoice =
 type Props = {
   /** 変える部屋。無ければ、新しく作る。 */
   room?: Room;
-  /** この部屋にある端末（タブレット・カメラ）の数。端末がある部屋は削除できない。 */
+  /** この部屋にある端末（タブレット・カメラ・照明・スイッチ）の数。端末がある部屋は削除できない。 */
   deviceCount: number;
   onClose: () => void;
 };
@@ -294,7 +294,7 @@ export function RoomDialog({ room, deviceCount, onClose }: Props) {
       {room &&
         (deviceCount > 0 ? (
           <Notice>
-            この部屋には端末（タブレット・カメラ）が {deviceCount}{" "}
+            この部屋には端末（タブレット・カメラ・照明など）が {deviceCount}{" "}
             台あるので、削除できません。削除するには、先に端末を別の部屋へ移すか、端末を削除してください。
           </Notice>
         ) : (

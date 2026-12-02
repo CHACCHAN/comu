@@ -37,6 +37,7 @@ import {
 const LIVING = FAKE_HOME_ASSISTANT.cameras.living;
 const ENTRANCE = FAKE_HOME_ASSISTANT.cameras.entrance;
 const HLS_ONLY = FAKE_HOME_ASSISTANT.cameras.hlsOnly;
+const SWITCHES = Object.values(FAKE_HOME_ASSISTANT.switches);
 const OTHER_DEVICES = Object.values(FAKE_HOME_ASSISTANT.otherDevices);
 /** WebRTC がつながって、映像が流れ始めるまで。 */
 const LIVE = { timeout: 15_000 };
@@ -105,14 +106,15 @@ test("管理者が、HA にあるカメラを選んで部屋に置くと、部�
   await test.step("足りない所は、欄ごとに理由が出る（部屋が 1 つなら、もう選んである）", async () => {
     await expect(dialog.getByLabel("置く部屋")).toHaveValue(/.+/);
     await dialog.getByRole("button", { name: "登録する" }).click();
-    await expect(dialog).toContainText("置くカメラを、一覧から選んでください。");
-    await expect(dialog).toContainText("カメラの名前を、40 文字までで入れてください。");
+    // 何も選ぶ前は、カメラに限らない言い方（照明・スイッチも置ける）
+    await expect(dialog).toContainText("置く物を、一覧から選んでください。");
+    await expect(dialog).toContainText("名前を、40 文字までで入れてください。");
   });
 
-  await test.step("HA の機器は、初めから一覧で出る。カメラは選べ、カメラの無い機器は、グレーで選べない", async () => {
-    // カメラ 3 台と、カメラの無い機器 2 つ。サービスと止めてある機器は出ない
-    await expect(devices.getByRole("radio")).toHaveCount(5);
-    for (const source of [LIVING, HLS_ONLY, ENTRANCE]) {
+  await test.step("HA の機器は、初めから一覧で出る。カメラ・照明・スイッチは選べ、どれも無い機器は、グレーで選べない", async () => {
+    // カメラ 3 台・照明とスイッチ 2 つと、どれも無い機器 2 つ。サービスと止めてある機器は出ない
+    await expect(devices.getByRole("radio")).toHaveCount(7);
+    for (const source of [LIVING, HLS_ONLY, ENTRANCE, ...SWITCHES]) {
       const row = devices.getByRole("radio", { name: source.name, exact: true });
       await expect(row).toBeEnabled();
       await expect(row).toHaveAccessibleDescription(source.entityId);
@@ -121,7 +123,7 @@ test("管理者が、HA にあるカメラを選んで部屋に置くと、部�
       const row = devices.getByRole("radio", { name: device.name, exact: true });
       await expect(row).toBeDisabled();
       await expect(row).toHaveAccessibleDescription(
-        new RegExp(`^${device.detail}\\s*カメラではないので、いまは置けません$`),
+        new RegExp(`^${device.detail}\\s*カメラ・照明・スイッチが無いので、置けません$`),
       );
     }
     for (const hidden of Object.values(FAKE_HOME_ASSISTANT.hiddenDevices)) {
@@ -274,7 +276,7 @@ test("カメラの名前と HA のカメラを変え、削除する。カメラ�
   await test.step("カメラが残っている部屋は、消せない", async () => {
     await panel.getByRole("button", { name: "部屋「リビング」を変更" }).click();
     await expect(page.getByRole("dialog")).toContainText(
-      "端末（タブレット・カメラ）が 1 台あるので、削除できません",
+      "端末（タブレット・カメラ・照明など）が 1 台あるので、削除できません",
     );
     await closeDialog(page);
   });
