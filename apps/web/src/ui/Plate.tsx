@@ -60,6 +60,35 @@ export function Lamp({ state, className }: { state: PlateLamp; className?: strin
 }
 
 /**
+ * 部屋の名前を、選ぶ行・ダイアログの中に出す時の形。キオスクでは表札（`Plate`）、クライアントでは、ふつうの字
+ * （クライアントの面には、表札を置かない決まり）。
+ */
+export function RoomName({
+  size = "lg",
+  lamp,
+  className,
+  children,
+}: {
+  size?: Size;
+  lamp?: PlateLamp;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Plate
+      size={size}
+      lamp={lamp}
+      className={cx(
+        "client:rounded-none client:bg-transparent client:p-0 client:font-bold client:text-inherit client:inset-shadow-none client:shadow-none",
+        className,
+      )}
+    >
+      {children}
+    </Plate>
+  );
+}
+
+/**
  * 部屋の名札（表札）。部屋の名前は、どの画面でもこの形で出す: 角の丸い板に、丸ゴシックの太い字。
  * 明るい時はココアの板にクリームの字、暗い時はクリームの板に濃い茶の字。板の下の縁に、うすい影（厚み）。
  * `lamp` を渡すと、名前の左に灯りを付ける（灯りは、板の色に負けないように、小さな受け皿に載せる）。
@@ -91,7 +120,7 @@ export function Plate({
       {lamp !== undefined && (
         <span
           aria-hidden="true"
-          className="flex shrink-0 items-center justify-center rounded-full bg-on-plate/15 p-[0.14em]"
+          className="flex shrink-0 items-center justify-center rounded-full bg-on-plate/15 p-[0.14em] client:bg-transparent"
         >
           <Lamp state={lamp} />
         </span>

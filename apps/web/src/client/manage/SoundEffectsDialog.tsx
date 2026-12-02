@@ -5,7 +5,7 @@ import {
   type SoundEffect,
   soundEffectNameSchema,
 } from "@comu/shared";
-import { type ChangeEvent, type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from "react";
 import { decodeSound, previewSoundEffect } from "../../calls/sounds";
 import { errorMessage } from "../../messages";
 import {
@@ -19,6 +19,7 @@ import { Dialog, DialogActions, DialogLead } from "../../ui/Dialog";
 import { TextField } from "../../ui/Field";
 import { FieldGroup } from "../../ui/FieldGroup";
 import { CheckIcon, PlayIcon, PlusIcon, StopIcon, TrashIcon } from "../../ui/icons";
+import { LineList, LineRow } from "../../ui/LineList";
 import { Notice } from "../../ui/Notice";
 import { Picture } from "../../ui/Picture";
 import { Spinner } from "../../ui/Spinner";
@@ -130,7 +131,7 @@ export function SoundEffectsDialog({ onClose }: { onClose: () => void }) {
           </div>
         )
       ) : (
-        <ul aria-label="入っている効果音" className="flex flex-col gap-2">
+        <LineList aria-label="入っている効果音">
           {list.map((effect) => (
             <EffectRow
               key={effect.id}
@@ -143,7 +144,7 @@ export function SoundEffectsDialog({ onClose }: { onClose: () => void }) {
               onRemove={() => drop(effect)}
             />
           ))}
-        </ul>
+        </LineList>
       )}
 
       <form noValidate onSubmit={choose} aria-label="効果音を足す">
@@ -206,38 +207,32 @@ function EffectRow({
   onListen: () => void;
   onRemove: () => void;
 }) {
-  const nameId = useId();
   const custom = effect.kind === "file";
   return (
-    <li className="flex flex-col gap-2 rounded-md bg-well px-3 py-2.5" aria-labelledby={nameId}>
-      <div className="flex min-h-touch flex-wrap items-center justify-end gap-2">
-        <div className="flex min-w-32 flex-1 flex-col items-start gap-0.5">
-          <span id={nameId} className="max-w-full truncate font-display text-lg font-extrabold">
-            {effect.name}
-          </span>
-          {custom ? (
-            <SmallChip icon={<CheckIcon />}>入れた音</SmallChip>
-          ) : (
-            <span className="text-ink-soft">初めからの音</span>
+    <LineRow
+      stack={custom}
+      off={!custom}
+      title={effect.name}
+      detail={custom ? <SmallChip icon={<CheckIcon />}>入れた音</SmallChip> : "初めからの音"}
+      note={failure && <Notice tone="danger">{failure}</Notice>}
+      action={
+        <>
+          <ListenButton name={effect.name} playing={playing} onClick={onListen} />
+          {custom && (
+            <Button
+              variant="danger-quiet"
+              aria-label={`「${effect.name}」を外す`}
+              busy={removing}
+              disabled={disabled && !removing}
+              onClick={onRemove}
+            >
+              <TrashIcon className="size-5 shrink-0" />
+              外す
+            </Button>
           )}
-        </div>
-        <ListenButton name={effect.name} playing={playing} onClick={onListen} />
-        {custom && (
-          <Button
-            variant="danger-quiet"
-            className="px-3!"
-            aria-label={`「${effect.name}」を外す`}
-            busy={removing}
-            disabled={disabled && !removing}
-            onClick={onRemove}
-          >
-            <TrashIcon className="size-5 shrink-0" />
-            外す
-          </Button>
-        )}
-      </div>
-      {failure && <Notice tone="danger">{failure}</Notice>}
-    </li>
+        </>
+      }
+    />
   );
 }
 
@@ -254,7 +249,6 @@ function ListenButton({
   return (
     <Button
       variant="quiet"
-      className="px-3!"
       aria-label={playing ? `「${name}」を止める` : `「${name}」を聞く`}
       onClick={onClick}
     >

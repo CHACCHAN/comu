@@ -4,14 +4,14 @@ import { errorMessage } from "../messages";
 import { useRoomImage } from "../queries";
 import { usePresence } from "../realtime/RealtimeProvider";
 import { Button } from "../ui/Button";
-import { ChoiceRow } from "../ui/ChoiceRow";
+import { ChoiceList, ChoiceRow, choiceList } from "../ui/ChoiceRow";
 import { Dialog } from "../ui/Dialog";
 import { DialogFooter } from "../ui/DialogFooter";
 import { FieldGroup } from "../ui/FieldGroup";
 import { MegaphoneIcon, PhoneIcon } from "../ui/icons";
 import { Item, Roll, Stagger } from "../ui/motion";
 import { Notice } from "../ui/Notice";
-import { Plate } from "../ui/Plate";
+import { RoomName } from "../ui/Plate";
 import { RoomPhoto } from "../ui/RoomPhoto";
 import { RoomPicture } from "../ui/RoomPicture";
 import type { useStartCall } from "./CallProvider";
@@ -44,9 +44,6 @@ const KINDS: Array<{ kind: CallKind; title: string; detail: string; icon: ReactN
 
 /** 絵の大きさ（`ChoiceRow` の窓の高さに対する割合）。 */
 const ROOM_ART = "h-[70%] w-auto";
-
-/** 選ぶ行の並べ方。スマホは 1 列、広い画面は 2 列。 */
-const ROWS = "grid gap-2 sm:grid-cols-2 sm:gap-3";
 
 /**
  * 部屋をいくつか選んで（または家じゅうへ）、放送するか、まとめて呼び出す。
@@ -111,7 +108,7 @@ export function StartCallDialog({
     <Dialog title="放送・まとめて呼ぶ" onClose={onClose}>
       <form onSubmit={submit} noValidate className="call-picker flex flex-col gap-4 md:gap-5">
         <FieldGroup legend="すること" showLegend tone="plain">
-          <div className={ROWS}>
+          <ChoiceList columns={2}>
             {KINDS.map((option) => (
               <ChoiceRow
                 as="div"
@@ -125,11 +122,11 @@ export function StartCallDialog({
                 detail={option.detail}
               />
             ))}
-          </div>
+          </ChoiceList>
         </FieldGroup>
 
         <FieldGroup legend="どの部屋へ" showLegend tone="plain">
-          <Stagger className={ROWS}>
+          <Stagger className={choiceList(2)}>
             <Item key="all" className="sm:col-span-2">
               {callable.length === 0 ? (
                 <Notice>いま、呼び出せる部屋がありません。</Notice>
@@ -144,6 +141,7 @@ export function StartCallDialog({
                     setPicked(new Set());
                   }}
                   picture={<RoomPicture name="" lit className={ROOM_ART} />}
+                  pictureOn="kiosk"
                   lit
                   title="家じゅう"
                   detail="つながる部屋の全部"
@@ -228,6 +226,8 @@ function RoomChoice({
       onChoose={onChange}
       disabled={!ok}
       lit={ok}
+      // 名前から選んだ絵は、キオスクだけ（クライアントは、管理者が入れた画像だけを出す）
+      pictureOn={image === undefined ? "kiosk" : "both"}
       picture={
         image === undefined ? (
           <RoomPicture name={room.name} lit={ok} className={ROOM_ART} />
@@ -235,7 +235,7 @@ function RoomChoice({
           <RoomPhoto src={image} lit={ok} />
         )
       }
-      title={<Plate size="lg">{room.name}</Plate>}
+      title={<RoomName>{room.name}</RoomName>}
       detail={ok ? undefined : WHY_NOT[reach]}
     />
   );

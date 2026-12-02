@@ -12,9 +12,18 @@ import { type CSSProperties, type KeyboardEvent, type PointerEvent, useRef, useS
 import { errorMessage } from "../../messages";
 import { useSaveHomeLayout } from "../../queries";
 import { WIDGETS } from "../../screens/home/widgets";
+import {
+  BOARD_REMOVE,
+  BOARD_RESIZE,
+  Board,
+  BoardGhost,
+  BoardLabel,
+  BoardPiece,
+  boardGrip,
+  boardSlot,
+} from "../../ui/Board";
 import { Button } from "../../ui/Button";
-import { cx } from "../../ui/cx";
-import { Dialog, DialogActions, DialogLead } from "../../ui/Dialog";
+import { Dialog, DialogActions, DialogLead, DialogNote, DialogRow } from "../../ui/Dialog";
 import { FieldGroup } from "../../ui/FieldGroup";
 import { CloseIcon, GripIcon, PlusIcon, ResizeIcon } from "../../ui/icons";
 import { Glide } from "../../ui/motion";
@@ -31,7 +40,6 @@ import {
 } from "./home-layout";
 
 const { columns: COLUMNS, rows: ROWS } = HOME_GRID;
-const CELLS = Array.from({ length: COLUMNS * ROWS }, (_, index) => index);
 
 /** ます目の上の場所を、盤の中の割合にする。 */
 function rectOf(widget: HomeWidget): CSSProperties {
@@ -175,124 +183,83 @@ export function HomeLayoutDialog({ home, onClose }: { home: Home; onClose: () =>
         置いた物をつかんで、動かします。右下のつまみで、大きさを変えます。ほかの物の上に置くと、場所が入れ替わります。
       </DialogLead>
 
-      {/* 狭い画面では、盤を横に送る（ますが、指で押せる大きさを下回らないように） */}
-      <div className="-mx-1 shrink-0 overflow-x-auto px-1 pb-1">
-        {/* biome-ignore lint/a11y/useSemanticElements: 盤は、物を並べる所。fieldset の枠や legend は要らない */}
-        <div
-          ref={board}
-          role="group"
-          aria-label="ホームの配置"
-          // 高さは、ダイアログの全部（盤・説明・「保存する」）が、送らずに見える所まで
-          className="relative h-[min(30rem,calc(92dvh-27rem))] min-h-[20rem] w-full min-w-[44rem] select-none overflow-hidden rounded-md bg-well"
-        >
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 grid"
-            style={{
-              gridTemplateColumns: `repeat(${COLUMNS}, minmax(0, 1fr))`,
-              gridTemplateRows: `repeat(${ROWS}, minmax(0, 1fr))`,
-            }}
-          >
-            {CELLS.map((cell) => (
-              <span key={cell} className="border-[0.03rem] border-line" />
-            ))}
-          </div>
+      <Board ref={board} label="ホームの配置" columns={COLUMNS} rows={ROWS}>
+        {/* 離すと、ここに置かれる */}
+        {drag?.mode === "move" &&
+          drag.preview?.flatMap((widget) =>
+            widget.kind !== drag.kind ? [] : [<BoardGhost key="ghost" style={rectOf(widget)} />],
+          )}
 
-          {/* 離すと、ここに置かれる */}
-          {drag?.mode === "move" &&
-            drag.preview?.flatMap((widget) =>
-              widget.kind !== drag.kind
-                ? []
-                : [
-                    <div
-                      key="ghost"
-                      aria-hidden="true"
-                      style={rectOf(widget)}
-                      className="absolute p-1"
-                    >
-                      <div className="size-full rounded-md border-[0.16rem] border-frame border-dashed bg-frame-wash" />
-                    </div>,
-                  ],
-            )}
-
-          {HOME_WIDGET_KINDS.map((kind) => {
-            const moving = drag?.kind === kind && drag.mode === "move";
-            // つかんで動かしている物は、元の所に置いたまま、指の分だけずらす
-            const widget = (moving ? layout : shown).find((candidate) => candidate.kind === kind);
-            if (widget === undefined) return null;
-            const { name, icon } = WIDGETS[kind];
-            const held = drag?.kind === kind;
-            return (
-              <Glide
-                key={kind}
-                still={still === kind}
-                style={rectOf(widget)}
-                className={cx("absolute p-1", held && "z-10")}
+        {HOME_WIDGET_KINDS.map((kind) => {
+          const moving = drag?.kind === kind && drag.mode === "move";
+          // つかんで動かしている物は、元の所に置いたまま、指の分だけずらす
+          const widget = (moving ? layout : shown).find((candidate) => candidate.kind === kind);
+          if (widget === undefined) return null;
+          const { name, icon } = WIDGETS[kind];
+          const held = drag?.kind === kind;
+          return (
+            <Glide
+              key={kind}
+              still={still === kind}
+              style={rectOf(widget)}
+              className={boardSlot(held)}
+            >
+              <BoardPiece
+                held={held}
+                refused={held && drag.preview === null}
+                style={moving ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}
               >
-                <div
-                  style={
-                    moving ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined
-                  }
-                  className={cx(
-                    "relative size-full rounded-md border-[0.09rem] bg-surface",
-                    held
-                      ? "border-frame shadow-[var(--shadow-raised)]"
-                      : "border-line shadow-[var(--shadow-ledge)]",
-                    drag?.kind === kind && drag.preview === null && "opacity-60",
-                  )}
+                <button
+                  type="button"
+                  aria-label={`${name}（${placeText(widget)}）。矢印のキーで動かせます`}
+                  onPointerDown={(event) => grab(widget, "move", event)}
+                  onPointerMove={pull}
+                  onPointerUp={release}
+                  onPointerCancel={() => setDrag(null)}
+                  onKeyDown={(event) => onKey(widget, "move", event)}
+                  className={boardGrip(held)}
                 >
-                  <button
-                    type="button"
-                    aria-label={`${name}（${placeText(widget)}）。矢印のキーで動かせます`}
-                    onPointerDown={(event) => grab(widget, "move", event)}
-                    onPointerMove={pull}
-                    onPointerUp={release}
-                    onPointerCancel={() => setDrag(null)}
-                    onKeyDown={(event) => onKey(widget, "move", event)}
-                    className={cx(
-                      "absolute inset-0 flex touch-none flex-col items-center justify-center gap-1 rounded-md p-2 text-center",
-                      held ? "cursor-grabbing" : "cursor-grab",
-                    )}
+                  <BoardLabel
+                    icons={
+                      <>
+                        <GripIcon className="size-5 shrink-0" />
+                        {icon}
+                      </>
+                    }
                   >
-                    <span className="flex items-center gap-1.5 text-ink-soft">
-                      <GripIcon className="size-5 shrink-0" />
-                      {icon}
-                    </span>
-                    <span className="font-display font-extrabold leading-tight">{name}</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`${name}を外す`}
-                    onClick={() => {
-                      setStill(null);
-                      apply(removeWidget(layout, kind), kind, `「${name}」を外しました`);
-                    }}
-                    className="pressable absolute top-0 right-0 flex size-touch items-center justify-center rounded-full text-ink-soft hover:bg-well active:bg-well"
-                  >
-                    <CloseIcon className="size-5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`${name}の大きさを変える（幅 ${widget.w}・高さ ${widget.h}）。矢印のキーで変えられます`}
-                    onPointerDown={(event) => grab(widget, "resize", event)}
-                    onPointerMove={pull}
-                    onPointerUp={release}
-                    onPointerCancel={() => setDrag(null)}
-                    onKeyDown={(event) => onKey(widget, "resize", event)}
-                    className="absolute right-0 bottom-0 flex size-touch cursor-nwse-resize touch-none items-end justify-end rounded-md p-1.5 text-frame-ink"
-                  >
-                    <ResizeIcon className="size-6" />
-                  </button>
-                </div>
-              </Glide>
-            );
-          })}
-        </div>
-      </div>
+                    {name}
+                  </BoardLabel>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`${name}を外す`}
+                  onClick={() => {
+                    setStill(null);
+                    apply(removeWidget(layout, kind), kind, `「${name}」を外しました`);
+                  }}
+                  className={BOARD_REMOVE}
+                >
+                  <CloseIcon className="size-5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`${name}の大きさを変える（幅 ${widget.w}・高さ ${widget.h}）。矢印のキーで変えられます`}
+                  onPointerDown={(event) => grab(widget, "resize", event)}
+                  onPointerMove={pull}
+                  onPointerUp={release}
+                  onPointerCancel={() => setDrag(null)}
+                  onKeyDown={(event) => onKey(widget, "resize", event)}
+                  className={BOARD_RESIZE}
+                >
+                  <ResizeIcon className="size-6" />
+                </button>
+              </BoardPiece>
+            </Glide>
+          );
+        })}
+      </Board>
 
-      <p role="status" className="min-h-[1.6em] text-sm text-ink-soft">
-        {said}
-      </p>
+      <DialogNote status>{said}</DialogNote>
 
       {missing.length > 0 && (
         <FieldGroup
@@ -300,7 +267,7 @@ export function HomeLayoutDialog({ home, onClose }: { home: Home; onClose: () =>
           showLegend
           hint="空いている所に置きます。置けない時は、ほかの物を小さくして、空きを作ってください。"
         >
-          <div className="flex flex-wrap gap-2">
+          <DialogRow>
             {missing.map((kind) => {
               const next = addWidget(layout, kind);
               return (
@@ -318,13 +285,13 @@ export function HomeLayoutDialog({ home, onClose }: { home: Home; onClose: () =>
                 </Button>
               );
             })}
-          </div>
+          </DialogRow>
         </FieldGroup>
       )}
 
-      <p className="text-sm text-ink-soft">
+      <DialogNote>
         スマホなどの狭い画面では、この配置ではなく、上にある物から順に、縦に並びます（「いまの様子」は、画面の上にたたんで出ます）。
-      </p>
+      </DialogNote>
 
       {save.isError && <Notice tone="danger">{errorMessage(save.error)}</Notice>}
       <DialogActions>

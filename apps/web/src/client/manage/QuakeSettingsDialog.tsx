@@ -18,8 +18,8 @@ import { decodeSound, dropCustomSound, previewAlarm, putCustomSound } from "../.
 import { errorMessage } from "../../messages";
 import { useSaveSound, useSounds, useUpdateHomeSettings } from "../../queries";
 import { Button } from "../../ui/Button";
-import { ChoiceRow } from "../../ui/ChoiceRow";
-import { Dialog, DialogActions, DialogLead } from "../../ui/Dialog";
+import { ChoiceList, ChoiceRow } from "../../ui/ChoiceRow";
+import { Dialog, DialogActions, DialogLead, DialogNote, DialogRow } from "../../ui/Dialog";
 import { SelectField } from "../../ui/Field";
 import { FieldGroup } from "../../ui/FieldGroup";
 import { AlertIcon, PlayIcon, StopIcon } from "../../ui/icons";
@@ -209,7 +209,6 @@ export function QuakeSettingsDialog({ home, onClose }: { home: Home; onClose: ()
               setScope(quakeScopeSchema.safeParse(event.target.value).data ?? "off");
               setPlaceError(undefined);
             }}
-            className="bg-surface"
           >
             <option value="off">受けない</option>
             <option value="area">選んだ都道府県の物だけ、受ける</option>
@@ -225,7 +224,6 @@ export function QuakeSettingsDialog({ home, onClose }: { home: Home; onClose: ()
                 setPlaceId(placeOf(event.target.value)?.id ?? null);
                 setPlaceError(undefined);
               }}
-              className="bg-surface"
             >
               <option value={NONE}>選んでください</option>
               {WEATHER_PLACES.map((candidate) => (
@@ -247,7 +245,6 @@ export function QuakeSettingsDialog({ home, onClose }: { home: Home; onClose: ()
               onChange={(event) =>
                 setMinScale(event.target.value === NONE ? null : Number(event.target.value))
               }
-              className="bg-surface"
             >
               <option value={NONE}>知らせない</option>
               {QUAKE_SCALES.map((scale) => (
@@ -265,7 +262,7 @@ export function QuakeSettingsDialog({ home, onClose }: { home: Home; onClose: ()
           showLegend
           hint="「聞く」で、本番と同じ音が、この画面だけで、少しの間鳴ります（家じゅうには、鳴りません）。"
         >
-          <ul className="flex flex-col gap-2">
+          <ChoiceList as="ul">
             {QUAKE_ALARM_SOUNDS.map((each) => {
               const [title, detail] = wordsOf(each.name);
               return (
@@ -307,17 +304,17 @@ export function QuakeSettingsDialog({ home, onClose }: { home: Home; onClose: ()
                 )
               }
             />
-          </ul>
+          </ChoiceList>
           <FieldGroup
             legend="自分で入れた音のファイル"
             showLegend
             hint={hasCustom ? "ファイルが入っています" : "まだ入っていません"}
           >
-            <p className="text-sm text-ink-soft md:text-base">
+            <DialogNote>
               音のファイル（MP3・WAV など。2 MB まで）を入れると、その音を、くり返し鳴らせます。NHK
               のチャイム音など、放送や防災の受信機で使われている報知音は、権利を持つ所への申し込みが要るので、comu
               には入っていません。使ってよい音のファイルを持っている時は、ここから入れられます。
-            </p>
+            </DialogNote>
             <input
               ref={fileInput}
               type="file"
@@ -327,7 +324,7 @@ export function QuakeSettingsDialog({ home, onClose }: { home: Home; onClose: ()
               className="sr-only"
               onChange={picked}
             />
-            <div className="flex flex-wrap items-center gap-2">
+            <DialogRow>
               <Button busy={busy} onClick={() => fileInput.current?.click()}>
                 {hasCustom ? "ほかのファイルにする" : "音のファイルを入れる"}
               </Button>
@@ -336,7 +333,7 @@ export function QuakeSettingsDialog({ home, onClose }: { home: Home; onClose: ()
                   入れた音を外す
                 </Button>
               )}
-            </div>
+            </DialogRow>
             {soundFailure && <Notice tone="danger">{soundFailure}</Notice>}
           </FieldGroup>
         </FieldGroup>
@@ -346,7 +343,7 @@ export function QuakeSettingsDialog({ home, onClose }: { home: Home; onClose: ()
           showLegend
           hint="この画面だけに、作り物の知らせを出します（家じゅうには、出ません）。タブレットに出る物と同じ画面で、緊急地震速報は、上で選んである音が鳴ります。"
         >
-          <div className="flex flex-wrap gap-2">
+          <DialogRow>
             <Button
               disabled={busy}
               onClick={() => {
@@ -366,7 +363,7 @@ export function QuakeSettingsDialog({ home, onClose }: { home: Home; onClose: ()
             >
               地震情報を試す
             </Button>
-          </div>
+          </DialogRow>
         </FieldGroup>
 
         {update.isError && <Notice tone="danger">{errorMessage(update.error)}</Notice>}
@@ -404,7 +401,6 @@ function ListenButton({
   return (
     <Button
       variant="quiet"
-      className="px-3!"
       aria-label={playing ? `「${name}」を止める` : `「${name}」を聞く`}
       disabled={disabled}
       onClick={onClick}

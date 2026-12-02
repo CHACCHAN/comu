@@ -1,11 +1,12 @@
 import { SOUND_MAX_BYTES, type SoundSlot } from "@comu/shared";
-import { type ChangeEvent, useEffect, useId, useRef, useState } from "react";
+import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { decodeSound, dropCustomSound, previewSound, putCustomSound } from "../../calls/sounds";
 import { errorMessage } from "../../messages";
 import { useSaveSound, useSounds } from "../../queries";
 import { Button } from "../../ui/Button";
 import { Dialog, DialogActions, DialogLead } from "../../ui/Dialog";
 import { CheckIcon, PlayIcon, StopIcon } from "../../ui/icons";
+import { LineList, LineRow } from "../../ui/LineList";
 import { Notice } from "../../ui/Notice";
 import { Picture } from "../../ui/Picture";
 import { SmallChip } from "../../ui/Status";
@@ -134,7 +135,7 @@ export function SoundsDialog({ onClose }: { onClose: () => void }) {
         className="sr-only"
         onChange={picked}
       />
-      <ul className="flex flex-col gap-3">
+      <LineList aria-label="家の音">
         {SLOTS.map(({ slot, name, detail }) => (
           <SoundRow
             key={slot}
@@ -150,7 +151,7 @@ export function SoundsDialog({ onClose }: { onClose: () => void }) {
             onReset={() => void reset(slot, name)}
           />
         ))}
-      </ul>
+      </LineList>
       <DialogActions>
         <Button onClick={onClose}>閉じる</Button>
       </DialogActions>
@@ -183,57 +184,49 @@ function SoundRow({
   onChoose: () => void;
   onReset: () => void;
 }) {
-  const headingId = useId();
   return (
-    <li className="flex flex-col gap-2.5 rounded-md bg-well p-3" aria-labelledby={headingId}>
-      <div className="flex flex-col items-start gap-0.5">
-        <h3 id={headingId} className="font-display text-lg font-extrabold">
-          {name}
-        </h3>
-        {custom ? (
-          <SmallChip icon={<CheckIcon />}>入れた音</SmallChip>
-        ) : (
-          <span className="text-ink-soft">初めの音</span>
-        )}
-        <p className="text-sm text-ink-soft">{detail}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="quiet"
-          className="px-3!"
-          aria-label={playing ? `「${name}」を止める` : `「${name}」を聞く`}
-          disabled={disabled}
-          onClick={onListen}
-        >
-          {playing ? (
-            <StopIcon className="size-5 shrink-0" />
-          ) : (
-            <PlayIcon className="size-5 shrink-0" />
-          )}
-          {playing ? "止める" : "聞く"}
-        </Button>
-        <Button
-          className="px-4!"
-          aria-label={`「${name}」の音を選ぶ`}
-          busy={busy}
-          disabled={disabled && !busy}
-          onClick={onChoose}
-        >
-          {custom ? "ほかの音にする" : "音を選ぶ"}
-        </Button>
-        {custom && (
+    <LineRow
+      stack="always"
+      off={!custom}
+      title={name}
+      detail={custom ? <SmallChip icon={<CheckIcon />}>入れた音</SmallChip> : "初めの音"}
+      hint={detail}
+      note={failure && <Notice tone="danger">{failure}</Notice>}
+      action={
+        <>
           <Button
             variant="quiet"
-            className="px-3!"
-            aria-label={`「${name}」を初めの音に戻す`}
+            aria-label={playing ? `「${name}」を止める` : `「${name}」を聞く`}
             disabled={disabled}
-            onClick={onReset}
+            onClick={onListen}
           >
-            初めの音に戻す
+            {playing ? (
+              <StopIcon className="size-5 shrink-0" />
+            ) : (
+              <PlayIcon className="size-5 shrink-0" />
+            )}
+            {playing ? "止める" : "聞く"}
           </Button>
-        )}
-      </div>
-      {failure && <Notice tone="danger">{failure}</Notice>}
-    </li>
+          <Button
+            aria-label={`「${name}」の音を選ぶ`}
+            busy={busy}
+            disabled={disabled && !busy}
+            onClick={onChoose}
+          >
+            {custom ? "ほかの音にする" : "音を選ぶ"}
+          </Button>
+          {custom && (
+            <Button
+              variant="quiet"
+              aria-label={`「${name}」を初めの音に戻す`}
+              disabled={disabled}
+              onClick={onReset}
+            >
+              初めの音に戻す
+            </Button>
+          )}
+        </>
+      }
+    />
   );
 }

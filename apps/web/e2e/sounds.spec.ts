@@ -59,12 +59,9 @@ async function openSounds(admin: Page) {
   return dialog;
 }
 
-/** 「音を変える」の中の、1 つの音の行。 */
+/** 「音を変える」の中の、1 つの音の行（行の名前は、音の名前）。 */
 const soundRow = (admin: Page, name: string) =>
-  admin
-    .getByRole("dialog", { name: "音を変える" })
-    .getByRole("listitem")
-    .filter({ has: admin.getByRole("heading", { name, exact: true }) });
+  admin.getByRole("dialog", { name: "音を変える" }).getByRole("article", { name, exact: true });
 
 async function chooseSound(
   admin: Page,

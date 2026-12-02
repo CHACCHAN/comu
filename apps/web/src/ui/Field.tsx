@@ -16,7 +16,9 @@ const CONTROL =
   "min-h-touch w-full rounded-sm border-[0.14rem] border-line-strong bg-well px-4 text-ink md:min-h-touch-lg md:px-5 " +
   "outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-ink-soft/70 " +
   "focus:border-frame focus:ring-[0.3rem] focus:ring-frame/15 " +
-  "aria-invalid:border-[0.18rem] aria-invalid:border-danger aria-invalid:focus:ring-danger/15";
+  "aria-invalid:border-[0.18rem] aria-invalid:border-danger aria-invalid:focus:ring-danger/15 " +
+  // クライアント（ふつうの Web の形）: 面の色に、細い線の枠
+  "client:rounded-none client:border client:bg-surface client:focus:ring-[0.2rem] client:md:text-base";
 
 type FieldProps = {
   label: string;
@@ -35,7 +37,10 @@ function Field({
 }: FieldProps & { id: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5 md:gap-2">
-      <label htmlFor={id} className="font-display font-extrabold md:text-lg">
+      <label
+        htmlFor={id}
+        className="font-display font-extrabold md:text-lg client:font-bold client:md:text-base"
+      >
         {label}
       </label>
       {hint && (

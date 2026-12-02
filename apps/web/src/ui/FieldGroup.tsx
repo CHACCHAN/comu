@@ -32,14 +32,18 @@ export function FieldGroup({
         "flex min-w-0 flex-col gap-3 md:gap-4",
         tone !== "plain" &&
           "rounded-md border-[0.09rem] px-3 py-3 transition-colors duration-300 md:px-4",
-        tone === "well" && "border-transparent bg-well",
+        // クライアント（ふつうの Web の形）: 塗らない。細い線の枠（気づいてほしい設定の間だけ、灯りの色）
+        tone !== "plain" && "client:rounded-none client:border",
+        tone === "well" && "border-transparent bg-well client:border-line client:bg-transparent",
         tone === "lamp" && "border-lamp bg-lamp-wash",
       )}
     >
       {/* legend は、そのままでは fieldset の枠の上に載るので、並びの中に置くために float で外す */}
       <legend
         className={
-          showLegend ? "float-left w-full font-display font-extrabold md:text-lg" : "sr-only"
+          showLegend
+            ? "float-left w-full font-display font-extrabold md:text-lg client:font-bold client:md:text-base"
+            : "sr-only"
         }
       >
         {legend}

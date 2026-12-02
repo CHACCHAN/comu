@@ -6,8 +6,7 @@ import { useAddCamera, useApprovePairing } from "../../queries";
 import { Button } from "../../ui/Button";
 import { Dialog, DialogActions, DialogLead } from "../../ui/Dialog";
 import { CodeField, SelectField, TextField } from "../../ui/Field";
-import { ListRow } from "../../ui/ListRow";
-import { Stagger } from "../../ui/motion";
+import { LineList, LineRow } from "../../ui/LineList";
 import { Notice } from "../../ui/Notice";
 import { Picture } from "../../ui/Picture";
 import { useToast } from "../../ui/Toast";
@@ -54,22 +53,22 @@ export function AddDeviceDialog({ rooms, onClose }: { rooms: Room[]; onClose: ()
 function Choose({ onChoose, onClose }: { onChoose: (kind: Kind) => void; onClose: () => void }) {
   return (
     <>
-      <Stagger as="ul" className="flex flex-col gap-3">
-        <ListRow
+      <LineList aria-label="追加する物">
+        <LineRow
           key="tablet"
           label="タブレット"
           title="タブレット"
           detail="6 桁の番号を入れます"
           onOpen={() => onChoose("tablet")}
         />
-        <ListRow
+        <LineRow
           key="home-assistant"
           label="Home Assistant の機器"
           title="Home Assistant の機器"
           detail="いまは、カメラを置けます"
           onOpen={() => onChoose("home-assistant")}
         />
-      </Stagger>
+      </LineList>
       <DialogActions>
         <Button onClick={onClose}>やめる</Button>
       </DialogActions>

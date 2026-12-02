@@ -10,7 +10,7 @@ import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { errorMessage } from "../../messages";
 import { useCameraSources } from "../../queries";
 import { Button } from "../../ui/Button";
-import { ChoiceRow } from "../../ui/ChoiceRow";
+import { ChoiceList, ChoiceRow } from "../../ui/ChoiceRow";
 import { DialogActions } from "../../ui/Dialog";
 import { SelectField, TextField } from "../../ui/Field";
 import { FieldGroup } from "../../ui/FieldGroup";
@@ -269,7 +269,7 @@ function DevicePicker({
       error={error}
     >
       {rows.length > 0 && (
-        <ul className="flex flex-col gap-2">
+        <ChoiceList as="ul">
           {rows.map((row) => (
             <ChoiceRow
               key={row.key}
@@ -288,7 +288,7 @@ function DevicePicker({
               }
             />
           ))}
-        </ul>
+        </ChoiceList>
       )}
     </FieldGroup>
   );
