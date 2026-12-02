@@ -298,7 +298,8 @@ function Answer({
           size="xl"
           className={cx(
             tall,
-            "w-full gap-4! text-3xl! [--depth:0.5rem]! sm:flex-[25] md:text-4xl!",
+            // 縦に置いたタブレットでは、幅が狭いので、横の余白を詰め、「出ない」を 1 行に保つ
+            "w-full gap-4! whitespace-nowrap px-6! text-3xl! [--depth:0.5rem]! sm:flex-[25] md:text-4xl!",
             "client:gap-3! client:text-xl! client:md:text-xl!",
           )}
           onClick={decline}
@@ -601,7 +602,8 @@ function Listening({
       </Scene>
       <RemoteAudio media={media} />
       <Dock>
-        <p className="flex min-w-0 flex-1 basis-56 items-center gap-3 self-center font-bold text-base leading-snug md:gap-4 md:text-2xl">
+        {/* 広い画面では、印と「…マイクは、」が 1 行に入る幅を取る（入らなければ、「聞くのをやめる」が下の段へ回る） */}
+        <p className="flex min-w-0 flex-1 basis-56 items-center gap-3 self-center font-bold text-base leading-snug md:basis-[30rem] md:gap-4 md:text-2xl">
           <span
             aria-hidden="true"
             // スマホでは、印を出さない（言葉を「、」の後ろで折って、2 行に収める）
