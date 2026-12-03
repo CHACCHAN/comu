@@ -12,13 +12,18 @@ const VIDEO_NUDGE = 0.45;
  * 映像は、置いた所の幅いっぱいの 16:9。首振りできるカメラは、広い窓では、映像の 4 つの辺のまん中に、
  * 矢印を 1 つずつ重ねる（映像を、台で隠さない）。狭い窓では、映像の下に並べる。押すと、矢印と映像が、その向きへ少し寄る。
  * 動かす働き（`moving`）は、置く側が持つ。映像の窓は、角も縁も付けない（置く側の枠＝`PageStage` に、ぴったり入る）。
+ * 音（`sound`・`onAudio`）は、`CameraView` へそのまま渡す（「音を出す」は、置く側の帯にある）。
  */
 export function CameraStage({
   camera,
   moving,
+  sound,
+  onAudio,
 }: {
   camera: Camera;
   moving: ReturnType<typeof usePanTiltCamera>;
+  sound?: boolean;
+  onAudio?: (audio: boolean) => void;
 }) {
   const video = useAnimationControls();
   const nudge = (direction: CameraPanTiltDirection) => {
@@ -38,6 +43,8 @@ export function CameraStage({
         <CameraView
           camera={camera}
           edgeControls={camera.panTilt}
+          sound={sound}
+          onAudio={onAudio}
           className="rounded-none! border-0!"
         />
       </motion.div>

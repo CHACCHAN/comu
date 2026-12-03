@@ -6,7 +6,7 @@
 
 受け持つ事:
 
-- カメラ 1 台の映像を、開いている間だけ受けて映す（`CameraView`）。受けるのは映像だけ。音は受けない。
+- カメラ 1 台の映像を、開いている間だけ受けて映す（`CameraView`）。カメラに音があれば、音も受ける（鳴らすのは、置く側が `sound` を渡した間だけ）。
 - つなぐまで・映っている・止まった・映せない、の様子を、言葉で出す。止まった時の「もう一度」。
 - 首振りの、4 つの向きのボタン（`PanTiltPad`）。
 
@@ -24,7 +24,7 @@
 | `webrtc.ts` | 映し始める・止める（`playCamera`）。offer を作り、答えの流れ（NDJSON）を読んで、`RTCPeerConnection` につなぐ。React には頼らない |
 | `CameraView.tsx` | 映像の窓。`playCamera` を、開いている間だけ動かし、様子（`CameraPlayState`）を言葉と絵で出す |
 | `PanTiltPad.tsx` | 首振りの、4 つの向きのボタン（上・左・右・下）。押した向きを、置く側の `moving`（`usePanTiltCamera` の返り値）に渡す |
-| `CameraStage.tsx` | カメラの面の、映像の窓と首振りのボタンをまとめた物（`CameraView` と `PanTiltPad`）。押した向きへ、映像を少し寄せる。映像の窓は、角も縁も付けない（置く側の枠＝`ui/WebPage.tsx` の `PageStage` に、ぴったり入る）。カメラの面（`screens/room/CameraFace.tsx`）が置く |
+| `CameraStage.tsx` | カメラの面の、映像の窓と首振りのボタンをまとめた物（`CameraView` と `PanTiltPad`）。押した向きへ、映像を少し寄せる。音（`sound`・`onAudio`）は、`CameraView` へそのまま渡す。映像の窓は、角も縁も付けない（置く側の枠＝`ui/WebPage.tsx` の `PageStage` に、ぴったり入る）。カメラの面（`screens/room/CameraFace.tsx`）が置く |
 
 このディレクトリに、試験のファイル（`*.test.ts`）は無い。確かめているのは e2e（下の「試験」）。
 
@@ -77,8 +77,8 @@ sequenceDiagram
   participant W as webrtc.ts
   participant A as api
   participant H as Home Assistant（go2rtc）
-  V->>W: playCamera（video・open・onState）
-  W->>W: RTCPeerConnection（iceServers は空）<br>映像だけ・受けるだけの transceiver
+  V->>W: playCamera（video・open・onState・onAudio）
+  W->>W: RTCPeerConnection（iceServers は空）<br>映像と音の、受けるだけの transceiver
   W->>W: offer を作る → 候補を集め終わるのを待つ（2 秒まで）
   W->>A: POST /api/cameras/:id/webrtc { offer }
   A->>H: camera/webrtc/offer
@@ -91,7 +91,8 @@ sequenceDiagram
 
 1. `RTCPeerConnection` が無ければ、`unsupported`。
 2. `new RTCPeerConnection({ iceServers: [] })`。**STUN・TURN は使わない**（家の LAN の中だけでつなぐ）。
-3. `addTransceiver("video", { direction: "recvonly" })`。映像だけ・受けるだけ。
+3. `addTransceiver("video", { direction: "recvonly" })` と `addTransceiver("audio", { direction: "recvonly" })`。受けるだけ。
+   カメラに音が無ければ、HA（go2rtc）は、音の枠を `inactive` で答え、音の `track` は来ない（開発の作り物の ONVIF カメラが、その形。2026-12-03 に確かめた）。
 4. offer を作って `setLocalDescription`。**自分の ICE の候補を集め終わるのを待つ**（`iceGatheringState` が `complete` になるまで。
    長くても `GATHER_MS` = 2,000 ms）。集めた候補は、offer の SDP の中に入る。
 5. その SDP を `open(offer, signal)` で送る。**後から候補は送らない**（送る口が無い）。だから、送る前に集め終える。
@@ -100,7 +101,8 @@ sequenceDiagram
    - `candidate` → `addIceCandidate`。answer より先に来た分は、取っておいて、answer の後で足す。
      `sdpMid` も `sdpMLineIndex` も無い候補は、初めの映像の物とみなす（`sdpMid: "0"`。HA の画面と同じ）。読めない候補は、飛ばす。
    - `error` → その `code` で終える（`webrtc_offer_failed` は `camera_stream_failed` に読み替える）。
-7. `track` が届いたら、`video.srcObject` に入れて `play()`。
+7. `track` が届いたら、それまでの物と 1 つの `MediaStream` にまとめて `video.srcObject` に入れ、`play()`（映像と音は別々に届く。後の物で、前の物を消さない）。
+   音の `track` なら、`onAudio(true)` を知らせる。
 8. `<video>` の `playing` か `resize` で、`videoWidth` が 0 より大きくなったら、`playing` を知らせる（絵が本当に出てから）。
 
 ### 様子（`CameraPlayState`）と、窓に出す言葉
@@ -109,7 +111,7 @@ sequenceDiagram
 | --- | --- | --- |
 | （カメラの `available` が false） | HA で、そのカメラが使えない | 「いまは映せません」「Home Assistant で、このカメラが使えません。」。**つながない** |
 | `connecting` | つないでいる途中 | カメラの絵と「つないでいます」 |
-| `playing` | 絵が出ている | 映像と、左上に、息をする灯りと「いま」 |
+| `playing` | 絵が出ている | 映像だけ（印を重ねない。利用者が頼んだ。2026-12-03） |
 | `ended` | 映り始めた後で、止まった | 「映像が止まりました」と「もう一度」 |
 | `unsupported` | この画面に WebRTC が無い | 「映せません」「この画面では、このカメラの映像を映せません。」（「もう一度」は無い） |
 | `failed` | 映り始める前に、だめだった | 「映せませんでした」と、訳（`errorMessage`）と「もう一度」 |
@@ -158,9 +160,10 @@ sequenceDiagram
 - **映すのは、開いている間だけ。** 映像は HA から端末へ直に流れ、api にも HA にも、見ている画面の数だけつなぎができる。閉じたら、必ず止める。
 - **候補を集め終えてから、offer を送る。** 後から候補を送る口を、作っていない（取り次ぎが、行って返るだけで済む）。
 - **STUN・TURN は使わない。** 家の LAN の中だけで動かす決まり（外のサーバーに頼らない）。その代わり、HA の WebRTC の口に、端末から届くことが要る。
-- **音は受けない。** カメラの面は「音は聞こえません」と出す。受けるのは `video` の transceiver だけ。
+- **音は、受けても、初めは鳴らさない。** `<video>` は `muted` で始め（音の無い自動の再生は、どのブラウザでも許される）、置く側の「音を出す」（`sound`）の間だけ、`muted` を外す（`muted` は React が付け直さないので、要素に直に入れる）。壁のタブレットが、いきなり鳴り出さないように。
+  音が届いたか（`onAudio`）は、つなぎ直すたびに、いったん false にする。カメラの面は、届かなければ「音は聞こえません」と出す。
 - **仕組みの名前を出さない。** 窓に出すのは、`messages.ts` の言葉。エンティティの id や、英語のエラーは出さない。
-- **「いま」の灯り（`animate-breathe`）は、その面でいちばん大事な様子**（[部品](ui.md) の動きの決まり）。いまは、ふつうの Web の形（`src/web.css`）が、息をする動きを止めているので、灯りは点いたまま。
+- **映っている間は、映像に何も重ねない。** 前は、左上に「いま」の札を出していた（2026-12-03 に、利用者が「いりません」と言って、外した）。映っているかは、映像そのものが言う。
 - 踏みやすい穴:
   - 流れの `fetch` は、返事の頭が来た所で `open` が返る。その後の失敗は、例外ではなく、`error` の行か、流れの終わりで来る。
   - `playing` は、`track` が来た時ではなく、`videoWidth` が分かった時。絵にできない形（H.265 など）で送られると、`track` は来ても、映らない
@@ -172,9 +175,9 @@ sequenceDiagram
 
 | 試験 | 確かめる事 |
 | --- | --- |
-| `apps/web/e2e/cameras.spec.ts` | カメラを部屋に置くと、部屋の面に出て、「映す」で映像が出る・ほかの人とタブレットでも映せる・HA でカメラが使えない間は、そう言う・WebRTC で映せないカメラは、映せないと言う・首振りと「元の向き」 |
+| `apps/web/e2e/cameras.spec.ts` | カメラを部屋に置くと、部屋の面に出て、「映す」で映像が出る・音が届くと「音を出す」が出て、押すと鳴る・「大きく映す」で広げ、Esc と「元の大きさに戻す」で戻る（つなぎ直さない）・ほかの人とタブレットでも映せる・HA でカメラが使えない間は、そう言う・WebRTC で映せないカメラは、映せないと言う・首振りと「元の向き」 |
 | `apps/web/e2e/shots.spec.ts`（「カメラの画面の写真を撮る」） | 本物の api で、カメラの面の写真 |
-| `apps/web/e2e/design-preview/shoot.ts` の `camera-*` の場面 | 見た目（つないでいる・映っている・動かしている・映せない）。映像は、`camera-feed.ts` が、ページの中で作り物を送る |
+| `apps/web/e2e/design-preview/shoot.ts` の `camera-*` の場面 | 見た目（つないでいる・映っている・広げた＝`camera-wide`・`camera-tablet-wide`・動かしている・映せない）。映像と、無音の音は、`camera-feed.ts` が、ページの中で作り物を送る |
 
 e2e の HA は作り物（[fake-home-assistant](../packages/fake-home-assistant.md)）。映像は、試験が開く「作り物のカメラ」のページ（`openCameraPeer`）が、
 WebRTC で、見ている画面へ直に送る。くわしくは [画面を通した試験](e2e.md)。
@@ -191,7 +194,8 @@ WebRTC で、見ている画面へ直に送る。くわしくは [画面を通�
 
 ## まだの事
 
-- 音は受けない。ズーム・プリセット・録画・動きの知らせは無い。
+- ズーム・プリセット・録画・動きの知らせは無い。音は聞くだけ（こちらから話す＝カメラのスピーカーへ送る事は無い）。
+- 「大きく映す」は、画面の中で広げるだけ（ブラウザの全画面にはしない）。縦に置いたタブレットとスマホでは、映像の大きさが幅で決まるので、出さない。
 - HA が WebRTC で出せないカメラ（HLS だけの物）は、映らない（そのことを言う）。
 - HA の go2rtc が、端末の画面で絵にできない形（H.265 など）で送るカメラは、映らないことがある。
 - このディレクトリだけの試験（`*.test.ts`）は無い。`webrtc.ts` の流れは、e2e でだけ確かめている。

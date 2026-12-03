@@ -248,9 +248,11 @@ test("ホームのカメラの「映す」で、カメラの面が開く。閉�
     "page",
   );
   const view = phone.getByRole("figure", { name: `カメラ「${CAMERA.name}」` });
-  await expect(view.getByText("いま", { exact: true })).toBeVisible({ timeout: 15_000 });
   await expect
-    .poll(() => view.getByLabel(/の映像$/).evaluate((video: HTMLVideoElement) => video.videoWidth))
+    .poll(
+      () => view.getByLabel(/の映像$/).evaluate((video: HTMLVideoElement) => video.videoWidth),
+      { timeout: 15_000 },
+    )
     .toBe(FAKE_HOME_ASSISTANT.width);
 
   await closeCamera(phone, LIVING.room);

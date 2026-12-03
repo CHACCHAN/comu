@@ -1,6 +1,6 @@
 // カメラの映像を、Home Assistant（go2rtc）から WebRTC で受けて、<video> に映す。
 // つなぎの取り次ぎ（offer / answer / 候補）は api がする（画面は HA に触らない）。映像は、HA から、この画面へ直に流れる。
-// 受けるのは映像だけ（音は受けない）。家の LAN の中だけでつなぐので、STUN・TURN は使わない。
+// 受けるのは映像と、カメラに音があれば音（こちらからは送らない）。家の LAN の中だけでつなぐので、STUN・TURN は使わない。
 import { CameraSignalReader, type IceCandidate } from "@comu/shared";
 import { ApiError } from "../api";
 
@@ -19,6 +19,8 @@ export type CameraPlayer = {
   open: (offer: string, signal: AbortSignal) => Promise<ReadableStream<Uint8Array>>;
   video: HTMLVideoElement;
   onState: (state: CameraPlayState) => void;
+  /** カメラの音が届いたか（届いた時に true。音の無いカメラ・HA が音を出さない時は、呼ばれない）。 */
+  onAudio?: (audio: boolean) => void;
 };
 
 /** 自分の ICE の候補を集めるのを待つ長さ。家の LAN の中では、すぐに集まる */
@@ -32,7 +34,7 @@ export function canPlayCameras(): boolean {
 }
 
 /** 映し始める。返る関数を呼ぶと、止める。 */
-export function playCamera({ open, video, onState }: CameraPlayer): () => void {
+export function playCamera({ open, video, onState, onAudio }: CameraPlayer): () => void {
   const abort = new AbortController();
   let stopped = false;
   let state: CameraPlayState["kind"] = "connecting";
@@ -70,9 +72,14 @@ export function playCamera({ open, video, onState }: CameraPlayer): () => void {
     const peer = new RTCPeerConnection({ iceServers: [] });
     pc = peer;
     peer.addTransceiver("video", { direction: "recvonly" });
+    // 音も尋ねる（受けるだけ）。カメラに音が無ければ、HA（go2rtc）は、この枠に何も載せない
+    peer.addTransceiver("audio", { direction: "recvonly" });
     peer.addEventListener("track", (event) => {
-      video.srcObject = event.streams[0] ?? new MediaStream([event.track]);
+      // 映像と音は、別々に届く。1 つの流れにまとめて、同じ <video> で鳴らす（後から来た物で、前の物を消さない）
+      const before = video.srcObject instanceof MediaStream ? video.srcObject.getTracks() : [];
+      video.srcObject = new MediaStream([...before, event.track]);
       void video.play().catch(() => {});
+      if (event.track.kind === "audio" && !stopped) onAudio?.(true);
     });
     peer.addEventListener("connectionstatechange", () => {
       if (peer.connectionState === "failed") finish("camera_unreachable");

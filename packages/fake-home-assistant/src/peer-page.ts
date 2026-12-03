@@ -1,5 +1,5 @@
 // 作り物の HA の「映す側のページ」（/peer）。e2e で、本物の映像を流すために、ブラウザで開いておく。
-// 作り物の HA（/peer/ws）から offer を受け、動く絵（canvas）を WebRTC で送る（go2rtc の代わり）。
+// 作り物の HA（/peer/ws）から offer を受け、動く絵（canvas）と、小さな音を WebRTC で送る（go2rtc の代わり）。
 // answer はすぐに返し、候補は、見つかるたびに後から送る（本物の HA と同じ）。
 // 見て確かめられるように、`window.fakeCamera`（つないでいる数など）と、画面の字に様子を出す。
 export const PEER_PAGE = `<!doctype html>
@@ -40,9 +40,19 @@ export const PEER_PAGE = `<!doctype html>
   // 後ろに回っても絵を描き続けるように、requestAnimationFrame でなく、時計で描く
   setInterval(draw, 66);
   const track = canvas.captureStream(15).getVideoTracks()[0];
+  // 音（本物のカメラのマイクの代わり。小さな音を鳴らし続ける）。offer が音を尋ねた時だけ載せる
+  const audio = new AudioContext();
+  const tone = audio.createOscillator();
+  const level = audio.createGain();
+  level.gain.value = 0.05;
+  const sink = audio.createMediaStreamDestination();
+  tone.connect(level).connect(sink);
+  tone.start();
+  const sound = sink.stream.getAudioTracks()[0];
 
   const sessions = new Map();
-  const state = { connected: false, sessions: 0, total: 0, connectedSessions: 0 };
+  // audio: 音を尋ねる offer に、音を載せて答えた事があるか
+  const state = { connected: false, sessions: 0, total: 0, connectedSessions: 0, audio: false };
   window.fakeCamera = state;
 
   function render() {
@@ -81,6 +91,12 @@ export const PEER_PAGE = `<!doctype html>
         await video.sender.replaceTrack(track);
       } else {
         pc.addTrack(track, new MediaStream([track]));
+      }
+      const hearing = pc.getTransceivers().find((t) => t.receiver.track.kind === "audio");
+      if (hearing) {
+        hearing.direction = "sendonly";
+        await hearing.sender.replaceTrack(sound);
+        state.audio = true;
       }
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);

@@ -116,6 +116,15 @@ export function fakeCameraFeed(): void {
       track.contentHint = "detail";
       camera.addTrack(track, stream);
     }
+    // 音も載せる（offer が尋ねていれば。中身は無音。カメラの面に「音を出す」が出る）
+    if (/^m=audio /m.test(offer)) {
+      const audio = new AudioContext();
+      const sink = audio.createMediaStreamDestination();
+      for (const track of sink.stream.getAudioTracks()) camera.addTrack(track, stream);
+      camera.addEventListener("connectionstatechange", () => {
+        if (camera.connectionState === "closed") void audio.close();
+      });
+    }
     await camera.setLocalDescription(await camera.createAnswer());
     await gathered(camera);
     const line = `${JSON.stringify({ type: "answer", answer: camera.localDescription?.sdp })}\n`;

@@ -162,15 +162,26 @@ export function PageStage({
   tools,
   note,
   notice,
+  wide = false,
 }: {
   children: ReactNode;
   tools?: ReactNode;
   note?: ReactNode;
   notice?: ReactNode;
+  /** 広げた段（`PageStageSection` の `wide`）の中。面の頭が無い分、見えている高さを、ほぼ使い切る大きさにする。 */
+  wide?: boolean;
 }) {
   return (
-    // 引く高さは、上の帯・面の頭・段の余白・下の細い帯の分（キオスクは、上の帯が無いが、字と押す所が大きい）
-    <div className="flex w-full max-w-[max(20rem,calc((100dvh_-_20rem)*16/9))] flex-col gap-4 kiosk:max-w-[max(20rem,calc((100dvh_-_24rem)*16/9))]">
+    <div
+      className={cx(
+        "flex w-full flex-col gap-4",
+        wide
+          ? // 引く高さは、上の帯（キオスクは無い）・上下の余白・「元の大きさに戻す」の段・下の細い帯・地震の帯の分
+            "max-w-[max(20rem,calc((100dvh_-_var(--alert-space,0px)_-_13.5rem)*16/9))]"
+          : // 引く高さは、上の帯・面の頭・段の余白・下の細い帯の分（キオスクは、上の帯が無いが、字と押す所が大きい）
+            "max-w-[max(20rem,calc((100dvh_-_20rem)*16/9))] kiosk:max-w-[max(20rem,calc((100dvh_-_24rem)*16/9))]",
+      )}
+    >
       <div className="flex flex-col border border-line bg-surface">
         {children}
         {(tools || note) && (
@@ -182,6 +193,41 @@ export function PageStage({
       </div>
       {notice}
     </div>
+  );
+}
+
+/**
+ * 大きな 1 つの物（`PageStage`。カメラの映像）を置く段。ふだんは、ふつうの段（`PageSection` と同じ余白と、下の細い線）。
+ * `wide` の時は、見えている広さいっぱいに広げた面になる（ホームの、広げた升と同じ考え。行き先の帯・レールは、そのまま）:
+ * 上に、元の大きさへ戻る段（`back`。ボタン 1 つ）、下に、その物（`PageStage wide`）。面の頭（`PageHead`）は、置く側が外す。
+ * 広げても戻しても、中の物は作り直さない（映像を、つなぎ直さない）。読み上げの名前は、広げている間だけ `label`。
+ */
+export function PageStageSection({
+  wide = false,
+  label,
+  back,
+  children,
+}: {
+  wide?: boolean;
+  label: string;
+  back: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-label={wide ? label : undefined}
+      className={cx(
+        "flex flex-col gap-4 border-line",
+        wide
+          ? // キオスクの枠（`AppShell`）は、もう上下に余白を取っているので、重ねない
+            "py-4 kiosk:py-0"
+          : "border-b py-6 md:gap-5 md:py-10",
+        useBandGutter(),
+      )}
+    >
+      {wide && <div className="flex shrink-0">{back}</div>}
+      {children}
+    </section>
   );
 }
 

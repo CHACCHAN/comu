@@ -52,15 +52,18 @@ function cameraView(scope: Page | Locator, name: string = LIVING.name): Locator 
   return scope.getByRole("figure", { name: `カメラ「${name}」` });
 }
 
-/** 映っている: 「いま」が出て、作り物のカメラの大きさの絵が届いていて、一色ではない。 */
+/** 映っている: 作り物のカメラの大きさの絵が届いていて、映っていない時の言葉が無く、絵が一色ではない。 */
 async function expectLive(view: Locator): Promise<void> {
-  await expect(view.getByText("いま", { exact: true })).toBeVisible(LIVE);
   const video = view.getByLabel(/の映像$/);
   await expect
-    .poll(() =>
-      video.evaluate((element: HTMLVideoElement) => [element.videoWidth, element.videoHeight]),
+    .poll(
+      () =>
+        video.evaluate((element: HTMLVideoElement) => [element.videoWidth, element.videoHeight]),
+      LIVE,
     )
     .toEqual([FAKE_HOME_ASSISTANT.width, FAKE_HOME_ASSISTANT.height]);
+  // 映っている間は、映像に何も重ねない（「つないでいます」などの言葉も、印も）
+  await expect(view.getByRole("status")).toHaveCount(0);
   const colors = await video.evaluate((element: HTMLVideoElement) => {
     const canvas = document.createElement("canvas");
     canvas.width = element.videoWidth;
@@ -97,7 +100,10 @@ test("管理者が、HA にあるカメラを選んで部屋に置くと、部�
   page,
   browser,
 }) => {
-  await openCameraPeer(browser);
+  const peer = await openCameraPeer(browser);
+  /** 映す側のページが、これまでに作ったつなぎの数（つなぎ直すと増える） */
+  const peerSessions = () =>
+    peer.evaluate(() => (window as unknown as { fakeCamera: { total: number } }).fakeCamera.total);
   await login(page, "admin");
   await seedRoom(page, "リビング");
   const dialog = await openAddDevice(page, "Home Assistant の機器");
@@ -163,6 +169,59 @@ test("管理者が、HA にあるカメラを選んで部屋に置くと、部�
       "page",
     );
     await expectLive(cameraView(opened));
+    expect((await fakeHomeAssistant()).openSessions).toBe(1);
+  });
+
+  await test.step("カメラの音が届くと「音を出す」が出て、押すと鳴る（初めは鳴らさない）。もう 1 度押すと消える", async () => {
+    const view = cameraView(page);
+    const video = view.getByLabel(/の映像$/);
+    const stage = page.getByRole("main");
+    await expect(stage.getByText("音は聞こえません")).toHaveCount(0);
+    // 届いた流れに、映像と音の両方がある。鳴らすまでは、消してある
+    await expect
+      .poll(() =>
+        video.evaluate((element: HTMLVideoElement) =>
+          (element.srcObject as MediaStream | null)
+            ?.getTracks()
+            .map((track) => track.kind)
+            .sort(),
+        ),
+      )
+      .toEqual(["audio", "video"]);
+    expect(await video.evaluate((element: HTMLVideoElement) => element.muted)).toBe(true);
+    await stage.getByRole("button", { name: "音を出す", exact: true }).click();
+    await expect
+      .poll(() => video.evaluate((element: HTMLVideoElement) => element.muted))
+      .toBe(false);
+    await stage.getByRole("button", { name: "音を消す", exact: true }).click();
+    await expect
+      .poll(() => video.evaluate((element: HTMLVideoElement) => element.muted))
+      .toBe(true);
+    await expect(stage.getByRole("button", { name: "音を出す", exact: true })).toBeVisible();
+  });
+
+  await test.step("「大きく映す」で、見出しを外して映像を広げ、「元の大きさに戻す」か Esc で戻る。つなぎ直さない", async () => {
+    const view = cameraView(page);
+    const width = () => view.evaluate((element) => element.getBoundingClientRect().width);
+    const before = await width();
+    const sessions = await peerSessions();
+    await page.getByRole("button", { name: "大きく映す", exact: true }).click();
+    const wide = page.getByRole("region", {
+      name: `カメラ「${LIVING.name}」（大きく映しています）`,
+    });
+    await expect(wide).toBeVisible();
+    await expect(page.getByRole("heading", { name: LIVING.name, level: 1 })).toHaveCount(0);
+    await expect.poll(width).toBeGreaterThan(before);
+    await page.keyboard.press("Escape");
+    await expect(wide).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: LIVING.name, level: 1 })).toBeVisible();
+    await page.getByRole("button", { name: "大きく映す", exact: true }).click();
+    await wide.getByRole("button", { name: "元の大きさに戻す", exact: true }).click();
+    await expect(wide).toHaveCount(0);
+    await expect.poll(width).toBe(before);
+    // 広げても戻しても、映像は止まらず、つなぎ直さない
+    await expectLive(view);
+    expect(await peerSessions()).toBe(sessions);
     expect((await fakeHomeAssistant()).openSessions).toBe(1);
   });
 

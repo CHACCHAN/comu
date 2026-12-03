@@ -238,13 +238,23 @@ test("カメラの画面の写真を撮る", async ({ browser }) => {
   await expect(deviceCard(living, LIVING_CAMERA)).toHaveAccessibleDescription(/^映せる/);
   await shoot(living, "camera-room.tablet.light");
   const opened = await openCamera(living, "リビング", LIVING_CAMERA);
-  await expect(opened.getByText("いま", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect
+    .poll(
+      () => opened.getByLabel(/の映像$/).evaluate((video: HTMLVideoElement) => video.videoWidth),
+      { timeout: 15_000 },
+    )
+    .toBeGreaterThan(0);
   await shoot(living, "camera-view.tablet.light");
 
   const phone = await openPage(browser, "phone", "dark");
   await login(phone, "member");
   const onPhone = await openCamera(phone, "リビング", LIVING_CAMERA);
-  await expect(onPhone.getByText("いま", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect
+    .poll(
+      () => onPhone.getByLabel(/の映像$/).evaluate((video: HTMLVideoElement) => video.videoWidth),
+      { timeout: 15_000 },
+    )
+    .toBeGreaterThan(0);
   await shoot(phone, "camera-view.phone.dark");
   await setHomeAssistantCameraState(FAKE_HOME_ASSISTANT.cameras.living.entityId, "unavailable");
   await expect(onPhone.getByRole("status")).toContainText("いまは映せません");

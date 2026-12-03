@@ -1,4 +1,5 @@
 import type { Camera, Device, Room } from "@comu/shared";
+import { useEffect, useState } from "react";
 import type { useStartCall } from "../../calls/CallProvider";
 import { usePanTiltCamera } from "../../queries";
 import { usePresence } from "../../realtime/RealtimeProvider";
@@ -10,6 +11,10 @@ import { useActivity } from "../OngoingCalls";
  *   `callable` … その部屋に、呼べるタブレットがあるか（この端末のほかに、つながっていて、通話の途中でない物）
  *   `callRoom` … その部屋を呼ぶ。始まったら、カメラの面を閉じる（通話の画面に替わる。終わったら、部屋の面に戻る）
  *   `problem`  … うまくいかなかった事（首振りか、呼び出し）
+ *   `wide`     … 映像を、見えている広さいっぱいに広げているか（`setWide`。広げている間は、Esc でも戻る。
+ *                ダイアログが前に出ている時の Esc は、そちらの物）
+ *   `audio`    … カメラの音が届いているか（`setAudio` を、映像の窓の `onAudio` に渡す）。`sound` は、鳴らしているか
+ *                （初めは鳴らさない。壁のタブレットが、いきなり鳴り出さないように）
  */
 export function useCameraFace({
   camera,
@@ -28,6 +33,19 @@ export function useCameraFace({
   onClose: () => void;
 }) {
   const moving = usePanTiltCamera();
+  const [wide, setWide] = useState(false);
+  const [audio, setAudio] = useState(false);
+  const [sound, setSound] = useState(false);
+
+  useEffect(() => {
+    if (!wide) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && document.querySelector("dialog[open]") === null) setWide(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [wide]);
+
   const presenceOf = usePresence();
   const activityOf = useActivity();
   // この画面から始めた通話の印（`useStartCall` の失敗を、この画面にだけ出す）
@@ -54,5 +72,11 @@ export function useCameraFace({
     callPending: calling.pending === where,
     callRoom,
     problem: moving.isError ? moving.error : callFailure,
+    wide,
+    setWide,
+    audio,
+    setAudio,
+    sound,
+    setSound,
   };
 }

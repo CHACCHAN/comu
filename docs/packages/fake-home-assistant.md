@@ -24,7 +24,7 @@
 | --- | --- |
 | `package.json` | `@comu/fake-home-assistant`。入口は `src/index.ts`。`typecheck` と `test`。`dependencies` は無い（Bun だけで動く）。`devDependencies` の `home-assistant-js-websocket` は、自分の試験で、公式のライブラリをつなぐため |
 | `src/index.ts` | 作り物の HA。`startFakeHomeAssistant` と、型・定数 |
-| `src/peer-page.ts` | 映す側のページ（`/peer`）の HTML（`PEER_PAGE`）。動く絵（canvas）を、WebRTC で送る |
+| `src/peer-page.ts` | 映す側のページ（`/peer`）の HTML（`PEER_PAGE`）。動く絵（canvas）と、offer が尋ねていれば小さな音（WebAudio の発振）を、WebRTC で送る（`window.fakeCamera.audio` が、音を載せて答えた印） |
 | `src/index.test.ts` | 公式のライブラリをつないで、本物の HA のように振る舞うかを確かめる |
 | `tsconfig.json` | 型の検査 |
 

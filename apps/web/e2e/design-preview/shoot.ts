@@ -742,13 +742,27 @@ const openCamera = (roomId: string, cameraId: string, name: string) => ({
 });
 /** リビングのカメラ（首振りできる）を開いておく。 */
 const LIVING_CAMERA = openCamera(ROOM.living, CAMERA.living, "リビングのカメラ");
+/** カメラの面を開き、映り始めたら「大きく映す」を押す（狭い画面には無いので、そのまま）。 */
+const widenCamera = async (page: Page) => {
+  await LIVING_CAMERA.act(page);
+  await page.waitForFunction(
+    () => (document.querySelector("figure video") as HTMLVideoElement | null)?.videoWidth,
+  );
+  const widen = page.getByRole("button", { name: "大きく映す" });
+  if (await widen.isVisible()) {
+    await widen.click();
+    await page.getByRole("button", { name: "元の大きさに戻す" }).waitFor();
+  }
+};
 /**
  * 映っているカメラを、つなぎ直させる（画面が裏に回って、戻った時と同じ）。つなぎ直す時の返事は `reply`
  * （"hang" は、返事をしない＝つないでいる途中のまま）。作りものの映像（camera-feed.ts）の前で横取りする。
  */
 const reconnectCamera = (answer: "hang" | Reply) => async (page: Page) => {
   await LIVING_CAMERA.act(page);
-  await page.getByText("いま", { exact: true }).waitFor();
+  await page.waitForFunction(
+    () => (document.querySelector("figure video") as HTMLVideoElement | null)?.videoWidth,
+  );
   const reply = answer === "hang" ? answer : { status: answer.status ?? 200, body: answer.body };
   await page.evaluate((reply) => {
     const before = window.fetch;
@@ -1684,6 +1698,23 @@ const SCENES: Scene[] = [
     api: apiFor(tablet),
     deviceToken: true,
     ...LIVING_CAMERA,
+  },
+  {
+    // 大きく映す（見出しを外し、映像を、見えている広さいっぱいに）。狭い画面には「大きく映す」が無いので、ふつうの形のまま
+    name: "camera-wide",
+    path: "/",
+    api: apiFor(member),
+    place: LIVING_CAMERA.place,
+    act: widenCamera,
+  },
+  {
+    // キオスク（横に置いたタブレット）で、大きく映す。縦に置いた時は、広げても大きくならないので、ふつうの形のまま
+    name: "camera-tablet-wide",
+    path: "/",
+    api: apiFor(tablet),
+    deviceToken: true,
+    place: LIVING_CAMERA.place,
+    act: widenCamera,
   },
   {
     // 首振りの途中（HA の返事を待っている）。押した矢印だけが明るく、ほかは押せない

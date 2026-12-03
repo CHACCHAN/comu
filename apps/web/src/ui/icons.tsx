@@ -371,6 +371,15 @@ export function ExpandIcon(props: Props) {
   );
 }
 
+/** 縮める（四隅から内へ向かう矢印。`ExpandIcon` の逆）。 */
+export function ShrinkIcon(props: Props) {
+  return (
+    <Icon {...props}>
+      <path d="M19 10h-5V5M14 10l5.5-5.5M5 14h5v5M10 14l-5.5 5.5" />
+    </Icon>
+  );
+}
+
 /** 戻る（左向き）。 */
 export function ChevronLeftIcon(props: Props) {
   return (
@@ -409,7 +418,7 @@ export function PinIcon(props: Props) {
   );
 }
 
-/** 音が出ない（スピーカーに ×）。カメラの映像は、音を受けていない。 */
+/** 音が出ない（スピーカーに ×）。カメラの音を消す・音の無いカメラ。 */
 export function SpeakerOffIcon(props: Props) {
   return (
     <Icon {...props}>

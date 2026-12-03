@@ -13,18 +13,26 @@ import { type CameraPlayState, playCamera } from "./webrtc";
  * カメラの映像（いまの様子）。開いている間だけ、Home Assistant から WebRTC で映像を受けて映す（閉じると、止める）。
  * 画面が裏に回った時（スマホで、ほかのアプリにした時など）も止め、戻ったら、また映す。
  * HA でカメラが使えない間は、つながず、そのことを出す（使えるようになったら、自分で映し始める）。
- * 映像が止まった・つながらない時は、そのことと「もう一度」を出す。音は出さない（カメラの音は、受けていない）。
- * 映っている間は、左上に、息をする灯りと「いま」。映っていない間は、映像の窓に、カメラの絵と、大きな 1 言を出す。
+ * 映像が止まった・つながらない時は、そのことと「もう一度」を出す。
+ * カメラに音があれば、音も受ける。鳴らすのは `sound` の間だけ（初めは鳴らさない。置く側の「音を出す」で鳴らす）。
+ * 音が届いたかは `onAudio` で知らせる（つなぎ直すたびに、いったん false）。
+ * 映っている間は、映像だけ（印を重ねない）。映っていない間は、映像の窓に、カメラの絵と、大きな 1 言を出す。
  * 大きさは、置く側が決める（横幅いっぱいの 16:9）。窓の中の字と絵は、窓の広さに合わせる（コンテナクエリ）。
  */
 export function CameraView({
   camera,
   edgeControls = false,
+  sound = false,
+  onAudio,
   className,
 }: {
   camera: Camera;
   /** 広い窓で、映像の 4 つの辺に、首振りの矢印が重なる。映っていない時の言葉を、矢印の内側に収める。 */
   edgeControls?: boolean;
+  /** カメラの音を鳴らす（音が届いていれば）。 */
+  sound?: boolean;
+  /** カメラの音が届いたか。 */
+  onAudio?: (audio: boolean) => void;
   className?: string;
 }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -32,16 +40,30 @@ export function CameraView({
   const [attempt, setAttempt] = useState(0);
   const visible = useVisible();
 
+  // 置く側が渡し直しても、つなぎ直さない（つなぐ時の働きに、いまの物を渡す）
+  const reportAudio = useRef(onAudio);
+  reportAudio.current = onAudio;
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: 「もう一度」（attempt）で、開き直す
   useEffect(() => {
     const target = video.current;
     if (target === null || !visible || !camera.available) return;
+    reportAudio.current?.(false);
     return playCamera({
       video: target,
       open: (offer, signal) => openCameraWebRtc(camera.id, offer, signal),
       onState: setState,
+      onAudio: (audio) => reportAudio.current?.(audio),
     });
   }, [camera.id, camera.available, visible, attempt]);
+
+  // 音を出す・消す（`muted` は、React が付け直さないので、要素に直に入れる）。鳴らし始めは、止まっていれば、また流す
+  useEffect(() => {
+    const target = video.current;
+    if (target === null) return;
+    target.muted = !sound;
+    if (sound) void target.play().catch(() => {});
+  }, [sound]);
 
   const playing = camera.available && state.kind === "playing";
   const shown = camera.available ? state.kind : "unavailable";
@@ -68,7 +90,6 @@ export function CameraView({
           playing ? "opacity-100" : "opacity-0",
         )}
       />
-      {playing && <LiveChip />}
       {!playing && (
         <div
           key={shown}
@@ -87,19 +108,6 @@ export function CameraView({
         </div>
       )}
     </figure>
-  );
-}
-
-/** 映っている印。灯り（息をする光の輪。この画面で、いちばん見てほしい灯り）と「いま」。 */
-function LiveChip() {
-  return (
-    <span className="absolute top-3 left-3 flex animate-pop items-center gap-2.5 rounded-sm bg-band/75 py-1 pr-4 pl-3 font-display text-lg font-extrabold text-on-band @2xl:top-5 @2xl:left-5 @2xl:gap-3 @2xl:text-xl">
-      <span aria-hidden="true" className="relative flex size-3.5 @2xl:size-4">
-        <span className="absolute inset-0 animate-breathe rounded-full bg-lamp" />
-        <span className="relative size-full rounded-full bg-lamp" />
-      </span>
-      いま
-    </span>
   );
 }
 
