@@ -93,13 +93,13 @@ export function CameraFace({
                 disabled={calling.busy}
                 onClick={callRoom}
               >
-                {!callPending && <PhoneIcon className="size-6 shrink-0" />}
+                {!callPending && <PhoneIcon />}
                 {room.name} を呼ぶ
               </Button>
             ) : (
               onBroadcast && (
                 <Button variant="primary" disabled={calling.busy} onClick={onBroadcast}>
-                  <MegaphoneIcon className="size-6 shrink-0" />
+                  <MegaphoneIcon />
                   ほかの部屋に知らせる
                 </Button>
               )
@@ -112,7 +112,7 @@ export function CameraFace({
         label={`カメラ「${camera.name}」（大きく映しています）`}
         back={
           <Button autoFocus={keyboard} onClick={toggleWide(false)}>
-            <ShrinkIcon className="size-6 shrink-0" />
+            <ShrinkIcon />
             元の大きさに戻す
           </Button>
         }
@@ -130,17 +130,13 @@ export function CameraFace({
                   disabled={!camera.available || moving.isPending}
                   onClick={goHome}
                 >
-                  {!homing && <RecenterIcon className="size-6 shrink-0" />}
+                  {!homing && <RecenterIcon />}
                   元の向き
                 </Button>
               )}
               {audio && (
                 <Button variant="quiet" onClick={() => setSound(!sound)}>
-                  {sound ? (
-                    <SpeakerOffIcon className="size-6 shrink-0" />
-                  ) : (
-                    <SpeakerIcon className="size-6 shrink-0" />
-                  )}
+                  {sound ? <SpeakerOffIcon /> : <SpeakerIcon />}
                   {sound ? "音を消す" : "音を出す"}
                 </Button>
               )}
@@ -153,7 +149,7 @@ export function CameraFace({
                   autoFocus={keyboard}
                   onClick={toggleWide(true)}
                 >
-                  <ExpandIcon className="size-6 shrink-0" />
+                  <ExpandIcon />
                   大きく映す
                 </Button>
               )}

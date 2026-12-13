@@ -51,6 +51,23 @@ llm:
   # どれだけ考えさせるか（low・medium・high・max など。使える値は、モデルと LiteLLM が決める）。空なら、モデルの既定
   effort: ""
 
+# 絵の特徴を取るモデル（車が家にあるかを、カメラの絵から決める）。モデル（ONNX のファイル。DINOv3 ViT-S/16 など）は、
+# イメージに入っていない。先に、ボリュームにファイルを置き（model.onnx と、同じ場所の model.onnx_data）、ここで渡す。
+# modelPath を入れた時だけ、api が使う（管理に、車の設定が出る）。推論は CPU（1 枚 0.1 秒ほど。既定は 60 秒に 1 枚）。
+# モデルを読み込むと、メモリを 250 MB ほど使うので、使う時は resources.limits.memory を 1Gi ほどにする。
+vision:
+  # Pod の中の、モデルのファイルの場所（例: /models/dinov3-vits16/model.onnx）。空なら、使わない
+  modelPath: ""
+  # モデルを置いてあるボリューム（Kubernetes の volume の中身をそのまま書く）。読むだけで、mountPath に付ける。
+  # 例: { persistentVolumeClaim: { claimName: comu-models } } や { hostPath: { path: /srv/comu/models } }
+  volume: {}
+  mountPath: /models
+
+# 車が家にあるか（vision.modelPath を入れた時だけ働く）
+car:
+  # 確かめる間（秒）。様子は、同じ答えが 2 回続いた時に変わる
+  checkSeconds: 60
+
 # 秘密の値。キーは DATABASE_URL・OIDC_CLIENT_SECRET・LIVEKIT_API_KEY・LIVEKIT_API_SECRET の 4 つ
 # （と、HOME_ASSISTANT_TOKEN、LiteLLM に鍵が要る時は LLM_API_KEY）。
 secret:

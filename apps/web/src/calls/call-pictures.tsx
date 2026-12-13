@@ -37,8 +37,8 @@ function PersonPicture({ lit, className }: { lit: boolean; className?: string })
 }
 
 const DISH_SIZE = {
-  /** 呼び出された時の、かけてきた部屋。画面の高さに合わせて縮む（文字サイズ「大」でも、はみ出さない）。 */
-  ringing: "size-[min(6rem,14dvh)]",
+  /** 呼び出された時の、かけてきた部屋。画面のまん中に、大きく。画面の高さに合わせて縮む（文字サイズ「大」でも、はみ出さない）。 */
+  ringing: "size-[min(11rem,22dvh)]",
   /** 呼び出している相手（1 部屋）。画面の高さから、上と下の段の分（rem）を引いた残りに合わせて縮む。 */
   lg: "size-[clamp(5rem,calc(100dvh-32rem),7rem)]",
   md: "size-24 md:size-28",
@@ -50,7 +50,7 @@ const DISH_SIZE = {
 } as const;
 
 /**
- * 皿。部屋の絵（部屋の無い相手は、人の絵）を、細い線の四角に載せて出す。通話の相手は、どの場面でもこの形。
+ * 皿。部屋の絵（部屋の無い相手は、人の絵）を、細い線の、角の丸い四角に載せて出す。通話の相手は、どの場面でもこの形。
  * 管理者が画像を入れた部屋（`roomId` で探す）は、絵の代わりに、その画像が皿をいっぱいに埋める。
  *   `lit`     つながっている・鳴っている（皿があたたかい色になり、絵の中の灯りが点く）
  *   `dim`     もういない（出なかった・切った）
@@ -88,7 +88,7 @@ export function Dish({
     >
       <span
         className={cx(
-          "relative flex items-center justify-center overflow-hidden bg-well ring-1 ring-line-strong",
+          "relative flex items-center justify-center overflow-hidden rounded-inset bg-well ring-1 ring-line-strong",
           DISH_SIZE[size],
         )}
       >

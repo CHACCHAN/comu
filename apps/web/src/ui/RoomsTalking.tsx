@@ -14,7 +14,7 @@ export function RoomsTalking({ from, to }: { from: string; to: string }) {
         {[0, 1, 2, 3, 4].map((i) => (
           <span
             key={i}
-            className="size-3 shrink-0 animate-voice bg-lamp"
+            className="size-3 shrink-0 animate-voice rounded-full bg-lamp"
             style={{ animationDelay: `${i * 0.22}s` }}
           />
         ))}

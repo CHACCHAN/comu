@@ -9,12 +9,14 @@ import { cx } from "../ui/cx";
 import { CheckIcon } from "../ui/icons";
 import { Item, Stagger } from "../ui/motion";
 import { Notice } from "../ui/Notice";
+import { PadButton } from "../ui/PadButton";
 import { Spinner } from "../ui/Spinner";
 import { useToast } from "../ui/Toast";
 
 /**
- * 効果音の大きな四角いボタンの並び。音ごとに、自分の絵と地の色がある（字が読めなくても、絵で分かる）。
- * 押すと、`device` のタブレットで鳴る。鳴ったら、ボタンが跳ねて紙ふぶきが弾け、下に知らせが出る。
+ * 効果音の大きなボタンの並び。音ごとに、自分の絵と色がある（字が読めなくても、絵で分かる）。
+ * ボタンは、色の付いたガラスの升（`ui/PadButton.tsx`。角の丸い四角。色は、決まりのうすい色）。
+ * 押すと、`device` のタブレットで鳴る。鳴ったら、紙ふぶきが弾け、隅に印が付き、下に知らせが出る。
  * 並びは開いたままなので、続けて鳴らせる。
  */
 export function SoundPanel({ device }: { device: Device }) {
@@ -46,17 +48,12 @@ export function SoundPanel({ device }: { device: Device }) {
             const busy = pendingId === effect.id;
             return (
               <Item as="li" key={effect.id} className="flex">
-                <button
-                  type="button"
-                  aria-label={`「${effect.name}」を鳴らす`}
-                  aria-busy={busy || undefined}
+                <PadButton
+                  label={`「${effect.name}」を鳴らす`}
+                  tint={look.tint}
+                  // 鳴らしている間、ほかのボタンは押せない（薄くなる）。押した物は、薄くしない
+                  busy={busy}
                   disabled={playing.isPending}
-                  style={{ "--face": look.tint, "--face-low": look.tint } as CSSProperties}
-                  className={cx(
-                    "chunky tone-surface relative flex aspect-[4/3] w-full sm:aspect-square flex-col items-center justify-center gap-1 rounded-lg p-3 font-display font-extrabold [--depth:0.4rem]",
-                    // 鳴らしている間、ほかのボタンは押せない（薄くなる）。押した物は、薄くしない
-                    "aria-busy:opacity-100!",
-                  )}
                   onClick={() =>
                     playing.mutate(
                       { effectId: effect.id, target: { deviceId: device.id } },
@@ -69,11 +66,11 @@ export function SoundPanel({ device }: { device: Device }) {
                     )
                   }
                 >
+                  {/* 絵の大きさは、升の高さに合わせる（ライブラリは、ボタンの中の絵を、小さな印の大きさにそろえるので、塗り替える） */}
                   <span
-                    key={played?.id === effect.id ? played.count : 0}
                     className={cx(
                       "relative flex h-[52%] items-center justify-center",
-                      played?.id === effect.id && "animate-hop",
+                      busy ? "[&>svg]:size-8!" : "[&>svg]:h-full! [&>svg]:w-auto!",
                     )}
                   >
                     {busy ? <Spinner /> : <SoundPicture kind={look.kind} />}
@@ -88,13 +85,13 @@ export function SoundPanel({ device }: { device: Device }) {
                       <span
                         key={`done-${played.count}`}
                         aria-hidden="true"
-                        className="absolute top-2 right-2 flex size-9 animate-pop items-center justify-center rounded-full bg-sun text-on-sun shadow-ledge-sun"
+                        className="absolute top-2 right-2 flex size-9 animate-pop items-center justify-center rounded-full bg-sun text-on-sun [&>svg]:size-6!"
                       >
-                        <CheckIcon className="size-6" />
+                        <CheckIcon />
                       </span>
                     </>
                   )}
-                </button>
+                </PadButton>
               </Item>
             );
           })}
@@ -114,13 +111,8 @@ export function SoundPanel({ device }: { device: Device }) {
 
 type SoundKind = "pinpon" | "chime" | "fanfare" | "boo" | "file";
 
-/** 地の色（決まりの色の、うすい物）。入れた音は、順に回す。 */
-const TINTS = [
-  "var(--color-sun-wash)",
-  "var(--color-lamp-wash)",
-  "var(--color-frame-wash)",
-  "var(--color-key)",
-] as const;
+/** ガラスの色（決まりの色の、うすい物。色は、class から、ライブラリが読む）。入れた音は、順に回す。 */
+const TINTS = ["bg-sun-wash", "bg-lamp-wash", "bg-frame-wash", "bg-surface"] as const;
 
 const BUILT_IN: Record<string, { kind: SoundKind; tint: string }> = {
   pinpon: { kind: "pinpon", tint: TINTS[0] },
@@ -248,7 +240,7 @@ function Burst() {
           }
           className={cx(
             "absolute -top-1.5 -left-1.5 animate-confetti opacity-0",
-            piece.round ? "size-3 rounded-full" : "h-3 w-4.5 rounded-[0.2rem]",
+            piece.round ? "size-3 rounded-full" : "h-3 w-4.5 rounded-xs",
             piece.color,
           )}
         />

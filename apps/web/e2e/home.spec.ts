@@ -44,7 +44,9 @@ import {
   roomHeading,
   seedRoom,
   setFakeLlmReply,
+  statusOf,
   test,
+  toastOf,
 } from "./support";
 
 // 壁のタブレット（アプリ）は、人が触らなくても音を鳴らせる。試験のブラウザも、同じにする
@@ -195,7 +197,7 @@ test("管理者が、Home Assistant の天気とニュースのフィードを�
     await dialog.getByRole("checkbox", { name: "主なニュース" }).check();
     await dialog.getByRole("checkbox", { name: "スポーツ" }).check();
     await dialog.getByRole("button", { name: "保存する" }).click();
-    await expect(admin.getByText("キオスクのホームに出す物を保存しました")).toBeVisible();
+    await expect(toastOf(admin, "キオスクのホームに出す物を保存しました")).toBeVisible();
   });
 
   await test.step("ニュースは、HA から見出しが届くまでは、まだ届いていないと言う。届くと、読み込み直さなくても出る", async () => {
@@ -278,7 +280,7 @@ test("管理者は、ホームの配置を、つかんで動かせる。大き�
 
   const dialog = await openHomeDialog(admin, "配置を変える");
   const board = dialog.getByRole("group", { name: "ホームの配置" });
-  const said = dialog.getByRole("status");
+  const said = statusOf(dialog);
   const piece = (name: string) => board.getByRole("button", { name: new RegExp(`^${name}（`) });
   const handle = (name: string) =>
     board.getByRole("button", { name: new RegExp(`^${name}の大きさを変える`) });
@@ -342,7 +344,7 @@ test("管理者は、ホームの配置を、つかんで動かせる。大き�
     expect(before.x).toBeLessThan((await boxOf(tile(tablet, "写真"))).x);
 
     await dialog.getByRole("button", { name: "保存する" }).click();
-    await expect(admin.getByText("キオスクのホームの配置を保存しました")).toBeVisible();
+    await expect(toastOf(admin, "キオスクのホームの配置を保存しました")).toBeVisible();
     await expect
       .poll(
         async () => (await boxOf(tile(tablet, "時計"))).x - (await boxOf(tile(tablet, "写真"))).x,
@@ -459,7 +461,7 @@ test("管理者は、LLM に、ホームの配置の案を作らせ、選んだ�
   await test.step("案を選ぶと、盤に置かれる。保存するまで、家の画面は変わらない", async () => {
     await choices.getByRole("radio", { name: "案 2" }).check();
     await proposing.getByRole("button", { name: "これにする" }).click();
-    await expect(dialog.getByRole("status")).toHaveText(
+    await expect(statusOf(dialog)).toHaveText(
       "案 2 を、盤に置きました（保存するまで、家の画面は変わりません）",
     );
     // 盤に置かれたのは、作り物の LLM が返した配置の 1 つ（どれが「案 2」になるかは、頼みの届いた順で決まる）
@@ -484,7 +486,7 @@ test("管理者は、LLM に、ホームの配置の案を作らせ、選んだ�
 
   await test.step("保存すると、タブレットのホームが、選んだ案の配置になる", async () => {
     await dialog.getByRole("button", { name: "保存する" }).click();
-    await expect(admin.getByText("キオスクのホームの配置を保存しました")).toBeVisible();
+    await expect(toastOf(admin, "キオスクのホームの配置を保存しました")).toBeVisible();
     await expectHomeArrangement(tablet, chosen);
     await expectNoScroll(tablet);
   });
@@ -516,7 +518,7 @@ test("配置の案ができなかった時は、訳を言い、作り直せる�
   await expect(
     dialog.getByRole("group", { name: "ホームの配置" }).getByRole("button", { name: /^時計（/ }),
   ).toHaveAccessibleName(/左から 1・上から 1、幅 4・高さ 3/);
-  await expect(dialog.getByRole("status")).toHaveText("");
+  await expect(statusOf(dialog)).toHaveText("");
 });
 
 test("LLM の接続先が無い時は、「配置の案を作る」を出さない", async ({ page: admin }) => {
@@ -746,7 +748,7 @@ test("管理者が写真を入れると、家じゅうのホームの写真立�
       { name: "memo.png", mimeType: "image/png", buffer: Buffer.from("これは写真ではない") },
       { name: "b.png", mimeType: "image/png", buffer: await drawPng(admin, 480, 640) },
     ]);
-    await expect(admin.getByText("写真を 2 枚、入れました")).toBeVisible();
+    await expect(toastOf(admin, "写真を 2 枚、入れました")).toBeVisible();
     await expect(dialog.getByRole("alert")).toContainText("開けない写真が 1 枚ありました。");
     await expect(dialog).toContainText("いま 2 枚");
     const photos = dialog.getByRole("list", { name: "入っている写真" }).getByRole("img");
@@ -761,7 +763,7 @@ test("管理者が写真を入れると、家じゅうのホームの写真立�
 
   await test.step("替える間隔を、変えられる", async () => {
     await dialog.getByLabel("写真を替える間隔").selectOption({ label: "10 秒" });
-    await expect(admin.getByText("写真を替える間隔を変えました")).toBeVisible();
+    await expect(toastOf(admin, "写真を替える間隔を変えました")).toBeVisible();
     await expect(dialog.getByLabel("写真を替える間隔")).toHaveValue("10");
   });
 
@@ -789,7 +791,7 @@ test("管理者が写真を入れると、家じゅうのホームの写真立�
     await dialog.getByRole("button", { name: "写真 1", exact: true }).click();
     await dialog.getByRole("button", { name: "写真 2", exact: true }).click();
     await dialog.getByRole("button", { name: "2 枚を削除" }).click();
-    await expect(admin.getByText("写真を 2 枚、削除しました")).toBeVisible();
+    await expect(toastOf(admin, "写真を 2 枚、削除しました")).toBeVisible();
     await expect(dialog).toContainText("まだ写真がありません。");
     await expect(dialog.getByRole("button", { name: "写真を追加" })).toBeVisible();
     await expect(tile(tablet, "写真")).toContainText("写真は、まだありません", SOON);
@@ -886,7 +888,7 @@ test("緊急地震速報を受けると、タブレットの画面が赤くな�
     await dialog.getByLabel("都道府県").selectOption({ label: "千葉県" });
     await dialog.getByLabel("地震情報（起きた地震の震度）").selectOption({ label: "震度 3 から" });
     await dialog.getByRole("button", { name: "保存する" }).click();
-    await expect(admin.getByText("地震の知らせを保存しました")).toBeVisible();
+    await expect(toastOf(admin, "地震の知らせを保存しました")).toBeVisible();
     // P2P地震情報（の作り物）へは、タブレットが直につなぐ。人の画面（管理者のパソコン）は、つながない
     await expectQuakeFeedOpen(1);
     // 天気予報の場所は、選んでいないまま
@@ -966,7 +968,7 @@ test("緊急地震速報を受けると、タブレットの画面が赤くな�
         ],
       }),
     );
-    const banner = tablet.getByRole("status").filter({ hasText: "地震情報" });
+    const banner = statusOf(tablet).filter({ hasText: "地震情報" });
     await expect(banner).toContainText("千葉県東方沖で地震がありました", SOON);
     await expect(banner).toContainText("千葉は 震度 4・最大 震度 5 強・マグニチュード 6.1");
     await expect(banner).toContainText("この地震による津波の心配は、ありません。");
@@ -1073,7 +1075,7 @@ test("管理者は、緊急地震速報の音を、聞き比べて選べる。�
     );
     await dialog.getByRole("button", { name: "保存する" }).click();
     // 前の知らせが、まだ出ていることがある
-    await expect(admin.getByText("地震の知らせを保存しました").last()).toBeVisible();
+    await expect(toastOf(admin, "地震の知らせを保存しました").last()).toBeVisible();
     await expect(dialog).toHaveCount(0);
     await refetched;
   };
@@ -1139,7 +1141,7 @@ test("管理者は、緊急地震速報の音を、聞き比べて選べる。�
     // 地震情報: 設定の画面は、いったん引っ込み、上の帯の下に、知らせが出る
     await dialog.getByRole("button", { name: "地震情報を試す" }).click();
     // （設定の画面の注意書きにも「地震情報」とあるので、帯は、試しの言葉で見分ける）
-    const banner = admin.getByRole("status").filter({ hasText: "これは、試しの表示です" });
+    const banner = statusOf(admin).filter({ hasText: "これは、試しの表示です" });
     await expect(banner).toBeVisible();
     await expect(banner).toContainText("これは、試しの表示です。地震は、起きていません。");
     await expect(banner).toContainText("試しの震源で地震がありました");
@@ -1153,7 +1155,7 @@ test("管理者は、緊急地震速報の音を、聞き比べて選べる。�
 
     // 家じゅうには、出ない・鳴らない
     await expect(eewScreen(tablet)).toHaveCount(0);
-    await expect(tablet.getByRole("status").filter({ hasText: "地震情報" })).toHaveCount(0);
+    await expect(statusOf(tablet).filter({ hasText: "地震情報" })).toHaveCount(0);
     expect(await heard(tablet)).toEqual([]);
   });
 
@@ -1192,7 +1194,7 @@ test("管理者は、緊急地震速報の音を、聞き比べて選べる。�
       mimeType: "audio/wav",
       buffer: makeWav(0.5),
     });
-    await expect(admin.getByText("音のファイルを入れました")).toBeVisible();
+    await expect(toastOf(admin, "音のファイルを入れました")).toBeVisible();
     await expect(dialog).toContainText("ファイルが入っています");
     // 入れると、「自分で入れた音」が選ばれる。聞いて確かめられる
     await expect(dialog.getByRole("radio", { name: OWN })).toBeChecked();
@@ -1218,7 +1220,7 @@ test("管理者は、緊急地震速報の音を、聞き比べて選べる。�
     const dialog = await openHomeDialog(admin, "地震の知らせを決める");
     await expect(dialog.getByRole("radio", { name: OWN })).toBeChecked();
     await dialog.getByRole("button", { name: "入れた音を外す" }).click();
-    await expect(admin.getByText("入れた音を外しました")).toBeVisible();
+    await expect(toastOf(admin, "入れた音を外しました")).toBeVisible();
     await expect(dialog).toContainText("まだ入っていません");
     await expect(dialog.getByRole("button", { name: `「${OWN}」を聞く` })).toHaveCount(0);
     await expect(dialog.getByRole("radio", { name: FIRST })).toBeChecked();

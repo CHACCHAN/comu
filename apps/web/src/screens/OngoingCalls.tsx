@@ -27,6 +27,10 @@ export const ONGOING_TITLE = "いまの通話";
 /** 「いまの様子」の中の、小さな見出し（いまの通話・つながっている端末）。 */
 export const SUBHEADING = "pb-2 font-display text-lg font-extrabold text-ink-soft md:text-xl";
 
+/** 面に直に置く時（`h2`）の見出し。段の見出し（`PageSection`）と同じ形: 面の外の左上に、小さめの、うすい字。 */
+const BAND_HEADING =
+  "pb-2 pl-4 font-bold font-display text-base text-ink-soft leading-snug md:pl-5 md:text-lg";
+
 /** `useStartCall` に渡す「どこから始めたか」の印。 */
 const whereOf = (call: Call) => `call:${call.id}`;
 
@@ -128,7 +132,10 @@ export function OngoingCalls({
   if (calls.length === 0) return null;
   return (
     <section aria-labelledby={headingId} className={className}>
-      <Heading id={headingId} className={showHeading ? SUBHEADING : "sr-only"}>
+      <Heading
+        id={headingId}
+        className={!showHeading ? "sr-only" : heading === "h2" ? BAND_HEADING : SUBHEADING}
+      >
         {ONGOING_TITLE}
       </Heading>
       <Stagger as="ul" aria-labelledby={headingId} className="flex flex-col gap-3">

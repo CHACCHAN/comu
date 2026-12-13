@@ -147,8 +147,9 @@ stateDiagram-v2
 | `home` | `refreshHome` | `home`・`home-weather`・`home-news` の鍵（`keys.home`・`keys.weather`・`keys.news`） |
 | `cameras` | `refreshCameras` | `cameras`（`["cameras", "sources"]` も、頭が同じなので、一緒に取り直す） |
 | `switches` | `refreshSwitches` | `switches`（`["switches", "sources"]` も、頭が同じなので、一緒に取り直す） |
+| `car` | （`RealtimeProvider` が、直に `invalidateQueries`） | `car`（車が家にあるか。`GET /api/car`・`GET /api/car/watch` の問い合わせの鍵は、どれも `["car", …]` にする。画面は、まだ無い） |
 
-`RealtimeProvider` の分け方は、「`sounds`・`users`・`calls`・`home`・`cameras`・`switches` でなければ、`refreshLists`」。だから `rooms` と `devices` は、同じ道を通る。
+`RealtimeProvider` の分け方は、「`sounds`・`users`・`calls`・`home`・`cameras`・`switches`・`car` でなければ、`refreshLists`」。だから `rooms` と `devices` は、同じ道を通る。
 
 `hello`（つながった・つなぎ直した）の時は、**全部**を取り直す: `refreshLists`・`refreshPeople`・`refreshOngoingCalls`・`refreshSounds`・`refreshHome`・`refreshCameras`・`refreshSwitches`。
 つながっていなかった間の変化は、届いていないため。あわせて `noteServedBuild(event.webBuild)`（`apps/web/src/web-build.ts`）で、
@@ -224,9 +225,9 @@ bun run --filter '@comu/web' test
 - スマホは、ブラウザを裏に回すと、少しして接続が切れ、「いない」になる（通知で起こす仕組みは無い）。戻った時は、すぐつなぎ直す。
 - ログアウトの後の、ほかのタブの WebSocket（上の「踏みやすい穴」）。
 - **キオスクとクライアントを分ける**（2026-12-01 に、利用者が決めた。分けるのは、幅ではなく、道＝`/kiosk` と `/ui`。作る順は 4 つ）。
-  1 つ目は済んだ（2026-12-01）: 側だけのファイルを、`apps/web/src/entry/`・`kiosk/`・`client/` へ移した。両方が使う面は、まだ `screens/` にある。見た目と動きは、変えていない。
+  1 つ目は済んだ（2026-12-01）: 側だけのファイルを、`apps/web/src/entry/`・`kiosk/`・`client/` へ移した。見た目と動きは、変えていない。
   道も分けた（2026-12-01）: キオスクは `/kiosk`、クライアントは `/ui`、`/` は振り分けるだけ。タブレットの登録は `kiosk/`、ログインの画面は `client/` へ移し、`entry/` に残るのは `Status.tsx`（確かめている間・届かない時）だけ。
-  まだの事: 2 つ目（それぞれの側から、相手の側のための枝分かれを消す）・3 つ目（側ごとに、その大きさに合わせて作り直す。キオスクは壁のタブレットで、レールだけ。クライアントはスマホから）・4 つ目（クライアントに「設定」を足す）。
+  2 つ目（それぞれの側から、相手の側のための枝分かれを消す）も済んだ（2026-12-01〜02）。3 つ目（側ごとに、その大きさに合わせて作り直す）は、キオスクを、壁のタブレットで、レールだけにし、クライアントを、スマホから作り直した（2026-12-02。部屋・カメラ・人の面は、両方の側が `screens/` の同じ面を置く。見た目は、2026-12-13 に、Liquid Glass へ移した）。4 つ目（クライアントの「設定」）は、面ができた所（[クライアント](client.md) の「まだの事」）。
   合図の受け取り（`RealtimeProvider`）は、どちらの側にも要るので、側には入れていない（`App.tsx` に 1 つ）。側だけの受け口は、`kiosk/use-sound-effect-receiver.ts`（`soundEffect`）。[開発計画の 9 章](../plan.md#9-決まったこと決めてほしいこと)。
 - **地震の知らせを、タブレットのアプリが直に受ける形にする**（2026-12-01。まだ作っていない）と、合図 `alert` は、要らなくなるかもしれない。
   [地震の知らせ](alerts.md) の「まだの事」。

@@ -71,7 +71,8 @@ function Forecast({ weather }: { weather: Weather }) {
   const [today, ...later] = weather.days;
   return (
     <HomeArea className="justify-center-safe">
-      <div className="flex min-w-0 items-center gap-4">
+      {/* 狭い升（字を大きくした時）では、絵と気温の間を詰める（気温の右の端が、升の余白に掛からない） */}
+      <div className="flex min-w-0 items-center gap-2 @min-[18rem]:gap-4">
         <WeatherPicture
           sky={now.sky}
           night={!weather.current.isDay}

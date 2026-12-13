@@ -21,6 +21,7 @@ import {
   soundButton,
   soundDialog,
   test,
+  toastOf,
 } from "./support";
 
 // 壁のタブレット（アプリ）は、人が触らなくても音を鳴らせる。試験のブラウザも、同じにする
@@ -101,15 +102,15 @@ test("タブレットを開いて「音を鳴らす」から選ぶと、その�
   await panel.getByRole("button", { name: "「ピンポン」を鳴らす" }).click();
 
   await test.step("押した画面には、鳴らしたことが出る。リビングのタブレットで鳴り、誰からかが出る", async () => {
-    await expect(phone.getByText(`「${LIVING.name}」で「ピンポン」を鳴らしました`)).toBeVisible();
+    await expect(toastOf(phone, `「${LIVING.name}」で「ピンポン」を鳴らしました`)).toBeVisible();
     await expect.poll(() => tonesHeard(living)).toEqual(PINPON);
-    await expect(living.getByText(`${MEMBER} さんが「ピンポン」を鳴らしました`)).toBeVisible();
+    await expect(toastOf(living, `${MEMBER} さんが「ピンポン」を鳴らしました`)).toBeVisible();
   });
 
   await test.step("同じ部屋のもう 1 台と、ほかの部屋のタブレットでは鳴らない", async () => {
     for (const other of [living2, kitchen]) {
       expect(await tonesHeard(other)).toEqual([]);
-      await expect(other.getByText(/を鳴らしました/)).toHaveCount(0);
+      await expect(toastOf(other, /を鳴らしました/)).toHaveCount(0);
     }
   });
 
@@ -161,7 +162,7 @@ test("管理者が入れた効果音を、タブレットから、ほかの部�
 
   await test.step("音のファイルを足すと、並びに出て、「聞く」で、その場で確かめられる", async () => {
     await choose({ name: "gohan.wav", mimeType: "audio/wav", buffer: makeWav(0.5) });
-    await expect(admin.getByText("「ごはんだよ」を足しました")).toBeVisible();
+    await expect(toastOf(admin, "「ごはんだよ」を足しました")).toBeVisible();
     const row = effects.getByRole("listitem").filter({ hasText: "ごはんだよ" });
     await expect(row).toContainText("入れた音");
     await expect(dialog.getByLabel("足す音の名前")).toHaveValue("");
@@ -176,13 +177,13 @@ test("管理者が入れた効果音を、タブレットから、ほかの部�
     await forgetHeard(kitchen);
     await panel.getByRole("button", { name: "「ごはんだよ」を鳴らす" }).click();
     await expect.poll(() => filesHeard(living)).toEqual([0.5]);
-    await expect(living.getByText(`${KITCHEN.name}が「ごはんだよ」を鳴らしました`)).toBeVisible();
+    await expect(toastOf(living, `${KITCHEN.name}が「ごはんだよ」を鳴らしました`)).toBeVisible();
     expect(await filesHeard(kitchen)).toEqual([]);
   });
 
   await test.step("外すと、開いているサウンドパネルからも、読み込み直さずに消える", async () => {
     await dialog.getByRole("button", { name: "「ごはんだよ」を外す" }).click();
-    await expect(admin.getByText("「ごはんだよ」を外しました")).toBeVisible();
+    await expect(toastOf(admin, "「ごはんだよ」を外しました")).toBeVisible();
     await expect(effects.getByRole("listitem")).toHaveCount(4);
     await expect(kitchen.getByRole("button", { name: "「ごはんだよ」を鳴らす" })).toHaveCount(
       0,

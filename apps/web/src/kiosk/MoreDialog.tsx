@@ -4,12 +4,11 @@ import { Dialog } from "../ui/Dialog";
 import { PinIcon } from "../ui/icons";
 import { Notice } from "../ui/Notice";
 import { RoomName } from "../ui/Plate";
-import { TextSizeSwitch } from "../ui/TextSize";
-import { PaletteSwitch, ThemeSwitch } from "../ui/Theme";
+import { ScreenSettings } from "../ui/Theme";
 
 /**
  * キオスクの「その他」。めったに変えない物を 1 か所にまとめる（はま寿司の「その他」のように）:
- * この端末の部屋と名前、文字サイズ（標準・大）と、その横に画面の色（自動・明・暗）と、色合い（茶・紺・紫・灰）。
+ * この端末の部屋と名前、「この画面」の設定（`ScreenSettings`: 文字サイズ（標準・大）・画面の色（自動・明・暗）の行と、色合いの見本）。
  * アプリ（APK）が古い時は、その知らせ（入れ替えるのは管理者なので、ここで 1 言だけ。管理の端末の行にも出る）。
  * クライアントでは、同じ切り替えが、「設定」の面にある（`client/Settings.tsx`）。
  */
@@ -23,7 +22,7 @@ export function MoreDialog({
 }) {
   return (
     <Dialog title="その他" size="wide" onClose={onClose}>
-      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 font-display text-xl font-extrabold">
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 font-bold font-display text-xl">
         <span className="text-ink-soft">この端末</span>
         {/* 部屋の名前に、「ここ」と同じ印（レールの札・ホームの時計の上） */}
         <span className="flex min-w-0 items-center gap-1.5">
@@ -32,11 +31,7 @@ export function MoreDialog({
         </span>
         <span>{here.deviceName}</span>
       </p>
-      <div className="flex flex-wrap items-center gap-x-10 gap-y-5">
-        <TextSizeSwitch />
-        <ThemeSwitch />
-        <PaletteSwitch />
-      </div>
+      <ScreenSettings />
       {appOutdated && <Notice>アプリが古くなっています。新しいアプリを入れてください</Notice>}
       <div className="flex justify-end">
         <AppBuild />

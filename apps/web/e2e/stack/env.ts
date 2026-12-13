@@ -141,10 +141,26 @@ export const E2E_RING_SECONDS = 12;
  *   作り物のカメラとマイクを使い、許可を尋ねる画面を出さずに許す。
  *   WebRtcHideLocalIpsWithMdns を切らないと、コンテナの中では相手（LiveKit）への道が見つからない。
  */
-export const MEDIA_BROWSER_ARGS = [
+const MEDIA_ARGS = [
   "--use-fake-device-for-media-stream",
   "--use-fake-ui-for-media-stream",
   "--disable-features=WebRtcHideLocalIpsWithMdns",
+];
+
+/**
+ * 試験のブラウザの、ふだんの引数（通話の引数＋ WebGL を切る）。
+ * 画面のガラス（Liquid Glass UI）は、WebGL2 で描く。コンテナの中には GPU が無く、Chromium は、ソフトウェア（SwiftShader）で
+ * 描くので、1 回押すたびに数秒かかり、試験が時間切れになる。振る舞いの試験では、WebGL を切って、ガラスを、CSS だけの形
+ * （WebGL2 の無い端末と同じ形）で出す。ガラスを描いた時の振る舞いは、`glass.spec.ts` が、`GLASS_BROWSER_ARGS` で確かめる。
+ */
+export const MEDIA_BROWSER_ARGS = [...MEDIA_ARGS, "--disable-webgl", "--disable-webgl2"];
+
+/** ガラスを、WebGL2（ソフトウェア）で描かせる時の引数（`glass.spec.ts` だけ。重い）。 */
+export const GLASS_BROWSER_ARGS = [
+  ...MEDIA_ARGS,
+  "--use-angle=swiftshader",
+  "--enable-unsafe-swiftshader",
+  "--ignore-gpu-blocklist",
 ];
 
 export const idp = {
@@ -191,6 +207,10 @@ export function apiEnv(env: Record<string, string | undefined>): Record<string, 
     LLM_API_KEY: FAKE_LLM.apiKey,
     LLM_MODEL: FAKE_LLM.model,
     LLM_EFFORT: FAKE_LLM.effort,
+    // 絵の特徴を取るモデル: 本物（DINO）ではなく、色の平均を出すだけの小さい ONNX（api の試験と同じ物。場所は、api の
+    // ディレクトリから）。車が家にあるかは、1 秒ごとに確かめる（様子は、同じ答えが 2 回続くと変わる）
+    VISION_MODEL_PATH: "src/modules/vision/testdata/tiny-cls.onnx",
+    CAR_CHECK_SECONDS: "1",
     // 映像・音声: 試験のブラウザも開発コンテナの中で動くので、LiveKit にはサービス名で直接つなぐ
     // （開発の入口の URL は、コンテナの中からは届かない）。api からの接続先と鍵は、コンテナの環境変数のまま
     LIVEKIT_PUBLIC_URL: E2E_LIVEKIT_URL,

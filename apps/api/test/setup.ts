@@ -5,6 +5,7 @@
 import { startFakeHomeAssistant } from "@comu/fake-home-assistant";
 import { fakeUsers, startFakeOidc } from "@comu/fake-oidc";
 import { SQL } from "bun";
+import { setTestHomeAssistant } from "./home-assistant";
 
 const slot = Number(process.env.COMU_TEST_SLOT ?? "0");
 if (!Number.isInteger(slot) || slot < 0 || slot > 13) {
@@ -50,6 +51,12 @@ process.env.OIDC_ADMIN_GROUP = fakeUsers.admin.groups[0];
 const homeAssistant = await startFakeHomeAssistant({ token: "comu-test-home-assistant-token" });
 process.env.HOME_ASSISTANT_URL = homeAssistant.url;
 process.env.HOME_ASSISTANT_TOKEN = "comu-test-home-assistant-token";
+// 全体の試験が、この HA のカメラと、カメラの 1 枚を動かせるように、置いておく（test/home-assistant.ts の testHomeAssistant）
+setTestHomeAssistant(homeAssistant);
+// 絵の特徴を取るモデルは、本物（DINO）ではなく、色の平均を出すだけの小さい ONNX（開発の `.env` の物は使わない）。
+// 車が家にあるかは、1 秒ごとに確かめる（car.acceptance.test.ts が、見張りで様子が変わるのを待つ）
+process.env.VISION_MODEL_PATH = `${import.meta.dir}/../src/modules/vision/testdata/tiny-cls.onnx`;
+process.env.CAR_CHECK_SECONDS = "1";
 // LLM も同じ（試験は、作り物の口を、自分で起こして渡す）
 delete process.env.LLM_BASE_URL;
 delete process.env.LLM_MODEL;

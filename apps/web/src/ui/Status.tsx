@@ -45,7 +45,7 @@ export function StatusChip({
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-[0.3em] whitespace-nowrap rounded-sm py-[0.12em] pr-[0.5em] pl-[0.4em]",
+        "inline-flex items-center gap-[0.3em] whitespace-nowrap rounded-full py-[0.12em] pr-[0.7em] pl-[0.55em]",
         tone === "lamp"
           ? "bg-lamp text-on-lamp"
           : // 行き先の選んだ行（骨組みの色の塗り＝表札と同じ色）の上では、白抜きにして、塗りに溶けないようにする
@@ -90,11 +90,11 @@ export function StatusWord({
 
 /**
  * 様子の言葉の後ろに添える、小さな札（カメラの「首振り」）。
- * クライアントでは、枠を付けない（四角いボタンの隣で、押せる物に見えるため）。絵と、うすい字だけ。
+ * 枠は付けない（ボタンの隣で、押せる物に見えるため）。絵と、うすい字だけ。
  */
 export function SmallChip({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-[0.3em] whitespace-nowrap rounded-sm border border-line-strong bg-surface py-[0.1em] pr-[0.6em] pl-[0.4em] font-display font-extrabold text-ink web:border-0 web:bg-transparent web:p-0 web:font-bold web:text-ink-soft">
+    <span className="inline-flex items-center gap-[0.3em] whitespace-nowrap font-bold font-display text-ink-soft">
       <span className="flex shrink-0 [&>svg]:size-[1.1em]">{icon}</span>
       {children}
     </span>

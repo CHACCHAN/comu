@@ -9,6 +9,7 @@ import {
   type FakeHomeAssistantOptions,
   type FakeSwitchEntity,
   type FakeWeatherEntity,
+  fakeCameraPicture,
   startFakeHomeAssistant,
 } from "@comu/fake-home-assistant";
 import { createHomeAssistant, HomeAssistantError } from "./home-assistant";
@@ -687,6 +688,31 @@ test("照明とスイッチ: 無い物・使えない物・つながっていな
   expect(await failureOf(home.turn(LAMP.entityId, false))).toBe("home_assistant_unavailable");
   home.stop();
   expect(await failureOf(home.turn(LAMP.entityId, false))).toBe("home_assistant_unavailable");
+});
+
+// --- カメラの 1 枚 ---
+
+test("カメラの 1 枚: HA の camera_proxy から、絵の中身を取る。取れない時は、訳を付けて断る", async () => {
+  const ha = await startHa();
+  const { home } = await connected(ha);
+  const picture = fakeCameraPicture({ color: [200, 30, 30] });
+  ha.setCameraSnapshot(LIVING.entityId, picture);
+
+  expect(await home.cameraSnapshot(LIVING.entityId)).toEqual(picture);
+  expect(ha.snapshotRequests()).toEqual([LIVING.entityId]);
+
+  // HA に無いカメラは、HA に尋ねる前に断る
+  expect(await failureOf(home.cameraSnapshot("camera.nowhere"))).toBe(
+    "camera_not_in_home_assistant",
+  );
+  expect(ha.snapshotRequests()).toEqual([LIVING.entityId]);
+
+  // HA が絵を出せない（カメラに届かないなど）
+  ha.setCameraSnapshot(LIVING.entityId, null);
+  expect(await failureOf(home.cameraSnapshot(LIVING.entityId))).toBe("camera_snapshot_failed");
+
+  home.stop();
+  expect(await failureOf(home.cameraSnapshot(LIVING.entityId))).toBe("home_assistant_unavailable");
 });
 
 // --- 首振り ---

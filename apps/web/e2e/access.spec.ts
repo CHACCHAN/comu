@@ -1,5 +1,6 @@
 // だれに何が見えるか: 入口・家族（管理者でない人）・ログアウト。
 import {
+  alertOf,
   callButton,
   deviceCard,
   expect,
@@ -42,9 +43,7 @@ test("まだ誰でもない時に開くと、クライアント（/ui）のロ�
 
 test("ログインに失敗して戻ってくると、知らせが出て、やり直せる", async ({ page }) => {
   await page.goto("/?login=failed");
-  await expect(page.getByRole("alert")).toHaveText(
-    "ログインできませんでした。もう一度試してください。",
-  );
+  await expect(alertOf(page)).toHaveText("ログインできませんでした。もう一度試してください。");
 
   await page.getByRole("link", { name: /^ログイン/ }).click();
   await page.getByRole("link", { name: "管理者（試験用）" }).click();

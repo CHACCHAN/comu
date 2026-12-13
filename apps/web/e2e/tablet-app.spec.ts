@@ -27,8 +27,10 @@ import {
   seedDevice,
   seedRoom,
   seedRoomImage,
+  statusOf,
   submitAddDevice,
   test,
+  toastOf,
   videoOf,
 } from "./support";
 import { APP_BUILD, newTablet, openTabletApp, SHELL_URL } from "./tablet-app";
@@ -80,7 +82,7 @@ async function installAndRegister(
   await app.goto("/");
   const code = await readCode(app);
   await submitAddDevice(admin, { code, ...TABLET });
-  await expect(admin.getByText(`端末「${TABLET.name}」を登録しました`)).toBeVisible();
+  await expect(toastOf(admin, `端末「${TABLET.name}」を登録しました`)).toBeVisible();
   await expectTabletHome(app);
   return { admin, app, device };
 }
@@ -180,15 +182,13 @@ test("古いアプリ（APK）では、「その他」に、新しいアプリ�
 
   const more = await openMore(app);
   await expect(more).toContainText("アプリ 0.0.1・e2e");
-  await expect(more.getByRole("status")).toHaveText(
-    "アプリが古くなっています。新しいアプリを入れてください",
-  );
+  await expect(statusOf(more)).toHaveText("アプリが古くなっています。新しいアプリを入れてください");
   await closeDialog(app);
 
   const row = admin.getByRole("button", { name: `端末「${TABLET.name}」を変更` });
   await expect(row).toContainText("アプリが古い");
   await row.click();
-  await expect(admin.getByRole("dialog", { name: "端末の変更" }).getByRole("status")).toContainText(
+  await expect(statusOf(admin.getByRole("dialog", { name: "端末の変更" }))).toContainText(
     "この端末のアプリ（版 0.0.1）は古くなっています",
   );
 });
@@ -253,7 +253,7 @@ test("管理者が「通話の音量」を変えると、次の通話から、�
   await expect(dialog).toContainText("声はスピーカーから出ます");
   await volume.selectOption({ label: "100%（いちばん大きく）" });
   await dialog.getByRole("button", { name: "保存する" }).click();
-  await expect(admin.getByText("端末の変更を保存しました")).toBeVisible();
+  await expect(toastOf(admin, "端末の変更を保存しました")).toBeVisible();
 
   const phone = await openPage(browser, "phone");
   await login(phone, "member");
@@ -462,7 +462,7 @@ test("サーバーに届かない間は、アプリの中の「つながりま�
 
   await test.step("「やり直す」を押しても、止まっている間は、そのまま待つ", async () => {
     await app.getByRole("button", { name: "やり直す" }).click();
-    await expect(app.getByRole("status")).toHaveText("まだ、つながりません。このまま待ちます。");
+    await expect(statusOf(app)).toHaveText("まだ、つながりません。このまま待ちます。");
     expect(app.url()).toBe(SHELL_URL);
   });
 
@@ -470,7 +470,7 @@ test("サーバーに届かない間は、アプリの中の「つながりま�
     await app.unroute(`${ORIGIN}/api/health`);
     await app.route(`${ORIGIN}/api/health`, (route) => route.abort());
     await app.getByRole("button", { name: "やり直す" }).click();
-    await expect(app.getByRole("status")).toHaveText("まだ、つながりません。このまま待ちます。");
+    await expect(statusOf(app)).toHaveText("まだ、つながりません。このまま待ちます。");
   });
 
   await test.step("ここから、つなぐ先を変える画面へ行ける。「もどる」で、待つ画面に戻る", async () => {

@@ -23,6 +23,7 @@ import {
   seedRoom,
   setHomeAssistantSwitchState,
   test,
+  toastOf,
   turnButton,
 } from "./support";
 
@@ -69,7 +70,7 @@ test("管理者が、HA の照明を選んで部屋に置き、名前と部屋�
     await dialog.getByLabel("置く部屋").selectOption({ label: "リビング" });
     await dialog.getByRole("button", { name: `「${LIGHT.name}」にする` }).click();
     await dialog.getByRole("button", { name: "登録する" }).click();
-    await expect(page.getByText(`照明「${LIGHT.name}」を登録しました`)).toBeVisible();
+    await expect(toastOf(page, `照明「${LIGHT.name}」を登録しました`)).toBeVisible();
     await expect(dialog).toBeHidden();
     // 管理の部屋の升に、照明の行（いまの様子と、読み上げだけに HA のどの物か）
     await expect(edit(LIGHT.name, "リビング")).toHaveAccessibleDescription(
@@ -116,7 +117,7 @@ test("管理者が、HA の照明を選んで部屋に置き、名前と部屋�
     await change.getByLabel("照明の名前").fill("天井の明かり");
     await change.getByLabel("置く部屋").selectOption({ label: "寝室" });
     await change.getByRole("button", { name: "保存する" }).click();
-    await expect(page.getByText("照明の変更を保存しました")).toBeVisible();
+    await expect(toastOf(page, "照明の変更を保存しました")).toBeVisible();
     await expect(edit("天井の明かり", "寝室")).toBeVisible();
     await expect(edit(LIGHT.name, "リビング")).toHaveCount(0);
   });
@@ -129,7 +130,7 @@ test("管理者が、HA の照明を選んで部屋に置き、名前と部屋�
       .click();
     const confirm = page.getByRole("dialog", { name: "照明「天井の明かり」を削除しますか？" });
     await confirm.getByRole("button", { name: "削除する" }).click();
-    await expect(page.getByText("照明「天井の明かり」を削除しました")).toBeVisible();
+    await expect(toastOf(page, "照明「天井の明かり」を削除しました")).toBeVisible();
     await expect(edit("天井の明かり", "寝室")).toHaveCount(0);
     expect(await haState(LIGHT.entityId)).toBe("off");
   });

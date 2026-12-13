@@ -134,6 +134,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           else if (event.topic === "home") refreshHome(client);
           else if (event.topic === "cameras") refreshCameras(client);
           else if (event.topic === "switches") refreshSwitches(client);
+          // 車が家にあるか（`GET /api/car`・`GET /api/car/watch`）。問い合わせの鍵は、どれも ["car", …] にする
+          else if (event.topic === "car") void client.invalidateQueries({ queryKey: ["car"] });
           else refreshLists(client, kind);
         }
         for (const listener of listeners.current) listener(event);

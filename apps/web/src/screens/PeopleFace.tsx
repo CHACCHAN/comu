@@ -38,7 +38,7 @@ export function PeopleFace({
         <PageBody>
           <EmptyState
             title="いまは、誰もつながっていません"
-            picture={<Picture kind="person" lit={false} className="h-24 w-auto md:h-28" />}
+            picture={<Picture kind="person" lit={false} />}
           >
             スマホやパソコンで comu を開くと、ここに出ます。
           </EmptyState>

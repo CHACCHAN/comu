@@ -32,6 +32,9 @@ export const STATUS_WORDS = {
   switchOff: "切れている",
   /** 照明・スイッチが、いまは操作できない（訳は、文で添える）。 */
   unusable: "使えない",
+  /** 車が、家にある・ない（カメラの絵から、api が決める）。分からない時は `unknown`。 */
+  carHome: "ある",
+  carAway: "ない",
 } as const;
 
 /**

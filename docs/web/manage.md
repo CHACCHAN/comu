@@ -8,7 +8,7 @@
 
 受け持つ事:
 
-- 管理者だけができる変更の、入力・確かめ・保存（ダイアログ 11 個と、共通の欄 `HomeAssistantForm`）。
+- 管理者だけができる変更の、入力・確かめ・保存（ダイアログ 12 個と、共通の欄 `HomeAssistantForm`）。
 - 画面に触らない決まり 2 つ: ホームの配置の動かし方（`home-layout.ts`）と、送る前の画像の縮め方（`room-image.ts`）。
 
 受け持たない事:
@@ -30,6 +30,7 @@
 | `HomeAssistantForm.tsx` | （ダイアログではない） | HA の物（カメラ・照明・スイッチ）を置く・変える時の欄（HA の機器の一覧・置く部屋・名前）。`AddDeviceDialog`・`CameraDialog`・`SwitchDialog` が使う。`SuggestButton`（名前の候補の札）もここ。2026-12-02 に `CameraForm.tsx` から名前を変えた（照明・スイッチも置くため。作った側が決めた） |
 | `CameraDialog.tsx` | 「カメラの変更」／「カメラ「…」を削除しますか？」 | 置いたカメラの名前・部屋・HA のカメラを変える・削除する |
 | `SwitchDialog.tsx` | 「照明の変更」「スイッチの変更」／「照明「…」を削除しますか？」 | 置いた照明・スイッチの名前・部屋を変える・削除する（2026-12-02） |
+| `CarDialog.tsx` | 「車を見るカメラ」 | 車が家にあるかを見張る、カメラと、絵の中の見る範囲を決め、「車がある時」「ない時」の絵を見本として覚えさせる・外す・いまの絵で確かめる（2026-12-13） |
 | `DeviceDialog.tsx` | 「端末の変更」／「端末「…」を削除しますか？」 | タブレットの名前・部屋・設定（自動で出る・暗くする・押した時の音・通話の音量）を変える・削除する。アプリ（APK）が古ければ、上に、その知らせ（版と、要る版） |
 | `RoomDialog.tsx` | 「部屋を追加」／「部屋の変更」／「部屋「…」を削除しますか？」／「部屋の絵を作る」 | 部屋を足す・名前と画像を変える・削除する。LLM が使える時は、絵を作る所（下）へ進める |
 | `RoomPictureStep.tsx` | （`RoomDialog` の中身。見出しは「部屋の絵を作る」） | LLM が作った絵の候補を、格子に並べて 1 つ選ぶ・希望を書いて作り直す |
@@ -56,6 +57,7 @@
 | `AddDeviceDialog` | `AddDeviceDialog.tsx` | `{ rooms: Room[]; onClose }` |
 | `CameraDialog` | `CameraDialog.tsx` | `{ camera: Camera; rooms: Room[]; onClose }` |
 | `SwitchDialog` | `SwitchDialog.tsx` | `{ item: Switch; rooms: Room[]; onClose }` |
+| `CarDialog` | `CarDialog.tsx` | `{ cameras: Camera[]; rooms: Room[]; onClose }`（`cameras` は、部屋に置いたカメラ。見るカメラの選択肢になる） |
 | `HomeAssistantForm` | `HomeAssistantForm.tsx` | `{ rooms; mode; busy; failure; submitLabel; onSubmit(fields); onCancel; cancelLabel? }`。`mode`（型 `HomeAssistantFormMode`）は `{ kind: "add" }`（置く）・`{ kind: "camera"; camera }`（カメラを変える）・`{ kind: "switch"; item }`（照明・スイッチを変える）。`cancelLabel` の初めは「やめる」 |
 | `HomeAssistantFields` | `HomeAssistantForm.tsx` | `{ kind: PlaceKind; name: string; roomId: string; entityId: string }`（確かめた後の値。`kind` は `"camera" \| "light" \| "switch"`。`name` は前後の空白を落としてある） |
 | `SuggestButton` | `HomeAssistantForm.tsx` | `{ onClick; children }`。作った名前を、押すだけで入れる札（`Button` の `quiet`） |
@@ -81,6 +83,7 @@
 | `DeviceDialog` | 「管理」のタブレットの行（「端末「…」を変更」） |
 | `CameraDialog` | 「管理」のカメラの行（「カメラ「…」を変更」） |
 | `SwitchDialog` | 「管理」の照明・スイッチの行（「照明「…」を変更」「スイッチ「…」を変更」） |
+| `CarDialog` | 「管理」の「車」の段の行「車を見るカメラ」（車の働きが使える時だけ、段ごと出る） |
 | `HomeLayoutDialog` | 「キオスクのホーム」の「配置を変える」（見出しは「キオスクのホームの配置」） |
 | `HomeSettingsDialog` | 「キオスクのホーム」の「天気・ニュース」（見出しは「キオスクの天気・ニュース」） |
 | `HomePhotosDialog` | 「キオスクのホーム」の「写真を入れる」（見出しは「キオスクのホームの写真」） |
@@ -106,6 +109,13 @@
 | `useAddSwitch` | `POST /api/switches` | 照明・スイッチ（`sources` も一緒に） | `AddDeviceDialog` |
 | `useUpdateSwitch` | `PATCH /api/switches/:id` | 照明・スイッチ | `SwitchDialog` |
 | `useDeleteSwitch` | `DELETE /api/switches/:id` | 照明・スイッチ | `SwitchDialog` |
+| `useCar` | `GET /api/car` | （60 秒ごと。合図 `car` でも） | `CarDialog`（いまの様子。見張っているか） |
+| `useCarWatch` | `GET /api/car/watch` | （合図 `car` で取り直す） | `CarDialog`（見るカメラ・範囲・見本・最後に確かめた結果） |
+| `useUpdateCarWatch` | `PUT /api/car/watch`（`{ cameraId, region }`。`cameraId` が null なら、見るのをやめる） | 車（様子と設定） | `CarDialog`（「決める」） |
+| `useAddCarReference` | `POST /api/car/references`（`{ label }`＝`home`｜`away`） | 車 | `CarDialog`（「いまの絵を覚える」） |
+| `useDeleteCarReference` | `DELETE /api/car/references/:id` | 車 | `CarDialog`（選んだ見本の削除） |
+| `useCheckCar` | `POST /api/car/check` | 車 | `CarDialog`（「いま確かめる」） |
+| `carSnapshotUrl`・`carReferencePictureUrl` | `GET /api/car/snapshot?cameraId=&t=`・`GET /api/car/references/:id/picture` | — | `CarDialog`（`<img>` に渡す道。フックではない） |
 | `useUpdateDevice` | `PATCH /api/devices/:id` | 端末・部屋 | `DeviceDialog` |
 | `useDeleteDevice` | `DELETE /api/devices/:id` | 端末 | `DeviceDialog` |
 | `useRooms` | `GET /api/rooms` | — | `RoomDialog`（もうある名前を知る） |
@@ -137,21 +147,22 @@ LLM の失敗（`llm_*`）の言葉は、部屋の絵の言葉（「絵を作れ
 
 ### 共通の形
 
-- **形は 2 つ。**「保存する」を押すまで何も変わらない物（端末・カメラ・照明・部屋・ホームの配置・天気とニュース・地震）と、
+- **形は 2 つ**（「車を見るカメラ」だけは、両方が混じる。下の節）**。**「保存する」を押すまで何も変わらない物（端末・カメラ・照明・部屋・ホームの配置・天気とニュース・地震）と、
   「保存する」が無く、選んだ時にすぐ変わる物（家の音・効果音・写真）。後の方は、下のボタンが「閉じる」だけ。
   （地震の「自分で入れた音」のファイルだけは、前の方のダイアログの中にあるのに、入れた時にサーバーに置かれる。下の「地震の知らせを決める」）
 - **変えたものだけを送る。** 変える形のダイアログは、初めの値と比べて、変わった欄だけを本文に入れる。
   何も変えずに「保存する」を押した時は、api を呼ばずに閉じる。
+- **サーバーに頼む主なボタン（「保存する」「追加する」「登録する」「決める」）は、`ActionButton`**（Liquid Glass UI のアクションボタン。待つ間は「保存しています」、できたら ✓ と「保存しました」。`busy` に mutation の `isPending`、`failed` に、できなかった事を渡す。[部品](ui.md) の `ActionButton`）。削除の確かめと、ファイルを選ぶ所から始まるボタンは、ふつうの `Button`。
 - **できた時は、`useToast()` の知らせを出す。**「保存する」のある物は、そこで閉じる。すぐ変わる物は、開いたまま。
   失敗は、ダイアログの中に `Notice`（`tone="danger"`）で出し、閉じない。
-- **削除は、確かめる。** 部屋・端末・カメラ・照明は、下の「この…を削除する」（`danger-quiet`）で、赤い見出しのダイアログ
-  （`Dialog tone="danger"`）に入れ替わり、「削除する」で消える。「やめる」で、変える形に戻る。
+- **削除は、確かめる。** 部屋・端末・カメラ・照明は、下の「この…を削除する」（`danger-quiet`）で、短い確かめの板
+  （`Dialog tone="danger"`。まん中の狭い板。iOS の alert の形で、「やめる」が左、赤い「削除する」が右）に入れ替わり、「削除する」で消える。「やめる」で、変える形に戻る。
 - **待っている間**は、押したボタンが `busy` になる。
-- **見た目は、クライアントの「ふつうの Web」の形**（2026-12-02 に、そろえた。このダイアログは、クライアントの「設定」からだけ開く）。
-  組むのは `ui/` の部品だけで、ダイアログのファイルには、見た目の class を書かない（`HomeSettingsDialog.tsx` の 1 つを除く）:
-  - 頭は `DialogLead`（細い線の枠に、絵の升と言葉の升）。見出しは帯にしない（削除の確かめだけ、赤い帯）。
-  - 選ぶ並びは `ChoiceList`（`ChoiceRow` が、1 つの細い線の表になる）。一覧は `LineList`・`LineRow`（「端末を追加」の初めの面・音・効果音）。
-  - 欄は `Field.tsx`（細い線の四角）、組は `FieldGroup`（塗らない、細い線の枠）。
+- **見た目は、iOS に寄せた、Liquid Glass の形**（2026-12-13。利用者が頼んだ。このダイアログは、クライアントの「設定」からだけ開く）: スマホでは、下に寄せた、浮かぶガラスの板（シート）、広い画面では、まん中の板。中は、iOS の「設定」のフォーム（丸い面の中の行）。
+  組むのは `ui/` の部品だけで、ダイアログのファイルには、見た目の class を書かない:
+  - 頭は `DialogLead`（丸い面に、絵の窓と言葉。削除の確かめの板の中では、うすい字の 1〜2 行だけ）。
+  - 選ぶ並びは `ChoiceList`（丸い面に、`ChoiceRow` の行。選んだ行の右の端に ✓）。一覧は `LineList`・`LineRow`（「端末を追加」の初めの面・音・効果音）。
+  - 欄は `Field.tsx`（名前が外の左上の、丸い面）、組は `FieldGroup`（丸い面 1 つに、中の欄が 1 行ずつ。入・切は、ライブラリの `Switch`）。
   - 中の道具の段は `DialogBar`、添え書きは `DialogNote`、横の並びは `DialogRow`（[部品](ui.md) の「ダイアログ」）。
   - 部屋の名前は `RoomName`（クライアントでは、表札にせず、ふつうの太い字）。
 
@@ -251,6 +262,36 @@ flowchart TD
   確かめの面には「削除すると、部屋を開いても、この照明は出なくなります。照明そのものと、Home Assistant の設定は、変わりません。」と出る（HA の照明は消さない。点いていれば、点いたまま）。
 - 穴は、カメラと同じ（確かめから戻ると、入れかけの値は元に戻る）。
 
+### 「車を見るカメラ」（`CarDialog.tsx`）
+
+車が家にあるかを見張る、カメラ・見る範囲・見本を決める（利用者が頼んだ。2026-12-13。「カメラ映像から自家用車を特定し、現在家に車があるかないかを判断する」「使えるカメラを選択して、選択したカメラ映像の特徴ベクトルから評価する」）。決め方そのもの（絵の特徴ベクトルを、見本と比べる）は、api の [car](../api/modules/car.md)。ここは、管理者が、材料を渡す所。
+
+開く所は、「管理」の「車」の段の行「車を見るカメラ」（`client/Manage.tsx`）。**段ごと、車の働きが使える時だけ出る**（`GET /api/car` の `enabled`＝api に `VISION_MODEL_PATH` がある時。`ClientApp` が、`car.enabled` の時だけ `Manage` に `car` を渡す）。行の様子は、見張っている時は、灯りと「車は、ある」「車は、ない」「車は、分からない」と、いつからか（「18:40 から」）。まだの時は、うすい字で「まだ見張っていません」。
+
+上から:
+
+1. **頭**（`DialogLead`）: 「選んだカメラの絵を、覚えた見本と比べて、車があるかを決めます。」。設定（`useCarWatch`）を取っている間は、待つ印だけ。取れなければ、訳。
+2. **「見るカメラ」**（`SelectField`。本物の `<select>`）: 「見ない」と、部屋に置いたカメラ（「〈部屋〉・〈カメラの名前〉」）。選んであるカメラが、もう削除されている時は、「削除されたカメラ」として、選んだまま見せる。カメラが 1 台も無い時は、下に「部屋に置いたカメラが、まだありません。先に「端末を追加」から置きます。」。選び直すと、範囲は、絵の全部に戻る。
+3. **「見る範囲」**（カメラを選んである時だけ）: 添え書き「車が停まる所を、絵の上でなぞって囲みます。」。カメラのいまの 1 枚（`carSnapshotUrl`。読み上げの名前は「カメラ「〈名前〉」のいまの絵」）の上を、指かマウスでなぞって、四角く囲む（`ui/RegionPicker.tsx`）。その下の段（`DialogBar`）に、「絵の全部を見ます」か「囲んだ所だけを見ます」と、ボタン「全体を見る」（囲みを外す。キーボードでは範囲を描けないので、これが代わり）・「絵を取り直す」。絵を読めない時は「カメラの絵を取れません。カメラがつながっているかを確かめてください。」。
+4. **カメラか範囲を、保存してある物から変えた時だけ**、下に付いたままの段（`DialogFooter`）に、「決める」（主役）と「元に戻す」が出る。見本を覚えてある時は、その上に「カメラか範囲を変えると、覚えた見本（N 枚）は、全部消えます。」（見本は、そのカメラの、その範囲の絵なので。消すのは api）。決めると、知らせ「車を見るカメラを決めました」（「見ない」にした時は「車を見るのを、やめました」）。**変えている間は、下の 5〜7 は出ない**（決めるか、元に戻すまで）。
+5. **「車がある時の見本」**（添え書き「車が停まっている時に、覚えさせます。」）と **「車がない時の見本」**（「車が出ている時に、覚えさせます。ほかの車が停まっている時も、こちらに。」）: それぞれ、「N 枚」「（20 枚まで）」（`CAR_REFERENCE_LIMIT`）と、ボタン「いまの絵を覚える」（読み上げの名前は「車がある時の見本に、いまの絵を覚える」「車がない時の見本に、いまの絵を覚える」）。押すと、api が、いまのカメラの 1 枚を撮って、特徴を取り、見本にする（少しかかる。その間、押したボタンは待つ形で、もう片方も押せない）。できると、知らせ「車がある時の見本を、1 枚覚えました」「車がない時の見本を、1 枚覚えました」。20 枚あると、押せない。見本は、小さな絵の並び（`PhotoGrid`・`PhotoTile`。`list`「車がある時の見本」。絵の名前は「車がある時の見本 1」…）。まだ無ければ、点線の枠に「まだありません」。
+6. **見本を外す**: 小さな絵を押して選ぶ（何枚でも）。選んでいる間、段「N 枚を選んでいます」に、「N 枚を削除」（赤）と「やめる」。1 枚ずつ外し、途中で失敗したら、残りは選んだまま。終わると「見本を N 枚、削除しました」。
+7. **「いまの様子」**: 見張っていない間（見本がそろっていない）は「ある時とない時の見本が、1 枚ずつ以上そろうと、見張りを始めます。」。見張っている間は、灯りと「車は、ある」「車は、ない」「車は、分からない」と、ボタン「いま確かめる」（api が、いまの 1 枚で確かめる）。最後に確かめた結果があれば、その下に「18:40 の 1 枚は「ある」。見本との近さは、ある時 0.83・ない時 0.52。同じ答えが 2 回続くと、様子が変わります。」（近さは、小数 2 けた。その種類の見本が無ければ「–」）。
+
+- **保存の形は、ほかのダイアログと違う。** カメラと範囲だけが「決める」で保存され、見本を覚える・外す・確かめるは、押した時に、すぐ変わる（「保存する」「閉じる」のボタンは無い。閉じるのは、見出しの右の「閉じる」）。
+- 覚える・外す・確かめるたびに、`["car", …]` の問い合わせを取り直す（様子と設定の両方）。api が様子を変えた時は、合図 `car` で、開いたままの画面も変わる（[合図の受け取り](realtime.md)）。
+- **カメラの 1 枚と、見本の小さな絵は、管理者だけが見られる**（api が、管理者にだけ出す）。ほかの画面（ホームの「家の様子」・キオスクの「いまの様子」）に出るのは、決めた様子（ある・ない・分からない）だけ。絵は、`<img>` に、api の道を直に渡す（`carSnapshotUrl`・`carReferencePictureUrl`。管理者は、利用者のセッション＝Cookie で届くので、端末トークンのヘッダは要らない）。
+- api が断った時の言葉（`messages.ts`）:
+
+| `code` | 言葉 |
+| --- | --- |
+| `vision_unavailable` | 車を見る働きは、いま使えません。サーバーに、絵を見るモデルが入っていません。 |
+| `car_camera_not_chosen` | 車を見るカメラを、先に選んでください。 |
+| `car_camera_not_found` | そのカメラが見つかりません。もう削除されているかもしれません。 |
+| `car_camera_unavailable` | カメラの絵を取れませんでした。カメラが映るかを確かめてから、もう一度試してください。 |
+| `car_reference_limit` | 見本が、もういっぱいです。どれかを外してから、もう一度試してください。 |
+| `car_reference_not_found` | その見本が見つかりません。ほかの人が外したかもしれません。 |
+
 ### 「端末の変更」（`DeviceDialog.tsx`）
 
 | 組 | 欄 | 選べる値 | 送る物 |
@@ -272,7 +313,7 @@ flowchart TD
 
 ### 「部屋を追加」「部屋の変更」（`RoomDialog.tsx`）
 
-- いちばん上に、いまの入れ方でどう出るかの見本（`ui/RoomPreview.tsx`。絵か画像と、部屋の名前 `RoomName`。クライアントでは、細い線の枠に、絵の升と名前の字）。名前に入っている言葉で、絵が変わる（`ui/room-picture.ts` の `roomPictureKind`）。読み上げには出さない（`aria-hidden`）。
+- いちばん上に、いまの入れ方でどう出るかの見本（`ui/RoomPreview.tsx`。絵か画像と、部屋の名前 `RoomName`。うすい輪の丸い枠に、絵の窓と名前の字）。名前に入っている言葉で、絵が変わる（`ui/room-picture.ts` の `roomPictureKind`）。読み上げには出さない（`aria-hidden`）。
 - 「部屋の名前」（`TextField`。`maxLength` 40。足す時は、ここから始まる）。確かめは `saveRoomRequestSchema`（1〜40 字）。合わなければ「部屋の名前を、40 文字までで入れてください。」
 - 足す時だけ、「名前の候補」が出る: `COMMON_NAMES`（リビング・キッチン・ダイニング・寝室・こども部屋・書斎・玄関）のうち、まだ無い名前。押すと、名前の欄に入る。
 - 「部屋の画像」: 「画像を選ぶ」（画像がある時は「ほかの画像にする」）で、ファイルを選ぶ（`accept="image/*"`）。選んだ画像は、その場で `prepareRoomImage` が縮め、見本に出る。
@@ -294,7 +335,7 @@ flowchart TD
 
 ### 「部屋の絵を作る」（`RoomPictureStep.tsx`・`room-picture.ts`）
 
-「部屋の変更」（「部屋を追加」）の「絵を作る」で開く。同じダイアログのまま、見出しと中身だけが入れ替わる（閉じて開き直さない。入れかけの名前と画像は、`RoomDialog` が持ったまま）。見た目は、クライアントの「ふつうの Web」の形（平ら・四角・細い線の格子。利用者が頼んだ。2026-12-02）。
+「部屋の変更」（「部屋を追加」）の「絵を作る」で開く。同じダイアログのまま、見出しと中身だけが入れ替わる（閉じて開き直さない。入れかけの名前と画像は、`RoomDialog` が持ったまま）。見た目は、ほかのダイアログと同じ、Liquid Glass の形（候補は `ui/PictureChoices.tsx`、押す所は `Button`。前の「ふつうの Web」の形から、2026-12-13 に移した）。
 
 - 上に、「絵の候補」（`ui/PictureChoices.tsx`。2 列の格子のラジオ。名前は「候補 1」…）。初めは、1 枚目が選んである。作っている間は、空の升と、まん中に「絵を作っています」（`role="status"`）。
 - 候補の絵は、先に、周りの余白を切り詰める（`trimPicture`。利用者が「はい」と言った。2026-12-02。本物の LLM は、頼んだ「升の 7 割」より小さく、片寄せて描くことがある）: SVG を、`<img>` に開いて、192px の canvas に写し、描いてある点（透けていない点）の範囲を調べて、`viewBox` を、その範囲に合わせた正方形（長い辺の両側に 5% ずつの余白。描いてある所がまん中）に入れ替える。絵の中身は、変えない。点のような絵は、元の 3 割より小さい範囲にはしない。調べられなかった時（開けない・何も描いてない）は、元のまま使う。ページの中に SVG を直には置かない、という決まりは、ここでも同じ（`<img>` と canvas だけ）。
@@ -493,13 +534,14 @@ flowchart TD
 - **押せない時は、訳を言葉で。** 選べない機器（3 通りの訳）・削除できない部屋（端末の数）・いっぱいの効果音・置けない配置（盤の下の 1 行）。
 - **立ったまま字を打たなくて済むように。** 部屋の名前の候補（`COMMON_NAMES`）・「〈部屋〉のタブレット」・「〈部屋〉のカメラ」・「〈部屋〉の照明」・HA での名前を、押すだけで入れられる。
 - **聞く・試すのは、この画面だけ。** 「聞く」も「試す」も、家じゅうには鳴らさない・出さない。
-- **画像を `<img src>` に、api の URL で直に書かない。** `useRoomImage`・`useHomePhoto` が、画面の中の URL（`blob:`）にして渡す（`queries.ts` に訳がある: タブレットのアプリは、端末トークンのヘッダを付けないと取れない）。
+- **画像を `<img src>` に、api の URL で直に書かない。** `useRoomImage`・`useHomePhoto` が、画面の中の URL（`blob:`）にして渡す（`queries.ts` に訳がある: タブレットのアプリは、端末トークンのヘッダを付けないと取れない）。 例外は、車を見るカメラの絵と見本（管理者＝利用者のセッションだけが見るので、道を直に渡す）。
   その場で見せる URL（部屋の画像の見本）は、選び直した時・閉じた時に、`URL.revokeObjectURL` で手放す。
 - **同じファイルを、続けて選び直せるように、選んだ後で `event.target.value = ""` にする。**（ファイルを選ぶ所の全部）
 - **知らない値で壊れない。** 新しい api が知らない物を返しても、出さないだけにする（`knownHomeWidgets`・地震の `safeParse`・天気の出どころは、一覧に無くても、選んだまま見せる）。
   選択肢に無い数は、その数を選択肢に足す（`withCurrent`）。
 - **言葉を変える時は、先に e2e を見る。** 欄のラベル・ボタンの名前・知らせの文言は、e2e がそのまま見ている（`grep -rn "その文言" apps/web/e2e/*.ts`）。
-- **見た目は `ui/` に、ここは並べるだけ**（スキル `comu-screen`）。まだ、そうなっていない所は「まだの事」。
+- **見た目は `ui/` に、ここは並べるだけ**（[部品](ui.md) の「物と型」）。ガラスの部品（`src/liquid-glass/`）も、ここから直に import しない。まだ、そうなっていない所は「まだの事」。
+- **車の見本を消す操作は、先に言う。** カメラか範囲を変えると、見本が全部消えるので、「決める」の上に、消える枚数を出す。見本を外す時は、選んでから「N 枚を削除」。
 
 踏みやすい穴:
 
@@ -531,6 +573,7 @@ flowchart TD
 | --- | --- | --- |
 | `AddDeviceDialog`（タブレット） | `acceptance.spec.ts` | 「管理者（…）がタブレットを登録し、削除すると、タブレットは未登録に戻る」 |
 | 〃 | `devices.spec.ts` | 「違う番号を入れると理由が出て、正しい番号に直せば登録できる」「番号・名前・部屋が足りないと、欄ごとに理由が出る」「期限が切れた番号は使えず、タブレットで取り直した番号なら登録できる」 |
+| `CarDialog` | `car.spec.ts` | 「管理者が、車を見るカメラを決めて見本を覚えさせると、車があるかが、管理とホームに出て、絵が変わると変わる」「見本を選んで削除できる。「見ない」に決めると、見本が消え、ホームから「家の様子」が消える」「家族とタブレットには、決めた様子だけが出る（管理の「車を見るカメラ」は出ない）」。カメラの 1 枚は、作り物の HA の `setCameraSnapshot` で決め、絵の特徴は、色の平均を出すだけの小さいモデルで取る |
 | `AddDeviceDialog`（HA の機器）・`HomeAssistantForm` | `cameras.spec.ts` | 「管理者が、HA にあるカメラを選んで部屋に置くと、部屋の面にカメラが出て、「映す」で映像が出る」（足りない欄の訳・機器の一覧（カメラ・照明・スイッチ・置けない機器）・選べない訳・名前の候補・置いたカメラは、もう選べない） |
 | `CameraDialog` | `cameras.spec.ts` | 「カメラの名前と HA のカメラを変え、削除する。カメラが残っている部屋は、消せない」 |
 | `AddDeviceDialog`（照明）・`SwitchDialog` | `switches.spec.ts` | 「管理者が、HA の照明を選んで部屋に置き、名前と部屋を変え、削除する。照明が残っている部屋は、消せない」（欄の名前が「照明の名前」になる・名前の候補・置いた照明は、もう選べない・変える時は機器の一覧が出ない・削除しても HA の照明はそのまま） |
@@ -565,6 +608,7 @@ e2e の道具（`apps/web/e2e/support.ts`）: `openManage`・`openAddDevice(page
 | `QuakeSettingsDialog` | `dialog-edit-quake` |
 | `CameraDialog` | `dialog-edit-camera` |
 | `SwitchDialog` | `dialog-edit-switch`・`dialog-delete-switch`。管理の行は `manage-switches` |
+| `CarDialog` | `dialog-car`（見本があり、見張っている）・`dialog-car-new`（カメラを選んだ所。見本は、まだ）・`dialog-car-changed`（カメラを変えた所。「決める」と、見本が消える知らせ）。管理の行は `manage-car` |
 | `HomeLayoutDialog` | `dialog-home-layout`・`dialog-home-layout-llm`（「配置の案を作る」が出ている）・`dialog-home-layout-proposals-chosen`（案を選んで、盤に戻った所） |
 | `LayoutProposalStep` | `dialog-home-layout-proposals`（案の並び）・`dialog-home-layout-proposals-waiting`（作っている途中）・`dialog-home-layout-proposals-failed`（できなかった時） |
 | `HomePhotosDialog` | `dialog-home-photos`・`dialog-home-photos-selecting`（「選んで削除」で 1 枚を選んだ所） |
@@ -580,7 +624,7 @@ e2e の道具（`apps/web/e2e/support.ts`）: `openManage`・`openAddDevice(page
 - [両方が使う面](screens.md) … ホームの面（`HomeBoard`・`home/widgets.tsx` の `WIDGETS`）。
 - [キオスク](kiosk.md) … 登録の、タブレットの側（`kiosk/Pair.tsx`）。
 - [キオスク](kiosk.md) … 端末ごとの設定（暗くする・押した時の音・通話の音量）を読んで従う側。
-- [部品](ui.md) … `Dialog`・`DialogLead`・`DialogActions`・`DialogBar`・`DialogNote`・`DialogRow`・`Field.tsx`・`FieldGroup`・`ChoiceRow`・`ChoiceList`・`CheckChips`・`LineList`・`Board.tsx`（盤・案の見本 `BoardChoices`）・`PictureChoices.tsx`・`PhotoGrid.tsx`・`RoomPreview.tsx`・`Button`・`Notice`・`Toast`・`Picture`・`Plate`（`RoomName`）・`motion.tsx`（`Stagger`・`Glide`）。
+- [部品](ui.md) … `Dialog`・`DialogLead`・`DialogActions`・`DialogBar`・`DialogNote`・`DialogRow`・`Field.tsx`・`FieldGroup`・`ChoiceRow`・`ChoiceList`・`CheckChips`・`LineList`・`Board.tsx`（盤・案の見本 `BoardChoices`）・`PictureChoices.tsx`・`PhotoGrid.tsx`・`RegionPicker.tsx`・`RoomPreview.tsx`・`Button`・`Notice`・`Toast`・`Picture`・`Plate`（`RoomName`）・`motion.tsx`（`Stagger`・`Glide`）。
 - [llm](../api/modules/llm.md) … 絵の候補と配置の案を作る api（`GET /api/llm`・`POST /api/llm/room-pictures`・`POST /api/llm/home-layouts`）と、返す SVG の形。
 - [web の全体](README.md) … `queries.ts`（フックと鍵）・`api.ts`（`ApiError`）・`messages.ts`（失敗の言葉）。
 - [通話](calls.md) … `calls/sounds.ts`（音を開く・試しに鳴らす）。
@@ -588,20 +632,21 @@ e2e の道具（`apps/web/e2e/support.ts`）: `openManage`・`openAddDevice(page
 - [サウンドパネル](sound-panel.md) … 足した効果音を鳴らす所。
 - [カメラの映像](cameras.md) … 置いたカメラを映す所。
 - [合図の受け取り](realtime.md) … 変えた事が、ほかの画面に届く道。
-- [shared](../packages/shared.md) … スキーマと上限の数（`rooms.ts`・`devices.ts`・`pairing.ts`・`cameras.ts`・`switches.ts`・`home.ts`・`sounds.ts`）。
-- api: [rooms](../api/modules/rooms.md)・[devices](../api/modules/devices.md)・[cameras](../api/modules/cameras.md)・[switches](../api/modules/switches.md)・[homeassistant](../api/modules/homeassistant.md)・[home](../api/modules/home.md)・[sounds](../api/modules/sounds.md)。
+- [shared](../packages/shared.md) … スキーマと上限の数（`rooms.ts`・`devices.ts`・`pairing.ts`・`cameras.ts`・`switches.ts`・`car.ts`・`home.ts`・`sounds.ts`）。
+- api: [rooms](../api/modules/rooms.md)・[devices](../api/modules/devices.md)・[cameras](../api/modules/cameras.md)・[switches](../api/modules/switches.md)・[car](../api/modules/car.md)（決め方・道・見本の上限）・[vision](../api/modules/vision.md)・[homeassistant](../api/modules/homeassistant.md)・[home](../api/modules/home.md)・[sounds](../api/modules/sounds.md)。
 - [画面を通した試験](e2e.md) … spec と、写真を撮る道具。
-- 型の表: `.claude/skills/comu-screen/references/patterns.md`（[エージェントの道具](../operations/agents.md)）。
+- 型の表: [部品](ui.md) の「物と型」（スキル `comu-screen` の `patterns.md` は、2026-12-13 に廃止して、そこへ移した）。
 
 ## まだの事
 
 - **キオスクとクライアントを分ける**（2026-12-01 に、利用者が決めた。作る順は 4 つ。[開発計画の「9. 決まったこと・決めてほしいこと」](../plan.md#9-決まったこと決めてほしいこと)）。
   - 1 つ目は済んだ（2026-12-01）: このディレクトリを、`apps/web/src/` の直下から `apps/web/src/client/manage/` へ移した（管理は、クライアントの側の物）。中身と見た目は、変えていない。このページのファイル名（`manage.md`）は、そのまま。
-  - 2 つ目（まだ）: それぞれの側から、相手の側のための枝分かれを消す。ここに関わるのは、`QuakeSettingsDialog.tsx` の「試す」（`alerts/AlertProvider.tsx` が、キオスクの本物の知らせと、この「試す」の、両方を受け持っている）。
-  - 3 つ目（一部）: 側ごとに、その大きさに合わせて作り直す（クライアントは、スマホから）。ここのダイアログは、2026-12-02 に、クライアントの「ふつうの Web」の形にそろえた（上の「共通の形」）。
-  - 4 つ目（まだ）: クライアントに「設定」を足す。細かい設定と、キオスクの画面の編集（ホームの配置・写真・天気とニュース・地震・音・端末ごとの設定）を、そこに置く。その時、ここのダイアログの置き場所と開き方が変わる。
-- **見た目の class が残る所。** `client/manage/` の中は、`HomeSettingsDialog.tsx` の 1 つだけ（2026-12-02。盤と写真の形は、`ui/Board.tsx`・`ui/PhotoGrid.tsx` へ移した。数え方は `bash .claude/skills/comu-screen/scripts/visual-classes.sh manage`）。
-- **`Button` の中の絵の大きさ。** `big` のほかは、ここで `className="size-5 shrink-0"` のように書いている。
+  - 2 つ目は済んだ（2026-12-01〜02）: それぞれの側から、相手の側のための枝分かれを消した。`QuakeSettingsDialog.tsx` の「試す」は、`alerts/AlertProvider.tsx` が、キオスクの本物の知らせと一緒に受け持つので、`alerts/` は、両方の側の物として、いまの所に置いたまま（2026-12-02。作った側が決めた）。
+  - 3 つ目（一部）: 側ごとに、その大きさに合わせて作り直す（クライアントは、スマホから）。ここのダイアログは、2026-12-02 に、クライアントの形にそろえ、2026-12-13 に、Liquid Glass の形（スマホでは、下に寄せた板）へ移した（上の「共通の形」）。
+  - 4 つ目（一部）: クライアントの「設定」。面はでき、管理は、その中にある（`client/Settings.tsx`・`client/Manage.tsx`。[クライアント](client.md)）。細かい設定と、キオスクの画面の編集（ホームの配置・写真・天気とニュース・地震・音・端末ごとの設定）は、まだ、管理の行から、ここのダイアログで開く。
+- **見た目の class が残る所。** `client/manage/` の中は、どのファイルも、`className` が 9 つ以下（2026-12-13。多い順に、`HomeLayoutDialog.tsx` 9・`RoomDialog.tsx` 7・`HomeAssistantForm.tsx` 7。盤と写真の形は、`ui/Board.tsx`・`ui/PhotoGrid.tsx` にある）。数える道具だった、スキルの `visual-classes.sh` は、スキルと一緒に消えた。
+- **`Button` の中の絵の大きさ。** いまは、`Button` が、どの `size` でも、中の絵の大きさを決める（2026-12-13）。ここに、`className="size-5 shrink-0"` のように、大きさを書いた絵が、まだ残る（要らなくなった物。`DialogNote` の `icon` など、ボタンの外の絵は、要る）。
+- **車を見るカメラの、本物のカメラでの当たり具合は、実機で確かめる**（e2e は、色の平均を出すだけの小さいモデルと、作り物の絵）。見る範囲は、キーボードでは描けない（「全体を見る」だけ）。
 - **写真の無い様子。** `shoot.ts` に、天気とニュースのダイアログ（`HomeSettingsDialog`）の場面が無い。
 - **効かない `data-autofocus`。** `AddDeviceDialog.tsx` の番号の欄（上の「踏みやすい穴」）。
 - **古い注釈。** `home-layout.ts` の `moveWidget` の注釈は、置けない時として「3 つ以上に重なる」も挙げているが、コードは、いくつに重なっても、いちばん広く重なる 1 つと入れ替える（元がよい配置なら、`null` を返すのは、入れ替えた先が小さすぎる時だけ）。

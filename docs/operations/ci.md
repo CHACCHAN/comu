@@ -80,10 +80,11 @@ Helm を入れる手順は、workflow に無い（ランナーに入っている
 
 手順 4 の中身:
 
-1. 環境変数のファイル `image.env` を書く（`DATABASE_URL`・`REDIS_URL`・`PUBLIC_ORIGIN=http://localhost:3000`・`OIDC_*`・`LIVEKIT_*`・`HOME=/tmp`。試験専用の値）。**LiveKit と OIDC は、相手がいない**（OIDC の発行元は、誰も待っていない `http://localhost:9/`）。起こすだけなら、相手がいなくてよい（通話とログインの時に、初めてつなぐ）。
-2. `docker run --network host --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --env-file image.env` の形で、2 度動かす。**チャートと同じ絞り方**（ファイルを書けない・`/tmp` だけ書ける・権限を全部落とす。利用者は、イメージの `USER bun`）。
+1. 環境変数のファイル `image.env` を書く（`DATABASE_URL`・`REDIS_URL`・`PUBLIC_ORIGIN=http://localhost:3000`・`OIDC_*`・`LIVEKIT_*`・`HOME=/tmp`・`VISION_MODEL_PATH`＝イメージの中の、試験用の小さい ONNX `/comu/apps/api/src/modules/vision/testdata/tiny-cls.onnx`。試験専用の値）。**LiveKit と OIDC は、相手がいない**（OIDC の発行元は、誰も待っていない `http://localhost:9/`）。起こすだけなら、相手がいなくてよい（通話とログインの時に、初めてつなぐ）。
+2. `docker run --network host --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --env-file image.env` の形で、3 度動かす。**チャートと同じ絞り方**（ファイルを書けない・`/tmp` だけ書ける・権限を全部落とす。利用者は、イメージの `USER bun`）。
    - 1 度目: `bun --bun prisma migrate deploy`（migration）。
-   - 2 度目: 何も言わずに起こす（api。名前は `comu`）。
+   - 2 度目: `bun scripts/vision-check.ts`（絵の特徴を取る仕組み＝ONNX Runtime と sharp が、このイメージで、ファイルを書かずに動くか。`VISION_MODEL_PATH` のモデルで、作った 1 枚の絵の特徴を取り、長さと、かかった時間を言う。取れなければ、0 でない値で終わる）。
+   - 3 度目: 何も言わずに起こす（api。名前は `comu`）。
 3. `GET /api/health` が通るまで、1 秒ごとに 30 回まで待つ。
 4. 確かめる: `/api/health` が通る・`/` と `/manage` が `<title>comu</title>` を含む（api が、ビルド済みの画面を配り、画面の中の道を、入口へ戻している）・`/api/nothing` が 404（無い api の道に、画面を返さない）。
 

@@ -40,7 +40,6 @@ comu は、1 つのリポジトリ（Bun の workspaces）に、サーバー・�
 | `.devcontainer/` | 開発コンテナと、一緒に上がるサービス（PostgreSQL・Redis・LiveKit・Home Assistant・カメラ・go2rtc・Caddy） | [開発環境](operations/devcontainer.md) |
 | `helm/comu/` | Helm のチャート（comu と Redis） | [Helm のチャート](operations/helm.md) |
 | `.github/workflows/` | CI（`ci.yml`）とリリース（`release.yml`） | [CI とリリースの仕事](operations/ci.md) |
-| `.claude/skills/` | エージェントの作業の手順（スキル）。いまは `comu-screen`（画面の作り方） | [エージェントの道具](operations/agents.md) |
 | `docs/` | この wiki | [wiki の入口](README.md) |
 
 ### 直下のファイル
@@ -127,7 +126,7 @@ flowchart LR
 | --- | --- |
 | 道（URL）を足す・変える | そのモジュールのページ → [shared](packages/shared.md)（約束）→ [web の全体](web/README.md)（`queries.ts`） |
 | 表を足す・変える | [データ](api/data.md) |
-| 画面を作る・直す | [エージェントの道具](operations/agents.md)（スキル `comu-screen`）→ [部品](web/ui.md) → [両方が使う面](web/screens.md)・[キオスク](web/kiosk.md)・[クライアント](web/client.md) |
+| 画面を作る・直す | [エージェントの道具](operations/agents.md)（画面を作る時の手順）→ [部品](web/ui.md) → [両方が使う面](web/screens.md)・[キオスク](web/kiosk.md)・[クライアント](web/client.md) |
 | 画面に出ている一覧を、ほかの画面にもすぐ出す | [realtime](api/modules/realtime.md) と [合図の受け取り](web/realtime.md) |
 | 通話の動きを変える | [calls](api/modules/calls.md) と [通話](web/calls.md) |
 | LLM（部屋の絵の候補） | [llm](api/modules/llm.md)・[管理の操作](web/manage.md)・[fake-llm](packages/fake-llm.md) |
@@ -143,5 +142,5 @@ flowchart LR
 
 ## まだの事
 
-- 画面を、キオスク（壁のタブレット）と、クライアント（スマホ・パソコン）の、別のコンポーネントに分けている途中（2026-12-01 に決まり、同じ日に、側だけの物を `entry/`・`kiosk/`・`client/` に分けた）。道も分けた（`/kiosk`・`/ui`。`/` は振り分けるだけ）。クライアントは、自分の形（「ふつうの Web」の見た目・上の帯・すぐ呼べるホーム・細い線の一覧の部屋の面・「設定」）になった（2026-12-01）。部屋の一覧・カメラ・人・管理の面も、同じ日に、細い線の形にそろえた（利用者が頼んだ。キオスクの面＝`apps/web/src/screens/` の部屋の一覧・カメラの面・人は、キオスクだけが使う）。クライアントのダイアログと通話の画面は、まだ。キオスクを壁のタブレットだけにする事は、これから → [開発計画](plan.md) の 9 章
-- 家の外・家の中の物を、全部 Home Assistant を窓口にして取る（2026-12-01 に決まった。まだ作っていない）→ [開発計画](plan.md) の 9 章
+- 画面は、キオスク（壁のタブレット。`/kiosk`）と、クライアント（スマホ・パソコン。`/ui`）の、別のコンポーネントに分けてある（2026-12-01 に決まり、側だけの物を `entry/`・`kiosk/`・`client/` に分けた。`/` は振り分けるだけ）。キオスクは、壁のタブレットの大きさだけに合わせ、部屋の面・カメラの面・人は、両方の側が `apps/web/src/screens/` の同じ面を置く（2026-12-02。部品は共通で、側で違うのは、並べ方と項目の数と大きさ）。見た目は、2026-12-13 に、前の「ふつうの Web」の形（平ら・四角・細い線）から、Liquid Glass（iOS・iPadOS に寄せた形）へ移した（[部品](web/ui.md) の「見た目」）。残っている事（クライアントの「設定」に、キオスクの画面の編集をまとめる事など）は、[開発計画](plan.md) の 9 章と、[クライアント](web/client.md)・[キオスク](web/kiosk.md) の「まだの事」。
+- 家の外・家の中の物は、Home Assistant を窓口にして取る（2026-12-01 に決まった）。カメラ・天気・ニュース・照明とスイッチは載せ、HA は、必ず要る物になった（2026-12-02）。地震の知らせだけは、タブレットが、P2P地震情報へ直につなぐ（利用者が決めた）。これから載せる物は → [開発計画](plan.md) の 9 章

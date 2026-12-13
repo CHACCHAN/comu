@@ -55,12 +55,15 @@
 | `LLM_MODEL` | LiteLLM に登録してある、モデルの名前 | — | 無し（LLM を使わない） | いいえ | `.env`（同じ） | `llm.model` |
 | `LLM_EFFORT` | モデルに、どれだけ考えさせるか。頼みに `reasoning_effort` として、そのまま付ける（例: `low`・`medium`・`high`・`max`。使える値は、モデルと LiteLLM が決める） | — | 無し（付けない。モデルの既定） | いいえ | `.env`（同じ） | `llm.effort`（空なら、入れない） |
 | `LLM_API_KEY` | LiteLLM の鍵。api だけが持ち、画面には渡さない。鍵の要らない LiteLLM なら、無くてよい | — | 無し（`Authorization` を付けない） | はい | `.env`（同じ） | Secret の `LLM_API_KEY`（`secret.values.llmApiKey`）。`llm.url` と `llm.model` を入れた時だけ |
+| `VISION_MODEL_PATH` | 絵の特徴を取るモデル（ONNX のファイル。DINOv3 ViT-S/16 など）の場所。**あれば、「車が家にあるか」が働く**（`vision`・`car`）。モデルは、git にもイメージにも入っていない（`model.onnx_data` のように、重みが別のファイルなら、同じ場所に置く）。秘密ではない | — | 無し（働かない。画面にも出さない） | いいえ | `.env`（開発では、`bun run --filter '@comu/api' vision:model` で取ってきて、出た 1 行を、利用者が足す。`.env.example` に、コメントで書いてある） | `vision.modelPath`（ファイルは `vision.volume` で渡す） |
+| `CAR_CHECK_SECONDS` | 車が家にあるかを確かめる間（秒）。様子は、同じ答えが 2 回続いた時に変わるので、変わるまでは、この 2 倍ほど | — | `60` | いいえ | 入れない（変える時だけ `.env`） | `car.checkSeconds`（`vision.modelPath` を入れた時だけ渡る） |
 | `CALL_RING_SECONDS` | 呼び出してから、誰も出ないまま通話を終えるまでの秒数。試験で短くする時だけ変える | — | `45`（`packages/shared` の `CALL_RING_SECONDS`） | いいえ | 入れない | 入れない（要るなら `extraEnv`） |
 | `QUAKE_WS_URL` | 地震の知らせを受ける口（P2P地震情報の WebSocket）。つなぐのはタブレットで、api は、管理者が「地震の知らせ」を入れている間だけ、この URL をタブレットに教える | — | `wss://api.p2pquake.net/v2/ws` | いいえ | 入れない | 入れない（要るなら `extraEnv`） |
 | `WEB_DIST` | ビルド済みの画面（`apps/web/dist`）の場所。**あれば、api が画面も配る**（`platform/web-dist.ts`）。合図の `hello` に入れる「配っている画面の版」も、ここから読む | — | 無し（画面は配らない。開発では Vite が配る） | いいえ | 入れない | 入れない。イメージの `ENV WEB_DIST=/comu/apps/web/dist` |
 
 - `HOME_ASSISTANT_URL` と `HOME_ASSISTANT_TOKEN` は、**必ず要る**（2026-12-02 から。片方でも無ければ、api は起きない）。HA が止まっている・届かない・トークンを断る間は、api は起きたまま、つなぎ直し続ける（画面は、天気・ニュース・カメラの所で、その訳を言う）。
 - `LLM_BASE_URL` と `LLM_MODEL` は、**片方でも無ければ、LLM を使わない**（api は止まらない）。入れた後は、api を起こし直す（開発は `bun dev`）。モデルと、考えさせる量（`LLM_MODEL`・`LLM_EFFORT`）を変える時も、値を書き換えて、起こし直すだけ（コードは変えない）。
+- `VISION_MODEL_PATH` は、**無ければ、車を見る働きを使わない**（api は止まらない）。ファイルを読むのは、初めて特徴を取る時（起きる時には読まない。場所が違っていれば、その時に 503 `vision_unavailable`）。モデルを替える時は、値を書き換えて、起こし直す（前のモデルで覚えた見本は、比べられないので、`car` が消す。覚え直しが要る）。
 - `DATABASE_URL` は、Prisma の CLI も読む（`apps/api/prisma7.config.ts`。migration を流す時）。
 
 ### 本番のイメージとチャートが、決めて入れる物
@@ -96,8 +99,8 @@
 
 試験と e2e は、開発の `DATABASE_URL`・`REDIS_URL` を元に、**自分の接続先を作り直す**（開発のデータに触らないため）:
 
-- **api の試験**（`apps/api/test/setup.ts`）: `DATABASE_URL` を `…/comu_test`（無ければ作って、migration を当てる）、`REDIS_URL` を 1 番に入れ替える。`PUBLIC_ORIGIN`・`OIDC_*` は、試験専用の値と、その場で起こした試験用の IdP に入れ替える。`HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` は、その場で起こした、何も無い作り物の HA に向ける（開発の HA には、つながない）。`LLM_BASE_URL`・`LLM_MODEL`・`LLM_API_KEY` も消す（LLM には、頼まない）。
-- **e2e**（`apps/web/e2e/stack/env.ts` の `apiEnv`）: e2e の api に、`PORT=3100`・`PUBLIC_ORIGIN=http://localhost:5273`・`DATABASE_URL`（`…/comu_e2e`）・`REDIS_URL`（15 番）・`OIDC_*`（3101 番の試験用の IdP）・`HOME_ASSISTANT_URL`／`HOME_ASSISTANT_TOKEN`（3103 番の作り物の HA）・`LLM_BASE_URL`／`LLM_MODEL`／`LLM_API_KEY`（3104 番の作り物の LLM の口）・`LIVEKIT_PUBLIC_URL`（上の `COMU_E2E_LIVEKIT_URL`）・`CALL_RING_SECONDS=12`・`QUAKE_WS_URL`（作り物の配信）を渡す。`LIVEKIT_URL` と鍵は、コンテナの環境変数のまま。Vite には、上の `COMU_WEB_*` を渡す（`webEnv`）。
+- **api の試験**（`apps/api/test/setup.ts`）: `DATABASE_URL` を `…/comu_test`（無ければ作って、migration を当てる）、`REDIS_URL` を 1 番に入れ替える。`PUBLIC_ORIGIN`・`OIDC_*` は、試験専用の値と、その場で起こした試験用の IdP に入れ替える。`HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` は、その場で起こした、何も無い作り物の HA に向ける（開発の HA には、つながない）。`LLM_BASE_URL`・`LLM_MODEL`・`LLM_API_KEY` も消す（LLM には、頼まない）。`VISION_MODEL_PATH` は、色の平均を出すだけの小さい ONNX（`apps/api/src/modules/vision/testdata/tiny-cls.onnx`）に、`CAR_CHECK_SECONDS` は `1` にする（開発の `.env` のモデルは使わない）。
+- **e2e**（`apps/web/e2e/stack/env.ts` の `apiEnv`）: e2e の api に、`PORT=3100`・`PUBLIC_ORIGIN=http://localhost:5273`・`DATABASE_URL`（`…/comu_e2e`）・`REDIS_URL`（15 番）・`OIDC_*`（3101 番の試験用の IdP）・`HOME_ASSISTANT_URL`／`HOME_ASSISTANT_TOKEN`（3103 番の作り物の HA）・`LLM_BASE_URL`／`LLM_MODEL`／`LLM_API_KEY`（3104 番の作り物の LLM の口）・`LIVEKIT_PUBLIC_URL`（上の `COMU_E2E_LIVEKIT_URL`）・`CALL_RING_SECONDS=12`・`QUAKE_WS_URL`（作り物の配信）・`VISION_MODEL_PATH`（api の試験と同じ小さい ONNX。`apps/api` から見た道）・`CAR_CHECK_SECONDS=1` を渡す。`LIVEKIT_URL` と鍵は、コンテナの環境変数のまま。Vite には、上の `COMU_WEB_*` を渡す（`webEnv`）。
 
 ### APK を作る道具（`apps/tablet/scripts/`）
 

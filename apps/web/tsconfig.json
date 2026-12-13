@@ -6,5 +6,7 @@
     // "bun" は、e2e の道具・scripts・設定ファイル（Bun・Node で動く）のため。画面（src）では使わない
     "types": ["vite/client", "bun"]
   },
-  "include": ["src", "e2e", "scripts", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", "e2e", "scripts", "vite.config.ts", "playwright.config.ts"],
+  // 写真の置き場（git に入れない。作業の間だけの道具が混じる事がある）は、型を見ない
+  "exclude": ["e2e/design-preview/shots"]
 }

@@ -1,0 +1,44 @@
+/*
+ * 画面の見た目。キオスク（`/kiosk`。壁のタブレット）もクライアント（`/ui`。スマホ・パソコン）も、Liquid Glass の形にする
+ * （利用者が頼んだ。2026-12-13。ライブラリは Liquid Glass UI＝https://liquidglass.onemorethink.dev/。部品は `src/liquid-glass/` に写してある）:
+ *   押す物（ボタン・切り替え・入力・ダイアログ・知らせ）は、ライブラリのガラス。面（一覧・升）は、ガラスにせず、丸い、平らな面。
+ *   地は、いまの色合いの、ゆるいグラデーション（透明なガラスは、後ろに曲げて映す物が要る）。
+ * 側で違うのは、大きさだけ: キオスクは、壁のタブレット（2 m 離れても読める字・押す所 4rem）。
+ * クライアントは、広い画面（パソコン）で、字と押す所を 1 段小さくする（下の `data-side="client"`）。
+ * 色の役目（黄＝いちばんしてほしい事・緑＝出る・赤＝切る／削除・橙＝つながっている）と、色合い・明暗は、両方の側で同じ。
+ * レイヤーには入れない（Tailwind の utilities より後に効かせるため）。
+ */
+
+/* クライアントの上の帯（行き先）の高さ */
+:root[data-side="client"] {
+  --spacing-bar: 3.5rem;
+}
+
+/* クライアントの広い画面（パソコン）: 手元で見るので、壁のタブレット（キオスク）ほど大きくしない（押す所は 48px、字は 1 段小さく） */
+@media (width >= 48rem) {
+  :root[data-side="client"] {
+    --spacing-touch-lg: 3rem;
+    --spacing-touch-xl: 3.5rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.25rem;
+    --text-2xl: 1.5rem;
+    --text-3xl: 2rem;
+    --text-4xl: 2.75rem;
+  }
+}
+
+/*
+ * 地: いまの色合いの、ゆるいグラデーション（地の色から、一段へこんだ色へ）。画面と一緒には送らない。
+ * 字は、この上に直には長く置かず、面（surface）の上に置く。
+ */
+html {
+  background: linear-gradient(155deg, var(--color-ground) 0%, var(--color-ground-deep) 100%) fixed;
+}
+body {
+  background: transparent;
+  font-weight: 400;
+}
+
+:is(h1, h2, h3) {
+  letter-spacing: -0.01em;
+}

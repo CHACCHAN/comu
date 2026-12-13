@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode, type Ref, useId } from "react";
 import { cx } from "./cx";
-import { ChoiceCell, ChoiceWaiting } from "./PictureChoices";
+import { BLANK_CELL, ChoiceCell, ChoiceWaiting } from "./PictureChoices";
 
 /** ます目の上の場所（左上のますと、幅・高さ。0 から）を、盤の中の割合にする。 */
 export function boardRect(
@@ -20,7 +20,7 @@ export function boardRect(
  * ます目の盤（ホームの配置を決める所）。画面と同じ形の、横 `columns`・縦 `rows` のます目の上に、物（`BoardPiece`）を置く。
  * 狭い画面では、盤を横に送る（ますが、指で押せる大きさを下回らないように）。
  * 高さは、ダイアログの全部（盤・説明・「保存する」）が、送らずに見える所まで。
- * キオスクの形は、くぼみの面。クライアントは、細い線の枠。
+ * 盤は、丸い、くぼみの色の面。ますの境は、細い線。
  */
 export function Board({
   ref,
@@ -42,7 +42,7 @@ export function Board({
         ref={ref}
         role="group"
         aria-label={label}
-        className="relative h-[min(30rem,calc(92dvh-27rem))] min-h-[20rem] w-full min-w-[44rem] select-none overflow-hidden rounded-md bg-well web:rounded-none web:border web:border-line web:bg-ground"
+        className="relative h-[min(30rem,calc(92dvh-27rem))] min-h-[20rem] w-full min-w-[44rem] select-none overflow-hidden rounded-card bg-well ring-1 ring-line ring-inset"
       >
         <div
           aria-hidden="true"
@@ -53,7 +53,7 @@ export function Board({
           }}
         >
           {Array.from({ length: columns * rows }, (_, cell) => cell).map((cell) => (
-            <span key={cell} className="border-[0.03rem] border-line" />
+            <span key={cell} className="border-line/60 border-t border-l" />
           ))}
         </div>
         {children}
@@ -66,7 +66,7 @@ export function Board({
 export function BoardGhost({ style }: { style: CSSProperties }) {
   return (
     <div aria-hidden="true" style={style} className="absolute p-1">
-      <div className="size-full rounded-md border-[0.16rem] border-frame border-dashed bg-frame-wash web:rounded-none web:border-2" />
+      <div className="size-full rounded-inset border-2 border-frame border-dashed bg-frame-wash" />
     </div>
   );
 }
@@ -77,7 +77,7 @@ export function boardSlot(held: boolean): string {
 }
 
 /**
- * 盤の上の物（白い板）。中に、つかむ所（`boardGrip`）・外すボタン（`BOARD_REMOVE`）・大きさのつまみ（`BOARD_RESIZE`）を重ねる。
+ * 盤の上の物（丸い、面の色の板）。中に、つかむ所（`boardGrip`）・外すボタン（`BOARD_REMOVE`）・大きさのつまみ（`BOARD_RESIZE`）を重ねる。
  * `held` は、つかんでいる間（骨組みの色の枠）。`refused` は、いまの所には置けない時（うすくする）。
  */
 export function BoardPiece({
@@ -95,10 +95,8 @@ export function BoardPiece({
     <div
       style={style}
       className={cx(
-        "relative size-full rounded-md border-[0.09rem] bg-surface web:rounded-none web:border web:shadow-none",
-        held
-          ? "border-frame shadow-[var(--shadow-raised)] web:outline-2 web:outline-frame"
-          : "border-line shadow-[var(--shadow-ledge)] web:border-line-strong",
+        "relative size-full rounded-inset bg-surface",
+        held ? "ring-2 ring-frame" : "ring-1 ring-line-strong",
         refused && "opacity-60",
       )}
     >
@@ -110,7 +108,7 @@ export function BoardPiece({
 /** 物の全体を覆う、つかむ所（ボタン）。 */
 export function boardGrip(held: boolean): string {
   return cx(
-    "absolute inset-0 flex touch-none flex-col items-center justify-center gap-1 rounded-md p-2 text-center web:rounded-none",
+    "absolute inset-0 flex touch-none flex-col items-center justify-center gap-1 rounded-inset p-2 text-center",
     held ? "cursor-grabbing" : "cursor-grab",
   );
 }
@@ -120,18 +118,18 @@ export function BoardLabel({ icons, children }: { icons: ReactNode; children: Re
   return (
     <>
       <span className="flex items-center gap-1.5 text-ink-soft">{icons}</span>
-      <span className="font-display font-extrabold leading-tight">{children}</span>
+      <span className="font-bold font-display leading-tight">{children}</span>
     </>
   );
 }
 
 /** 物の右上の、外すボタン。 */
 export const BOARD_REMOVE =
-  "pressable absolute top-0 right-0 flex size-touch items-center justify-center rounded-full text-ink-soft hover:bg-well active:bg-well";
+  "absolute top-0 right-0 flex size-touch items-center justify-center rounded-full text-ink-soft hover:bg-well active:bg-well";
 
 /** 物の右下の、大きさを変えるつまみ。 */
 export const BOARD_RESIZE =
-  "absolute right-0 bottom-0 flex size-touch cursor-nwse-resize touch-none items-end justify-end rounded-md p-1.5 text-frame-ink";
+  "absolute right-0 bottom-0 flex size-touch cursor-nwse-resize touch-none items-end justify-end rounded-inset p-1.5 text-frame-ink";
 
 /** 盤の見本に置く物 1 つ（ます目の上の場所と、印と名前）。 */
 export type BoardPreviewPiece = {
@@ -162,7 +160,7 @@ export function BoardPreview({
       <div className="relative size-full animate-fade">
         {pieces.map((piece) => (
           <div key={piece.key} style={boardRect(columns, rows, piece)} className="absolute p-0.5">
-            <div className="flex size-full min-w-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-sm border border-line-strong bg-surface px-1 text-ink-soft web:rounded-none [&_svg]:size-4">
+            <div className="flex size-full min-w-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-inset bg-surface px-1.5 text-ink-soft ring-1 ring-line-strong ring-inset [&_svg]:size-4">
               {piece.icon}
               <span className="max-w-full truncate font-bold text-ink text-sm leading-snug">
                 {piece.name}
@@ -188,7 +186,7 @@ export type BoardChoice = {
 /**
  * 配置の案を、盤の見本（`BoardPreview`）にして並べ、1 つを選ぶ（LLM が作った、ホームの配置の案）。
  * 升は、盤と同じ比（3:2）。スマホは 1 列、`md` から 2 列、`lg` から 3 列（見本の中の名前が読める幅を保つ）。
- * 升どうしは、細い線で区切る（升の周りの 1 本の線。候補の数が列に足りない時も、空の升は置かない）。
+ * 升は、丸い升（間を空けて並べる。候補の数が列に足りない時も、空の升は置かない）。
  * 選んである升・中のラジオボタンは、絵の候補（`PictureChoices`）と同じ形（`ChoiceCell`）。
  * `waiting`（「配置の案を作っています」）がある間は、案の代わりに、1 段の空の升と、まん中に、その 1 言
  * （`waitingNote` は、その下の小さな 1 行。どれくらい待つか）。
@@ -221,7 +219,7 @@ export function BoardChoices({
         role="radiogroup"
         aria-label={label}
         aria-busy={waiting ? true : undefined}
-        className="grid grid-cols-1 gap-px p-px md:grid-cols-2 lg:grid-cols-3"
+        className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3 lg:grid-cols-3"
       >
         {shown.map((choice) => (
           <ChoiceCell
@@ -231,7 +229,7 @@ export function BoardChoices({
             description={choice.description}
             selected={choice.id === value}
             onSelect={() => onChange(choice.id)}
-            className="aspect-[3/2] ring-1 ring-line"
+            className="aspect-[3/2]"
           >
             <BoardPreview columns={columns} rows={rows} pieces={choice.pieces} />
           </ChoiceCell>
@@ -242,7 +240,7 @@ export function BoardChoices({
             <span
               key={shownFrom}
               aria-hidden="true"
-              className={cx("aspect-[3/2] bg-well ring-1 ring-line", shownFrom)}
+              className={cx(BLANK_CELL, "aspect-[3/2]", shownFrom)}
             />
           ))}
       </div>

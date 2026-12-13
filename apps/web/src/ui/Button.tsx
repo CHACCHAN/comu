@@ -1,15 +1,18 @@
-import type { ButtonHTMLAttributes } from "react";
+import { type ButtonHTMLAttributes, type ReactElement, useContext } from "react";
+import { GlassButton } from "../liquid-glass";
+import "./glass-rules";
 import { cx } from "./cx";
+import { OnPane } from "./on-pane";
 import { Spinner } from "./Spinner";
 
 /**
  * ボタンの色。色には役目がある（index.css の頭を参照）:
  *   primary       黄。その面・その画面で、いちばんしてほしい事（呼び出す・保存する・登録する）。1 つの面に 1 つ
- *   secondary     白。そのほかの操作（やめる・もう一度試す）
+ *   secondary     透明なガラス。そのほかの操作（やめる・もう一度試す）
  *   frame         骨組みの色。次へ進む・選ぶ（骨組みの操作）
- *   quiet         厚みの無い、青い字の小さいボタン。行の端に置く操作（変更）
+ *   quiet         うすいガラスの小さいボタン。行の端に置く操作（変更）
  *   danger        赤。「削除する」の確かめだけ
- *   danger-quiet  厚みの無い、赤い字の小さいボタン。削除へ進む入口
+ *   danger-quiet  うすいガラスに赤い字の小さいボタン。削除へ進む入口
  *   answer        緑。通話に出る・入る。通話の操作にだけ使う
  *   hangup        赤。通話を切る・出ない。通話の操作にだけ使う
  */
@@ -24,89 +27,109 @@ type Variant =
   | "hangup";
 type Size = "md" | "lg" | "big" | "xl";
 
-/** 厚みのあるボタン（面が台に載っている。index.css の `.chunky`）。 */
-const CHUNKY: Partial<Record<Variant, string>> = {
-  primary: "tone-sun",
-  secondary: "tone-surface",
-  frame: "tone-frame",
-  danger: "tone-danger",
-  answer: "tone-answer",
-  hangup: "tone-hangup",
+/**
+ * 色の付いたガラス（Liquid Glass の `material="tinted"`）。色は、ボタンの地の class から、ライブラリが読む。
+ * 無い物は、透明なガラス（`clear`。後ろの面を曲げて映す。字の色は、ガラスが、自分の明るさに合わせて決める）。
+ */
+const TINTED: Partial<Record<Variant, string>> = {
+  primary: "bg-sun text-on-sun",
+  frame: "bg-frame text-on-frame",
+  danger: "bg-danger text-on-danger",
+  answer: "bg-answer text-on-answer",
+  hangup: "bg-hangup text-on-hangup",
 };
 
-/** 厚みの無い、細い枠だけのボタン。 */
-const FLAT: Partial<Record<Variant, string>> = {
-  quiet:
-    "border-[0.12rem] border-line-strong bg-surface text-frame-ink hover:bg-frame-wash active:bg-frame-wash web:border",
-  "danger-quiet":
-    "border-[0.12rem] border-danger/55 bg-surface text-danger hover:bg-danger-wash active:bg-danger-wash web:border",
+/** 透明なガラスの、後ろをどれだけ覆うか（0〜1）。小さい操作は、うすくして、主役より静かにする。 */
+const CLEAR_TINT: Partial<Record<Variant, number>> = {
+  secondary: 0.6,
+  quiet: 0.35,
+  "danger-quiet": 0.35,
 };
+/**
+ * ガラスの板（`Dialog`）の中の、透明なガラスの覆い。板の中のガラスは、板ではなく、板の後ろのページを映すので、
+ * うすいままだと、後ろのページの字が、ボタンの字に重なる（`on-pane.ts`）。すっかり覆って、読めるようにする（縁の光と影は、ガラスのまま）。
+ */
+const PANE_TINT = 1;
 
 /**
- * 大きさ。広い画面（タブレット・パソコン。`md:` から）では、離れた所からでも押せるように、どれも 64px 以上にする。
- * スマホでは、48px 以上。
+ * 大きさ。ライブラリの大きさ（px）は使わず、rem で決め直す（「文字サイズ」で、根の字と一緒に大きくなる。
+ * 壁のタブレットでは、押す所 4rem・主役 5.5rem。利用者が決めた）。`!` は、ライブラリの class より強く効かせるため。
+ * 広い画面（`md:` から）では、どれも 4rem 以上（クライアントのパソコンでは、glass.css が 3rem に塗り替える）。スマホでは 3rem 以上。
+ * 中の絵の大きさも、ここで決める（画面のファイルでは書かない）。
  */
 const SIZE: Record<Size, string> = {
-  md: "min-h-touch gap-2 px-6 text-base md:min-h-touch-lg md:gap-2.5 md:px-7 md:text-lg md:[--depth:0.34rem]",
-  lg: "min-h-touch-lg gap-2.5 px-6 text-lg md:px-8 md:text-xl [--depth:0.34rem] md:[--depth:0.4rem]",
-  // その面の主役（呼ぶ・映す）。スマホでは `lg`、広い画面では `xl` の大きさ。中の絵の大きさも、ここで決める
-  big: "min-h-touch-lg gap-2.5 px-5 text-xl [--depth:0.34rem] [&>svg]:size-7 [&>svg]:shrink-0 md:min-h-touch-xl md:gap-3 md:px-6 md:text-2xl md:[--depth:0.45rem] md:[&>svg]:size-9",
+  md: "h-auto! min-h-touch gap-2! px-6! text-base! [&_svg]:size-6! md:min-h-touch-lg md:gap-2.5! md:px-7! md:text-lg!",
+  lg: "h-auto! min-h-touch-lg gap-2.5! px-6! text-lg! [&_svg]:size-7! md:px-8! md:text-xl!",
+  // その面の主役（呼ぶ・映す）。スマホでは `lg`、広い画面では `xl` の大きさ
+  big: "h-auto! min-h-touch-lg gap-2.5! px-5! text-xl! [&_svg]:size-7! md:min-h-touch-xl md:gap-3! md:px-6! md:text-2xl! md:[&_svg]:size-9!",
   // 壁のタブレットの「出る」「切る」・その画面の主役
-  xl: "min-h-touch-xl gap-3 px-10 text-2xl [--depth:0.45rem]",
+  xl: "h-auto! min-h-touch-xl gap-3! px-10! text-2xl! [&_svg]:size-8!",
 };
 
-/**
- * ボタンの見た目。`<a>` や `<Link>` をボタンに見せる時にも使う。
- * 指で押す端末が主なので、どの大きさも高さ 48px 以上。押している間は台へ沈み、離すと跳ねて戻る。
- * 厚みのあるボタンは、台の分だけ下に余白（margin）を持つ。
- */
-export function buttonClass(options: { variant?: Variant; size?: Size; block?: boolean } = {}) {
-  const { variant = "secondary", size = "md", block = false } = options;
-  const chunky = CHUNKY[variant];
-  return cx(
-    "inline-flex shrink-0 select-none items-center justify-center rounded-full font-display font-extrabold leading-tight",
-    chunky ? cx("chunky", chunky) : cx("pressable", FLAT[variant]),
-    "disabled:pointer-events-none disabled:opacity-50",
-    SIZE[size],
-    // 壁のタブレットでは、その面の主役は 5.5rem 以上（部品は 1 つ。大きさだけを、側の印で変える）
-    variant === "primary" && "kiosk:min-h-touch-xl",
-    block && "w-full",
-  );
-}
-
-type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
+type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> & {
   variant?: Variant;
   size?: Size;
   block?: boolean;
   /** 返事を待っている間。押せなくして、くるくるを出す。 */
   busy?: boolean;
-  /** ときどき、つやが走る。その画面の主役の、黄のボタン 1 つだけに付ける。 */
-  shine?: boolean;
+  /**
+   * ボタンの形を、中の 1 つの要素（`<a>`・`<Link>`）に載せる。行き先へ移る物を、ボタンに見せる時。
+   * 中身は、その要素の中身。
+   */
+  asChild?: boolean;
+  /** Promise を返すと、終わるまで、もう 1 度は押せない（ライブラリがする）。 */
+  onClick?: (event: React.MouseEvent<HTMLElement>) => unknown;
 };
 
+/**
+ * 押す物。形は、Liquid Glass UI のボタン（`src/liquid-glass/`。丸薬の形のガラス。指の下でふくらみ、押すと大きくなる）。
+ * WebGL2 が無い端末・ガラスが描かれる前は、ライブラリが、同じ形の CSS の見た目を出す。
+ * 指で押す端末が主なので、どの大きさも高さ 3rem 以上。言葉は 1 行（折らない）。
+ */
 export function Button({
-  variant,
-  size,
-  block,
+  variant = "secondary",
+  size = "md",
+  block = false,
   busy = false,
-  shine = false,
+  asChild = false,
   type = "button",
   disabled,
   className,
   children,
   ...rest
 }: Props) {
+  const tinted = TINTED[variant];
+  const onPane = useContext(OnPane);
+  const tint = onPane && !tinted ? PANE_TINT : CLEAR_TINT[variant];
+  const look = cx(
+    "font-bold leading-tight",
+    tinted,
+    variant === "danger-quiet" && "text-danger!",
+    SIZE[size],
+    // 壁のタブレットでは、その面の主役は 5.5rem 以上（部品は 1 つ。大きさだけを、側の印で変える）
+    variant === "primary" && "kiosk:min-h-touch-xl",
+    block && "w-full",
+    className,
+  );
+  if (asChild) {
+    return (
+      <GlassButton asChild material={tinted ? "tinted" : "clear"} tint={tint} className={look}>
+        {children as ReactElement}
+      </GlassButton>
+    );
+  }
   return (
-    <button
+    <GlassButton
       type={type}
+      material={tinted ? "tinted" : "clear"}
+      tint={tint}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
-      className={cx(buttonClass({ variant, size, block }), className)}
+      className={look}
       {...rest}
     >
-      {shine && !disabled && !busy && <span aria-hidden="true" className="shine" />}
       {busy && <Spinner />}
       {children}
-    </button>
+    </GlassButton>
   );
 }

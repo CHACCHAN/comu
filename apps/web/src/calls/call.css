@@ -3,16 +3,17 @@
  *
  * 通話の画面は、場面で地が変わる:
  *   地（.call-ground）    … 呼び出された時・終わった知らせ。ふつうの地に、かけてきた部屋と「出る」「出ない」／カードを 1 枚
- *   舞台（.call-stage）   … 呼び出している・通話中・放送。映像が見やすい、暗めの地。押す所は、下の段に
+ *   舞台（.call-stage）   … 呼び出している・通話中・放送。映像が見やすい、暗めの地。押す所は、下に浮かぶ帯に
  *
- * 形は、キオスクもクライアントも同じ（ふつうの Web の形。平ら・四角・細い線）。違うのは、並べ方と大きさだけ。
+ * 形は、キオスクもクライアントも同じ（Liquid Glass の形: 押す所はライブラリのガラス、面と映像の窓は、角の丸い平らな面）。
+ * 違うのは、並べ方と大きさだけ。ここに、手で作ったガラス（影・つや・ぼかし）は書かない。
  * くり返す動きは、1 画面に 3 種類まで（灯りの息・声の棒）。動かすのは transform と opacity だけ。
  * `@layer components` の中に書くので、動きを減らす設定の端末では、index.css の決まり（animation: none）が勝って止まる。
  */
 @layer components {
-  /* 地。ホームと同じ、無地 */
+  /* 地。ホームと同じ、ゆるいグラデーション（glass.css の地と同じ。通話の画面は、後ろを全部おおうので、自分で塗る） */
   .call-ground {
-    background-color: var(--color-ground);
+    background: linear-gradient(155deg, var(--color-ground) 0%, var(--color-ground-deep) 100%);
     color: var(--color-ink);
   }
 
@@ -25,11 +26,6 @@
     --color-on-plate: var(--color-band);
     background-color: var(--color-band);
     color: var(--color-on-band);
-  }
-
-  /* 通話の画面が出た時だけ（`data-entering`）: 下の段は、下から跳ねて上がる。場面が変わるたびには動かさない */
-  [data-entering] .call-dock {
-    animation: call-lift 520ms var(--ease-spring) 60ms both;
   }
 
   /* 場面が変わった時の中身。すぐに出て、少しだけ寄ってくる */
@@ -72,17 +68,12 @@
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    border: 0.3rem solid var(--color-lamp);
+    /* 縁は outline で描く（border は、層の順が入れ替わると、Tailwind の土台の `border: 0` に負ける） */
+    outline: 0.3rem solid var(--color-lamp);
+    outline-offset: -0.3rem;
     opacity: 0;
     pointer-events: none;
     animation: call-flash 1s ease-out 3;
-  }
-}
-
-@keyframes call-lift {
-  from {
-    opacity: 0;
-    transform: translateY(100%);
   }
 }
 
@@ -146,4 +137,19 @@
   dialog:has(.call-picker) {
     max-width: 56rem;
   }
+}
+
+/*
+ * 画面をおおう <dialog>（通話の画面と、緊急地震速報。`data-covers-page` を付けた物）が開いている間、
+ * 下に隠れているページ（#root の、ほかの子）を、画面の外へよける。
+ *
+ * Liquid Glass は、いちばん上の層（開いた <dialog>）を知らない。下に隠れたページのガラスのボタンを、ダイアログの中の
+ * ガラスのボタンと「近い」と見て、溶け合わせて描く（ボタンの端が、くさび形に欠ける）。透明なガラスには、下のページの物も映る。
+ * ガラスが見えているかは、ライブラリが、画面との重なり（IntersectionObserver）で決めるので、画面の外へ出せば、
+ * 下のページのガラスは、描かれず、溶け合う相手にもならない（通話の間、下のページを描く手間も無くなる）。
+ * transform は、レイアウトを変えない: 送った位置も、中の様子も、そのまま残る。
+ * 層（@layer）の外に書く（どの class にも負けないように）。:has() の無い古いブラウザでは、何も起きない（前と同じ）。
+ */
+#root:has(> dialog[data-covers-page][open]) > :not(dialog) {
+  transform: translateX(-200vw);
 }

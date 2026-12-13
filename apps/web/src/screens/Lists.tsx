@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { errorMessage } from "../messages";
 import { useDevices, useRooms } from "../queries";
 import { Button } from "../ui/Button";
-import { CARD } from "../ui/Card";
+import { PANEL } from "../ui/Card";
 import { cx } from "../ui/cx";
 import { Notice } from "../ui/Notice";
 
@@ -53,11 +53,11 @@ export function Lists({
           <div
             key={i}
             // スマホでは、1 枚だけ
-            className={cx(CARD, "flex-col gap-3 p-3.5 sm:p-4", i > 0 ? "hidden sm:flex" : "flex")}
+            className={cx(PANEL, "flex-col gap-3 p-3.5 sm:p-4", i > 0 ? "hidden sm:flex" : "flex")}
           >
-            <div className="h-20 rounded-md bg-well" />
+            <div className="h-20 rounded-inset bg-well" />
             <div className="h-8 w-28 rounded-full bg-well" />
-            <div className="h-14 rounded-md bg-well" />
+            <div className="h-14 rounded-inset bg-well" />
           </div>
         ))}
       </div>

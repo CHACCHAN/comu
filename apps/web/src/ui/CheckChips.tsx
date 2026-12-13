@@ -1,10 +1,15 @@
-import { useId } from "react";
+import { useContext, useId } from "react";
+import { InPanel } from "./Card";
+import { ChoiceList, ChoiceRow } from "./ChoiceRow";
 import { cx } from "./cx";
-import { CheckIcon } from "./icons";
+import { FORM_LABEL, FORM_NOTE, ROW_LABEL } from "./Field";
 
 /**
- * いくつでも選べる札の並び（ニュースの分野など）。選んである札は、青い地に、チェックの印。
- * 本物の入力（チェックボックス）は、見えないまま札に重ねてある（キーボード・読み上げは、ふつうのチェックボックスと同じ）。
+ * いくつでも選べる並び（ニュースの分野など）。形は、選ぶ行の並び（`ChoiceList`・`ChoiceRow`。iOS の「設定」の、
+ * ✓ の付く行）: 丸い面に、名前の行が並び、選んである行の右の端に ✓。広い画面では 2 列。
+ * 名前（`label`）は、面の外の左上に、小さめの字。`hint` は、その下の 1 言。
+ * 入力の組（`FieldGroup` の面）の中では、名前と 1 言が、組の面の中の字になり、行は、組の面の端から端まで並ぶ。
+ * 中は、本物のチェックボックス（キーボード・読み上げは、ふつうのチェックボックスと同じ）。
  */
 export function CheckChips<T extends string>({
   label,
@@ -20,54 +25,35 @@ export function CheckChips<T extends string>({
   onChange: (next: Set<T>) => void;
 }) {
   const id = useId();
+  const flush = useContext(InPanel);
   return (
-    <fieldset aria-describedby={hint ? `${id}-hint` : undefined} className="flex flex-col gap-1.5">
-      <legend className="font-display font-extrabold">{label}</legend>
+    <fieldset
+      aria-describedby={hint ? `${id}-hint` : undefined}
+      className="flex min-w-0 flex-col gap-1.5"
+    >
+      <legend className={cx(flush ? ROW_LABEL : FORM_LABEL, "float-left w-full")}>{label}</legend>
       {hint && (
-        <p id={`${id}-hint`} className="text-sm text-ink-soft">
+        <p id={`${id}-hint`} className={cx(FORM_NOTE, flush ? "pb-1.5" : "px-4 md:px-5")}>
           {hint}
         </p>
       )}
-      <div className="flex flex-wrap gap-2 pt-1">
-        {choices.map((choice) => {
-          const checked = value.has(choice.id);
-          return (
-            <label
-              key={choice.id}
-              className={cx(
-                "pressable relative inline-flex min-h-touch cursor-pointer select-none items-center gap-1.5 rounded-full border-[0.12rem] pr-4 pl-3 font-display font-extrabold transition-colors duration-150",
-                "has-focus-visible:outline-3 has-focus-visible:outline-focus has-focus-visible:outline-offset-2",
-                checked
-                  ? "border-frame-deep bg-frame text-on-frame"
-                  : "border-line-strong bg-surface text-ink",
-              )}
-            >
-              <input
-                type="checkbox"
-                checked={checked}
-                onChange={(event) => {
-                  const next = new Set(value);
-                  if (event.target.checked) next.add(choice.id);
-                  else next.delete(choice.id);
-                  onChange(next);
-                }}
-                // 本物の入力は、見えないまま、札の全体に重ねる（押す所が、そのまま入力になる）
-                className="absolute inset-0 z-10 size-full cursor-pointer rounded-full opacity-0"
-              />
-              <span
-                aria-hidden="true"
-                className={cx(
-                  "flex size-6 shrink-0 items-center justify-center rounded-full border-[0.12rem]",
-                  checked ? "border-on-frame bg-on-frame text-frame" : "border-line-strong",
-                )}
-              >
-                {checked && <CheckIcon className="size-4 animate-pop" />}
-              </span>
-              {choice.name}
-            </label>
-          );
-        })}
-      </div>
+      {/* 組の面の中では、行が取った余白の分だけ、外へ広げる（面の端から端まで。下は、面の下の端まで） */}
+      <ChoiceList as="ul" columns={2} className={flush ? "-mx-4 -mb-2.5 md:-mx-5" : undefined}>
+        {choices.map((choice) => (
+          <ChoiceRow
+            key={choice.id}
+            type="checkbox"
+            label={choice.name}
+            checked={value.has(choice.id)}
+            onChoose={(checked) => {
+              const next = new Set(value);
+              if (checked) next.add(choice.id);
+              else next.delete(choice.id);
+              onChange(next);
+            }}
+          />
+        ))}
+      </ChoiceList>
     </fieldset>
   );
 }

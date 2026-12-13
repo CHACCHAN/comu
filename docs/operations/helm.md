@@ -71,6 +71,10 @@
 | `homeAssistant.url` | 空 | api から見た Home Assistant。**必ず要る**（天気・ニュース・カメラの窓口。空なら、テンプレートが止まる）。秘密の `HOME_ASSISTANT_TOKEN` も要る |
 | `llm.url`・`llm.model` | 空 | api から見た LiteLLM（OpenAI と同じ形の API。`…/v1` まで書いてもよい）と、そこに登録してあるモデルの名前。**両方を入れた時だけ**、api が LLM を使う（管理の「部屋の変更」に「絵を作る」が出る）。LiteLLM は、このチャートの外に、別に入れる |
 | `llm.effort` | 空 | モデルに、どれだけ考えさせるか（`low`・`medium`・`high`・`max` など。使える値は、モデルと LiteLLM が決める）。空なら、入れない（モデルの既定） |
+| `vision.modelPath` | 空 | Pod の中の、絵の特徴を取るモデル（ONNX のファイル）の場所（例: `/models/dinov3-vits16/model.onnx`）。**入れた時だけ**、api が「車が家にあるか」を見る（管理に、その設定が出る）。モデルは、イメージに入っていない |
+| `vision.volume` | `{}` | モデルを置いてあるボリューム（Kubernetes の volume の中身を、そのまま書く。例: `{ persistentVolumeClaim: { claimName: comu-models } }`・`{ hostPath: { path: /srv/comu/models } }`）。入れると、`vision.mountPath` に、読むだけで付ける。ファイル（`model.onnx` と、同じ場所の `model.onnx_data`）は、先に置いておく |
+| `vision.mountPath` | `/models` | 上のボリュームを付ける所。`vision.modelPath` は、この下の道にする |
+| `car.checkSeconds` | `60` | 車が家にあるかを確かめる間（秒）。`vision.modelPath` を入れた時だけ働く |
 | `secret.existingSecret` | 空 | 先に作ってある Secret の名前。入れると、`secret.values` は使わない |
 | `secret.values.databaseUrl`・`oidcClientSecret`・`livekitApiKey`・`livekitApiSecret` | 空（`existingSecret` が空なら **必須**） | チャートが Secret を作る時の値。**値は、Helm のリリース情報にも残る** |
 | `secret.values.homeAssistantToken` | 空 | HA の「長期間有効なアクセストークン」（管理者の物。ニュースの記事の知らせを受けるのに要る）。必須（`secret.existingSecret` を使う時は、そちらに `HOME_ASSISTANT_TOKEN`） |
@@ -116,6 +120,7 @@
 | `LIVEKIT_API_KEY`・`LIVEKIT_API_SECRET` | Secret |
 | `HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` | いつも（`homeAssistant.url`。トークンは Secret） |
 | `LLM_BASE_URL`・`LLM_MODEL`・`LLM_API_KEY`・`LLM_EFFORT` | `llm.url` と `llm.model` の両方を入れた時だけ（鍵は Secret。Secret にキーが無ければ、入らない。`LLM_EFFORT` は、`llm.effort` も入れた時だけ） |
+| `VISION_MODEL_PATH`・`CAR_CHECK_SECONDS` | `vision.modelPath` を入れた時だけ（`vision.modelPath` と `car.checkSeconds`） |
 | そのほか | `extraEnv` |
 
 `NODE_ENV`・`PORT`・`WEB_DIST` は、イメージに焼いてある（[本番のイメージ](docker.md)）。それぞれの意味は [環境変数](env.md)。
@@ -174,6 +179,10 @@ sequenceDiagram
 
 `migrate`・`api`・`redis` のコンテナの全部に、同じ `comu.containerSecurityContext` を付ける。
 
+モデルのボリューム（`vision.modelPath` と `vision.volume` の両方を入れた時だけ。名前は `models`）は、`api` のコンテナにだけ、`readOnly` で付ける（`migrate` には付けない）。uid 1000 が読めるファイルにしておく。
+
+**モデルを使う時は、`resources.limits.memory` を上げる**（既定は `512Mi`）。DINOv3 ViT-S/16 を読み込むと、メモリを 250 MB ほど使う（初めて特徴を取る時に読む）。`1Gi` ほどにする。推論は CPU だけ（2 スレッドまで。1 枚 0.1 秒ほどを、既定では 60 秒に 1 度）。
+
 ### Redis
 
 - 公式のイメージ（`redis:8-alpine`）を、`--save "" --appendonly no` で起こす。**ディスクには残さない**。`/data` は `emptyDir`。
@@ -204,7 +213,7 @@ sequenceDiagram
 - **api は、`/tmp` のほかにファイルを書かない。** ここで `readOnlyRootFilesystem` にしているので、書くと落ちる。
 - **uid は、イメージと合わせる**（1000）。イメージの利用者を変えたら、ここも変える。
 - **版は、リリースのタグが元。** `Chart.yaml` の `version`・`appVersion` は、手で上げない（リリースの workflow が、`helm package --version --app-version` で入れる）。
-- **`ci/test-values.yaml` は、値を足したら一緒に足す。** CI は、この値でしか、テンプレートを通さない。分かれ道（`llm.url`・`networkPolicy.enabled`）は、通る側に倒してある。
+- **`ci/test-values.yaml` は、値を足したら一緒に足す。** CI は、この値でしか、テンプレートを通さない。分かれ道（`llm.url`・`vision.modelPath` と `vision.volume`・`networkPolicy.enabled`）は、通る側に倒してある。
 
 ## 試験
 

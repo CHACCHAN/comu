@@ -25,6 +25,7 @@ import {
   soundButton,
   startTogether,
   test,
+  toastOf,
   videoOf,
 } from "./support";
 
@@ -177,6 +178,31 @@ test("「出ない」を押すと、かけた側に、出られないと伝わ�
   // 「出ない」を押した呼び出しは、出られなかった呼び出しには数えない
   await expect(tablet.getByRole("region", { name: "時計" })).toBeVisible();
   await expect(missedCalls(tablet)).toHaveCount(0);
+});
+
+test("ダイアログを開いている時に呼び出されても、「出る」は、1 度で効く", async ({ browser }) => {
+  const {
+    tablets: [living, kitchen],
+  } = await house(browser, [LIVING, KITCHEN]);
+  if (!living || !kitchen) throw new Error("タブレットが無い");
+  const phone = await openMember(browser, KITCHEN);
+
+  // キッチンのタブレットで、「音を鳴らす」を開いたままにしておく
+  await openRoom(kitchen, "リビング");
+  await soundButton(kitchen, LIVING.name).click();
+  await expect(kitchen.getByRole("dialog", { name: "音を鳴らす" })).toBeVisible();
+
+  // 呼び出しの画面は、開いているダイアログの上に出る。押した事が、下のダイアログに取られない
+  await callTablet(phone, "キッチン", KITCHEN.name);
+  await expect(incoming(kitchen)).toContainText(`${MEMBER} さん`);
+  await incoming(kitchen).getByRole("button", { name: "出る" }).click();
+  await expect(talking(kitchen)).toContainText(`${MEMBER}と通話中`);
+  await expect(talking(phone)).toContainText("キッチンと通話中");
+
+  // 「切る」も、1 度で効く
+  await hangUpButton(kitchen).click();
+  await expect(talking(kitchen)).toHaveCount(0);
+  await expectNoteThenHome(phone, "通話が終わりました。", "user");
 });
 
 test("部屋に画像が入っていると、選ぶ所にも、呼び出しの画面にも、その画像が出る", async ({
@@ -579,7 +605,7 @@ test("自動で出るタブレットは、呼び出されると、ひとりで�
     await expect(dialog).toContainText("この端末のカメラとマイクが、ひとりでに入ります。");
     await auto.check();
     await dialog.getByRole("button", { name: "保存する" }).click();
-    await expect(admin.getByText("端末の変更を保存しました")).toBeVisible();
+    await expect(toastOf(admin, "端末の変更を保存しました")).toBeVisible();
   });
 
   const phone = await openMember(browser, LIVING);

@@ -3,16 +3,16 @@ import { useEffect, useState } from "react";
 import { useHomePhoto } from "../../queries";
 import { Button } from "../../ui/Button";
 import { cx } from "../../ui/cx";
-import { HomeCellAside } from "../../ui/HomeTile";
+import { HOME_PHOTO, HomeCellAside } from "../../ui/HomeTile";
 import { ChevronLeftIcon, ChevronRightIcon } from "../../ui/icons";
 import { ArtCell } from "../../ui/PaletteArt";
 import { PageBody, PageNote, PageStage } from "../../ui/WebPage";
 
 /**
- * 写真立て。管理者が入れた写真を、決めた秒数ごとに、順に出す。写真が主役なので、升いっぱいに、角を丸めずに出す
- * （縁は、盤の細い線）。次の写真は、前の写真の上に、ゆっくり現れる（フェードだけ）。
- * 写真が無い間は、写真の代わりに、いまの色合いの、ざらっとした絵を、升いっぱいに出し（`ArtCell`）、その下の札で、
- * 入れ方を言う（/ui の升と同じ、見出しと静かな 1 行）。
+ * 写真立て。管理者が入れた写真を、決めた秒数ごとに、順に出す。写真が主役なので、升いっぱいに出す
+ * （iPadOS の写真のウィジェットの形。角は、ほかの升と同じ丸み。上に字は重ねない）。次の写真は、前の写真の上に、ゆっくり現れる（フェードだけ）。
+ * 写真が無い間は、写真の代わりに、いまの色合いの、ざらっとした絵を、升いっぱいに出し（`ArtCell`）、その上のガラスの札で、
+ * 入れ方を言う（見出しと静かな 1 行）。
  * 広げた時は、/ui のカメラの面と同じ形（`PageStage`）: 写真の全体と、その下の細い帯に「前へ」「次へ」と、何枚目か。
  */
 export function PhotoWidget({
@@ -62,10 +62,11 @@ export function PhotoWidget({
   const picture = (
     // 広げた時は、切り取らずに全体を出す（下の写真が透けないように、地を敷く）
     <div
-      className={cx(
-        "relative isolate min-h-0 overflow-hidden bg-well",
-        full ? "aspect-video" : "size-full",
-      )}
+      className={
+        full
+          ? "relative isolate aspect-video min-h-0 overflow-hidden bg-well"
+          : cx(HOME_PHOTO, "size-full")
+      }
     >
       {layers.under !== undefined && (
         <img

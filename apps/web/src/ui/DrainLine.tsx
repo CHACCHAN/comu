@@ -24,7 +24,10 @@ export function DrainLine({
       ? { transform: `scaleX(${Math.min(1, Math.max(0, left ?? 1))})` }
       : { animationDuration: `${ms}ms`, animationDelay: `${delayMs}ms` };
   return (
-    <span aria-hidden="true" className={cx("block h-1 overflow-hidden bg-line", className)}>
+    <span
+      aria-hidden="true"
+      className={cx("block h-1 overflow-hidden rounded-full bg-line", className)}
+    >
       <span
         style={style}
         className={cx(

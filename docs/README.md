@@ -41,6 +41,8 @@ comu の仕様書。**ディレクトリごとに 1 ページ**あり、そこ�
 | [switches](api/modules/switches.md) | `…/modules/switches/` | 部屋に置いた照明とスイッチ・点ける・消す |
 | [homeassistant](api/modules/homeassistant.md) | `…/modules/homeassistant/` | Home Assistant とのつながり |
 | [llm](api/modules/llm.md) | `…/modules/llm/` | LLM（LiteLLM）とのつながり・部屋の絵の候補を作る |
+| [vision](api/modules/vision.md) | `…/modules/vision/` | 絵の特徴ベクトルを取る（ONNX Runtime。DINOv3） |
+| [car](api/modules/car.md) | `…/modules/car/` | 車が家にあるか（選んだカメラの絵を、覚えた見本と比べて決める） |
 | [home](api/modules/home.md) | `…/modules/home/` | ホームの画面・天気・ニュース・写真・地震の知らせ |
 
 ### web（`apps/web`）
@@ -48,10 +50,10 @@ comu の仕様書。**ディレクトリごとに 1 ページ**あり、そこ�
 | ページ | 場所 | 書いてある事 |
 | --- | --- | --- |
 | [web の全体](web/README.md) | `apps/web/` | 起動の流れ（道 `/kiosk`・`/ui` で側を分ける）・`src/` の直下のファイル・`public/`・`scripts/`・ビルド |
-| [部品](web/ui.md) | `apps/web/src/ui/` | 共通の部品（型）と `index.css` の値・色合い・「ふつうの Web」の見た目（`web.css`。両方の側） |
+| [部品](web/ui.md) | `apps/web/src/ui/` | 共通の部品（型）と `index.css` の値・色合い・Liquid Glass の見た目（`glass.css` と、写したライブラリ `liquid-glass/`。両方の側）・どの物をどの型で出すかの表 |
 | [入口](web/entry.md) | `apps/web/src/entry/` | 送り主が、まだ分からない時: 確かめている間・api に届かない時 |
 | [キオスク](web/kiosk.md) | `apps/web/src/kiosk/` | 壁のタブレットの側（`/kiosk`）: タブレットの登録・組み立て・行き先（左のレール）・「その他」・暗い画面・通話の音量・効果音を受ける・キオスクのホーム（`home/` の掲示板）・いまの様子。部屋の面・カメラの面・人は、両方が使う面を置く |
-| [クライアント](web/client.md) | `apps/web/src/client/` | スマホ・パソコンの側（`/ui`。見た目は「ふつうの Web」）: ログインの画面・組み立て・行き先（上の帯）・ホーム（すぐ呼べる一覧）・部屋の一覧・設定・管理の面。部屋の面・カメラの面・人は、両方が使う面を置く |
+| [クライアント](web/client.md) | `apps/web/src/client/` | スマホ・パソコンの側（`/ui`）: ログインの画面・組み立て・行き先（上の帯）・ホーム（すぐ呼べる一覧）・部屋の一覧・設定・管理の面。部屋の面・カメラの面・人は、両方が使う面を置く |
 | [管理の操作](web/manage.md) | `apps/web/src/client/manage/` | 管理のダイアログ |
 | [両方が使う面](web/screens.md) | `apps/web/src/screens/` | 両方の側が使う物: 部屋の面・カメラの面・人の面と、その行・部屋とタブレットの様子の決め方・カメラの面の働き・人の一覧・続いている通話・出られなかった呼び出し・音のダイアログ・ホームに置ける物の名前 |
 | [通話](web/calls.md) | `apps/web/src/calls/` | 通話の状態・映像と音声・通話の画面 |
@@ -81,7 +83,7 @@ comu の仕様書。**ディレクトリごとに 1 ページ**あり、そこ�
 | [本番のイメージ](operations/docker.md) | `Dockerfile`・`.dockerignore` | イメージの中身と作り方 |
 | [Helm のチャート](operations/helm.md) | `helm/comu/` | 値・テンプレート |
 | [CI とリリースの仕事](operations/ci.md) | `.github/workflows/` | `ci.yml`・`release.yml` |
-| [エージェントの道具](operations/agents.md) | `CLAUDE.md`・`.claude/` | 決まりの置き場所・スキル `comu-screen` |
+| [エージェントの道具](operations/agents.md) | `CLAUDE.md`・`.claude/` | 決まりの置き場所・画面を作る時の手順（スキルは無い） |
 
 ## この wiki の書き方
 

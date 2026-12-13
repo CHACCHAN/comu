@@ -7,17 +7,17 @@ import { type Pairing, useClaimPairing, useMe, usePairing } from "../queries";
 import { isTabletApp } from "../tablet-app";
 import { remainingText } from "../time";
 import { AppBuild } from "../ui/AppBuild";
-import { Button, buttonClass } from "../ui/Button";
+import { Button } from "../ui/Button";
 import { DigitBoxes } from "../ui/DigitBoxes";
 import { DrainLine } from "../ui/DrainLine";
 import { ClockIcon, HomeIcon, RetryIcon } from "../ui/icons";
-import { LineList, LineRow } from "../ui/LineList";
 import { Notice } from "../ui/Notice";
 import { Picture, type PictureKind } from "../ui/Picture";
+import { SetupBody, SetupPage, SetupSteps } from "../ui/SetupPage";
 import { TextSizeSwitch } from "../ui/TextSize";
 import { useToast } from "../ui/Toast";
 import { WaitingDots } from "../ui/Waiting";
-import { PageCell, PageGrid, PageHead, PageHero, PageNote, WebFrame } from "../ui/WebPage";
+import { PageNote, WebFrame } from "../ui/WebPage";
 import { Wordmark } from "../ui/Wordmark";
 import { useNow } from "../use-now";
 
@@ -47,9 +47,11 @@ function deadlineOf(pairing: Pairing): number {
 }
 
 /**
- * タブレットを登録する画面。ログインの画面（`client/Login.tsx`）と同じ枠で、番号を大きく出し、管理者が登録するのを待つ。
+ * タブレットを登録する画面。ログインの画面（`client/Login.tsx`）と同じ枠の中に、初めの設定の画面の形（`ui/SetupPage.tsx`。
+ * iOS の、初めて電源を入れた時の画面）で、番号を大きく出し、管理者が登録するのを待つ。まん中の柱に、上から:
  *   見出し … 管理者の画面で、この番号を入れてください（その下に、待っていること）
- *   升     … 左（縦に置いた時は上）に番号と残りの時間、右（下）に登録のしかた
+ *   番号   … 6 桁と、残りの時間
+ *   手順   … 登録のしかた（番号を振った、短い 3 行）
  * 登録できたら、少しの間だけ知らせてから、キオスクの画面へ替わる（`onPaired`）。
  * 出すのは `KioskSide`（`/kiosk` で、まだ登録していない時）。
  * くり返す動きは 2 つ: 待っている印の 3 つの点と、残りが 1 分を切った時の、時計の点滅。
@@ -131,64 +133,45 @@ export function Pair({ onPaired }: { onPaired: () => void }) {
           番号が使えるのは 10 分間です。
         </Stopped>
       ) : (
-        <>
-          <PageHead
-            title={
-              current === undefined ? (
-                "番号を用意しています"
-              ) : (
-                // 言葉の切れ目でだけ、折り返す（読み上げの名前は、ひと続きの文のまま）
-                <span className="break-keep">
-                  管理者の画面で、
-                  <wbr />
-                  この番号を
-                  <wbr />
-                  入れてください
-                </span>
-              )
-            }
-            note={
-              current !== undefined && (
-                <span className="inline-flex items-center gap-3">
-                  <WaitingDots />
-                  登録されるのを待っています
-                </span>
-              )
-            }
-          />
-          <PageGrid>
-            <PageCell title="番号">
-              <div className="flex flex-col gap-4">
-                <DigitBoxes
-                  value={current?.code ?? ""}
-                  length={CODE_LENGTH}
-                  label={`番号 ${current?.code.split("").join(" ") ?? ""}`}
-                />
-                {current !== undefined && <TimeLeft remainingMs={remainingMs} />}
-              </div>
-              {claim.isError && !expired && (
-                <Notice tone="danger">
-                  サーバーに届きません。つながるまで、このまま待ちます。
-                </Notice>
-              )}
-            </PageCell>
-            <PageCell title="登録のしかた">
-              <LineList>
-                {STEPS.map((step, index) => (
-                  <LineRow
-                    key={step}
-                    title={
-                      <span className="flex gap-3">
-                        <span className="tabular-nums">{index + 1}</span>
-                        <span className="text-balance">{step}</span>
-                      </span>
-                    }
-                  />
-                ))}
-              </LineList>
-            </PageCell>
-          </PageGrid>
-        </>
+        <SetupPage
+          title={
+            current === undefined ? (
+              "番号を用意しています"
+            ) : (
+              // 言葉の切れ目でだけ、折り返す（読み上げの名前は、ひと続きの文のまま）
+              <span className="break-keep">
+                管理者の画面で、
+                <wbr />
+                この番号を
+                <wbr />
+                入れてください
+              </span>
+            )
+          }
+          note={
+            current !== undefined && (
+              <span className="inline-flex items-center gap-3">
+                <WaitingDots />
+                登録されるのを待っています
+              </span>
+            )
+          }
+        >
+          <div className="flex flex-col items-center gap-4">
+            <DigitBoxes
+              value={current?.code ?? ""}
+              length={CODE_LENGTH}
+              label={`番号 ${current?.code.split("").join(" ") ?? ""}`}
+            />
+            {current !== undefined && <TimeLeft remainingMs={remainingMs} />}
+          </div>
+          {claim.isError && !expired && (
+            <SetupBody>
+              <Notice tone="danger">サーバーに届きません。つながるまで、このまま待ちます。</Notice>
+            </SetupBody>
+          )}
+          <SetupSteps title="登録のしかた" steps={STEPS} />
+        </SetupPage>
       )}
     </Frame>
   );
@@ -208,9 +191,9 @@ function Frame({ leave = false, children }: { leave?: boolean; children: ReactNo
           <div className="ml-auto flex items-center gap-4">
             <AppBuild />
             {leave && (
-              <Link to="/ui" className={buttonClass({ variant: "quiet" })}>
-                やめる
-              </Link>
+              <Button asChild variant="quiet">
+                <Link to="/ui">やめる</Link>
+              </Button>
             )}
           </div>
         </>
@@ -225,8 +208,8 @@ function Frame({ leave = false, children }: { leave?: boolean; children: ReactNo
 function TimeLeft({ remainingMs }: { remainingMs: number }) {
   const last = remainingMs <= 60_000;
   return (
-    <div className="flex flex-col gap-2.5">
-      <DrainLine left={remainingMs / TTL_MS} />
+    <div className="flex w-full flex-col items-center gap-2.5">
+      <DrainLine left={remainingMs / TTL_MS} className="w-full" />
       <PageNote>
         <span className="inline-flex items-center gap-2">
           <ClockIcon className={last ? "size-6 shrink-0 animate-blink" : "size-6 shrink-0"} />
@@ -243,7 +226,7 @@ function TimeLeft({ remainingMs }: { remainingMs: number }) {
   );
 }
 
-/** 番号を出せない・期限が切れた時。入口の顔の形で、理由と、次にすることを 1 つ出す。 */
+/** 番号を出せない・期限が切れた時。初めの設定の画面の形で、理由と、次にすることを 1 つ出す。 */
 function Stopped({
   picture,
   title,
@@ -258,7 +241,8 @@ function Stopped({
   children: ReactNode;
 }) {
   return (
-    <PageHero
+    <SetupPage
+      picture={<Picture kind={picture} lit={false} className="h-24 w-auto md:h-32" />}
       title={<span className="break-keep">{title}</span>}
       note={children}
       actions={
@@ -267,7 +251,6 @@ function Stopped({
           {action}
         </Button>
       }
-      picture={<Picture kind={picture} lit={false} className="h-24 w-auto md:h-40" />}
     />
   );
 }
@@ -285,7 +268,8 @@ function Paired({ name, onDone }: { name?: string; onDone: () => void }) {
   }, []);
 
   return (
-    <PageHero
+    <SetupPage
+      picture={<Picture kind="tablet-done" className="h-24 w-auto md:h-32" />}
       title="登録できました"
       note={
         name ? `この端末は「${name}」として使えます。` : "この端末を、タブレットとして使えます。"
@@ -299,7 +283,6 @@ function Paired({ name, onDone }: { name?: string; onDone: () => void }) {
           <DrainLine ms={CELEBRATE_MS} className="w-40" />
         </>
       }
-      picture={<Picture kind="tablet-done" className="h-24 w-auto md:h-40" />}
     />
   );
 }

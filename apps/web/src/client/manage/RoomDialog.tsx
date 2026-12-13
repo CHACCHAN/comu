@@ -11,6 +11,7 @@ import {
   useSaveRoom,
   useSaveRoomImage,
 } from "../../queries";
+import { ActionButton } from "../../ui/ActionButton";
 import { Button } from "../../ui/Button";
 import { Dialog, DialogActions, DialogLead } from "../../ui/Dialog";
 import { TextField } from "../../ui/Field";
@@ -258,12 +259,12 @@ export function RoomDialog({ room, deviceCount, onClose }: Props) {
           />
           <div className="flex flex-wrap items-center gap-2">
             <Button busy={preparing} onClick={() => fileInput.current?.click()}>
-              {!preparing && <ImageIcon className="size-5 shrink-0" />}
+              {!preparing && <ImageIcon />}
               {image === undefined ? "画像を選ぶ" : "ほかの画像にする"}
             </Button>
             {canDraw && (
               <Button onClick={startDrawing}>
-                <PencilIcon className="size-5 shrink-0" />
+                <PencilIcon />
                 絵を作る
               </Button>
             )}
@@ -284,9 +285,13 @@ export function RoomDialog({ room, deviceCount, onClose }: Props) {
         </FieldGroup>
         {failure !== null && <Notice tone="danger">{errorMessage(failure)}</Notice>}
         <DialogActions>
-          <Button type="submit" variant="primary" busy={save.isPending || saveImage.isPending}>
+          <ActionButton
+            type="submit"
+            busy={save.isPending || saveImage.isPending}
+            failed={failure !== null || nameError !== undefined}
+          >
             {room ? "保存する" : "追加する"}
-          </Button>
+          </ActionButton>
           <Button onClick={onClose}>やめる</Button>
         </DialogActions>
       </form>
@@ -299,7 +304,7 @@ export function RoomDialog({ room, deviceCount, onClose }: Props) {
           </Notice>
         ) : (
           <Button variant="danger-quiet" className="self-start" onClick={() => setConfirming(true)}>
-            <TrashIcon className="size-5 shrink-0" />
+            <TrashIcon />
             この部屋を削除する
           </Button>
         ))}

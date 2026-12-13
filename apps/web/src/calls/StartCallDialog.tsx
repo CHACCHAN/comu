@@ -122,37 +122,39 @@ export function StartCallDialog({
         </FieldGroup>
 
         <FieldGroup legend="どの部屋へ" showLegend tone="plain">
-          <Stagger className={choiceList(2)}>
-            <Item key="all" className="sm:col-span-2">
-              {callable.length === 0 ? (
-                <Notice>いま、呼び出せる部屋がありません。</Notice>
-              ) : (
-                <ChoiceRow
-                  as="div"
-                  type="checkbox"
-                  checked={everyone}
-                  onChoose={(on) => {
-                    setNothingPicked(false);
-                    setEveryone(on);
-                    setPicked(new Set());
-                  }}
-                  lit
-                  title="家じゅう"
-                  detail="つながる部屋の全部"
-                />
+          {/* 呼べる部屋が無い時の知らせは、一覧の面の外（面の中に、もう 1 つ面を置かない） */}
+          {callable.length === 0 && <Notice>いま、呼び出せる部屋がありません。</Notice>}
+          {(callable.length > 0 || reaches.length > 0) && (
+            <Stagger className={choiceList(2)}>
+              {callable.length > 0 && (
+                <Item key="all" className="sm:col-span-2">
+                  <ChoiceRow
+                    as="div"
+                    type="checkbox"
+                    checked={everyone}
+                    onChoose={(on) => {
+                      setNothingPicked(false);
+                      setEveryone(on);
+                      setPicked(new Set());
+                    }}
+                    lit
+                    title="家じゅう"
+                    detail="つながる部屋の全部"
+                  />
+                </Item>
               )}
-            </Item>
-            {reaches.map(({ room, reach }) => (
-              <Item key={room.id}>
-                <RoomChoice
-                  room={room}
-                  reach={reach}
-                  checked={chosen.includes(room.id)}
-                  onChange={(on) => toggle(room.id, on)}
-                />
-              </Item>
-            ))}
-          </Stagger>
+              {reaches.map(({ room, reach }) => (
+                <Item key={room.id}>
+                  <RoomChoice
+                    room={room}
+                    reach={reach}
+                    checked={chosen.includes(room.id)}
+                    onChange={(on) => toggle(room.id, on)}
+                  />
+                </Item>
+              ))}
+            </Stagger>
+          )}
         </FieldGroup>
 
         {nothingPicked && callable.length > 0 && (
@@ -164,9 +166,9 @@ export function StartCallDialog({
           スマホでは、数と「やめる」を 1 行に、「始める」を幅いっぱいに。広い画面では、全部を 1 行に。
         */}
         <DialogFooter>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 sm:flex-nowrap sm:gap-4">
+          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2.5 sm:gap-x-4">
             {/* 店のタブレットの「合計」のように、選んだ数を、いつも出しておく */}
-            <p className="mr-auto flex items-baseline gap-1.5 font-display text-base font-extrabold text-ink-soft md:text-lg">
+            <p className="mr-auto flex items-baseline gap-1.5 whitespace-nowrap pl-2 font-bold font-display text-base text-ink-soft md:text-lg">
               <span className="sr-only">選んだ部屋は {chosen.length} つ</span>
               <span aria-hidden="true" className="flex items-baseline gap-1.5">
                 選んだ部屋
@@ -182,7 +184,6 @@ export function StartCallDialog({
               type="submit"
               variant="primary"
               size="big"
-              shine={chosen.length > 0}
               busy={calling.pending === WHERE}
               disabled={callable.length === 0 || calling.busy}
               className="basis-full sm:basis-auto"

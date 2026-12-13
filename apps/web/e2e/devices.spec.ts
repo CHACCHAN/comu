@@ -17,6 +17,7 @@ import {
   startRegistration,
   submitAddDevice,
   test,
+  toastOf,
 } from "./support";
 
 const NOT_FOUND = "番号が違うか、期限が切れています。タブレットに出ている番号を確かめてください。";
@@ -38,7 +39,7 @@ test("端末の名前を変え、別の部屋へ移す", async ({ page }) => {
   await dialog.getByLabel("置いてある部屋").selectOption({ label: "キッチン" });
   await dialog.getByRole("button", { name: "保存する" }).click();
 
-  await expect(page.getByText("端末の変更を保存しました")).toBeVisible();
+  await expect(toastOf(page, "端末の変更を保存しました")).toBeVisible();
   await expect(roomPanel(page, "キッチン").getByText("キッチンのタブレット")).toBeVisible();
   await expect(roomPanel(page, "リビング")).toContainText("この部屋には、まだ端末がありません。");
 
@@ -67,7 +68,7 @@ test("違う番号を入れると理由が出て、正しい番号に直せば�
 
   await dialog.getByLabel("タブレットに出ている番号").fill(code);
   await dialog.getByRole("button", { name: "登録する" }).click();
-  await expect(page.getByText("端末「リビングのタブレット」を登録しました")).toBeVisible();
+  await expect(toastOf(page, "端末「リビングのタブレット」を登録しました")).toBeVisible();
   await expectTablet(tablet, "リビングのタブレット");
 });
 
@@ -110,7 +111,7 @@ test("期限が切れた番号は使えず、タブレットで取り直した�
     await tablet.getByRole("button", { name: "番号を取り直す" }).click();
     const renewed = await readCode(tablet);
     await submitAddDevice(page, { code: renewed, name: "リビングのタブレット", room: "リビング" });
-    await expect(page.getByText("端末「リビングのタブレット」を登録しました")).toBeVisible();
+    await expect(toastOf(page, "端末「リビングのタブレット」を登録しました")).toBeVisible();
     await expectTablet(tablet, "リビングのタブレット");
   });
 });

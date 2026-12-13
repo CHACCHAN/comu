@@ -24,7 +24,7 @@ export function SoundDialog({
         <SpeakerIcon className="size-7 shrink-0 text-ink-soft" />
         <Plate className="text-lg! sm:text-xl!">{room.name}</Plate>
         <span className="min-w-0 break-words">
-          <span className="font-display font-extrabold">{device.name}</span> で鳴ります
+          <span className="font-bold font-display">{device.name}</span> で鳴ります
         </span>
       </p>
       <SoundPanel device={device} />

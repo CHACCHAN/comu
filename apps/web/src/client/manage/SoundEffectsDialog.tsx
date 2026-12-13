@@ -148,7 +148,20 @@ export function SoundEffectsDialog({ onClose }: { onClose: () => void }) {
       )}
 
       <form noValidate onSubmit={choose} aria-label="効果音を足す">
-        <FieldGroup legend="効果音を足す">
+        <FieldGroup
+          legend="効果音を足す"
+          after={
+            <>
+              {full && (
+                <Notice>
+                  効果音が、もういっぱいです（{SOUND_EFFECT_MAX_COUNT}{" "}
+                  個）。足す時は、どれかを外してください。
+                </Notice>
+              )}
+              {addFailure && <Notice tone="danger">{addFailure}</Notice>}
+            </>
+          }
+        >
           <input
             ref={fileInput}
             type="file"
@@ -167,18 +180,12 @@ export function SoundEffectsDialog({ onClose }: { onClose: () => void }) {
             disabled={full}
             onChange={(event) => setName(event.target.value)}
           />
-          {full ? (
-            <Notice>
-              効果音が、もういっぱいです（{SOUND_EFFECT_MAX_COUNT}{" "}
-              個）。足す時は、どれかを外してください。
-            </Notice>
-          ) : (
+          {!full && (
             <Button type="submit" variant="primary" className="self-start" busy={adding}>
-              <PlusIcon className="size-5 shrink-0" />
+              <PlusIcon />
               音のファイルを選んで足す
             </Button>
           )}
-          {addFailure && <Notice tone="danger">{addFailure}</Notice>}
         </FieldGroup>
       </form>
 
@@ -226,7 +233,7 @@ function EffectRow({
               disabled={disabled && !removing}
               onClick={onRemove}
             >
-              <TrashIcon className="size-5 shrink-0" />
+              <TrashIcon />
               外す
             </Button>
           )}
@@ -252,11 +259,7 @@ function ListenButton({
       aria-label={playing ? `「${name}」を止める` : `「${name}」を聞く`}
       onClick={onClick}
     >
-      {playing ? (
-        <StopIcon className="size-5 shrink-0" />
-      ) : (
-        <PlayIcon className="size-5 shrink-0" />
-      )}
+      {playing ? <StopIcon /> : <PlayIcon />}
       {playing ? "止める" : "聞く"}
     </Button>
   );

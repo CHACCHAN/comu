@@ -21,17 +21,18 @@
 | --- | --- |
 | `package.json` | パッケージ `@comu/api`。`exports` は `./src/app.ts`（web が、型 `AppType` を `import type { AppType } from "@comu/api"` で使う）。スクリプトは下の表 |
 | `bunfig.toml` | `bun test` の前に `test/setup.ts` を読み込ませる（`[test] preload`） |
-| `tsconfig.json` | 直下の `tsconfig.base.json` を継ぐ。`src`・`test`・`prisma7.config.ts` を型の検査に入れる |
+| `tsconfig.json` | 直下の `tsconfig.base.json` を継ぐ。`src`・`test`・`scripts`・`prisma7.config.ts` を型の検査に入れる |
 | `prisma7.config.ts` | Prisma の CLI だけが読む設定（schema の場所・migration の場所・`DATABASE_URL`）。→ [データ](data.md) |
 | `prisma/` | `schema.prisma` と `migrations/`。→ [データ](data.md) |
+| `scripts/` | 手で走らせる道具。`vision-model.ts`（絵の特徴を取るモデルを、開発の置き場へ取ってくる）と `vision-check.ts`（`VISION_MODEL_PATH` のモデルで、1 枚の特徴を取れるかを確かめる。CI がイメージの中で走らせる）。→ [vision](modules/vision.md) |
 | `src/index.ts` | 起動の入口。裏の仕事を始め、Bun のサーバーの設定を `export default` で返す |
 | `src/app.ts` | ルートの組み立て・送り主の決定・ports の受け渡し・失敗の返事の形。型 `AppType` を出す |
 | `src/platform/` | 土台（env・db・redis・http・principal・events・upload・web-dist）。→ [土台](platform.md) |
 | `src/modules/` | 機能のモジュール。1 ディレクトリに 1 ページ（下の「つながり」） |
 | `src/generated/prisma/` | Prisma が作る client。**手で直さない**。git には入れない（`.gitignore` の `**/generated/prisma/`）。`bun install` の postinstall（直下の `package.json`）が `db:generate` で作る |
 | `src/app.test.ts` | `GET /api/health` と、origin の扱い（CORS・CSRF）の試験 |
-| `src/acceptance.test.ts`・`src/realtime.acceptance.test.ts`・`src/calls.acceptance.test.ts` | `app.ts` を通した受け入れ試験（下の「試験」） |
-| `test/` | 試験の準備（`setup.ts`）・道具（`helpers.ts`・`acceptance.ts`）・モジュールの決まりの検査（`module-boundaries.ts`） |
+| `src/acceptance.test.ts`・`src/realtime.acceptance.test.ts`・`src/calls.acceptance.test.ts`・`src/switches.acceptance.test.ts`・`src/car.acceptance.test.ts` | `app.ts` を通した受け入れ試験（下の「試験」） |
+| `test/` | 試験の準備（`setup.ts`）・道具（`helpers.ts`・`acceptance.ts`・`home-assistant.ts`）・モジュールの決まりの検査（`module-boundaries.ts`） |
 
 ### `package.json` のスクリプト
 
@@ -46,8 +47,9 @@
 | `db:generate` | `prisma generate` | Prisma の client（`src/generated/prisma/`）を作る |
 | `db:migrate` | `prisma migrate dev` | schema を変えた後、migration を作って、開発の DB に当てる |
 | `db:deploy` | `prisma migrate deploy` | ある migration を、DB に当てるだけ（試験・e2e・post-create・本番が使う） |
+| `vision:model` | `bun scripts/vision-model.ts` | 絵の特徴を取るモデル（DINOv3 ViT-S/16 の ONNX）を、`.devcontainer/data/models/` へ取ってくる（SHA-256 を確かめる）。終わりに、`.env` に書く `VISION_MODEL_PATH` の行を出す。→ [vision](modules/vision.md) |
 
-依存の置き方: api が実行の時に使う物は `dependencies`（本番のイメージは `bun install --production` で入れる。Prisma の CLI も、migration を同じイメージで流すので `dependencies`）。`@comu/fake-oidc`・`@comu/fake-home-assistant` は試験だけなので `devDependencies`。`prisma`・`@prisma/client`・`@prisma/adapter-pg` は、同じ版（7.10.1）に固定する。
+依存の置き方: api が実行の時に使う物は `dependencies`（本番のイメージは `bun install --production` で入れる。Prisma の CLI も、migration を同じイメージで流すので `dependencies`）。`@comu/fake-oidc`・`@comu/fake-home-assistant` は試験だけなので `devDependencies`。`prisma`・`@prisma/client`・`@prisma/adapter-pg` は、同じ版（7.10.1）に固定する。`onnxruntime-node`（1.31.1）と `sharp`（0.35.6）は、`vision` だけが使う（版を固定。どちらも、OS と CPU ごとの出来合いの物を持つので、上げる時は、イメージの中で `scripts/vision-check.ts` を通す）。
 
 ## 外との約束
 
@@ -57,8 +59,8 @@
 | --- | --- |
 | `app` | 全部を載せた Hono。`/api` の下に api、`WEB_DIST` があれば、その後ろに画面 |
 | `AppType` | `typeof app`。web の `apps/web/src/api.ts` が Hono の RPC クライアント（`hc<AppType>`）に渡す |
-| `startApp()` | 裏の仕事を始める（`homeAssistant.start()` → `cameras.start()` → `switches.start()` → `startRealtime()` → `calls.start()` → `home.start()` の順。初めの 3 つは、`stopApp()` の後に、また始める時だけ働く＝試験） |
-| `stopApp()` | 裏の仕事を止める（`cameras.stop()` → `switches.stop()` → `homeAssistant.stop()` → `home.stop()` → `calls.stop()` → `stopRealtime()` の順） |
+| `startApp()` | 裏の仕事を始める（`homeAssistant.start()` → `cameras.start()` → `switches.start()` → `startRealtime()` → `calls.start()` → `home.start()` → `car.start()` の順。初めの 3 つは、`stopApp()` の後に、また始める時だけ働く＝試験） |
+| `stopApp()` | 裏の仕事を止める（`car.stop()` → `cameras.stop()` → `switches.stop()` → `homeAssistant.stop()` → `home.stop()` → `calls.stop()` → `stopRealtime()` の順） |
 
 ### 道（URL）の一覧
 
@@ -77,6 +79,7 @@
 | `/api/devices` | `deviceRoutes` | `devices` | [devices](modules/devices.md) |
 | `/api/cameras` | `createCameras(…).routes` | `cameras` | [cameras](modules/cameras.md) |
 | `/api/switches` | `createSwitches(…).routes` | `switches` | [switches](modules/switches.md) |
+| `/api/car` | `createCar(…).routes` | `car` | [car](modules/car.md) |
 | `/api/llm` | `createLlm(…).routes` | `llm` | [llm](modules/llm.md) |
 | `/api/pairing` | `pairingRoutes` | `devices` | [devices](modules/devices.md) |
 | `/api/realtime` | `realtimeRoutes` | `realtime` | [realtime](modules/realtime.md) |
@@ -96,6 +99,7 @@
 | `devices` | `GET /devices`・`PATCH /devices/:id`・`DELETE /devices/:id`・`POST /pairing`・`POST /pairing/approve`・`POST /pairing/claim` |
 | `cameras` | `GET /cameras`・`GET /cameras/sources`・`POST /cameras`・`PATCH /cameras/:id`・`DELETE /cameras/:id`・`POST /cameras/:id/pan-tilt`・`POST /cameras/:id/webrtc` |
 | `switches` | `GET /switches`・`GET /switches/sources`・`POST /switches`・`PATCH /switches/:id`・`DELETE /switches/:id`・`POST /switches/:id/state` |
+| `car` | `GET /car`・`GET /car/watch`・`PUT /car/watch`・`GET /car/snapshot`・`POST /car/references`・`GET /car/references/:id/picture`・`DELETE /car/references/:id`・`POST /car/check` |
 | `llm` | `GET /llm`・`POST /llm/room-pictures` |
 | `realtime` | `POST /realtime/ticket`・`GET /realtime/ws`（WebSocket） |
 | `calls` | `POST /calls/livekit/webhook`・`GET /calls/current`・`GET /calls/ongoing`・`GET /calls/missed`・`POST /calls/missed/dismiss`・`POST /calls`・`POST /calls/:id/answer`・`POST /calls/:id/join`・`POST /calls/:id/decline`・`POST /calls/:id/leave` |
@@ -180,10 +184,15 @@ flowchart TD
 | `createCameras({ homeAssistant })`（`CameraPorts`） | `homeAssistant` | 上で作った `homeAssistant` をそのまま |
 | `createSwitches({ homeAssistant })`（`SwitchPorts`） | `homeAssistant.status`・`switches()`・`turn(entityId, on)` | 上で作った `homeAssistant` の同じ名前の物 |
 | | `homeAssistant.onChange(listener)` | `homeAssistant.onSwitchesChange(listener)`（照明とスイッチ・つながりが変わった時だけ。点ける・消すたびに、カメラやホームの `onChange` を呼ばないため） |
+| `createVision({ modelPath })` | （ports は無い） | `env.VISION_MODEL_PATH`（無ければ、働かない＝`enabled` が `false`） |
+| `createCar({ vision, cameras, homeAssistant, checkSeconds })`（`CarPorts`） | `vision` | 上で作った `vision` をそのまま（`enabled`・`modelName`・`embed`・`thumbnail`） |
+| | `cameras.list()` | `cameras` の `list()`（部屋に置いたカメラの全部。`available` つき） |
+| | `homeAssistant.cameraSnapshot(entityId)` | 上で作った `homeAssistant` の同じ名前の物（カメラの、いまの 1 枚） |
+| | `checkSeconds`（ports ではない） | `env.CAR_CHECK_SECONDS` |
 | `createHome({ quakeUrl })` | （ports は無い） | `env.QUAKE_WS_URL`（タブレットに教える口。api は、つながない） |
 | `createLlm({ baseUrl, model, apiKey, effort })` | （ports は無い） | `env.LLM_BASE_URL`・`env.LLM_MODEL`・`env.LLM_API_KEY`・`env.LLM_EFFORT` |
 
-`auth`・`devices`・`rooms`・`realtime`・`llm` は、ports を持たない（ルートと関数を、そのまま出している）。
+`auth`・`devices`・`rooms`・`realtime`・`llm`・`vision` は、ports を持たない（ルートと関数を、そのまま出している）。
 
 ### CSRF（別のサイトからの送信）
 
@@ -215,7 +224,9 @@ flowchart TD
 4. `bun run db:deploy` で、試験の DB に migration を当てる。
 5. 作り物の IdP（`@comu/fake-oidc`）を立て、`OIDC_*`・`PUBLIC_ORIGIN`（`https://comu.test`）を、それに合わせる。
 6. `HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` を、その場で起こした作り物の HA（`@comu/fake-home-assistant`。カメラも機器も無く、照明は、初めからある `light.fake_lamp` だけ）に向ける（HA は必ず要るので。開発の HA には、つながない。`homeassistant` の試験は、作り物の HA を自分で立て、`cameras`・`switches`・`home` の試験は、手で書いた ports を使う。`switches.acceptance.test.ts` は、この HA の照明を使う）。
-7. `LLM_BASE_URL`・`LLM_MODEL`・`LLM_API_KEY`・`LLM_EFFORT` を消す（LLM には頼まない。`llm` の試験は、作り物の口＝`@comu/fake-llm` を自分で起こして、引数で渡す）。
+7. 起こした作り物の HA を、`test/home-assistant.ts` に置く（`setTestHomeAssistant`）。全体の試験は、`testHomeAssistant()` で受け取って、HA の側（カメラ・カメラの 1 枚）を動かす（変えた物は、試験の終わりに戻す。`car.acceptance.test.ts` がその形）。
+8. `VISION_MODEL_PATH` を、色の平均を出すだけの小さい ONNX（`src/modules/vision/testdata/tiny-cls.onnx`）に、`CAR_CHECK_SECONDS` を `1` にする（本物のモデルは使わない。開発の `.env` の値も使わない。見張りは 1 秒ごと）。
+9. `LLM_BASE_URL`・`LLM_MODEL`・`LLM_API_KEY`・`LLM_EFFORT` を消す（LLM には頼まない。`llm` の試験は、作り物の口＝`@comu/fake-llm` を自分で起こして、引数で渡す）。
 
 環境変数は、`platform/env.ts` が import された時に 1 度だけ読む。だから、この書き換えは preload（どの試験のファイルよりも前）で行う。**試験の中で環境変数を変えても、効かない**（変えたい時は、別のプロセスで動かす。`src/app.test.ts` の health の 503、`modules/auth/idp-down.test.ts` がその形）。
 
@@ -232,7 +243,7 @@ flowchart TD
 | `resetRedis()` | 試験の Redis（いまの番号だけ）を `FLUSHDB` する。各試験の前に呼ぶ |
 | `eventsDuring(fn)` | `fn` の間に `platform/events` へ知らされた物を、順に返す。聞く側を載せずに、「知らせたこと」だけを確かめる |
 
-`eventsDuring` が聞くのは `rooms.changed`・`devices.changed`・`sounds.changed`・`users.changed`・`calls.changed`・`home.changed`・`cameras.changed`・`switches.changed`・`home.alert`・`device.deleted`・`device.offline`。`DomainEvents` に名前を足したら、ここ（`names`）にも足す（足さないと、その知らせは「出ていない」に見える）。
+`eventsDuring` が聞くのは `rooms.changed`・`devices.changed`・`sounds.changed`・`users.changed`・`calls.changed`・`home.changed`・`cameras.changed`・`switches.changed`・`car.changed`・`home.alert`・`device.deleted`・`device.offline`。`DomainEvents` に名前を足したら、ここ（`names`）にも足す（足さないと、その知らせは「出ていない」に見える）。
 
 ### `test/acceptance.ts`（受け入れ試験の道具）
 
@@ -266,6 +277,7 @@ flowchart TD
 | `src/realtime.acceptance.test.ts` | フェーズ 2 の通し。切符が無ければ 4401。タブレットと人の「つながる・切れる」が、ほかの画面に届き、切れた時刻が一覧に残る。一覧の変更が全員に届く。端末を消すと、その WebSocket は 4403 で閉じる |
 | `src/calls.acceptance.test.ts` | フェーズ 3 の通し。**本物の LiveKit** を相手に、かける → 届く → 出る → 切る。途中から入る。人にかける。放送。つながっていない部屋・断る・自動応答 |
 | `src/switches.acceptance.test.ts` | フェーズ 5 の通し。試験の準備が起こした作り物の HA（初めからある照明 `light.fake_lamp`）を、管理者が部屋に置き、家族とタブレットが消す・点ける。HA まで届き、タブレットの画面に `switches` の `changed` が届く。置くのは管理者だけ |
+| `src/car.acceptance.test.ts` | 「車が家にあるか」の通し。作り物の HA のカメラ（カメラの 1 枚は、色を塗った PNG）と、**本物の ONNX Runtime**（小さいモデル）で、管理者がカメラを選び、「ある時」「ない時」を覚えさせる。見張りが 2 回続けて同じ答えを出すと、様子が変わり、タブレットの画面に `car` の `changed` が届く。変えられるのは管理者だけ |
 | `test/helpers.test.ts` | `resetDb`・`resetRedis` が、本当に空にする |
 | `test/fake-oidc.test.ts` | 作り物の IdP（`packages/fake-oidc`）が、本物と同じ流れで答える（discovery → authorize → token。コードは 1 度きり・PKCE・知らない `redirect_uri` は断る） |
 
@@ -274,7 +286,7 @@ flowchart TD
 ## つながり
 
 - 土台: [土台](platform.md)・[データ](data.md)
-- モジュール: [auth](modules/auth.md)・[devices](modules/devices.md)・[rooms](modules/rooms.md)・[sounds](modules/sounds.md)・[realtime](modules/realtime.md)・[switches](modules/switches.md)・[calls](modules/calls.md)・[cameras](modules/cameras.md)・[homeassistant](modules/homeassistant.md)・[home](modules/home.md)
+- モジュール: [auth](modules/auth.md)・[devices](modules/devices.md)・[rooms](modules/rooms.md)・[sounds](modules/sounds.md)・[realtime](modules/realtime.md)・[switches](modules/switches.md)・[calls](modules/calls.md)・[cameras](modules/cameras.md)・[homeassistant](modules/homeassistant.md)・[home](modules/home.md)・[vision](modules/vision.md)・[car](modules/car.md)
 - 約束（スキーマと型）: [shared](../packages/shared.md)
 - 呼ぶ側: [web の全体](../web/README.md)（`src/api.ts`）・[合図の受け取り](../web/realtime.md)
 - 試験の相手: [fake-oidc](../packages/fake-oidc.md)・[fake-home-assistant](../packages/fake-home-assistant.md)

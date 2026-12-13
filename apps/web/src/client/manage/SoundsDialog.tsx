@@ -200,11 +200,7 @@ function SoundRow({
             disabled={disabled}
             onClick={onListen}
           >
-            {playing ? (
-              <StopIcon className="size-5 shrink-0" />
-            ) : (
-              <PlayIcon className="size-5 shrink-0" />
-            )}
+            {playing ? <StopIcon /> : <PlayIcon />}
             {playing ? "止める" : "聞く"}
           </Button>
           <Button

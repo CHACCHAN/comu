@@ -12,8 +12,8 @@ export type PictureChoice = {
 };
 
 /**
- * 絵の候補を、細い線で区切った格子（2 列）に並べて、1 つを選ぶ。全体で 1 つの枠（平らで、角は立てる）。
- * 選んである升は、濃い縁と、角のチェックの印（絵の地は、明るい時も暗い時もクリームなので、縁は、どちらでも濃い帯の色）。
+ * 絵の候補を、丸い升の格子（2 列）に並べて、1 つを選ぶ。
+ * 選んである升は、濃い縁と、角の丸い ✓ の印（絵の地は、明るい時も暗い時もクリームなので、縁は、どちらでも濃い帯の色）。
  * 中は、本物のラジオボタン（矢印キーで動かせる）。
  * `waiting`（「絵を作っています」）がある間は、候補の代わりに、空の升と、まん中に、その 1 言。
  * 絵は `<img>` で出す（絵の中の物は、動かない）。升の比は 4:3（部屋の画像と同じ）。
@@ -37,15 +37,13 @@ export function PictureChoices({
 }) {
   const name = useId();
   const shown = waiting ? [] : pictures;
-  // 升は、いつも 2 列を埋める（候補が 3 枚の時は、最後に空の升）
-  const blanks = waiting ? cells : shown.length % 2;
   return (
     <div className="relative">
       <div
         role="radiogroup"
         aria-label={label}
         aria-busy={waiting ? true : undefined}
-        className="grid grid-cols-2 gap-px border border-line bg-line"
+        className="grid grid-cols-2 gap-2 md:gap-3"
       >
         {shown.map((picture) => (
           <ChoiceCell
@@ -64,19 +62,23 @@ export function PictureChoices({
             />
           </ChoiceCell>
         ))}
-        {Array.from({ length: blanks }, (_, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: 空の升は、どれも同じ
-          <span key={index} aria-hidden="true" className="block aspect-[4/3] bg-well" />
-        ))}
+        {waiting &&
+          Array.from({ length: cells }, (_, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: 空の升は、どれも同じ
+            <span key={index} aria-hidden="true" className={cx(BLANK_CELL, "aspect-[4/3]")} />
+          ))}
       </div>
       {waiting && <ChoiceWaiting>{waiting}</ChoiceWaiting>}
     </div>
   );
 }
 
+/** 待っている間の、空の升。 */
+export const BLANK_CELL = "rounded-inset bg-well ring-1 ring-line/50";
+
 /**
- * 選ぶ格子の升 1 つ（絵の候補・配置の案。`ui/` の中で使う）。中は、本物のラジオボタンを、升の全部に、見えないまま重ねる。
- * 選んである升は、濃い縁と、角のチェックの印。`description` は、読み上げだけに出す、中身の言葉（配置の案の、物の場所）。
+ * 選ぶ格子の升 1 つ（絵の候補・配置の案・色合い。`ui/` の中で使う）。丸い升。中は、本物のラジオボタンを、升の全部に、見えないまま重ねる。
+ * 選んである升は、濃い縁と、角の丸い ✓ の印。`description` は、読み上げだけに出す、中身の言葉（配置の案の、物の場所）。
  * 大きさ（升の比）は `className` で決める。
  */
 export function ChoiceCell({
@@ -101,8 +103,10 @@ export function ChoiceCell({
   return (
     <label
       className={cx(
-        "relative isolate block cursor-pointer bg-well",
-        "has-focus-visible:z-10 has-focus-visible:outline-3 has-focus-visible:outline-focus has-focus-visible:-outline-offset-3",
+        "relative isolate block cursor-pointer overflow-hidden rounded-inset bg-well",
+        // 選んである升は、升の外に、骨組みの色の輪（絵の色に関わらず、面の地の上で見える）
+        selected ? "ring-3 ring-frame" : "ring-1 ring-line",
+        "has-focus-visible:z-10 has-focus-visible:outline-3 has-focus-visible:outline-focus has-focus-visible:outline-offset-2",
         className,
       )}
     >
@@ -124,11 +128,9 @@ export function ChoiceCell({
       {selected && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 border-[0.22rem] border-band"
+          className="pointer-events-none absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-full bg-frame text-on-frame md:size-8"
         >
-          <span className="absolute top-0 right-0 flex size-8 items-center justify-center bg-band text-on-band md:size-9">
-            <CheckIcon className="size-5" />
-          </span>
+          <CheckIcon className="size-5" />
         </span>
       )}
     </label>

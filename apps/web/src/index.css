@@ -3,22 +3,18 @@
 @import "./calls/call.css";
 /* 色合い（茶のほかの物）。scripts/palettes.ts が作る */
 @import "./palettes.css";
-/* 画面の見た目（ふつうの Web の形。キオスクもクライアントも）。`html[data-side]` の下に効く */
-@import "./web.css";
+/* 画面の見た目（Liquid Glass の形。キオスクもクライアントも）。地と、側ごとの大きさ */
+@import "./glass.css";
 
-/*
- * ふつうの Web の形の時に効かせる class（`web:rounded-none` のように書く）。部品の中で、下の @theme の形（丸み・厚み）を塗り替える。
- * 印（`html[data-side]`）は、どの道でも付いているので、いまは、いつも効く。前の形（キオスクの、ぷっくりした形）の class の上に重ねてある。
- * 部品を直す時は、重なっている前の形の class を消して、`web:` を外してよい（写真で、両方の側が変わらない事を確かめる）。
- */
-@custom-variant web (:root[data-side] &);
+/* `dark:` は、`html[data-theme="dark"]` に従う（Liquid Glass の部品＝src/liquid-glass/ が使う。端末の設定は、Theme.tsx がこの印に直す） */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 /* 側だけに効かせる class。大きさを側で変える時だけ使う（形は、両方の側で同じにする） */
 @custom-variant client (:root[data-side="client"] &);
 @custom-variant kiosk (:root[data-side="kiosk"] &);
 
 /*
  * comu の見た目の決まり（デザイントークン）。方向は「のれん＋まど」（利用者が決めた）:
- * 左ののれん（レール）で行き先を選び、右に、細い線で区切った一覧と升（/ui と同じ「ふつうの Web」の形）。クリームとココアの地に、はちみつの主役。
+ * 左ののれん（レール）で行き先を選び、右に、角の丸い面の一覧と升（Liquid Glass の形。iOS・iPadOS に寄せる。src/glass.css）。クリームとココアの地に、はちみつの主役。
  * 2 m 離れても読めて、押す所が大きく、情報は少なく、高齢の人でも迷わない。明・暗・自動を切り替えられる。
  *
  *   ココア … 骨組み（`frame`。レール・選んである物・入力の枠）。押した結果が「移る・選ぶ」の物
@@ -85,6 +81,25 @@
   --color-hangup: #d33f3a;
   --color-hangup-deep: #8e2320;
   --color-on-hangup: #ffffff;
+  /*
+   * Liquid Glass の部品（src/liquid-glass/）が、自分の class で使う色（Tailwind の既定の値）。
+   * comu の画面では使わない（役目の色を使う）。部品の、ガラスが描かれる前の見た目と、字の色のためだけにある。
+   */
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-neutral-200: oklch(92.2% 0 0);
+  --color-neutral-300: oklch(87% 0 0);
+  --color-neutral-400: oklch(70.8% 0 0);
+  --color-neutral-500: oklch(55.6% 0 0);
+  --color-neutral-600: oklch(43.9% 0 0);
+  --color-neutral-700: oklch(37.1% 0 0);
+  --color-neutral-800: oklch(26.9% 0 0);
+  --color-neutral-900: oklch(20.5% 0 0);
+  --color-red-400: oklch(70.4% 0.191 22.216);
+  --color-red-600: oklch(57.7% 0.245 27.325);
+  --color-blue-500: oklch(62.3% 0.214 259.815);
+  --color-blue-600: oklch(54.6% 0.245 262.881);
+  --color-sky-500: oklch(68.5% 0.169 237.323);
   /* キーボードで動かした時の枠 */
   --color-focus: #1e1914;
   /* 夜: 暗くしている間の、真っ黒な画面（明るい時も暗い時も、同じ黒）。時計の字は、まぶしくない薄い色 */
@@ -94,17 +109,29 @@
   --color-scrim: rgb(43 33 25 / 0.55);
 
   /* --- 文字 --- */
-  /* 角のあるゴシック（M PLUS 1p。本文 400・強め 500・見出し 700）。自分のサーバーから配る（main.tsx で読み込む） */
+  /*
+   * iOS に寄せる（利用者が頼んだ。2026-12-13）: Apple の端末（iPhone・iPad・Mac）では、端末の字（SF と ヒラギノ）。
+   * ほかの端末（壁の Android のタブレット・Windows）では、一緒に配る M PLUS 1p（本文 400・強め 500・見出し 700。main.tsx で読み込む）。
+   * `-apple-system`・`BlinkMacSystemFont`・ヒラギノは、Apple の端末にしか無いので、ほかでは飛ばされる。字は、外から読み込まない。
+   */
   --font-sans:
-    "M PLUS 1p", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", system-ui,
-    sans-serif;
+    -apple-system, BlinkMacSystemFont, "Hiragino Sans", "M PLUS 1p", "Noto Sans JP",
+    "Noto Sans CJK JP", "Yu Gothic UI", system-ui, sans-serif;
   /* 見出し・ボタン・名札・数字も、同じ書体の太字 */
   --font-display:
-    "M PLUS 1p", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", system-ui,
-    sans-serif;
+    -apple-system, BlinkMacSystemFont, "Hiragino Sans", "M PLUS 1p", "Noto Sans JP",
+    "Noto Sans CJK JP", "Yu Gothic UI", system-ui, sans-serif;
+
+  /* 太さ: 読み込んである字は 400・500・700。見出しもボタンも、太くしすぎない */
+  --font-weight-bold: 500;
+  --font-weight-semibold: 700;
+  --font-weight-extrabold: 700;
 
   /* 大きさの段（およそ 1.25 倍ずつ）。日本語は行間を広めに取る */
   --text-*: initial;
+  /* Liquid Glass の部品の中の、いちばん小さい字（comu の画面では使わない。小さい字は `text-sm` まで） */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.5;
   --text-sm: 0.9375rem;
   --text-sm--line-height: 1.6;
   --text-base: 1.0625rem;
@@ -126,15 +153,16 @@
   --text-6xl--line-height: 1;
 
   /* --- 角丸 --- */
-  --radius-*: initial;
-  /* 小さい印・入力欄 */
-  --radius-sm: 0.75rem;
-  /* くぼみ（絵の窓）・知らせ・レールの項目 */
-  --radius-md: 1.25rem;
-  /* カード */
-  --radius-lg: 2.25rem;
-  /* ダイアログ */
-  --radius-xl: 2.5rem;
+  /*
+   * 段は Tailwind の既定（sm 0.25rem・md 0.375rem・lg 0.5rem・xl 0.75rem・2xl 1rem・3xl 1.5rem・4xl 2rem）。
+   * Liquid Glass の部品が、この段で書いてあるので、塗り替えない。comu の面は、下の役目の名前を使う。
+   */
+  /* 面（一覧の枠・升・知らせ）。ライブラリのカード（28px）と同じ丸み */
+  --radius-card: 1.75rem;
+  /* 面の中の小さな物（絵の窓・入力欄・選ぶ升） */
+  --radius-inset: 1.125rem;
+  /* ダイアログ。ライブラリの板（38px）と同じ丸み */
+  --radius-pane: 2.375rem;
   /* ボタン・名札・灯り（丸薬の形） */
   --radius-full: 999px;
 
@@ -144,46 +172,36 @@
   --spacing-touch-lg: 4rem;
   /* 壁のタブレットで、離れた所から手を伸ばして押すもの（出る・切る） */
   --spacing-touch-xl: 5.5rem;
-  /* 帯の高さ（キオスクのレールの頭・通話の画面の頭。クライアントの上の帯は web.css で 3.5rem） */
+  /* 帯の高さ（キオスクのレールの頭・通話の画面の頭。クライアントの上の帯は glass.css で 3.5rem） */
   --spacing-bar: 4.5rem;
   /* 広い画面の左のレール（のれん）の幅 */
   --spacing-rail: 15.5rem;
 
   /* --- 影 --- */
   --shadow-*: initial;
-  /* 影の色。Tailwind は影の値を、使う所へ書き写すので、暗い時に変える物は、色の変数にしておく */
+  /* Liquid Glass の部品の、ガラスが描かれる前の見た目が使う（Tailwind の既定の値） */
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  /* 影の色（前の形の、台と浮いた物の影の色。いまは、どの部品も使っていない。色合い＝palettes.css が、一緒に塗り替える） */
   --color-ledge-shade: #e3d2ba;
   --color-ledge-haze: rgb(61 43 31 / 0.08);
   --color-raised-shade: rgb(61 43 31 / 0.35);
-  /* カードの下の縁（うすい線。押せる物の「台」と見分けられる薄さ） */
-  --shadow-card: 0 0.125rem 0 0 var(--color-ledge-shade);
-  /* 台: 押せる面の下に見える厚み */
-  --shadow-ledge:
-    0 0.375rem 0 0 var(--color-ledge-shade), 0 0.875rem 1.75rem var(--color-ledge-haze);
-  /* 黄の丸い印（進む）の台 */
-  --shadow-ledge-sun: 0 0.28rem 0 0 var(--color-sun-deep);
-  /* 浮いている物（ダイアログ・知らせ） */
-  --shadow-raised: 0 1.25rem 2.5rem -0.75rem var(--color-raised-shade);
-  /* スイッチのつまみの台 */
-  --shadow-knob: 0 0.14rem 0 0 var(--color-raised-shade);
 
   /* --- 動き（CSS だけで済む物。React の動きは src/ui/motion.tsx） --- */
   --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
-  /* 行きすぎてから戻る（ばね） */
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --animate-rise: rise 260ms var(--ease-settle) both;
+  /*
+   * 前は、行きすぎてから戻る、ばねの曲線だった。comu の部品は、弾ませない（ガラスの部品の動きは、Liquid Glass が自分で持つ。
+   * その外で、もう 1 つ弾む物を足すと、画面が落ち着かない）。名前は、使っている所が多いので残す。
+   */
+  --ease-spring: cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-fade: fade 180ms ease-out both;
   /* 写真立ての写真が、前の写真の上に、ゆっくり現れる */
   --animate-develop: fade 1400ms ease-in-out both;
   --animate-pop: pop 320ms var(--ease-spring) both;
   --animate-voice: voice 2.4s ease-in-out infinite;
-  --animate-shine: shine 5.6s ease-in-out 1.2s infinite;
   --animate-blink: blink 2s steps(1, end) infinite;
   /* 同じ場所の言葉・数字・面が入れ替わった時（src/ui/motion.tsx の Swap・Roll） */
   --animate-swap: swap 200ms var(--ease-settle) both;
   --animate-roll: roll 340ms var(--ease-spring) both;
-  /* その場で 1 度だけ跳ねる（点いた灯り・選んだタブの印・できた印） */
-  --animate-hop: hop 520ms var(--ease-settle) both;
   /* 左右に 1 度だけ揺れる（入力の誤り。見落とさないように） */
   --animate-wiggle: wiggle 420ms ease-out both;
   /* ゆっくり浮き沈みする（絵の中の、生きている物） */
@@ -195,16 +213,8 @@
   /* 知らせが消えるまでの残り（左へ縮む）。長さは `animation-duration` で渡す */
   --animate-countdown: countdown 4s linear both;
   /* 灯りの光の輪が、息をするように、ふくらんで消える（いちばん見てほしい灯り 1 つだけ） */
-  --animate-breathe: breathe 2.8s ease-in-out infinite;
-  /* 押した向きへ少し寄って、戻る（カメラの首振りの矢印）。向きは `--nudge-x`・`--nudge-y` で渡す */
-  --animate-nudge: nudge 440ms var(--ease-settle) both;
-
-  @keyframes rise {
-    from {
-      opacity: 0;
-      transform: translateY(1.25rem);
-    }
-  }
+  /* 止めてある（控えめな動き）。名前は、使っている所があるので残す */
+  --animate-breathe: none;
 
   @keyframes fade {
     from {
@@ -229,17 +239,6 @@
     }
   }
 
-  /* つやが、左から右へ 1 度走って、しばらく休む */
-  @keyframes shine {
-    0% {
-      transform: translateX(-130%) skewX(-20deg);
-    }
-    16%,
-    100% {
-      transform: translateX(330%) skewX(-20deg);
-    }
-  }
-
   @keyframes swap {
     from {
       opacity: 0;
@@ -261,24 +260,6 @@
     }
     50% {
       opacity: 0.25;
-    }
-  }
-
-  @keyframes hop {
-    0% {
-      transform: translateY(0) scale(1);
-    }
-    30% {
-      transform: translateY(-22%) scale(1.06, 0.96);
-    }
-    60% {
-      transform: translateY(0) scale(0.97, 1.04);
-    }
-    80% {
-      transform: translateY(-5%) scale(1);
-    }
-    100% {
-      transform: translateY(0) scale(1);
     }
   }
 
@@ -354,12 +335,6 @@
       transform: scale(2.4);
     }
   }
-
-  @keyframes nudge {
-    30% {
-      transform: translate(var(--nudge-x, 0), var(--nudge-y, 0));
-    }
-  }
 }
 
 /*
@@ -412,8 +387,6 @@
   --color-ledge-shade: #120e0a;
   --color-ledge-haze: rgb(0 0 0 / 0.28);
   --color-raised-shade: rgb(0 0 0 / 0.7);
-  /* 押す所の上の縁の光は、暗い地では、ほんのり */
-  --key-shine: 0.07;
 }
 
 /*
@@ -575,140 +548,9 @@
 }
 
 @layer components {
-  /*
-   * 厚みのある押す所。面（::after）が台（::before）の上に載っていて、押すと台へ沈み、離すと跳ねて戻る。
-   * 動かすのは transform だけ。色は `tone-*` で決める。台の分だけ、下に余白を取る。
-   * ボタンは src/ui/Button.tsx が、この組み合わせを作る。ほかの要素（タブ・リンク）にも、そのまま付けられる。
-   */
-  .chunky {
-    --depth: 0.28rem;
-    --face: var(--color-key);
-    --face-low: var(--color-key-low);
-    --ledge: var(--color-key-ledge);
-    --edge: var(--color-key-edge);
-    --gloss: 0;
-    position: relative;
-    isolation: isolate;
-    margin-bottom: var(--depth);
-    transition: transform 380ms var(--ease-spring);
-    -webkit-user-select: none;
-    user-select: none;
-    touch-action: manipulation;
-  }
-
-  .chunky::before,
-  .chunky::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-  }
-
-  /* 台 */
-  .chunky::before {
-    z-index: -3;
-    background: var(--ledge);
-    transform: translateY(var(--depth));
-    transition: transform 380ms var(--ease-spring);
-  }
-
-  /* 面。上の縁に細い光、上半分にうすいつや */
-  .chunky::after {
-    z-index: -2;
-    background:
-      linear-gradient(to bottom, rgb(255 255 255 / var(--gloss)), rgb(255 255 255 / 0) 52%),
-      linear-gradient(to bottom, var(--face), var(--face-low));
-    box-shadow:
-      inset 0 0 0 0.125rem var(--edge),
-      inset 0 0.22rem 0 -0.06rem rgb(255 255 255 / var(--key-shine, 0.45));
-  }
-
-  .chunky:disabled,
-  .chunky[aria-disabled="true"] {
-    pointer-events: none;
-    opacity: 0.5;
-  }
-
-  .chunky:active:not(:disabled, [aria-disabled="true"]) {
-    transform: translateY(calc(var(--depth) - 0.06rem));
-    transition-duration: 70ms;
-  }
-
-  .chunky:active:not(:disabled, [aria-disabled="true"])::before {
-    transform: translateY(0.06rem);
-    transition-duration: 70ms;
-  }
-
-  @media (hover: hover) {
-    .chunky:hover:not(:disabled, [aria-disabled="true"])::after {
-      filter: brightness(1.05);
-    }
-  }
-
-  /* 白（暗い時はこげ茶）: ふつうの押す所 */
-  .tone-surface {
-    --face: var(--color-key);
-    --face-low: var(--color-key-low);
-    --ledge: var(--color-key-ledge);
-    --edge: var(--color-key-edge);
-    color: var(--color-ink);
-  }
-
-  /* 黄: いちばんしてほしい事 */
-  .tone-sun {
-    --face: var(--color-sun-light);
-    --face-low: var(--color-sun);
-    --ledge: var(--color-sun-deep);
-    --edge: var(--color-sun-deep);
-    --gloss: 0.5;
-    color: var(--color-on-sun);
-  }
-
-  /* 青: 選んである・次へ進む */
-  .tone-frame {
-    --face: var(--color-frame);
-    --face-low: color-mix(in srgb, var(--color-frame) 86%, black);
-    --ledge: var(--color-frame-deep);
-    --edge: var(--color-frame-deep);
-    --gloss: 0.1;
-    color: var(--color-on-frame);
-  }
-
-  .tone-answer {
-    --face: var(--color-answer);
-    --face-low: color-mix(in srgb, var(--color-answer) 86%, black);
-    --ledge: var(--color-answer-deep);
-    --edge: var(--color-answer-deep);
-    --gloss: 0.1;
-    color: var(--color-on-answer);
-  }
-
-  .tone-hangup {
-    --face: var(--color-hangup);
-    --face-low: color-mix(in srgb, var(--color-hangup) 88%, black);
-    --ledge: var(--color-hangup-deep);
-    --edge: var(--color-hangup-deep);
-    --gloss: 0.1;
-    color: var(--color-on-hangup);
-  }
-
-  .tone-danger {
-    --face: var(--color-danger);
-    --face-low: color-mix(in srgb, var(--color-danger) 88%, black);
-    --ledge: var(--color-danger-deep);
-    --edge: var(--color-danger-deep);
-    --gloss: 0.1;
-    color: var(--color-on-danger);
-  }
-
-  /* 灯りの色: 気づいてほしい状態になっている物（切ってあるマイク、など） */
-  .tone-lamp {
-    --face: var(--color-lamp-wash);
-    --face-low: var(--color-lamp-wash);
-    --ledge: var(--color-lamp);
-    --edge: var(--color-lamp);
-    color: var(--color-ink);
+  /* 絵の中の、選んだ範囲（src/ui/RegionPicker.tsx）。範囲の外を、暗くして見せる（入れ物が、はみ出しを切る） */
+  .region-box {
+    box-shadow: 0 0 0 100vmax var(--color-scrim);
   }
 
   /*
@@ -731,102 +573,10 @@
     mix-blend-mode: overlay;
     pointer-events: none;
   }
-
-  /* 黄のボタンの上を、ときどき走るつや（`<Button shine>`）。1 画面に 1 つまで */
-  .shine {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    overflow: hidden;
-    border-radius: inherit;
-    pointer-events: none;
-  }
-
-  .shine::before {
-    content: "";
-    position: absolute;
-    top: -20%;
-    bottom: -20%;
-    left: 0;
-    width: 30%;
-    background: linear-gradient(
-      to right,
-      rgb(255 255 255 / 0),
-      rgb(255 255 255 / 0.75),
-      rgb(255 255 255 / 0)
-    );
-    animation: var(--animate-shine);
-  }
-
-  /* 厚みの無い押す所（字だけのボタン・行）。押している間、少し縮む */
-  .pressable {
-    transition:
-      transform 320ms var(--ease-spring),
-      background-color 150ms;
-    touch-action: manipulation;
-  }
-
-  .pressable:active:not(:disabled) {
-    transform: scale(0.96);
-    transition-duration: 70ms;
-  }
-
-  /* ダイアログ: スマホでは下から出るシート、広い画面では中央に跳ねて出る。閉じる時は短く引っ込む */
-  .dialog-panel {
-    animation: sheet-in 300ms var(--ease-settle) both;
-  }
-
-  .dialog-panel::backdrop {
-    background: var(--color-scrim);
-    animation: fade 200ms ease-out both;
-  }
-
-  .dialog-panel[data-closing] {
-    animation: sheet-out 140ms ease-in both;
-  }
-
-  .dialog-panel[data-closing]::backdrop {
-    animation: fade-out 140ms ease-in both;
-  }
-
-  @media (width >= 40rem) {
-    .dialog-panel {
-      animation: pop 320ms var(--ease-spring) both;
-    }
-
-    .dialog-panel[data-closing] {
-      animation: pop-out 140ms ease-in both;
-    }
-  }
-}
-
-@keyframes sheet-in {
-  from {
-    transform: translateY(100%);
-  }
-}
-
-@keyframes sheet-out {
-  to {
-    transform: translateY(100%);
-  }
-}
-
-@keyframes pop-out {
-  to {
-    opacity: 0;
-    transform: scale(0.94);
-  }
-}
-
-@keyframes fade-out {
-  to {
-    opacity: 0;
-  }
 }
 
 /*
- * 動きを減らす設定の端末では、静かにする: くり返す動きは止め、出入りは短いフェードだけ、押した時は沈ませない。
+ * 動きを減らす設定の端末では、静かにする: くり返す動きは止め、出入りは短いフェードだけ。
  * （React の動きは、src/ui/motion.tsx の `MotionRoot` が同じ設定を見て、位置の動きを止める）
  * レイヤーの外に書いているので、Tailwind のユーティリティ（レイヤーの中）より強い。
  */
@@ -840,28 +590,10 @@
     transition-duration: 150ms;
   }
 
-  .animate-rise,
   .animate-pop,
   .animate-swap,
-  .animate-roll,
-  .dialog-panel,
-  .dialog-panel::backdrop {
+  .animate-roll {
     animation: fade 180ms ease-out both;
-  }
-
-  .dialog-panel[data-closing],
-  .dialog-panel[data-closing]::backdrop {
-    animation: fade-out 120ms ease-in both;
-  }
-
-  .chunky:active:not(:disabled, [aria-disabled="true"]),
-  .pressable:active:not(:disabled) {
-    transform: none;
-    opacity: 0.8;
-  }
-
-  .chunky:active:not(:disabled, [aria-disabled="true"])::before {
-    transform: translateY(var(--depth));
   }
 }
 

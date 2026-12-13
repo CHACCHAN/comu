@@ -49,7 +49,7 @@ function cellOf(widget: HomeWidget): CSSProperties {
 
 /**
  * キオスクのホーム（スマートホームのトップ画面）。管理者が決めた配置の通りに、時計・天気予報・ニュース・写真・いまの様子を並べる。
- * 見た目は /ui のホームの升と同じ（`ui/HomeTile.tsx`）: 細い線で区切った升に、大きな平らな見出し。動きは、すっと出るだけ。
+ * 見た目は iPadOS のホーム画面のウィジェットの形（`ui/HomeTile.tsx`）: 間をあけて並ぶ、角の丸い面。動きは、すっと出るだけ。
  * `fit` の時（広い画面）は、見えている広さにぴったり収め、送らずに全部が見える。
  * 狭い画面（縦に置いたタブレット）では、上から順に、縦に積む。「いまの様子」は、いちばん上に 1 行の札（`NowPill`）にして出す。
  * 面を押すと、その面だけが、ホームいっぱいに広がる（レールは、そのまま）。広げた面では、詳しく見られる
@@ -211,7 +211,7 @@ export function HomeBoard({
               onClick={(event) => open(widget.kind, event.detail === 0)}
               className="absolute right-3 bottom-3 opacity-0 focus-visible:opacity-100"
             >
-              <ExpandIcon className="size-5 shrink-0" />
+              <ExpandIcon />
               {WIDGETS[widget.kind].name}を広げる
             </Button>
           </div>

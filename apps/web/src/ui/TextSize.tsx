@@ -31,7 +31,7 @@ export function applyStoredTextSize(): void {
   apply(stored());
 }
 
-/** 文字サイズの切り替え（標準・大）。画面の下の帯と、「その他」に置く。 */
+/** 文字サイズの切り替え（標準・大）。左に名前、右に、選ぶ所。画面の下の帯と、「この画面」の設定（`ScreenSettings`）に置く。 */
 export function TextSizeSwitch({ className }: { className?: string }) {
   const [size, setSize] = useState<TextSize>(stored);
 
@@ -47,11 +47,7 @@ export function TextSizeSwitch({ className }: { className?: string }) {
 
   return (
     <Segmented
-      label={
-        <>
-          文字<span className="max-sm:sr-only">サイズ</span>
-        </>
-      }
+      label="文字サイズ"
       options={OPTIONS}
       value={size}
       onChange={choose}

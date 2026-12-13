@@ -24,6 +24,7 @@ export function CameraView({
   edgeControls = false,
   sound = false,
   onAudio,
+  framed = true,
   className,
 }: {
   camera: Camera;
@@ -33,6 +34,11 @@ export function CameraView({
   sound?: boolean;
   /** カメラの音が届いたか。 */
   onAudio?: (audio: boolean) => void;
+  /**
+   * 窓に、自分の丸い角と縁を付けるか。置く側の枠（`CameraStage` → `PageStage`）に、ぴったり入れる時は false
+   * （角と縁は、その枠が持つ）。
+   */
+  framed?: boolean;
   className?: string;
 }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -72,9 +78,10 @@ export function CameraView({
       aria-label={`カメラ「${camera.name}」`}
       className={cx(
         // 映像（16:9）と、映っていない時の言葉を、同じ所に重ねる。言葉が入らない時（狭い画面）は、窓の方が伸びる
-        "@container relative grid w-full overflow-hidden rounded-md bg-well md:rounded-lg",
+        "@container relative grid w-full overflow-hidden bg-well",
+        framed && "rounded-card",
         // HA でカメラが使えない間は、つながらない物と同じく、点線の縁
-        !camera.available && "border-[0.15rem] border-line-strong border-dashed",
+        framed && !camera.available && "border-2 border-line-strong border-dashed",
         className,
       )}
     >
@@ -153,7 +160,7 @@ function Lull({
       {reason && <p className="max-w-[30em] text-sm text-ink-soft @xl:text-xl">{reason}</p>}
       {onRetry && (
         <Button size="lg" className="mt-1 @xl:mt-2" onClick={onRetry}>
-          <RetryIcon className="size-6 shrink-0" />
+          <RetryIcon />
           もう一度
         </Button>
       )}

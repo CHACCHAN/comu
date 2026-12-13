@@ -9,11 +9,20 @@ type Size = "md" | "lg" | "hero" | "xl";
 /** 灯り。点いていれば、いまつながる（つながっている）。 */
 export type PlateLamp = "lit" | "unlit" | "unknown";
 
-const SIZE: Record<Size, string> = {
-  md: "px-[0.6em] py-[0.16em] text-lg",
-  lg: "px-[0.6em] py-[0.16em] text-lg lg:text-xl",
-  hero: "px-[0.5em] py-[0.12em] text-3xl lg:text-4xl",
-  xl: "px-[0.5em] py-[0.14em] text-3xl sm:text-4xl lg:text-5xl",
+/** 字の大きさ（表札も、板の無い名前も、同じ段）。 */
+const TEXT: Record<Size, string> = {
+  md: "text-lg",
+  lg: "text-lg lg:text-xl",
+  hero: "text-3xl lg:text-4xl",
+  xl: "text-3xl sm:text-4xl lg:text-5xl",
+};
+
+/** 表札の板の余白（丸薬の形なので、左右を広めに）。 */
+const PAD: Record<Size, string> = {
+  md: "px-[0.8em] py-[0.16em]",
+  lg: "px-[0.8em] py-[0.16em]",
+  hero: "px-[0.7em] py-[0.12em]",
+  xl: "px-[0.7em] py-[0.14em]",
 };
 
 const BULB: Record<PlateLamp, string> = {
@@ -60,8 +69,8 @@ export function Lamp({ state, className }: { state: PlateLamp; className?: strin
 }
 
 /**
- * 部屋の名前を、選ぶ行・ダイアログの中に出す時の形。キオスクでは表札（`Plate`）、クライアントでは、ふつうの字
- * （クライアントの面には、表札を置かない決まり）。
+ * 部屋の名前を、選ぶ行・ダイアログ・通話の画面に出す時の形。板の無い、ふつうの太い字（大きさは `Plate` と同じ段）。
+ * `lamp` を渡すと、名前の左に灯りを付ける。名前は折らない（長い名前は「…」）。
  */
 export function RoomName({
   size = "lg",
@@ -75,22 +84,27 @@ export function RoomName({
   children: ReactNode;
 }) {
   return (
-    <Plate
-      size={size}
-      lamp={lamp}
+    <span
       className={cx(
-        "web:rounded-none web:bg-transparent web:p-0 web:font-bold web:text-inherit web:inset-shadow-none web:shadow-none",
+        "max-w-full overflow-hidden text-ellipsis whitespace-nowrap font-bold font-display leading-snug",
+        lamp === undefined ? "inline-block" : "inline-flex items-center gap-[0.45em]",
+        TEXT[size],
         className,
       )}
     >
-      {children}
-    </Plate>
+      {lamp !== undefined && <Lamp state={lamp} />}
+      {lamp === undefined ? (
+        children
+      ) : (
+        <span className="min-w-0 overflow-hidden text-ellipsis">{children}</span>
+      )}
+    </span>
   );
 }
 
 /**
- * 部屋の名札（表札）。部屋の名前は、どの画面でもこの形で出す: 角の丸い板に、丸ゴシックの太い字。
- * 明るい時はココアの板にクリームの字、暗い時はクリームの板に濃い茶の字。板の下の縁に、うすい影（厚み）。
+ * 部屋の名札（表札）。部屋の名前を、札にして出す所（出られなかった呼び出し・音のダイアログ・通話）で使う:
+ * 丸薬の形の、平らな板に、太い字。明るい時はココアの板にクリームの字、暗い時はクリームの板に濃い茶の字。
  * `lamp` を渡すと、名前の左に灯りを付ける（灯りは、板の色に負けないように、小さな受け皿に載せる）。
  */
 export function Plate({
@@ -108,19 +122,17 @@ export function Plate({
     <span
       className={cx(
         // 名前は折らない（長い名前は、板の中で「…」にする）
-        "max-w-full overflow-hidden text-ellipsis whitespace-nowrap rounded-[0.4em] bg-plate font-display font-extrabold text-on-plate leading-snug",
-        "inset-shadow-[0_-0.1em_0_0_color-mix(in_srgb,var(--color-plate)_72%,black)]",
-        // クライアント（ふつうの Web の形）では、平らな四角い札
-        "web:rounded-none web:inset-shadow-none",
+        "max-w-full overflow-hidden text-ellipsis whitespace-nowrap rounded-full bg-plate font-bold font-display text-on-plate leading-snug",
         lamp === undefined ? "inline-block" : "inline-flex items-center gap-[0.45em]",
-        SIZE[size],
+        PAD[size],
+        TEXT[size],
         className,
       )}
     >
       {lamp !== undefined && (
         <span
           aria-hidden="true"
-          className="flex shrink-0 items-center justify-center rounded-full bg-on-plate/15 p-[0.14em] web:bg-transparent"
+          className="flex shrink-0 items-center justify-center rounded-full bg-on-plate/15 p-[0.14em]"
         >
           <Lamp state={lamp} />
         </span>

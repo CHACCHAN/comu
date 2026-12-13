@@ -79,7 +79,7 @@ export function MissedCalls({
                     dismiss.mutate(latest.at);
                   }}
                 >
-                  <CheckIcon className="size-6 shrink-0" />
+                  <CheckIcon />
                   見ました
                 </Button>
               </>
@@ -145,7 +145,7 @@ function CallBack({
         if (await calling.start(WHERE, request)) onStarted();
       }}
     >
-      {!pending && <PhoneIcon className="size-6 shrink-0" />}
+      {!pending && <PhoneIcon />}
       呼び返す
     </Button>
   );

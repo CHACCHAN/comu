@@ -17,6 +17,7 @@ import { useAlertPreview } from "../../alerts/AlertProvider";
 import { decodeSound, dropCustomSound, previewAlarm, putCustomSound } from "../../calls/sounds";
 import { errorMessage } from "../../messages";
 import { useSaveSound, useSounds, useUpdateHomeSettings } from "../../queries";
+import { ActionButton } from "../../ui/ActionButton";
 import { Button } from "../../ui/Button";
 import { ChoiceList, ChoiceRow } from "../../ui/ChoiceRow";
 import { Dialog, DialogActions, DialogLead, DialogNote, DialogRow } from "../../ui/Dialog";
@@ -308,6 +309,7 @@ export function QuakeSettingsDialog({ home, onClose }: { home: Home; onClose: ()
             legend="自分で入れた音のファイル"
             showLegend
             hint={hasCustom ? "ファイルが入っています" : "まだ入っていません"}
+            after={soundFailure && <Notice tone="danger">{soundFailure}</Notice>}
           >
             <DialogNote>
               音のファイル（MP3・WAV など。2 MB まで）を入れると、その音を、くり返し鳴らせます。NHK
@@ -333,7 +335,6 @@ export function QuakeSettingsDialog({ home, onClose }: { home: Home; onClose: ()
                 </Button>
               )}
             </DialogRow>
-            {soundFailure && <Notice tone="danger">{soundFailure}</Notice>}
           </FieldGroup>
         </FieldGroup>
 
@@ -350,7 +351,7 @@ export function QuakeSettingsDialog({ home, onClose }: { home: Home; onClose: ()
                 alerts.preview("eew", { sound, local: trialLocal });
               }}
             >
-              <AlertIcon className="size-5 shrink-0" />
+              <AlertIcon />
               緊急地震速報を試す
             </Button>
             <Button
@@ -367,9 +368,9 @@ export function QuakeSettingsDialog({ home, onClose }: { home: Home; onClose: ()
 
         {update.isError && <Notice tone="danger">{errorMessage(update.error)}</Notice>}
         <DialogActions>
-          <Button type="submit" variant="primary" busy={update.isPending}>
+          <ActionButton type="submit" busy={update.isPending} failed={update.isError}>
             保存する
-          </Button>
+          </ActionButton>
           <Button onClick={onClose}>やめる</Button>
         </DialogActions>
       </form>
@@ -404,11 +405,7 @@ function ListenButton({
       disabled={disabled}
       onClick={onClick}
     >
-      {playing ? (
-        <StopIcon className="size-5 shrink-0" />
-      ) : (
-        <PlayIcon className="size-5 shrink-0" />
-      )}
+      {playing ? <StopIcon /> : <PlayIcon />}
       {playing ? "止める" : "聞く"}
     </Button>
   );

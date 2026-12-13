@@ -16,6 +16,8 @@ import { Button } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { AlertIcon, BangIcon, CheckIcon, CloseIcon, PinIcon } from "../ui/icons";
 import { PopIn, Presence } from "../ui/motion";
+import { OnPane } from "../ui/on-pane";
+import { useOverLayers } from "../ui/over-layers";
 import { useQuakeFeed } from "./useQuakeFeed";
 import {
   type EewAlert,
@@ -224,7 +226,11 @@ export function AlertProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** 緊急地震速報の画面。画面いっぱいの赤い面に、大きな字。ほかの画面（通話・ダイアログ）の上に出る。 */
+/**
+ * 緊急地震速報の画面（iOS の緊急速報の形）。暗くした画面の上に、画面いっぱいに近い、大きな赤い丸い板。
+ * 見出しは太く大きく。ほかの画面（通話・ダイアログ）の上に出る。
+ * いちばん目立つ知らせなので、板はガラスにしない（赤い地に、白い字。札は、角の丸い平らな面）。ガラスは「閉じる」だけ。
+ */
 function EewScreen({
   alert,
   trial,
@@ -236,6 +242,8 @@ function EewScreen({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // 開いているダイアログ（管理者の「地震の知らせを決める」）の上に出ても、「閉じる」が、1 度で効くように
+  useOverLayers(ref);
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog || dialog.open) return;
@@ -255,99 +263,110 @@ function EewScreen({
       role="alertdialog"
       aria-label="緊急地震速報"
       tabIndex={-1}
+      // 開いている間、下に隠れているページを、画面の外へよける（`calls/call.css` の終わり）
+      data-covers-page=""
       onCancel={(event) => {
         event.preventDefault();
         onClose();
       }}
-      className={cx(
-        // 入りきらない時は、上から見せて、送れるようにする（まん中に寄せたままだと、上が切れて、送っても見えない）
-        "fixed inset-0 m-0 flex h-dvh max-h-none w-full max-w-none flex-col items-center justify-center-safe gap-3 overflow-y-auto p-4 text-center outline-none sm:gap-5 sm:p-6",
-        alert.cancelled
-          ? "bg-surface text-ink backdrop:bg-surface"
-          : "bg-danger text-on-danger backdrop:bg-danger",
-      )}
+      // 後ろの画面は、暗くして隠す。板は、まわりに少しだけ余白を取って、画面いっぱいに出す
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-night/80 p-2 outline-none backdrop:bg-night sm:p-4"
     >
-      {trial && (
-        <p className="text-balance bg-on-danger px-5 py-2 font-display font-extrabold text-danger">
-          これは、試しの表示です。地震は、起きていません。
-        </p>
-      )}
-      <p className="flex items-center gap-3 font-display text-3xl font-extrabold sm:text-4xl">
-        <AlertIcon className={cx("size-[1em] shrink-0", !alert.cancelled && "animate-voice")} />
-        緊急地震速報
-      </p>
-      {alert.cancelled ? (
-        <p className="max-w-[26em] text-balance font-display text-xl font-extrabold">
-          さきほどの緊急地震速報は、取り消されました。
-        </p>
-      ) : (
-        <>
-          <p className="font-display text-2xl font-extrabold sm:text-3xl">
-            <span className="inline-block">強い揺れに、</span>
-            <span className="inline-block">警戒してください</span>
+      <div
+        className={cx(
+          // 入りきらない時は、上から見せて、送れるようにする（まん中に寄せたままだと、上が切れて、送っても見えない）
+          "flex min-h-full flex-col items-center justify-center-safe gap-3 rounded-pane p-4 text-center sm:gap-5 sm:p-6",
+          alert.cancelled ? "bg-surface text-ink" : "bg-danger text-on-danger",
+        )}
+      >
+        {trial && (
+          <p className="text-balance rounded-card bg-on-danger px-5 py-2 font-display font-extrabold text-danger">
+            これは、試しの表示です。地震は、起きていません。
           </p>
-          {mine[0] && (
-            // 地域の名前と、震度の間でだけ、折り返す
-            <p className="bg-on-danger px-5 py-3 font-display text-xl font-extrabold leading-snug text-danger md:text-3xl md:leading-snug">
-              <span className="inline-block">
-                <PinIcon className="mr-2 inline size-[1.1em] align-[-0.2em]" />
-                {mine[0].name}
-                {mine.length > 1 && " など"}
-              </span>
-              {mineRange !== null && (
-                <>
-                  {"　"}
-                  <span className="inline-block">{mineRange}</span>
-                </>
-              )}
+        )}
+        <p className="flex items-center gap-3 font-display text-3xl font-extrabold sm:text-4xl">
+          <AlertIcon className={cx("size-[1em] shrink-0", !alert.cancelled && "animate-voice")} />
+          緊急地震速報
+        </p>
+        {alert.cancelled ? (
+          <p className="max-w-[26em] text-balance font-display text-xl font-extrabold">
+            さきほどの緊急地震速報は、取り消されました。
+          </p>
+        ) : (
+          <>
+            <p className="font-display text-2xl font-extrabold sm:text-3xl">
+              <span className="inline-block">強い揺れに、</span>
+              <span className="inline-block">警戒してください</span>
             </p>
-          )}
-          {alert.hypocenter !== null && <p className="text-lg">震源: {alert.hypocenter}</p>}
-          {shown.length > 0 && (
-            <ul
-              aria-label="強い揺れが予想される地域"
-              className="flex max-w-[60rem] flex-wrap items-center justify-center gap-2 sm:gap-2.5"
-            >
-              {shown.map((area) => (
-                <li
-                  key={area.name}
-                  className={cx(
-                    "flex min-h-10 items-center gap-2 border px-3 py-0.5 font-display text-base font-extrabold sm:min-h-11 sm:px-4 sm:py-1 sm:text-lg",
-                    // この家のある地域は、塗った札に「ここ」の印（色だけで見分けさせない）
-                    area.mine
-                      ? "border-on-danger bg-on-danger pl-2 text-danger"
-                      : "border-on-danger/60",
-                  )}
-                >
-                  {area.mine && (
-                    <span className="flex items-center gap-1 bg-danger px-2 text-base text-on-danger">
-                      <PinIcon className="size-5 shrink-0" />
-                      ここ
-                    </span>
-                  )}
-                  {area.name}
-                </li>
-              ))}
-              {more > 0 && (
-                <li className="px-2 py-1 font-display text-lg font-extrabold">ほか {more} 地域</li>
-              )}
-            </ul>
-          )}
-        </>
-      )}
-      <Button size="lg" className="sm:mt-2" onClick={onClose}>
-        <CloseIcon />
-        閉じる
-      </Button>
-      <p className="max-w-[40em] text-pretty text-sm opacity-85">
-        気象庁の緊急地震速報（警報）を、P2P地震情報から受けています。届くのが遅れる・届かないことがあります。
-      </p>
+            {mine[0] && (
+              // 地域の名前と、震度の間でだけ、折り返す
+              <p className="rounded-card bg-on-danger px-5 py-3 font-display text-xl font-extrabold leading-snug text-danger md:text-3xl md:leading-snug">
+                <span className="inline-block">
+                  <PinIcon className="mr-2 inline size-[1.1em] align-[-0.2em]" />
+                  {mine[0].name}
+                  {mine.length > 1 && " など"}
+                </span>
+                {mineRange !== null && (
+                  <>
+                    {"　"}
+                    <span className="inline-block">{mineRange}</span>
+                  </>
+                )}
+              </p>
+            )}
+            {alert.hypocenter !== null && <p className="text-lg">震源: {alert.hypocenter}</p>}
+            {shown.length > 0 && (
+              <ul
+                aria-label="強い揺れが予想される地域"
+                className="flex max-w-[60rem] flex-wrap items-center justify-center gap-2 sm:gap-2.5"
+              >
+                {shown.map((area) => (
+                  <li
+                    key={area.name}
+                    className={cx(
+                      "flex min-h-10 items-center gap-2 rounded-full border px-3 py-0.5 font-display text-base font-extrabold sm:min-h-11 sm:px-4 sm:py-1 sm:text-lg",
+                      // この家のある地域は、塗った札に「ここ」の印（色だけで見分けさせない）
+                      area.mine
+                        ? "border-on-danger bg-on-danger pl-1.5 text-danger"
+                        : "border-on-danger/60",
+                    )}
+                  >
+                    {area.mine && (
+                      <span className="flex items-center gap-1 rounded-full bg-danger px-2 text-base text-on-danger">
+                        <PinIcon className="size-5 shrink-0" />
+                        ここ
+                      </span>
+                    )}
+                    {area.name}
+                  </li>
+                ))}
+                {more > 0 && (
+                  <li className="px-2 py-1 font-display text-lg font-extrabold">
+                    ほか {more} 地域
+                  </li>
+                )}
+              </ul>
+            )}
+          </>
+        )}
+        {/* 画面をおおうので、透明なガラスは、すっかり覆う（うすいままだと、下に隠れているページが、ガラスに写る） */}
+        <OnPane value={true}>
+          <Button size="lg" className="sm:mt-2" onClick={onClose}>
+            <CloseIcon />
+            閉じる
+          </Button>
+        </OnPane>
+        <p className="max-w-[40em] text-pretty text-sm opacity-85">
+          気象庁の緊急地震速報（警報）を、P2P地震情報から受けています。届くのが遅れる・届かないことがあります。
+        </p>
+      </div>
     </dialog>
   );
 }
 
 /**
- * 地震情報。画面のいちばん上に、横いっぱいの帯で、しばらく出す（下の画面は、そのまま使える）。
+ * 地震情報。画面のいちばん上に、横いっぱいの、角の丸い面で、しばらく出す（下の画面は、そのまま使える）。
+ * 面はガラスにしない（灯りのうすい色の、平らな面に、灯りの色の縁。字が、後ろの画面に左右されない）。ガラスは「閉じる」だけ。
  * 帯の高さの分だけ、画面の中身を下へ押し下げる（中身に重ならない）: 帯の高さを、根の要素の `--alert-space` に入れ、
  * 画面の枠（src/ui/Shell.tsx の `AppShell`・src/ui/WebPage.tsx の `WebShell`）が、その分だけ上を空ける。
  * いちばん大事な津波の 1 行は、大きく太く。安心してよい時はチェックの印、海から離れる時は赤。
@@ -383,24 +402,24 @@ function QuakeBanner({
   return (
     <div
       ref={ref}
-      className="pointer-events-none fixed inset-x-0 top-0 z-40 flex justify-center pt-[env(safe-area-inset-top)]"
+      className="pointer-events-none fixed inset-x-0 top-0 z-40 flex justify-center px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 md:px-3"
     >
       <PopIn
         role="status"
-        className="pointer-events-auto w-full border-lamp border-b-2 bg-lamp-wash"
+        className="pointer-events-auto w-full max-w-[80rem] rounded-card bg-lamp-wash ring-2 ring-lamp"
       >
         {/*
           スマホ: 上の段に「！」・いつどこで・閉じる。その下に、震度と津波の 1 行を、幅いっぱいに（帯を低くする）
           広い画面: 「！」の右に、全部を縦に並べる（震度と津波の 1 行は、「閉じる」の下まで使う）
         */}
-        <div className="page-gutter mx-auto grid w-full max-w-[80rem] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3 md:items-start md:gap-x-5 md:gap-y-1.5 md:py-4">
-          {/* 「！」は、灯りの色の字を、濃い茶の升に載せる（明るい時も暗い時も、はっきり見える） */}
-          <span className="flex size-11 shrink-0 items-center justify-center bg-on-lamp text-lamp md:row-span-2 md:mt-0.5 md:size-14">
+        <div className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-3 md:items-start md:gap-x-5 md:gap-y-1.5 md:px-5 md:py-4">
+          {/* 「！」は、灯りの色の字を、濃い茶の丸に載せる（明るい時も暗い時も、はっきり見える） */}
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-on-lamp text-lamp md:row-span-2 md:mt-0.5 md:size-14">
             <BangIcon className="size-6 md:size-8" />
           </span>
           <div className="flex min-w-0 flex-col gap-1.5">
             {trial && (
-              <p className="self-start bg-surface px-3 py-0.5 font-display text-sm font-extrabold md:text-base">
+              <p className="self-start rounded-inset bg-surface px-3 py-0.5 font-display text-sm font-extrabold md:text-base">
                 これは、試しの表示です。地震は、起きていません。
               </p>
             )}
@@ -410,7 +429,7 @@ function QuakeBanner({
             </p>
           </div>
           <Button aria-label="地震情報を閉じる" className="self-start" onClick={onClose}>
-            <CloseIcon className="size-6 shrink-0" />
+            <CloseIcon />
             {/* 狭い画面では、印だけを見せる */}
             <span aria-hidden="true" className="max-md:sr-only">
               閉じる
@@ -423,12 +442,12 @@ function QuakeBanner({
             {tsunami !== null && (
               <p
                 className={cx(
-                  "flex items-center gap-3 self-start px-4 py-2 font-display text-lg font-extrabold leading-snug md:mt-1 md:text-3xl md:leading-snug",
+                  "flex items-center gap-3 self-start rounded-inset px-4 py-2 font-display text-lg font-extrabold leading-snug md:mt-1 md:text-3xl md:leading-snug",
                   tone === "warn" ? "bg-danger text-on-danger" : "bg-surface text-ink",
                 )}
               >
                 {tone === "safe" ? (
-                  <span className="flex size-8 shrink-0 items-center justify-center bg-frame text-on-frame md:size-11">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-frame text-on-frame md:size-11">
                     <CheckIcon className="size-5 md:size-7" />
                   </span>
                 ) : (

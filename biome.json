@@ -11,6 +11,7 @@
       "!**/prisma/migrations",
       "!**/*.md",
       "!helm/*/templates",
+      "!apps/web/src/liquid-glass",
       "!!.devcontainer/caddy/data",
       "!!.devcontainer/data"
     ]

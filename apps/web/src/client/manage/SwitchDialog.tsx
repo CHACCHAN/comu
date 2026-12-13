@@ -96,7 +96,7 @@ export function SwitchDialog({
       />
 
       <Button variant="danger-quiet" className="self-start" onClick={() => setConfirming(true)}>
-        <TrashIcon className="size-5 shrink-0" />
+        <TrashIcon />
         この{noun}を削除する
       </Button>
     </Dialog>

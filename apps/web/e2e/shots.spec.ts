@@ -40,6 +40,7 @@ import {
   seedRoom,
   setHomeAssistantCameraState,
   startRegistration,
+  statusOf,
   submitAddDevice,
   test,
   videoOf,
@@ -68,7 +69,7 @@ test("各画面の写真を撮る", async ({ browser }) => {
   await login(admin, "admin");
   await addRoom(admin, "リビング");
   // 「追加しました」の知らせが消えてから、次の写真を撮る
-  await expect(admin.getByRole("status")).toHaveCount(0);
+  await expect(statusOf(admin)).toHaveCount(0);
 
   const code = await startRegistration(tablet);
   await shoot(tablet, "pair.tablet.light");
@@ -94,7 +95,7 @@ test("各画面の写真を撮る", async ({ browser }) => {
 
   await addRoom(admin, "書斎");
   await expect(roomPanel(admin, "リビング")).toContainText("つながっています");
-  await expect(admin.getByRole("status")).toHaveCount(0);
+  await expect(statusOf(admin)).toHaveCount(0);
   await shoot(admin, "admin-manage.tablet.light");
   await openRoom(admin, "リビング");
   await expect(deviceCard(admin, LIVING_TABLET)).toHaveAccessibleDescription("呼べる");
@@ -227,7 +228,7 @@ test("カメラの画面の写真を撮る", async ({ browser }) => {
   await shoot(admin, "add-camera-filled.tablet.light");
   await dialog.getByRole("button", { name: "登録する" }).click();
   await expect(dialog).toBeHidden();
-  await expect(admin.getByRole("status")).toHaveCount(0);
+  await expect(statusOf(admin)).toHaveCount(0);
   await shoot(admin, "manage-camera.tablet.light");
 
   const living = await openTablet(browser, admin, {
@@ -257,7 +258,7 @@ test("カメラの画面の写真を撮る", async ({ browser }) => {
     .toBeGreaterThan(0);
   await shoot(phone, "camera-view.phone.dark");
   await setHomeAssistantCameraState(FAKE_HOME_ASSISTANT.cameras.living.entityId, "unavailable");
-  await expect(onPhone.getByRole("status")).toContainText("いまは映せません");
+  await expect(statusOf(onPhone)).toContainText("いまは映せません");
   await shoot(phone, "camera-unavailable.phone.dark");
 });
 
@@ -378,7 +379,7 @@ test("ホームの画面の写真を撮る", async ({ browser }) => {
       points: [{ pref: "千葉県", scale: 40 }],
     }),
   );
-  await expect(tablet.getByRole("status").filter({ hasText: "地震情報" })).toBeVisible();
+  await expect(statusOf(tablet).filter({ hasText: "地震情報" })).toBeVisible();
   await shoot(tablet, "quake-info.tablet.light");
   // 地震の知らせは、タブレットだけ（スマホには、出ない）
   await expect(phone.getByRole("button", { name: "地震情報を閉じる" })).toHaveCount(0);

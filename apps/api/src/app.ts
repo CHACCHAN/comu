@@ -8,6 +8,7 @@ import { HTTPException } from "hono/http-exception";
 import { authRoutes, listUsers, resolveSessionPrincipal, userRoutes } from "./modules/auth";
 import { createCalls } from "./modules/calls";
 import { createCameras } from "./modules/cameras";
+import { createCar } from "./modules/car";
 import {
   deviceRoutes,
   listDevices,
@@ -29,6 +30,7 @@ import {
 import { listRooms, roomRoutes } from "./modules/rooms";
 import { createSoundEffects, soundRoutes } from "./modules/sounds";
 import { createSwitches } from "./modules/switches";
+import { createVision } from "./modules/vision";
 import { isDbReachable } from "./platform/db";
 import { env } from "./platform/env";
 import { events } from "./platform/events";
@@ -105,6 +107,17 @@ const switches = createSwitches({
   },
 });
 
+// 絵の特徴を取るモデル（ONNX。ファイルが無ければ、使わない）。いまは、車が家にあるかを決めるのに使う
+const vision = createVision({ modelPath: env.VISION_MODEL_PATH });
+
+// 車が家にあるか（car）が頼むこと: 絵の特徴は vision から、カメラの一覧は cameras から、カメラの 1 枚は homeassistant から
+const car = createCar({
+  vision,
+  cameras: { list: () => cameras.list() },
+  homeAssistant: { cameraSnapshot: (entityId) => homeAssistant.cameraSnapshot(entityId) },
+  checkSeconds: env.CAR_CHECK_SECONDS,
+});
+
 // ホームの画面（配置・天気・ニュース・写真）と、地震の知らせ。知らせは、platform/events を通って realtime が画面へ送る
 const home = createHome({ quakeUrl: env.QUAKE_WS_URL, homeAssistant });
 
@@ -117,7 +130,7 @@ const llm = createLlm({
 });
 
 /**
- * 裏で動く仕事（合図・在席・通話の期限・地震の知らせ）を始める。サーバーを立てる時に 1 度呼ぶ。
+ * 裏で動く仕事（合図・在席・通話の期限・地震の知らせ・車の見張り）を始める。サーバーを立てる時に 1 度呼ぶ。
  * HA とのつながりと、カメラ・照明とスイッチの見張りは、作った時に始まっている。ここで始めるのは、stopApp の後に、
  * また始める時だけ（試験）。つなぎ直した知らせが、画面とつながった後に届かないように、合図（realtime）より先に待つ。
  */
@@ -128,10 +141,12 @@ export async function startApp(): Promise<void> {
   await startRealtime();
   await calls.start();
   await home.start();
+  car.start();
 }
 
 /** 裏で動く仕事を止める。つながっている端末は、在席から外れる。 */
 export async function stopApp(): Promise<void> {
+  await car.stop();
   cameras.stop();
   switches.stop();
   homeAssistant.stop();
@@ -164,6 +179,7 @@ const api = new Hono<AppEnv>()
   .route("/devices", deviceRoutes)
   .route("/cameras", cameras.routes)
   .route("/switches", switches.routes)
+  .route("/car", car.routes)
   .route("/llm", llm.routes)
   .route("/pairing", pairingRoutes)
   .route("/realtime", realtimeRoutes)

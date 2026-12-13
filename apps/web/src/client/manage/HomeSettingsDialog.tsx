@@ -7,6 +7,7 @@ import {
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../messages";
 import { useNewsSources, useUpdateHomeSettings, useWeatherSources } from "../../queries";
+import { ActionButton } from "../../ui/ActionButton";
 import { Button } from "../../ui/Button";
 import { CheckChips } from "../../ui/CheckChips";
 import { Dialog, DialogActions, DialogLead } from "../../ui/Dialog";
@@ -101,13 +102,27 @@ export function HomeSettingsDialog({ home, onClose }: { home: Home; onClose: () 
           <Notice>{STATUS_TEXT[status]}</Notice>
         ) : null}
 
-        <FieldGroup legend="天気予報">
+        <FieldGroup
+          legend="天気予報"
+          after={
+            sources.data?.homeAssistant === "connected" && listed.length === 0 ? (
+              <Notice>
+                Home Assistant に、天気がありません。Home Assistant の画面で、天気の連携（Met.no
+                など）を足してください。
+              </Notice>
+            ) : sources.data?.homeAssistant === "connected" && unlisted ? (
+              <Notice>
+                選んである天気（{source}）が、Home Assistant
+                に見当たりません。ほかの天気を選んでください。
+              </Notice>
+            ) : null
+          }
+        >
           <SelectField
             label="天気の出どころ"
             hint="Home Assistant にある天気から選びます。"
             value={source ?? NONE}
             onChange={(event) => setSource(event.target.value === NONE ? null : event.target.value)}
-            className="bg-surface"
           >
             <option value={NONE}>選ばない（天気予報を出さない）</option>
             {listed.map((candidate) => (
@@ -117,20 +132,26 @@ export function HomeSettingsDialog({ home, onClose }: { home: Home; onClose: () 
             ))}
             {unlisted && <option value={source}>{source}</option>}
           </SelectField>
-          {sources.data?.homeAssistant === "connected" && listed.length === 0 ? (
-            <Notice>
-              Home Assistant に、天気がありません。Home Assistant の画面で、天気の連携（Met.no
-              など）を足してください。
-            </Notice>
-          ) : sources.data?.homeAssistant === "connected" && unlisted ? (
-            <Notice>
-              選んである天気（{source}）が、Home Assistant
-              に見当たりません。ほかの天気を選んでください。
-            </Notice>
-          ) : null}
         </FieldGroup>
 
-        <FieldGroup legend="ニュース">
+        <FieldGroup
+          legend="ニュース"
+          after={
+            tooMany ? (
+              <Notice tone="danger">フィードは、{NEWS_SOURCES_MAX} まで選べます。</Notice>
+            ) : newsSources.data?.homeAssistant === "connected" && listedFeeds.length === 0 ? (
+              <Notice>
+                Home Assistant に、ニュースのフィードがありません。Home Assistant
+                の画面で、フィードの連携（Feedreader）を足してください。
+              </Notice>
+            ) : newsSources.data?.homeAssistant === "connected" && missingFeeds.length > 0 ? (
+              <Notice>
+                選んであるフィード（{missingFeeds.join("・")}）が、Home Assistant
+                に見当たりません。外してください。
+              </Notice>
+            ) : null
+          }
+        >
           <CheckChips
             label="ニュースのフィード"
             hint="Home Assistant にあるフィードから選びます。選んだフィードの見出しを、順に出します。"
@@ -144,26 +165,13 @@ export function HomeSettingsDialog({ home, onClose }: { home: Home; onClose: () 
               ])
             }
           />
-          {tooMany ? (
-            <Notice tone="danger">フィードは、{NEWS_SOURCES_MAX} まで選べます。</Notice>
-          ) : newsSources.data?.homeAssistant === "connected" && listedFeeds.length === 0 ? (
-            <Notice>
-              Home Assistant に、ニュースのフィードがありません。Home Assistant
-              の画面で、フィードの連携（Feedreader）を足してください。
-            </Notice>
-          ) : newsSources.data?.homeAssistant === "connected" && missingFeeds.length > 0 ? (
-            <Notice>
-              選んであるフィード（{missingFeeds.join("・")}）が、Home Assistant
-              に見当たりません。外してください。
-            </Notice>
-          ) : null}
         </FieldGroup>
 
         {update.isError && <Notice tone="danger">{errorMessage(update.error)}</Notice>}
         <DialogActions>
-          <Button type="submit" variant="primary" busy={update.isPending}>
+          <ActionButton type="submit" busy={update.isPending} failed={update.isError}>
             保存する
-          </Button>
+          </ActionButton>
           <Button onClick={onClose}>やめる</Button>
         </DialogActions>
       </form>

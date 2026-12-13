@@ -14,6 +14,7 @@ import {
   openTablet,
   seedRoom,
   test,
+  toastOf,
 } from "./support";
 
 // 壁のタブレット（アプリ）は、人が触らなくても音を鳴らせる。試験のブラウザも、同じにする
@@ -113,7 +114,7 @@ test("管理者が呼び出し音を入れると、呼び出されたタブレ�
 
   await test.step("呼び出し音を入れると、その行だけが「入れた音」になる", async () => {
     await chooseSound(admin, "呼び出し音", wav(0.4));
-    await expect(admin.getByText("「呼び出し音」を変えました")).toBeVisible();
+    await expect(toastOf(admin, "「呼び出し音」を変えました")).toBeVisible();
     await expect(soundRow(admin, "呼び出し音")).toContainText("入れた音");
     await expect(admin.getByRole("dialog").getByText("入れた音", { exact: true })).toHaveCount(1);
     await admin.getByRole("dialog").getByRole("button", { name: "閉じる" }).last().click();
@@ -136,7 +137,7 @@ test("管理者が呼び出し音を入れると、呼び出されたタブレ�
     await openManage(admin);
     await openSounds(admin);
     await admin.getByRole("button", { name: "「呼び出し音」を初めの音に戻す" }).click();
-    await expect(admin.getByText("「呼び出し音」を、初めの音に戻しました")).toBeVisible();
+    await expect(toastOf(admin, "「呼び出し音」を、初めの音に戻しました")).toBeVisible();
     await expect(soundRow(admin, "呼び出し音")).toContainText("初めの音");
     await admin.getByRole("dialog").getByRole("button", { name: "閉じる" }).last().click();
 
@@ -170,7 +171,7 @@ test("入れた音は、読み込み直しても残る。「聞く」で、そ�
   });
 
   await chooseSound(admin, "放送の始まりの音", wav(0.3));
-  await expect(admin.getByText("「放送の始まりの音」を変えました")).toBeVisible();
+  await expect(toastOf(admin, "「放送の始まりの音」を変えました")).toBeVisible();
 
   await test.step("入れた直後から、入れた音が鳴り、鳴り終わると「聞く」に戻る", async () => {
     await forget(admin);

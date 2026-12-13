@@ -17,6 +17,7 @@ import {
   startRegistration,
   submitAddDevice,
   test,
+  toastOf,
   VIEWPORT,
 } from "./support";
 
@@ -46,16 +47,16 @@ for (const adminSize of ["desktop", "phone"] as const) {
       const dialog = admin.getByRole("dialog", { name: "端末を追加" });
       await expect(dialog).toBeVisible();
       if (adminSize === "phone") {
-        // スマホでは、画面の下いっぱいに付いたシートとして出る
+        // スマホでは、画面の下に寄せて浮かぶシートとして出る（左右と下の端から、0.5rem＝8px 離す）
         await expect
           .poll(async () => {
             const box = await dialog.boundingBox();
             return box && { width: box.width, bottom: Math.round(box.y + box.height) };
           })
-          .toEqual({ width: VIEWPORT.phone.width, bottom: VIEWPORT.phone.height });
+          .toEqual({ width: VIEWPORT.phone.width - 16, bottom: VIEWPORT.phone.height - 8 });
       }
       await submitAddDevice(admin, { code, name: "リビングのタブレット", room: "リビング" });
-      await expect(admin.getByText("端末「リビングのタブレット」を登録しました")).toBeVisible();
+      await expect(toastOf(admin, "端末「リビングのタブレット」を登録しました")).toBeVisible();
       await expect(dialog).toBeHidden();
     });
 
@@ -100,7 +101,7 @@ for (const adminSize of ["desktop", "phone"] as const) {
       });
       await expect(confirm).toContainText("タブレットで登録をやり直します");
       await confirm.getByRole("button", { name: "削除する" }).click();
-      await expect(admin.getByText("端末「リビングのタブレット」を削除しました")).toBeVisible();
+      await expect(toastOf(admin, "端末「リビングのタブレット」を削除しました")).toBeVisible();
       await expect(roomPanel(admin, "リビング")).toContainText(
         "この部屋には、まだ端末がありません。",
       );

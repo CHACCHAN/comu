@@ -25,7 +25,10 @@ export type Inspection = {
 export function inspectLayout(options: { minTouch: number; minFont: number }): Inspection {
   const { minTouch, minFont } = options;
   // ダイアログが開いていれば、その中だけを見る（後ろの画面は、押せない）
-  const root: Element = [...document.querySelectorAll("dialog[open]")].at(-1) ?? document.body;
+  const root: Element =
+    [...document.querySelectorAll('dialog[open], [role="dialog"], [role="alertdialog"]')]
+      .filter((el) => el.getClientRects().length > 0)
+      .at(-1) ?? document.body;
   const vw = document.documentElement.clientWidth;
   const vh = document.documentElement.clientHeight;
   const findings: Finding[] = [];
@@ -140,6 +143,8 @@ export function inspectLayout(options: { minTouch: number; minFont: number }): I
         continue;
       }
       const b = box.getBoundingClientRect();
+      // 読み上げだけの字（`sr-only`。1px の箱に切り取って、わざと隠してある）は、数えない
+      if (b.width <= 1.5 && b.height <= 1.5) break;
       const ellipsis = s.textOverflow === "ellipsis" || s.webkitLineClamp !== "none";
       if (hidesX && !ellipsis && (right > b.right + 1.5 || left < b.left - 1.5)) {
         add("崩れ", "字が横で切れる", el, `「${text.slice(0, 20)}」`);
@@ -189,7 +194,7 @@ export function inspectLayout(options: { minTouch: number; minFont: number }): I
   }
 
   // --- 気配: 黄（いちばんしてほしい事）が、いくつも見えている ---
-  const suns = [...root.querySelectorAll(".tone-sun")].filter((el) => {
+  const suns = [...root.querySelectorAll(":is(button, a, [role=button]).bg-sun")].filter((el) => {
     if (!shown(el)) return false;
     const rect = el.getBoundingClientRect();
     return rect.bottom > 0 && rect.top < vh;

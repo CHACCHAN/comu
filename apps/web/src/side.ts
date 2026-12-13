@@ -4,8 +4,8 @@ import { useLayoutEffect } from "react";
 export type Side = "kiosk" | "client";
 
 /**
- * 側の印（`html[data-side]`）を、最初の描画の前に付ける。見た目は、どちらの側も「ふつうの Web」の形で、
- * 側で違うのは大きさだけ（`src/web.css`）。印は外さない（`index.html` も、道を見て付けている。印が無いと、前の形に戻る）。
+ * 側の印（`html[data-side]`）を、最初の描画の前に付ける。見た目は、どちらの側も Liquid Glass の形で、
+ * 側で違うのは大きさだけ（`src/glass.css` と、`client:`・`kiosk:` の class）。印は外さない（`index.html` も、道を見て付けている）。
  */
 export function useSideMark(side: Side): void {
   useLayoutEffect(() => {

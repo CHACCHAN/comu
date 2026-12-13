@@ -30,7 +30,9 @@ import {
   seedRoom,
   setHomeAssistantCameraState,
   startCallDialog,
+  statusOf,
   test,
+  toastOf,
   watchButton,
 } from "./support";
 
@@ -63,7 +65,7 @@ async function expectLive(view: Locator): Promise<void> {
     )
     .toEqual([FAKE_HOME_ASSISTANT.width, FAKE_HOME_ASSISTANT.height]);
   // 映っている間は、映像に何も重ねない（「つないでいます」などの言葉も、印も）
-  await expect(view.getByRole("status")).toHaveCount(0);
+  await expect(statusOf(view)).toHaveCount(0);
   const colors = await video.evaluate((element: HTMLVideoElement) => {
     const canvas = document.createElement("canvas");
     canvas.width = element.videoWidth;
@@ -141,7 +143,7 @@ test("管理者が、HA にあるカメラを選んで部屋に置くと、部�
     await devices.getByRole("radio", { name: LIVING.name, exact: true }).check();
     await dialog.getByRole("button", { name: `「${LIVING.name}」にする` }).click();
     await dialog.getByRole("button", { name: "登録する" }).click();
-    await expect(page.getByText(`カメラ「${LIVING.name}」を登録しました`)).toBeVisible();
+    await expect(toastOf(page, `カメラ「${LIVING.name}」を登録しました`)).toBeVisible();
     await expect(dialog).toBeHidden();
     const cameras = cameraRows(page, "リビング");
     await expect(cameras).toContainText(LIVING.name);
@@ -228,7 +230,7 @@ test("管理者が、HA にあるカメラを選んで部屋に置くと、部�
   await test.step("HA が、つなぎを終えたら、そのことと「もう一度」が出て、押すと、また映る", async () => {
     await failHomeAssistantSessions();
     const view = cameraView(page);
-    await expect(view.getByRole("status")).toContainText("映像が止まりました", LIVE);
+    await expect(statusOf(view)).toContainText("映像が止まりました", LIVE);
     await view.getByRole("button", { name: "もう一度" }).click();
     await expectLive(view);
   });
@@ -268,10 +270,8 @@ test("ほかの人の画面と、部屋のタブレットでも、カメラを�
   await test.step("HA でカメラが使えなくなると、映すのをやめて、そう言う。戻ると、自分で映し始める", async () => {
     const card = deviceCard(tablet, LIVING.name);
     await setHomeAssistantCameraState(LIVING.entityId, "unavailable");
-    await expect(onPhone.getByRole("status")).toContainText("いまは映せません");
-    await expect(onPhone.getByRole("status")).toContainText(
-      "Home Assistant で、このカメラが使えません。",
-    );
+    await expect(statusOf(onPhone)).toContainText("いまは映せません");
+    await expect(statusOf(onPhone)).toContainText("Home Assistant で、このカメラが使えません。");
     // 部屋の面のカードも、そう言い、「映す」は押せない
     await expect(card).toHaveAccessibleDescription("映せない");
     await expect(watchButton(tablet, LIVING.name)).toBeDisabled();
@@ -316,7 +316,7 @@ test("HA が WebRTC で映せないカメラは、映せないと言う", async 
   const living = await seedRoom(page, "リビング");
   await seedCamera(page, living.id, HLS_ONLY);
   const view = cameraView(await openCamera(page, "リビング", HLS_ONLY.name), HLS_ONLY.name);
-  await expect(view.getByRole("status")).toContainText(
+  await expect(statusOf(view)).toContainText(
     "Home Assistant が、このカメラの映像を出せませんでした。",
     LIVE,
   );
@@ -351,7 +351,7 @@ test("カメラの名前と HA のカメラを変え、削除する。カメラ�
     await devices.getByRole("radio", { name: ENTRANCE.name, exact: true }).check();
     await dialog.getByLabel("カメラの名前").fill("玄関の見張り");
     await dialog.getByRole("button", { name: "保存する" }).click();
-    await expect(page.getByText("カメラの変更を保存しました")).toBeVisible();
+    await expect(toastOf(page, "カメラの変更を保存しました")).toBeVisible();
     await expect(cameraRows(page, "リビング")).toContainText("玄関の見張り");
     await expect(cameraRows(page, "リビング")).toContainText(ENTRANCE.entityId);
   });
@@ -361,7 +361,7 @@ test("カメラの名前と HA のカメラを変え、削除する。カメラ�
     await dialog.getByRole("button", { name: "このカメラを削除する" }).click();
     const confirm = page.getByRole("dialog", { name: "カメラ「玄関の見張り」を削除しますか？" });
     await confirm.getByRole("button", { name: "削除する" }).click();
-    await expect(page.getByText("カメラ「玄関の見張り」を削除しました")).toBeVisible();
+    await expect(toastOf(page, "カメラ「玄関の見張り」を削除しました")).toBeVisible();
     await expect(cameraRows(page, "リビング")).toHaveCount(0);
     await openRoom(page, "リビング");
     await expect(page.getByRole("main")).toContainText("この部屋には、まだ端末がありません");

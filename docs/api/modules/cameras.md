@@ -34,8 +34,9 @@
 
 ### `index.ts` が出す物
 
-- `createCameras(options: CamerasOptions)` — 返る物は `{ routes, start(), stop(), openSessions }`。
+- `createCameras(options: CamerasOptions)` — 返る物は `{ routes, list(), start(), stop(), openSessions }`。
   - `routes`: Hono のルート。`app.ts` が `/api/cameras` に載せる。
+  - `list()`: 部屋に置いたカメラの全部（`GET /api/cameras` と同じ形＝`Camera[]`。`available`・`panTilt` つき。作った順）。ほかのモジュールが、`app.ts` を通して使う（いまは `car` が、見るカメラを確かめるのに使う）。
   - `start()`: `stop()` の後に、また HA の変化を聞き始める（作った時は、もう聞いている）。`startApp` が呼ぶ（働くのは、`stopApp()` の後＝試験だけ）。
   - `stop()`: HA の変化を聞くのをやめ、開いている映像のつなぎを全部閉じる（訳は `home_assistant_disconnected`）。`stopApp` が呼ぶ。
   - `openSessions`: いま開いている映像のつなぎの数（試験で見る）。
@@ -97,6 +98,7 @@ ports が断る時の `code` は、`SOURCE_ERROR_CODES` の 5 つ。`routes.ts` 
 - `entityId` は一意（`@unique`）。**1 台のカメラは、1 つの部屋にだけ置ける。**
 - `roomId` は `rooms` への外部キー（`onDelete: Restrict`）。カメラが残っている部屋は、消せない。
 - カメラのパスワード・IP アドレス・映像の URL は、置かない（HA が持つ）。Redis の鍵も、持たない。
+- `car_watch.cameraId`（持ち主は `car`）が、この表を指す（`onDelete: SetNull`）。車を見ているカメラも、ふつうに消せる。消すと、その列が `NULL` になり、`car` が `cameras.changed` で気づいて、見本を片付ける。`Camera.carWatch` の関連は、外部キーのためだけで、ここのコードからは辿らない。
 
 ## 動き
 
@@ -224,6 +226,7 @@ sequenceDiagram
 
 - [homeassistant](homeassistant.md) — HA とのつながり・首振りの見分け方・`camera/webrtc/offer`
 - [switches](switches.md) — 同じ形で部屋に置く、HA の照明とスイッチ
+- [car](car.md) — 部屋に置いたカメラの 1 枚で、車が家にあるかを見る（`list()` を使う）
 - [api の全体](../README.md) — `app.ts` で ports を渡す所
 - [データ](../data.md) — `cameras` テーブル
 - [rooms](rooms.md) — 部屋（カメラが残っている部屋は消せない）

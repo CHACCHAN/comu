@@ -4,6 +4,8 @@ import type { Activity } from "../calls/ongoing";
 import { useDevices, useRooms } from "../queries";
 import { ConnectionNotice } from "../realtime/ConnectionNotice";
 import { type Presence, useConnectionLost, usePresence } from "../realtime/RealtimeProvider";
+import { CarLine } from "../screens/CarLine";
+import { useCarStatus } from "../screens/car";
 import {
   ActivityChip,
   OngoingCalls,
@@ -145,6 +147,16 @@ function Quiet() {
   );
 }
 
+/** 家の様子（車があるか）の行。見張っていない間は、何も出さない。字は、壁のタブレットの大きさ（2 m 離れて読める）。 */
+function House() {
+  if (useCarStatus() === null) return null;
+  return (
+    <LineList aria-label="家の様子">
+      <CarLine />
+    </LineList>
+  );
+}
+
 /**
  * 「いまの様子」のくわしい中身（札を押して開くダイアログと、ホームで広げた面）:
  * サーバーとつながっているか・続いている通話（「参加する」）・家の中の端末の、いまの様子と台数。
@@ -164,6 +176,7 @@ function NowDetail({ calling, columns = false }: { calling?: Calling; columns?: 
         <ConnectionNotice />
         <OngoingCalls calling={calling} />
         {first === null && !lost && <Quiet />}
+        <House />
       </div>
       {rows && (
         <section aria-label="端末の様子" className="flex flex-col">
@@ -212,6 +225,7 @@ export function NowPanel({ calling, full = false }: { calling?: Calling; full?: 
           <ConnectionNotice />
           <OngoingCalls calling={calling} showHeading={false} />
           {first === null && !lost && <Quiet />}
+          <House />
           {rows && rows.length > 0 && (
             <div className="mt-auto shrink-0">
               <DevicesHeading online={online} total={rows.length} lost={lost} />
@@ -229,8 +243,17 @@ export function NowPanel({ calling, full = false }: { calling?: Calling; full?: 
  * 押すと、くわしく開く（ダイアログ「いまの様子」: 続いている通話と「参加する」・端末の様子）。
  * サーバーとつながっていない間は、札の代わりに、その知らせを出す（古い様子を見せない）。
  * 通話の画面が出たら（「参加する」で入った時など）、開いていたダイアログは閉じる。
+ * `inset` は、面の中（部屋の面の下の帯）に置く時（札は、自分の縁を持たない）。
  */
-export function NowPill({ calling, className }: { calling?: Calling; className?: string }) {
+export function NowPill({
+  calling,
+  inset,
+  className,
+}: {
+  calling?: Calling;
+  inset?: boolean;
+  className?: string;
+}) {
   const lost = useConnectionLost();
   const { first, more } = useOngoingSummary();
   const [open, setOpen] = useState(false);
@@ -246,6 +269,7 @@ export function NowPill({ calling, className }: { calling?: Calling; className?:
       ) : (
         <StatusPill
           lit={first !== null}
+          inset={inset}
           aria-haspopup="dialog"
           onClick={() => {
             calling?.clearFailure();

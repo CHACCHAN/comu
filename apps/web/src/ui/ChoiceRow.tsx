@@ -1,16 +1,17 @@
-import { type ReactNode, useId, useRef } from "react";
-import { WARM_WELL } from "./Card";
+import { type ReactNode, useContext, useId } from "react";
+import { InPanel, PANEL, WARM_WELL } from "./Card";
 import { cx } from "./cx";
 import { CheckIcon } from "./icons";
 
 /**
- * 選ぶ並びの 1 件（1 つを選ぶラジオか、いくつも選べるチェック）。左に、選んだ印の丸。
- * `picture` を渡すと、その右に、小さな絵の窓が付く（部屋・すること）。行のどこを押しても選べる。
- * 選んである行は、骨組みの色の縁と、チェックの印。選べない行（`disabled`）は、形は変えず、薄くして、訳を `detail` で言う。
+ * 選ぶ並びの 1 行（1 つを選ぶラジオか、いくつも選べるチェック）。形は、iOS の「設定」の、選ぶ行: 左に名前（と 1 言）、
+ * 右の端に、選んだ印（✓）。`picture` を渡すと、名前の左に、小さな絵の窓が付く（部屋・すること）。行のどこを押しても選べる。
+ * 選んである行は、うすい骨組みの色の地と、右の端の、骨組みの色の丸に ✓。選んでいない行は、同じ所に、空の丸（ここで選べる、の印）。
+ * 選べない行（`disabled`）は、形は変えず、薄くして、訳を `detail` で言う。
  * 本物の入力は、見えないまま、行に重ねてある（キーボード・読み上げは、ふつうのラジオ・チェックと同じ）。
  * 読み上げる名前は、`label` があればそれ（`detail` は、その説明）、無ければ行の言葉（名前と 1 言）。
  * `action` は、行の右に置く、選ぶのとは別の操作（「聞く」）。
- * クライアント（ふつうの Web の形）では、平らで四角い行になる（細い線の枠。`ChoiceList` に並べると、線で区切った 1 つの表になる）。
+ * 並べる時は `ChoiceList` の中に置く（丸い面 1 つに、細い線で区切って並ぶ）。
  */
 export function ChoiceRow({
   as: Tag = "li",
@@ -47,19 +48,13 @@ export function ChoiceRow({
   action?: ReactNode;
 }) {
   const detailId = useId();
-  const seen = useRef({ checked, changed: false });
-  if (seen.current.checked !== checked) seen.current = { checked, changed: true };
   return (
     <Tag
       className={cx(
-        "flex min-h-16 list-none items-center gap-3 rounded-md border-[0.12rem] py-2 pr-2 pl-3 transition-colors duration-150 md:min-h-20 md:gap-4 md:pr-3 md:pl-4",
-        "has-focus-visible:outline-3 has-focus-visible:outline-focus has-focus-visible:outline-offset-2",
-        "web:min-h-14 web:rounded-none web:border web:md:min-h-16",
-        disabled
-          ? "border-transparent bg-well web:border-line web:bg-transparent"
-          : checked
-            ? "border-frame bg-frame-wash web:z-10"
-            : "border-line-strong bg-surface web:border-line",
+        // 高さは、升いっぱい（2 列の並びで、となりの行のほうが高い時にも、選んだ色が、升の下まで届く）
+        "flex h-full min-h-16 list-none items-center gap-3 py-2 pr-3 pl-4 transition-colors duration-150 md:pr-4 md:pl-5 kiosk:min-h-20",
+        "has-focus-visible:outline-3 has-focus-visible:outline-focus has-focus-visible:-outline-offset-3",
+        checked && !disabled && "bg-frame-wash",
       )}
     >
       <label
@@ -78,28 +73,13 @@ export function ChoiceRow({
           disabled={disabled}
           onChange={(event) => onChoose(event.target.checked)}
         />
-        <span
-          aria-hidden="true"
-          className={cx(
-            "flex size-7 shrink-0 items-center justify-center rounded-full border-[0.12rem] md:size-8 web:size-6 web:border web:md:size-6",
-            // クライアントでは、丸い角が四角になる（チェックは四角のまま）。1 つを選ぶ印は、どちらの側でも丸
-            type === "radio" && "web:rounded-[50%]",
-            disabled
-              ? "border-line-strong opacity-50"
-              : checked
-                ? "border-frame bg-frame text-on-frame"
-                : "border-line-strong bg-surface",
-          )}
-        >
-          {checked && <CheckIcon className="size-5 animate-pop" />}
-        </span>
         {picture && (
           <span
             aria-hidden="true"
             className={cx(
-              "relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-sm md:h-14 md:w-20 web:size-10 web:rounded-none web:md:size-11",
-              // 選んだ行・選べない行の地は、くぼみと同じ色なので、窓は面の色にして、見えるようにする
-              checked || disabled ? "bg-surface" : "bg-well",
+              "relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-inset",
+              // 選んだ行の地は、くぼみに近い色なので、窓は面の色にして、見えるようにする
+              checked && !disabled ? "bg-surface" : "bg-well",
               disabled && "opacity-60",
             )}
           >
@@ -110,22 +90,13 @@ export function ChoiceRow({
                 lit ? "opacity-100" : "opacity-0",
               )}
             />
-            {/* 選んだ時に、絵が 1 度だけ跳ねる（最初から選んである物は、動かさない） */}
-            <span
-              key={String(checked)}
-              className={cx(
-                "relative flex size-full items-center justify-center",
-                checked && seen.current.changed && "animate-hop",
-              )}
-            >
-              {picture}
-            </span>
+            <span className="relative flex size-full items-center justify-center">{picture}</span>
           </span>
         )}
         <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
           <span
             className={cx(
-              "flex max-w-full font-display text-lg font-extrabold leading-snug md:text-xl web:font-bold web:md:text-lg",
+              "flex max-w-full font-bold font-display text-lg leading-snug kiosk:text-xl",
               disabled && "text-ink-soft",
             )}
           >
@@ -135,13 +106,27 @@ export function ChoiceRow({
             <span
               id={detailId}
               className={cx(
-                "text-balance text-base leading-snug md:text-lg web:md:text-base",
+                "text-balance text-base leading-snug kiosk:text-lg",
                 disabled || !checked ? "text-ink-soft" : "text-ink",
               )}
             >
               {detail}
             </span>
           )}
+        </span>
+        {/* 選んだ印。右の端に、骨組みの色の丸と ✓（選んでいない行は、空の丸） */}
+        <span
+          aria-hidden="true"
+          className={cx(
+            "flex size-7 shrink-0 items-center justify-center rounded-full kiosk:size-8",
+            disabled
+              ? "opacity-0"
+              : checked
+                ? "bg-frame text-on-frame"
+                : "ring-1 ring-line-strong ring-inset",
+          )}
+        >
+          {checked && <CheckIcon className="size-5 animate-pop kiosk:size-6" />}
         </span>
       </label>
       {action}
@@ -150,9 +135,10 @@ export function ChoiceRow({
 }
 
 /**
- * 選ぶ行（`ChoiceRow`）の並び。キオスクでは、間を空けて並べる。クライアントでは、行の枠を重ねて、細い線で区切った 1 つの表にする。
+ * 選ぶ行（`ChoiceRow`）の並び。丸い面 1 つに、行を、細い線で区切って並べる（iOS の「設定」の、行のまとまり）。
+ * 入力の組（`FieldGroup` の面）の中に置いた時は、自分の面を持たず、組の面の端から端までの、行の並びになる。
  * `columns={2}` は、広い画面で 2 列（スマホは、いつも 1 列）。`<ul>` にする時は `as="ul"`。
- * 行を、動きの部品（`Item`）で包んで並べてもよい（重ねるのは、この並びの直の子）。
+ * 行を、動きの部品（`Item`）で包んで並べてもよい（線を引くのは、この並びの直の子）。
  */
 export function ChoiceList({
   as: Tag = "div",
@@ -168,19 +154,29 @@ export function ChoiceList({
   "aria-label"?: string;
   "aria-labelledby"?: string;
 }) {
+  const flush = useContext(InPanel);
   return (
-    <Tag className={cx(choiceList(columns), className)} {...rest}>
+    // 組の面の中では、行の余白を取らずに、面の端から端まで広げる（`FieldGroup` が `data-bleed` を見る）
+    <Tag
+      data-bleed={flush ? "" : undefined}
+      className={cx(choiceList(columns, flush), className)}
+      {...rest}
+    >
       {children}
     </Tag>
   );
 }
 
-/** `ChoiceList` の並べ方の class（動きの部品 `Stagger` に、そのまま渡す時に使う）。 */
-export function choiceList(columns: 1 | 2 = 1): string {
+/**
+ * `ChoiceList` の並べ方の class（動きの部品 `Stagger` に、そのまま渡す時に使う）。
+ * `flush` は、面の中に置く時（自分の面を持たない。面の角は、外の面が切る）。
+ * 線は、直の子の、上と左に引き、並びの外へ 1px ずらして、外側の線を、面の角で切る（列がいくつでも、升の間にだけ線が残る）。
+ */
+export function choiceList(columns: 1 | 2 = 1, flush = false): string {
   return cx(
-    "grid gap-2",
-    columns === 2 && "sm:grid-cols-2 sm:gap-3",
-    // クライアント: すき間を無くし、隣どうしの枠を 1 本に重ねる（選んだ行の縁は、上に出す）
-    "web:gap-0 web:pt-px web:pl-px web:[&>*]:-mt-px web:[&>*]:-ml-px web:[&>*]:relative web:[&>*:has(:checked)]:z-10",
+    "grid overflow-hidden",
+    columns === 2 && "sm:grid-cols-2",
+    !flush && PANEL,
+    "[&>*]:-mt-px [&>*]:-ml-px [&>*]:border-line [&>*]:border-t [&>*]:border-l",
   );
 }

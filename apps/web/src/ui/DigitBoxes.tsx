@@ -1,8 +1,8 @@
 import { cx } from "./cx";
 
 /**
- * 数字を、1 字ずつ升に入れて並べる（平ら・四角。升と升の間は、細い線）。`group` 字ごとに、間を空ける
- * （6 桁なら、3 字ずつ）。大きさは、入れ物の幅で決まる（幅いっぱいに広がる。部屋の向こうからでも読める大きさ）。
+ * 数字を、1 字ずつ升に入れて並べる。`group` 字ごとに、丸い面 1 つにまとめ（6 桁なら、3 字ずつ）、面の中の升の間は、細い線。
+ * 大きさは、入れ物の幅で決まる（幅いっぱいに広がる。部屋の向こうからでも読める大きさ）。
  * 読み上げでは、1 つの物として `label` で名乗る（字を 1 つずつ読ませない）。
  * `value` が空の時は、空の升だけを出し、順に、ゆっくり明滅させる（用意している間。読み上げない）。
  */
@@ -29,12 +29,12 @@ export function DigitBoxes({
         role="img"
         aria-label={label}
         aria-hidden={blank || undefined}
-        className="flex w-full gap-[5%] font-display text-[clamp(2.25rem,13cqw,8rem)] font-extrabold leading-none tabular-nums"
+        className="flex w-full gap-[5%] font-bold font-display text-[clamp(2.25rem,13cqw,8rem)] leading-none tabular-nums"
       >
         {groups.map((indexes) => (
           <span
             key={indexes[0]}
-            className="flex min-w-0 flex-1 border border-line-strong bg-surface [&>*+*]:border-line [&>*+*]:border-l"
+            className="flex min-w-0 flex-1 overflow-hidden rounded-card bg-surface ring-1 ring-line-strong [&>*+*]:border-line [&>*+*]:border-l"
           >
             {indexes.map((index) => (
               <span

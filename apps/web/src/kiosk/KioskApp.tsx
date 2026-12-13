@@ -123,7 +123,7 @@ export function KioskApp({ device }: { device: DevicePrincipal }) {
           />
         </>
       ) : (
-        // 面の段を、すき間なく縦に並べる（段どうしは、細い線で区切る。画面の枠の、物どうしの間は空けない）
+        // 面の段を、縦に並べる（段と段の間は、段が自分で取る余白。線は引かない）
         <div className="flex flex-col">
           {place.kind === "people" ? (
             <PeopleFace calling={calling} />
@@ -156,7 +156,7 @@ export function KioskApp({ device }: { device: DevicePrincipal }) {
                       setPlace({ kind: "room", roomId: room.id, cameraId })
                     }
                     onBroadcast={broadcast}
-                    now={<NowPill calling={calling} />}
+                    now={<NowPill calling={calling} inset />}
                   />
                 );
               }}

@@ -93,7 +93,7 @@ export function CameraDialog({
       />
 
       <Button variant="danger-quiet" className="self-start" onClick={() => setConfirming(true)}>
-        <TrashIcon className="size-5 shrink-0" />
+        <TrashIcon />
         このカメラを削除する
       </Button>
     </Dialog>

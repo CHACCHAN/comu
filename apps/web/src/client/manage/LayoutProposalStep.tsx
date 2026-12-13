@@ -102,7 +102,7 @@ export function LayoutProposalStep({ proposing, onChoose, onBack }: Props) {
           </Button>
         )}
         <Button busy={waiting} onClick={again}>
-          {!waiting && <RetryIcon className="size-5 shrink-0" />}
+          {!waiting && <RetryIcon />}
           作り直す
         </Button>
         <Button onClick={onBack}>戻る</Button>

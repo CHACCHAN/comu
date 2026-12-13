@@ -32,7 +32,7 @@
         if (palettes.indexOf(palette) >= 0) {
           document.documentElement.dataset.palette = palette;
         }
-        // 側の印（見た目は、どちらの側も「ふつうの Web」の形。大きさだけが違う。src/web.css）。
+        // 側の印（見た目は、どちらの側も同じ形。大きさだけが違う。src/glass.css）。
         // キオスク（/kiosk）のほかは、クライアントの大きさから始める（/ は、送り主が分かってから、どちらかへ送る）。
         // src/client/ClientSide.tsx と src/kiosk/KioskSide.tsx が、付け直す
         document.documentElement.dataset.side = /^\/kiosk(\/|$)/.test(location.pathname) ? "kiosk" : "client";

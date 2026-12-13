@@ -10,7 +10,7 @@ import { Pair } from "./Pair";
  *   まだ登録していない … 登録の番号（`Pair`）
  *   登録してある（端末トークンで来た） … キオスクの画面（`KioskApp`）
  * 人のログインは、ここには出さない（ログインしている人が開いても、登録の番号を出す）。
- * ここが出ている間は、`html[data-side="kiosk"]` を付ける（見た目はクライアントと同じ「ふつうの Web」の形で、大きさが壁のタブレットの物になる。`src/web.css`）。
+ * ここが出ている間は、`html[data-side="kiosk"]` を付ける（部品と見た目はクライアントと同じで、大きさが壁のタブレットの物になる。`kiosk:` の class）。
  */
 export function KioskSide() {
   useSideMark("kiosk");

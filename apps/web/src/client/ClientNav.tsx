@@ -1,3 +1,4 @@
+import { GearIcon, HomeIcon, PeopleIcon, RoomsIcon } from "../ui/icons";
 import { TopBar } from "../ui/TopBar";
 import { Wordmark } from "../ui/Wordmark";
 import type { ClientPlace } from "./place";
@@ -8,9 +9,9 @@ type TabId = "home" | "rooms" | "people" | "settings";
 const tabOf = (place: ClientPlace): TabId => (place.kind === "room" ? "rooms" : place.kind);
 
 /**
- * クライアントの行き先。上の帯（ふつうの Web のヘッダーの形）に、「comu」と、ホーム・部屋・人・設定が並ぶ。
- * スマホでも、パソコンでも、同じ帯（幅で、行き先や場所を変えない）。「設定」は、広い画面では、右の端。
- * キオスクの行き先は、別（左のレールと、下のタブ。`kiosk/`）。
+ * クライアントの行き先（`ui/TopBar.tsx`。iOS の形）。ホーム・部屋・人・設定の 4 つ。
+ * スマホでは、下に浮かぶガラスのタブバー（絵の下に名前）。広い画面では、上に浮かぶガラスの帯（左に「comu」、「設定」は右の端）。
+ * キオスクの行き先は、別（左のサイドバー。`kiosk/KioskNav.tsx`）。
  */
 export function ClientNav({
   place,
@@ -29,10 +30,16 @@ export function ClientNav({
       value={tabOf(place)}
       onChange={(id) => onChoose({ kind: id })}
       items={[
-        { id: "home", label: "ホーム" },
-        { id: "rooms", label: "部屋" },
-        { id: "people", label: "人", badge: online, badgeLabel: `いま ${online} 人` },
-        { id: "settings", label: "設定", end: true },
+        { id: "home", label: "ホーム", icon: <HomeIcon /> },
+        { id: "rooms", label: "部屋", icon: <RoomsIcon /> },
+        {
+          id: "people",
+          label: "人",
+          icon: <PeopleIcon />,
+          badge: online,
+          badgeLabel: `いま ${online} 人`,
+        },
+        { id: "settings", label: "設定", icon: <GearIcon />, end: true },
       ]}
     />
   );

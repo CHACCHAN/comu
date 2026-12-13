@@ -26,9 +26,12 @@ export const PALETTES = PALETTE_LIST.filter(
     palette.kind !== "base",
 );
 
-/** 替えない色: 役目の色（黄・灯り・赤・緑と、その薄い地）と、夜の画面。 */
+/**
+ * 替えない色: 役目の色（黄・灯り・赤・緑と、その薄い地）と、夜の画面、Liquid Glass の部品が自分の class で使う色
+ * （白・黒。Tailwind の既定の値。灰や青のように、名前に数字が付く色は、下の `declarations` が、もともと拾わない）。
+ */
 const FIXED =
-  /^--color-(sun|on-sun|lamp|on-lamp|danger|on-danger|answer|on-answer|hangup|on-hangup|night|on-night)/;
+  /^--color-(sun|on-sun|lamp|on-lamp|danger|on-danger|answer|on-answer|hangup|on-hangup|night|on-night|white|black)/;
 
 /**
  * 地の家族（地の側の色相を取る色）。地・面・くぼみ・うすい区切りの線・骨組みの塗りの上の字（明るい時は地と同じクリーム）・

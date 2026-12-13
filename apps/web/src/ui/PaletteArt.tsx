@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode, useId } from "react";
+import { GlassCard } from "../liquid-glass";
 import { cx } from "./cx";
 import type { Palette } from "./palette-list";
 
@@ -21,7 +22,8 @@ export function PaletteArt({ palette, className }: { palette?: Palette; classNam
 }
 
 /**
- * 飾りの面（キオスクのホームの、写真がまだ無い時の写真の面）。いまの色合いの絵を、面いっぱいに敷き、上に、平らな札を載せる（見出しの場所は、ほかの升と同じ）。
+ * 飾りの面（キオスクのホームの、写真がまだ無い時の写真の面）。いまの色合いの絵を、丸い面いっぱいに敷き、上に、ガラスの札を載せる
+ * （Liquid Glass の `GlassCard`。色の上に浮かぶ小さな面なので、ガラス。後ろの絵を、曇らせて映す）。
  * 札には、見出し（`PageCell` と同じ大きさ。右に `aside`）と、静かな 1 行（`PageNote`）を置く（字は、絵の上に直に置かない）。
  * 面の余白は `PageCell` と同じ（ホームの盤の、詰めた升では、詰めた余白）。入りきらない分は、面の中で切る。
  */
@@ -38,10 +40,10 @@ export function ArtCell({
   return (
     <section
       aria-labelledby={headingId}
-      className="relative isolate flex min-h-0 flex-col overflow-hidden px-4 py-6 md:px-10 md:py-8"
+      className="relative isolate flex min-h-0 flex-col overflow-hidden rounded-card px-4 py-5 ring-1 ring-line/70 md:px-6 md:py-6"
     >
       <PaletteArt className="absolute inset-0 -z-1" />
-      <div className="flex min-w-0 flex-col gap-1 border border-line bg-surface px-4 py-3 md:px-5 md:py-4">
+      <GlassCard className="flex min-w-0 flex-col gap-1 rounded-inset px-4 py-3 md:px-5 md:py-4">
         <div className="flex items-center justify-between gap-3">
           <h2
             id={headingId}
@@ -52,7 +54,7 @@ export function ArtCell({
           {aside}
         </div>
         {children}
-      </div>
+      </GlassCard>
     </section>
   );
 }

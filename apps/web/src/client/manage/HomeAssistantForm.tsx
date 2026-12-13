@@ -14,6 +14,7 @@ import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { errorMessage } from "../../messages";
 import { useCameraSources, useSwitchSources } from "../../queries";
 import { SWITCH_WORDS } from "../../status-words";
+import { ActionButton } from "../../ui/ActionButton";
 import { Button } from "../../ui/Button";
 import { ChoiceList, ChoiceRow } from "../../ui/ChoiceRow";
 import { DialogActions } from "../../ui/Dialog";
@@ -248,9 +249,9 @@ export function HomeAssistantForm({
         <Notice tone="danger">{errorMessage(failure)}</Notice>
       )}
       <DialogActions>
-        <Button type="submit" variant="primary" busy={busy}>
+        <ActionButton type="submit" busy={busy} failed={failure !== null && failure !== undefined}>
           {submitLabel}
-        </Button>
+        </ActionButton>
         <Button onClick={onCancel}>{cancelLabel}</Button>
       </DialogActions>
     </form>

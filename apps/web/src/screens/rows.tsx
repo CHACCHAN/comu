@@ -81,7 +81,7 @@ export function TabletRow({
               disabled={!canSoundOf(state)}
               onClick={onSound}
             >
-              <SpeakerIcon className="size-6 shrink-0" />音
+              <SpeakerIcon />音
             </Button>
           )}
         </>
@@ -174,7 +174,7 @@ export function CameraRow({
           disabled={!camera.available}
           onClick={onOpen}
         >
-          {full && <CameraIcon className="size-6 shrink-0" />}
+          {full && <CameraIcon />}
           映す
         </Button>
       }
@@ -211,7 +211,7 @@ export function SwitchRow({ item }: { item: Switch }) {
           disabled={!control.enabled}
           onClick={control.toggle}
         >
-          {!control.pending && <Icon className="size-6 shrink-0" />}
+          {!control.pending && <Icon />}
           {control.verb}
         </Button>
       }
@@ -326,7 +326,7 @@ function CallButton({
       disabled={disabled}
       onClick={onCall}
     >
-      {!pending && <PhoneIcon className="size-6 shrink-0" />}
+      {!pending && <PhoneIcon />}
       呼ぶ
     </Button>
   );

@@ -10,8 +10,9 @@ const VIDEO_NUDGE = 0.45;
 /**
  * カメラの面の、映像の窓と、首振りのボタン（キオスクとクライアントの、どちらのカメラの面も使う）。
  * 映像は、置いた所の幅いっぱいの 16:9。首振りできるカメラは、広い窓では、映像の 4 つの辺のまん中に、
- * 矢印を 1 つずつ重ねる（映像を、台で隠さない）。狭い窓では、映像の下に並べる。押すと、矢印と映像が、その向きへ少し寄る。
- * 動かす働き（`moving`）は、置く側が持つ。映像の窓は、角も縁も付けない（置く側の枠＝`PageStage` に、ぴったり入る）。
+ * 丸いガラスの矢印を 1 つずつ重ねる（映像を、台で隠さない）。狭い窓では、映像の下に並べる。押すと、映像が、その向きへ少し寄る。
+ * 動かす働き（`moving`）は、置く側が持つ。映像の窓は、縁を付けず、上の角だけを、面と同じ丸みにする
+ * （置く側の枠＝`PageStage` の上に、ぴったり入る。下は、その枠の細い帯に続く）。
  * 音（`sound`・`onAudio`）は、`CameraView` へそのまま渡す（「音を出す」は、置く側の帯にある）。
  */
 export function CameraStage({
@@ -38,14 +39,14 @@ export function CameraStage({
     });
   };
   return (
-    <div className="@container relative overflow-hidden">
+    <div className="@container relative overflow-hidden rounded-t-card">
       <motion.div animate={video} className="animate-fade">
         <CameraView
           camera={camera}
           edgeControls={camera.panTilt}
           sound={sound}
           onAudio={onAudio}
-          className="rounded-none! border-0!"
+          framed={false}
         />
       </motion.div>
       {camera.panTilt && (

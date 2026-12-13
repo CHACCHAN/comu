@@ -7,13 +7,12 @@
  *   <Swap id={状態}>         同じ場所の言葉が変わる時に、新しい言葉を短く出す（「つながります」⇄「つながりません」）
  *   <Presence> + <PopIn>    出たり消えたりする物（知らせ）。ダイアログは <Presence> で包むだけで、閉じる動きが付く
  *   <Glide>                 ます目の上の物が、置き直した所へ滑って移る（ホームの配置）
- *   <SlidingPill>           選んである印が、選び直した所へ滑って移る（タブ・文字サイズ）
  *   <Roll value="12:05">     数字が 1 字ずつ、めくれて変わる（時計）
  *
  * 決まり:
  *   - 動かすのは transform と opacity だけ（壁のタブレットは速くない）
  *   - くり返す動きは、1 画面に 3 つまで（つや・背景・時計の「:」）。CSS の `animate-*` を使う
- *   - 押した時の沈み込みは CSS（index.css の `.chunky`・`.pressable`）。押した結果を、動きが終わるまで待たせない
+ *   - 押した時の動きは、ガラスのボタン（`ui/Button`）が自分で持つ。面を押した時は、CSS で少し縮めるだけ（`active:scale-*`）。押した結果を、動きが終わるまで待たせない
  *   - 消える動きは 0.15 秒まで（次の操作のじゃまをしない）
  *   - 言葉・数字・面の中身は、動きを待たずに変える（Swap・Roll・TabPanels は CSS の動き。古い物が消えるのを待たない）。
  *     動きが止まっても（裏のタブ・試験の作り物の時計）、出ている言葉は正しいままにする
@@ -192,26 +191,6 @@ export function Glide({
     >
       {children}
     </motion.div>
-  );
-}
-
-/**
- * 選んである印。同じ `group` の印は 1 つだけ出しておくと、選び直した時に、前の所から滑って移る。
- * 置く側は、選んである物の中にだけ、これを描く（`absolute inset-0` などで下に敷く）。
- */
-export function SlidingPill({
-  group,
-  className,
-  children,
-}: {
-  group: string;
-  className?: string;
-  children?: ReactNode;
-}) {
-  return (
-    <motion.span layoutId={group} transition={SPRING.snap} aria-hidden="true" className={className}>
-      {children}
-    </motion.span>
   );
 }
 

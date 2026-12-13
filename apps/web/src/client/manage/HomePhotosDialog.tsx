@@ -152,7 +152,7 @@ export function HomePhotosDialog({ home: first, onClose }: { home: Home; onClose
             disabled={selected.size === 0}
             onClick={() => void deleteSelected()}
           >
-            {!deleting && <TrashIcon className="size-5 shrink-0" />}
+            {!deleting && <TrashIcon />}
             {selected.size === 0 ? "削除" : `${selected.size} 枚を削除`}
           </Button>
           <Button disabled={deleting} onClick={() => setSelected(null)}>
@@ -173,7 +173,7 @@ export function HomePhotosDialog({ home: first, onClose }: { home: Home; onClose
                 setSelected(new Set());
               }}
             >
-              <TrashIcon className="size-5 shrink-0" />
+              <TrashIcon />
               選んで削除
             </Button>
           )}
@@ -210,7 +210,10 @@ export function HomePhotosDialog({ home: first, onClose }: { home: Home; onClose
         </PhotoGrid>
       )}
 
-      <FieldGroup legend="写真の替わり方">
+      <FieldGroup
+        legend="写真の替わり方"
+        after={update.isError && <Notice tone="danger">{errorMessage(update.error)}</Notice>}
+      >
         <SelectField
           label="写真を替える間隔"
           value={String(seconds)}
@@ -233,7 +236,6 @@ export function HomePhotosDialog({ home: first, onClose }: { home: Home; onClose
             </option>
           ))}
         </SelectField>
-        {update.isError && <Notice tone="danger">{errorMessage(update.error)}</Notice>}
       </FieldGroup>
 
       <DialogActions>

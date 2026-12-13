@@ -1,5 +1,3 @@
-import { WARM_WELL } from "./Card";
-import { cx } from "./cx";
 import { RoomName } from "./Plate";
 import { RoomPhoto } from "./RoomPhoto";
 import { RoomPicture } from "./RoomPicture";
@@ -7,23 +5,16 @@ import { roomPictureKind } from "./room-picture";
 
 /**
  * 入れている名前と画像で、部屋がどう出るかを、その場で見せる（絵か画像と、部屋の名前）。飾りなので、読み上げない。
- * 名前に入っている言葉で絵が変わる（リビングならソファ、キッチンならなべ）。変わる時は、跳ねて入れ替わる。
- * キオスクの形は、くぼみの面に、白い窓と表札。クライアントは、細い線の枠に、絵の升と、名前の字。
+ * 名前に入っている言葉で絵が変わる（リビングならソファ、キッチンならなべ）。
+ * 形は、うすい輪の丸い枠（面の中の小さな物の丸み）に、絵の窓と、名前の字。
  */
 export function RoomPreview({ name, image }: { name: string; image: string | undefined }) {
   const shown = name.trim();
   return (
-    <div
-      aria-hidden="true"
-      className={cx(
-        "flex items-center gap-4 rounded-md p-3 transition-colors duration-300",
-        "web:items-stretch web:gap-0 web:rounded-none web:border web:border-line web:bg-transparent web:p-0",
-        shown ? WARM_WELL : "bg-well",
-      )}
-    >
-      <span className="relative flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-surface web:rounded-none web:border-line web:border-r web:bg-transparent">
+    <div aria-hidden="true" className="flex items-center gap-4 rounded-inset p-2 ring-1 ring-line">
+      <span className="relative flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-inset bg-well">
         {image === undefined ? (
-          <span key={roomPictureKind(shown)} className="flex animate-pop">
+          <span key={roomPictureKind(shown)} className="flex animate-fade">
             <RoomPicture name={shown} lit={shown !== ""} className="h-12 w-auto" />
           </span>
         ) : (
@@ -32,7 +23,7 @@ export function RoomPreview({ name, image }: { name: string; image: string | und
       </span>
       {/* まだ名前が無い間は、名前の所を空けておく（絵だけ） */}
       {shown && (
-        <span className="flex min-w-0 web:items-center web:px-4">
+        <span className="flex min-w-0 items-center">
           <RoomName>{shown}</RoomName>
         </span>
       )}

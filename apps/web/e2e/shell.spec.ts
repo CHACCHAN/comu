@@ -323,7 +323,13 @@ test("「設定」の色合いで、茶・紺・紫・灰と、20 種のグラ�
   await login(page, "member");
   const html = page.locator("html");
   const stored = () => page.evaluate(() => localStorage.getItem("comu.palette"));
-  const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  // 地は、`html` の、うすいグラデーション（地の色 → 少し濃い地の色）。初めの色が、地の色
+  const ground = () =>
+    page.evaluate(
+      () =>
+        getComputedStyle(document.documentElement).backgroundImage.match(/rgba?\([^)]*\)/)?.[0] ??
+        "",
+    );
   const bar = page.locator('meta[name="theme-color"]').first();
   const palettes = async () => (await openMore(page)).getByRole("radiogroup", { name: "色合い" });
 

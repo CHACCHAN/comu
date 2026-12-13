@@ -4,6 +4,8 @@ import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 
 import { Button } from "../ui/Button";
 import { cx } from "../ui/cx";
 import { DrainLine } from "../ui/DrainLine";
+import { GlassChip } from "../ui/GlassChip";
+import { IconButton } from "../ui/IconButton";
 import {
   AlertIcon,
   CameraIcon,
@@ -29,10 +31,10 @@ export function namesOf(participants: CallParticipant[]): string[] {
 
 // --- 呼び出された時 ---
 
-/** 呼び出された時の頭。かけてきた部屋の絵と、大きな名前を、まん中に縦に並べる。 */
+/** 呼び出された時の頭（iOS の着信の形）。画面の上に、かけてきた相手の大きな名前と、「から、呼び出しです」を、縦に並べる。 */
 export function RingingHead({ children }: { children: ReactNode }) {
   return (
-    <div className="page-gutter relative flex shrink-0 flex-col items-center pt-[max(min(2rem,4dvh),env(safe-area-inset-top))] pb-2 text-center">
+    <div className="page-gutter relative flex shrink-0 flex-col items-center gap-[min(0.75rem,1.4dvh)] pt-[max(min(3rem,6dvh),env(safe-area-inset-top))] pb-2 text-center">
       {children}
     </div>
   );
@@ -95,10 +97,10 @@ export function Who({
 
 // --- 舞台（呼び出している・通話中・放送）の段 ---
 
-/** 舞台の上の段。左に、いま誰とどうしているか。右に、時間。下に、細い線。 */
+/** 舞台の上の段。左に、いま誰とどうしているか。右に、時間。映像が画面いっぱいの時は、映像の上に重なる。 */
 export function TopBar({ aside, children }: { aside?: ReactNode; children: ReactNode }) {
   return (
-    <header className="page-gutter flex min-h-bar shrink-0 items-center gap-x-4 border-on-band/20 border-b pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
+    <header className="page-gutter relative flex min-h-bar shrink-0 items-center gap-x-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">{children}</div>
       {aside}
     </header>
@@ -109,12 +111,23 @@ export function TopBar({ aside, children }: { aside?: ReactNode; children: React
  * 中身。上の段と下の段の間の、残りの高さを全部使う。場面が変わった時は、短く寄ってくる。
  * 入りきらない時（小さいスマホ・文字サイズ「大」・知らせがいくつも出た時）は、中身だけを送る
  * （下の段の「切る」は、いつも見えている）。
+ * `still` は、画面いっぱいの映像（`RemoteTile` の `bleed`）を中に置く時。寄ってくる動きを付けない
+ * （動いている間、映像が、この中に収まってしまう）。
  */
-export function Scene({ className, children }: { className?: string; children: ReactNode }) {
+export function Scene({
+  className,
+  still = false,
+  children,
+}: {
+  className?: string;
+  still?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div
       className={cx(
-        "call-scene page-gutter flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain py-3",
+        "page-gutter flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain py-3",
+        !still && "call-scene",
         className,
       )}
     >
@@ -124,30 +137,38 @@ export function Scene({ className, children }: { className?: string; children: R
 }
 
 /**
- * 下の段（上に、細い線）。左にマイクと映像のキー、右に赤い「切る」。押す所は、どの場面でも同じ所。
- * スマホでも 1 行に収める（キーの下の言葉と「切る」の言葉を、短くしてある。間と余白は、
- * 文字サイズ「大」の 360px の幅で、3 字の「やめる」「終える」まで 1 行に入る大きさ）。
- * それでも入りきらない時は、「切る」だけが次の行へ回って、幅いっぱいになる。
+ * 下の段（iOS の FaceTime の形）。画面の下に浮かぶ、暗い丸い帯の中に、左からマイクと映像の丸いガラス、
+ * 右に赤い「切る」を並べる。押す所は、どの場面でも同じ所。
+ * スマホでも 1 行に収める（丸の下の言葉と「切る」の言葉を、短くしてある）。
+ * それでも入りきらない時（文字サイズ「大」の狭いスマホ）は、「切る」だけが次の行へ回って、幅いっぱいになる。
+ * 帯そのものは、ガラスにしない（舞台の色の、平らな面に、細い縁）: ライブラリは、ガラスの中のガラスを、正しく描けない
+ * （中の押す所の形が、欠ける。2026-12-13 に、写真で確かめた）。ガラスは、中の押す所。
+ * 出てくる時に、帯を動かさない（ガラスは、動いている入れ物の中で、形を取りそこねる）。
  */
 export function Dock({ children }: { children: ReactNode }) {
   return (
-    <footer className="call-dock page-gutter flex shrink-0 flex-wrap items-end gap-2 border-on-band/20 border-t pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] md:gap-3 md:pb-4">
-      {children}
+    <footer className="relative flex shrink-0 justify-center px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-4">
+      <div className="flex w-full max-w-3xl flex-wrap items-center gap-x-3 gap-y-2 rounded-pane bg-band p-2.5 ring-1 ring-on-band/20 sm:w-auto sm:min-w-[28rem] md:gap-x-5 md:p-3.5">
+        {children}
+      </div>
     </footer>
   );
 }
 
-/** つながっている灯り（灯りの色の、小さな四角）。言葉を必ず添える。 */
+/** つながっている灯り（灯りの色の、小さな丸）。言葉を必ず添える。 */
 export function LiveLamp({ className }: { className?: string }) {
   return (
-    <span aria-hidden="true" className={cx("inline-flex size-4 shrink-0 bg-lamp", className)} />
+    <span
+      aria-hidden="true"
+      className={cx("inline-flex size-4 shrink-0 rounded-full bg-lamp", className)}
+    />
   );
 }
 
 /** 「放送中」の印。スタジオの「ON AIR」の灯りのように、灯りの色の札に、濃い字で出す。 */
 export function OnAir() {
   return (
-    <p className="flex w-fit shrink-0 items-center gap-2.5 bg-lamp py-1.5 pr-5 pl-4 font-display text-xl font-extrabold leading-tight text-on-lamp md:text-2xl">
+    <p className="flex w-fit shrink-0 items-center gap-2.5 rounded-full bg-lamp py-1.5 pr-5 pl-4 font-display text-xl font-extrabold leading-tight text-on-lamp md:text-2xl">
       <MegaphoneIcon className="size-7 shrink-0" />
       放送中
     </p>
@@ -186,7 +207,8 @@ export function RingLeft({ call, className }: { call: Call; className?: string }
   });
   return (
     <div className={cx("flex w-full items-center gap-4 md:gap-6", className)}>
-      <p className="shrink-0 whitespace-nowrap text-lg text-ink-soft md:text-2xl">
+      {/* 数字が消えた後も、行の高さを保つ（上の押す所が、動かないように） */}
+      <p className="min-h-lh shrink-0 whitespace-nowrap text-lg text-ink-soft md:text-2xl">
         {seconds > 0 && (
           <>
             <span className="sr-only">あと {seconds} 秒で、呼び出しが終わります</span>
@@ -285,12 +307,15 @@ export function Party({
   self,
   only,
   layout = "rows",
+  solid = false,
 }: {
   call: Call;
   self: CallParticipant;
   /** 出す相手を絞る。 */
   only?: CallParticipant[];
   layout?: "rows" | "dishes";
+  /** 映像の上に置く時（後ろが透けない地にする）。 */
+  solid?: boolean;
 }) {
   const shown = only ?? call.participants.filter((p) => p.role === "callee" && p.id !== self.id);
   return (
@@ -298,9 +323,11 @@ export function Party({
       aria-label="相手の様子"
       className={cx(
         // 絵を並べるのは、広い画面だけ。スマホでは、どちらも 1 列の行（言葉が折れない幅を取る）。
-        // 間を空けず、隣どうしの線を重ねて、1 つの表にする
-        "flex w-full flex-col pt-px pl-px",
-        layout === "dishes" && "sm:grid sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]",
+        // 行は、1 つの丸い面の中に、細い線で区切って並べる。絵を並べる時は、1 人ずつの面を、間をあけて並べる
+        "flex w-full flex-col divide-y divide-on-band/15 overflow-hidden rounded-card ring-1 ring-on-band/15",
+        solid ? "bg-band" : "bg-on-band/10",
+        layout === "dishes" &&
+          "sm:grid sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] sm:gap-3 sm:divide-y-0 sm:overflow-visible sm:bg-transparent sm:ring-0",
       )}
     >
       {shown.map((participant) => (
@@ -334,8 +361,9 @@ function PartyRow({
   return (
     <li
       className={cx(
-        "-mt-px -ml-px flex items-center gap-3 border border-on-band/20 px-3 py-2.5",
-        layout === "dishes" && "sm:flex-col sm:gap-2.5 sm:py-5 sm:text-center",
+        "flex items-center gap-3 px-4 py-3",
+        layout === "dishes" &&
+          "sm:flex-col sm:gap-2.5 sm:rounded-card sm:bg-on-band/10 sm:py-5 sm:text-center sm:ring-1 sm:ring-on-band/15",
       )}
     >
       {/* 様子が変わるたびに作り直して（key）、1 度だけ弾ませる */}
@@ -433,22 +461,9 @@ function AudioOut({ track }: { track: Attachable }) {
   return <audio ref={ref} autoPlay />;
 }
 
-/** 映像の窓。舞台の上の、四角い窓。映像が無い間は、舞台より少し明るい地。 */
-const TILE = "overflow-hidden bg-on-band/10";
-
-/** 映像の上に載せる、短い言葉。 */
-function Chip({ children, lamp = false }: { children: ReactNode; lamp?: boolean }) {
-  return (
-    <span
-      className={cx(
-        "inline-flex items-center gap-1.5 px-3 py-1 font-display text-sm font-extrabold leading-snug md:text-base",
-        lamp ? "bg-lamp text-on-lamp" : "bg-band/80 text-on-band",
-      )}
-    >
-      {children}
-    </span>
-  );
-}
+/** 映像の窓。舞台の上の、角の丸い窓。映像が無い間は、舞台より少し明るい地。 */
+const TILE_SHAPE = "overflow-hidden rounded-card";
+const TILE = `${TILE_SHAPE} bg-on-band/10`;
 
 /** 声が出ている印（3 本の棒が、のびちぢみする）。飾り。 */
 function VoiceBars({ className }: { className?: string }) {
@@ -467,7 +482,7 @@ function SpeakingRing({ on }: { on: boolean }) {
     <span
       aria-hidden="true"
       className={cx(
-        "pointer-events-none absolute inset-0 ring-[0.35rem] ring-lamp ring-inset transition-opacity duration-200",
+        "pointer-events-none absolute inset-0 rounded-card ring-6 ring-lamp ring-inset transition-opacity duration-200",
         on ? "opacity-100" : "opacity-0",
       )}
     />
@@ -479,22 +494,91 @@ function SpeakingRing({ on }: { on: boolean }) {
  * 名札と「マイクは入っていません」は、スマホでは、左上に積む（右下には、こちらの映り方が重なる）。
  * 広い画面では、名札は左上、「マイクは入っていません」は左下。
  * 映像が無い時の中身（皿と言葉）は、窓の高さに数える（窓が低くても、言葉が切れない）。
+ *
+ * `bleed` は、相手が 1 人の時（iOS の FaceTime の形）: 映像を、通話の画面いっぱいに敷く（上の段と下の帯は、映像の上に浮かぶ）。
+ * 窓そのものは、中身の所（`Scene` の中）にあり、言葉（「マイクは入っていません」・声の印）は、そこに置く。
+ * 映像だけが、画面の端まで広がる（通話の画面の、いちばん外の箱に合わせる）。
  */
 export function RemoteTile({
   participant,
   remote,
   className,
   hideName = false,
+  bleed = false,
 }: {
   participant: CallParticipant;
   remote: RemoteMedia | undefined;
   className?: string;
   /** 名前を、画面の上で別に出している時（相手が 1 人で、窓が大きい時）。 */
   hideName?: boolean;
+  /** 映像を、画面いっぱいに敷く（相手が 1 人の時）。名前は、上の段に出す。 */
+  bleed?: boolean;
 }) {
   const name = participant.roomName ?? participant.name;
   const speaking = remote?.speaking === true;
   const micOff = remote !== undefined && !remote.micOn;
+  if (bleed) {
+    return (
+      <figure
+        aria-label={name}
+        // 映像がある時は、中身（声の印と「マイクは入っていません」）だけの高さでよい。絵を置く時は、その分を取る
+        className={cx("flex flex-col", remote?.video ? "min-h-12" : "min-h-40", className)}
+      >
+        {/* 映像と、上下のうすい影（上の段の字と、下の帯が、明るい映像の上でも読める）。どれも、画面いっぱい・中身の後ろ */}
+        {remote?.video && (
+          <div className="absolute inset-0 -z-10">
+            <Video track={remote.video} label={`${name}の映像`} />
+            <span
+              aria-hidden="true"
+              className="absolute inset-x-0 top-0 h-36 bg-linear-to-b from-night/55 to-transparent"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 h-44 bg-linear-to-t from-night/55 to-transparent"
+            />
+          </div>
+        )}
+        {(speaking || micOff) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {speaking && (
+              <span className="flex size-11 animate-pop items-center justify-center rounded-full bg-lamp text-xl text-on-lamp">
+                <VoiceBars />
+              </span>
+            )}
+            {micOff && (
+              <GlassChip>
+                <MicIcon off className="size-5 shrink-0" />
+                マイクは入っていません
+              </GlassChip>
+            )}
+          </div>
+        )}
+        {!remote?.video && (
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 p-4 text-center">
+            <Dish
+              room={participant.roomName}
+              roomId={participant.roomId}
+              size="md"
+              lit={remote !== undefined}
+            />
+            <p className="flex items-center gap-2.5 text-lg md:text-xl">
+              {remote === undefined ? (
+                <>
+                  <Spinner />
+                  つないでいます
+                </>
+              ) : (
+                <>
+                  <CameraIcon off className="size-7 shrink-0" />
+                  カメラは入っていません
+                </>
+              )}
+            </p>
+          </div>
+        )}
+      </figure>
+    );
+  }
   return (
     <figure
       aria-label={name}
@@ -511,17 +595,17 @@ export function RemoteTile({
                   {participant.roomName}
                 </Plate>
               ) : (
-                <Chip>{participant.name} さん</Chip>
+                <GlassChip>{participant.name} さん</GlassChip>
               )}
             </figcaption>
           )}
           {micOff && (
-            <p className="flex md:absolute md:bottom-4 md:left-4">
-              <Chip>
+            <div className="flex md:absolute md:bottom-4 md:left-4">
+              <GlassChip>
                 <MicIcon off className="size-5 shrink-0" />
                 マイクは入っていません
-              </Chip>
-            </p>
+              </GlassChip>
+            </div>
           )}
         </div>
       )}
@@ -560,7 +644,7 @@ export function RemoteTile({
         </div>
       )}
       {speaking && (
-        <span className="absolute top-3 right-3 flex size-11 animate-pop items-center justify-center bg-lamp text-xl text-on-lamp md:top-4 md:right-4">
+        <span className="absolute top-3 right-3 flex size-11 animate-pop items-center justify-center rounded-full bg-lamp text-xl text-on-lamp md:top-4 md:right-4">
           <VoiceBars />
         </span>
       )}
@@ -581,18 +665,25 @@ export function SelfTile({
   className,
   large = false,
   onAir = false,
+  floating = false,
 }: {
   media: MediaSnapshot;
   className?: string;
   large?: boolean;
   /** 放送で流している映像（縁を、灯りの色にする）。 */
   onAir?: boolean;
+  /** 相手の映像の上に浮かぶ、小さな窓（後ろが透けない地と、細い縁にする）。 */
+  floating?: boolean;
 }) {
   return (
     <figure
       aria-label="こちら"
       // 置き方（relative か absolute か）は、呼ぶ側が決める
-      className={cx(TILE, onAir && "ring-[0.35rem] ring-lamp", className)}
+      className={cx(
+        floating ? cx(TILE_SHAPE, "bg-band ring-1 ring-on-band/25") : TILE,
+        onAir && "ring-6 ring-lamp",
+        className,
+      )}
     >
       {media.preview ? (
         <Video track={media.preview} label="こちらの映像" mirrored />
@@ -611,21 +702,22 @@ export function SelfTile({
         </p>
       )}
       <figcaption className="absolute top-2 left-2">
-        <Chip lamp>
+        <GlassChip lamp>
           こちら
           {media.speaking && <VoiceBars />}
-        </Chip>
+        </GlassChip>
       </figcaption>
       {media.canPublish && (
-        <p
+        <div
           className={cx(
             "absolute right-2 bottom-2 left-2 flex flex-wrap gap-1.5",
-            !large && "max-sm:hidden",
+            // 小さな窓には入らない（「こちら」と重なる）。入り切りは、下の帯の丸いガラスの色と印でも分かる
+            !large && (floating ? "max-lg:hidden" : "max-md:hidden"),
           )}
         >
-          <Chip>マイク {INPUT_WORD[media.mic]}</Chip>
-          <Chip>カメラ {INPUT_WORD[media.camera]}</Chip>
-        </p>
+          <GlassChip>マイク {INPUT_WORD[media.mic]}</GlassChip>
+          <GlassChip>カメラ {INPUT_WORD[media.camera]}</GlassChip>
+        </div>
       )}
     </figure>
   );
@@ -634,21 +726,21 @@ export function SelfTile({
 // --- 押す所 ---
 
 /**
- * マイクと映像の、止める・入れる。押すと何が起きるかを、キーの下に書く（読み上げの名前も、その言葉）。
- * スマホでは、キーの下の言葉は、何のキーかだけ（「マイク」「映像」）。入り切りは、面の色と、印の斜めの線で分かる。
+ * マイクと映像の、止める・入れる。押すと何が起きるかを、丸いガラスの下に書く（読み上げの名前も、その言葉）。
+ * スマホでは、下の言葉は、何の操作かだけ（「マイク」「映像」）。入り切りは、ガラスの色と、印の斜めの線で分かる。
  * 「切る」は、通話を切ることだけに使う（取り違えないように、マイクと映像は「止める」）。
  */
 export function InputToggles({ media, session }: { media: MediaSnapshot; session: MediaSession }) {
   if (!media.canPublish) return null;
   const ready = media.link !== "connecting";
   return (
-    <div className="flex shrink-0 gap-2 md:gap-4">
+    <div className="flex shrink-0 gap-3 md:gap-4">
       <RoundKey
         state={media.mic}
         ready={ready}
         short="マイク"
         word={(on) => (on ? "マイクを止める" : "マイクを入れる")}
-        icon={(off) => <MicIcon off={off} className="size-6 shrink-0 md:size-7" />}
+        icon={(off) => <MicIcon off={off} />}
         onChange={(on) => void session.setMic(on)}
       />
       <RoundKey
@@ -656,14 +748,14 @@ export function InputToggles({ media, session }: { media: MediaSnapshot; session
         ready={ready}
         short="映像"
         word={(on) => (on ? "映像を止める" : "カメラを入れる")}
-        icon={(off) => <CameraIcon off={off} className="size-6 shrink-0 md:size-7" />}
+        icon={(off) => <CameraIcon off={off} />}
         onChange={(on) => void session.setCamera(on)}
       />
     </div>
   );
 }
 
-/** キー。四角い面に印、下に言葉。止めてある時は、灯りの色の面になり、印に斜めの線が入る。 */
+/** マイクか映像の、止める・入れる。入っている時は、帯の上のうすい色のガラス。止めてある時は、灯りの色のガラスになり、印に斜めの線が入る。 */
 function RoundKey({
   state,
   ready,
@@ -674,9 +766,9 @@ function RoundKey({
 }: {
   state: InputState;
   ready: boolean;
-  /** スマホで、キーの下に出す言葉（何のキーか）。 */
+  /** スマホで、下に出す言葉（何の操作か）。 */
   short: string;
-  /** 押すと何が起きるか（読み上げの名前。広い画面では、キーの下にも出す）。 */
+  /** 押すと何が起きるか（読み上げの名前。広い画面では、下にも出す）。 */
   word: (on: boolean) => string;
   icon: (off: boolean) => ReactNode;
   onChange: (on: boolean) => void;
@@ -684,33 +776,82 @@ function RoundKey({
   const on = state === "on";
   const off = state === "off" || state === "unavailable";
   return (
-    <button
-      type="button"
+    <CallKey
+      label={word(on)}
+      short={short}
+      tone={off ? "lamp" : "band"}
       disabled={!ready || state === "starting"}
-      aria-label={word(on)}
       onClick={() => onChange(!on)}
-      className="flex w-14 select-none flex-col items-center gap-1 whitespace-nowrap font-display text-sm font-extrabold leading-tight [touch-action:manipulation] disabled:opacity-50 md:w-36 md:gap-1.5 md:text-base"
     >
-      <span
-        aria-hidden="true"
-        className={cx(
-          "chunky flex size-14 items-center justify-center md:size-16",
-          off ? "tone-lamp" : "tone-surface",
-        )}
-      >
-        {/* 入り切りが変わった時に、印が跳ねて入れ替わる */}
-        <span key={String(off)} className="inline-flex animate-pop">
-          {icon(off)}
-        </span>
-      </span>
-      <span className="md:hidden">{short}</span>
-      <span className="hidden md:inline">{word(on)}</span>
-    </button>
+      {icon(off)}
+    </CallKey>
   );
 }
 
 /**
- * 赤い「切る」（やめる・放送を終える・聞くのをやめる）。下の段の右に、いちばん大きく置く。
+ * 丸いガラスの押す所（`ui/IconButton`）に印、すぐ下に言葉（iOS の通話の画面の形）。
+ * 押せるのは、丸いガラス（言葉は、添え書き。読み上げの名前は、ガラスに付く）。
+ *   `md`  下の帯の、マイクと映像（幅が狭い時は、下の言葉を `short` にする）
+ *   `xl`  呼び出しに「出る」「出ない」（その画面の主役。言葉も大きい）
+ */
+export function CallKey({
+  label,
+  short,
+  tone,
+  size = "md",
+  disabled = false,
+  onClick,
+  children,
+}: {
+  /** 押すと何が起きるか（読み上げの名前。下にも出す）。 */
+  label: string;
+  /** スマホで、下に出す短い言葉。 */
+  short?: string;
+  tone: "band" | "lamp" | "answer" | "hangup";
+  size?: "md" | "xl";
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={cx(
+        "flex select-none flex-col items-center whitespace-nowrap font-display font-extrabold leading-tight",
+        size === "md"
+          ? "w-14 gap-1 text-sm kiosk:w-16 md:w-36 md:gap-1.5 md:text-base kiosk:md:w-36"
+          : "gap-2 text-2xl md:gap-3 md:text-3xl",
+        disabled && "opacity-50",
+      )}
+    >
+      <IconButton
+        label={label}
+        tone={tone}
+        size={size}
+        disabled={disabled}
+        // 押せない間の薄さは、言葉と一緒に、外で付ける
+        className="disabled:opacity-100!"
+        onClick={onClick}
+      >
+        {children}
+      </IconButton>
+      {short === undefined ? (
+        <span aria-hidden="true">{label}</span>
+      ) : (
+        <>
+          <span aria-hidden="true" className="md:hidden">
+            {short}
+          </span>
+          <span aria-hidden="true" className="hidden md:inline">
+            {label}
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 赤い「切る」（やめる・放送を終える・聞くのをやめる）。絵と言葉の丸薬。下の帯の右に、いちばん大きく置く。
  * 言葉が長い物は、スマホでは `short`（「終える」）を出す（読み上げの名前は、どの幅でも、長い方）。
  */
 export function HangUp({
@@ -729,10 +870,11 @@ export function HangUp({
       size="xl"
       aria-label={short === undefined ? undefined : children}
       onClick={onClick}
-      // 言葉は折り返さない（入りきらない時は、下の段の次の行へ回る）
-      className="ml-auto h-14 flex-1 gap-1.5! whitespace-nowrap px-2! text-lg! sm:min-w-[12rem] sm:flex-none sm:gap-3! sm:px-5! md:min-w-[14rem] md:gap-4! md:px-10! md:text-xl!"
+      // 言葉は折り返さない（入りきらない時は、下の段の次の行へ回る）。
+      // 大きさの塗り替えは、幅の条件を付けて書く（`Button` の大きさの class より、後ろに並ぶ）
+      className="ml-auto flex-1 max-md:text-lg! max-sm:gap-1.5! max-sm:px-2! sm:min-w-[12rem] sm:flex-none sm:px-5! md:min-w-[14rem] md:gap-4! md:px-10! md:text-xl!"
     >
-      <PhoneDownIcon className="size-6 shrink-0" />
+      <PhoneDownIcon />
       {short === undefined ? (
         children
       ) : (
@@ -756,12 +898,12 @@ export function AutoAnswered() {
   return (
     <p
       role="status"
-      className="relative flex w-full animate-pop flex-wrap items-center gap-x-3 gap-y-2 bg-lamp px-4 py-3 text-on-lamp sm:gap-x-4 sm:px-5"
+      className="relative flex w-full animate-pop flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-lamp px-4 py-3 text-on-lamp sm:gap-x-4 sm:px-5"
     >
       <span aria-hidden="true" className="call-flash" />
       <span
         aria-hidden="true"
-        className="flex shrink-0 items-center gap-1 bg-on-lamp px-2.5 py-2 text-lamp sm:px-3.5 sm:py-2.5"
+        className="flex shrink-0 items-center gap-1 rounded-inset bg-on-lamp px-2.5 py-2 text-lamp sm:px-3.5 sm:py-2.5"
       >
         <CameraIcon className="size-6 shrink-0 sm:size-7" />
         <MicIcon className="size-6 shrink-0 sm:size-7" />
@@ -781,7 +923,7 @@ export function AutoAnswered() {
 }
 
 const NOTICE =
-  "flex w-fit max-w-full animate-pop items-center gap-3 rounded-md border-[0.09rem] border-lamp bg-lamp-wash px-4 py-2.5 font-bold text-ink md:text-lg";
+  "flex w-fit max-w-full animate-fade items-center gap-3 rounded-inset border border-lamp bg-lamp-wash px-4 py-2.5 font-bold text-ink md:text-lg";
 
 /** 通話の途中で、知っておいてほしいこと（つなぎ直している・音が出せない・カメラやマイクが使えない）。 */
 export function MediaNotices({

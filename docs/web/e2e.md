@@ -49,7 +49,7 @@
 | `shell.spec.ts` | 9 | 画面の枠。クライアントは、上の帯で、ホーム・部屋・人・設定を行き来する（スマホでも同じ 4 つ。変える操作は「設定」にだけ）・キオスクは、レールに、ホーム・部屋（1 つずつ）・人・「その他」（「設定」は無い）・キオスクは、縦に置いたタブレットでも、スマホの幅でも、左のレールのまま（狭い幅では、枠ごと横に送れる）・読み込み直しても、選んでいた所のまま・文字サイズ「大」・画面の色（自動・明・暗）・色合い（茶・紺・紫・灰）を覚えている（クライアントの「設定」でも、キオスクの「その他」でも）・キオスクの「いまの様子」（ホームの面と、部屋の面の札から開くダイアログ） |
 | `client-home.spec.ts` | 6 | クライアントのホーム（すぐ呼べる一覧）。部屋ごとに、タブレットとカメラの行と、いまの様子・「呼ぶ」で、そのまま通話（映像が届く所まで）・通話中のタブレットは呼べず、「いまの通話」から参加できる・「映す」でカメラの面・「つながっている人」を呼ぶ（自分は出ない）・出られなかった呼び出し（「見ました」「呼び返す」） |
 | `realtime.spec.ts` | 8 | フェーズ 2 の受け入れ。合図と在席。ほかの画面で起きた事が、読み込み直さずに出る・端末を削除すると、タブレットが登録の番号へ戻る・切れた時の知らせと、つなぎ直し（一瞬・切符が使えない・線が黙って切れた・ログインが切れていた） |
-| `calls.spec.ts` | 21 | フェーズ 3 の受け入れ。通話と放送。映像が本当に届く所まで。出る・出ない・やめる・期限・不在着信・マイクとカメラを切る・読み込み直し・同じ部屋の 2 台・まとめて呼ぶ・放送・自動で出る・ページを閉じる・端末の削除・許可が無い時・呼べない訳・2 つのタブ |
+| `calls.spec.ts` | 22 | フェーズ 3 の受け入れ。通話と放送。映像が本当に届く所まで。出る・出ない・ダイアログを開いたまま呼び出された時の「出る」・やめる・期限・不在着信・マイクとカメラを切る・読み込み直し・同じ部屋の 2 台・まとめて呼ぶ・放送・自動で出る・ページを閉じる・端末の削除・許可が無い時・呼べない訳・2 つのタブ |
 | `people.spec.ts` | 3 | 人を呼び出す。タブレットから人へ・人から人へ・誰も開いていない時の言葉・同じ人のスマホとパソコンが両方鳴り、片方で出ると、もう片方は黙って鳴りやむ |
 | `ongoing.spec.ts` | 3 | 続いている通話。どの画面にも、誰と誰が通話中かが出る（キオスクは「いまの様子」、クライアントのホームと部屋の面は「いまの通話」）・呼ばれていない端末と人が「参加する」で入れる・切った後で入り直せる・放送には入れない |
 | `sounds.spec.ts` | 4 | 家の音。管理者が入れた呼び出し音が、呼び出されたタブレットで、くり返し鳴る・初めの音に戻す・読み込み直しても残る・「聞く」・開けない／大きすぎるファイルを断る・家族には出ない |
@@ -57,6 +57,8 @@
 | `home.spec.ts` | 13 | キオスクのホーム（掲示板）。送らずに全部が見える・クライアントのホームには、掲示板を出さない（家の外にも尋ねない）・天気とニュース・配置を、つかんで動かす・LLM に配置の案を作らせる（案 3 つ・希望を書いて作り直す・選んだ案を盤に置き、保存すると、タブレットのホームがその並びになる・できなかった時の訳・接続先が無い時は「配置の案を作る」を出さない。相手は、作り物の LLM の口）・面を広げる・写真・押した音（キオスクでは鳴り、クライアントでは鳴らない）・緊急地震速報と地震情報（タブレットだけ）・速報の音を選ぶ・管理者でない人には、「キオスクのホーム」の設定が出ない（api も断る）。管理のダイアログは、名前（「キオスクのホームの配置」など）で見分ける（`HOME_DIALOGS`） |
 | `cameras.spec.ts` | 5 | カメラ。HA のカメラを選んで部屋に置く（機器の一覧には、照明・スイッチと、置けない機器も並ぶ）・「映す」で映像が出る・ほかの人とタブレットでも映せる・HA で使えない間は、そう言う・WebRTC で映せないカメラ・名前と HA のカメラを変える・削除・首振りと「元の向き」 |
 | `switches.spec.ts` | 3 | フェーズ 5。照明とスイッチ。管理者が HA の照明を選んで部屋に置く（欄の名前・候補・置いた物はもう選べない）・照明だけの部屋は、一覧で「照明」・照明が残る部屋は消せない・名前と部屋を変える・削除しても HA の照明はそのまま・スマホで「消す」と HA の照明が消え、タブレットにも読み込み直さずに出る・タブレットで「点ける」・HA の側で変えても出る・スイッチの言葉（入れる・切る）・HA が断った時と、使えない時の訳 |
+| `car.spec.ts` | 3 | 車が家にあるか。管理の「車を見るカメラ」で、カメラを決めて、ある時・ない時の見本を覚えさせると、様子（ある・ない）が、管理とホームの「家の様子」に出て、絵が変わると変わる・見本を選んで削除する・「見ない」に決めると、見本が消える事を先に知らせ、ホームから「家の様子」が消える・家族とタブレット（「いまの様子」）には、決めた様子だけが出る（カメラの 1 枚と見張りの設定は 403）。カメラの 1 枚は `setCameraSnapshot`（ある時＝灰色に赤い四角、ない時＝灰色だけ） |
+| `glass.spec.ts` | 2 | ガラス（Liquid Glass UI）を、WebGL2 で描いた時の振る舞い（`GLASS_BROWSER_ARGS`）。行き先を行き来する・ダイアログで部屋を追加する・スマホの幅で、下に浮かぶ行き先を押す。重いので、これだけ |
 | `tablet-app.spec.ts` | 16 | フェーズ 4。アプリの中の画面。登録の番号から始まる・端末トークンは、アプリの保存先に・起動し直しても残る・古いアプリには「新しいアプリを入れて」と出る（管理の端末の行にも）・通話の音量・暗くする／起こす（呼び出し・緊急地震速報）・サーバーに届かない時・つなぐ先を決める／変える・新しい画面が出たら、ひとりでに読み込み直す（通話の間は待つ） |
 | `pwa.spec.ts` | 2 | PWA。manifest の名前・開く所・アイコン（書いた大きさで取れる）・Chromium が「入れられる」と判断する（入れられない訳が、1 つも無い） |
 | `shots.spec.ts` | 4 | 本物の api を相手にした写真を `real-shots/` に残す（各画面・通話・カメラ・ホーム）。見た目を人が確かめるための物 |
@@ -105,6 +107,8 @@
 | Redis | 15 番 | 0 番 |
 | LiveKit | `ws://livekit:7880`（`COMU_E2E_LIVEKIT_URL` で変えられる。CI は `ws://localhost:7880`） | 同じ LiveKit |
 | 呼び出しの期限 `CALL_RING_SECONDS` | 12 秒（`E2E_RING_SECONDS`） | 45 秒 |
+| 絵の特徴を取るモデル `VISION_MODEL_PATH` | 色の平均を出すだけの小さい ONNX（`apps/api/src/modules/vision/testdata/tiny-cls.onnx`。本物の DINO は使わない） | `.env` に入れた物（無ければ、働かない） |
+| 車を確かめる間 `CAR_CHECK_SECONDS` | 1 秒（様子は、2 回続いて変わるので、2 秒ほど） | 60 秒 |
 | 見た目の道具（`shoot.ts`）の Vite | 5199（`SHOOT_PORT` で変えられる） | — |
 
 api と IdP には、ブラウザからは、Vite のプロキシ越しに届く（`/api`・`/dev-oidc`。`apps/web/vite.config.ts` が `COMU_WEB_*` を読む）。
@@ -120,6 +124,10 @@ LiveKit は、e2e のためには立てない。e2e の api は、コンテナ�
 | `--use-fake-device-for-media-stream` | 作り物のカメラとマイクを使う |
 | `--use-fake-ui-for-media-stream` | 許可を尋ねる画面を出さずに、許す |
 | `--disable-features=WebRtcHideLocalIpsWithMdns` | **これが無いと、コンテナの中では、映像・音声がつながらない**（端末の IP を mDNS の名前で隠すと、LiveKit への道が見つからない） |
+
+| `--disable-webgl`・`--disable-webgl2` | **画面のガラス（Liquid Glass UI）を、CSS だけの形で出す。** ガラスは WebGL2 で描くが、コンテナの中には GPU が無く、Chromium は、ソフトウェア（SwiftShader）で描く。そのままだと、1 回押すのに 2〜4 秒かかり、試験が時間切れになる（2026-12-13 に、`car.spec.ts` の 3 件が、これで落ちた）。切ると、WebGL2 の無い端末と同じ形になる（役割・名前・言葉は同じ） |
+
+ガラスを描いた時の振る舞いは、`glass.spec.ts` だけが、`GLASS_BROWSER_ARGS`（通話の 3 つ＋ `--use-angle=swiftshader`・`--enable-unsafe-swiftshader`・`--ignore-gpu-blocklist`）で確かめる。
 
 試験によって、足す物:
 
@@ -173,6 +181,7 @@ LiveKit は、e2e のためには立てない。e2e の api は、コンテナ�
 - 既定の窓は、`Desktop Chrome`・1440×900・`ja-JP`。失敗した時だけ、trace と写真を残す。
 - 画面を閉じるのが大事な訳: 開いたままだと、通話（映像の送り出し）が裏で続き、後の試験が遅くなる。
   `openPage` を通さずに開いた入れ物は、`closeAfterTest(context)` で、閉じる物に足す。
+- **ダイアログが閉じる動きの間（0.2 秒ほど）は、次の操作を待つ**（`support.ts` の `waitOutClosingDialogs`。`test` の `page`・`openPage`・`closeAfterTest` が付ける）。閉じる動きの間、後ろの画面を押しても、ライブラリ（UI SDK）が、その押しを捨てる（押し抜けを防ぐ、決めた動き）。閉じている板と覆いは inert なので、Playwright には「下のボタンが押せる」と見え、待たずに押して、何も起きない。覆い（`[data-slot="dialog-backdrop"][data-ending-style]`）が見えている間は、Playwright の `addLocatorHandler` が、操作の前に待つ。CSS の class ではないが、人が見る物でもないので、ここだけの例外。
 
 ### `support.ts` の道具
 
@@ -219,6 +228,9 @@ LiveKit は、e2e のためには立てない。e2e の api は、コンテナ�
 | `openStartCall(page, from?)`・`startCallDialog(page)`・`startTogether(page, kind, rooms)` | 「放送・まとめて呼ぶ」を開く・選んで始める |
 | `roomPanel(page, name)`・`deviceRow(page, room, device)`・`cameraRows(page, room)` | 管理（クライアントの「設定」の中）の、部屋の組と、端末の行・カメラの行（部屋の組の一覧は 1 つ。カメラの行は、ボタンの名前「カメラ「…」を変更」で見分ける） |
 | `addRoom(page, name, from?)` | 画面の手順で、部屋を追加する |
+| `toastOf(page, "…ました")` | 終わった事の知らせ（Toast）の、その言葉。知らせの並び（名前は「知らせ」）の中から探す（同じ言葉が、読み上げ用の、見えない所にも入るので、`page.getByText` では 2 つ当たる） |
+| `alertOf(page)` | ページの、誤りの知らせ（役割は alert）。知らせ（Toast）の、読み上げだけの、空の alert（ページに、いつも 1 つある）は除く。ページの全体から探す時に使う |
+| `statusOf(scope)` | 面や板の、様子を言う 1 行（役割は status）。読み上げだけの、見えない status（知らせの読み上げの所・`ActionButton` の中の所）は除く。`scope.getByRole("status")` は、直に使わない |
 | `openAddDevice(page, "タブレット" \| "Home Assistant の機器")` | 管理の「端末を追加」を開き、足す物を選んだ所のダイアログを返す（もう開いていれば、そのまま） |
 | `submitAddDevice(page, { code, name, room })` | 「タブレット」を開いて、番号・名前・部屋を入れ、「登録する」 |
 | `roomPhoto(page, name)`・`expectPhotoShown(photo)` | 部屋の画像（`img`）と、絵として開けているか |
@@ -241,6 +253,7 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
 | --- | --- |
 | `fakeHomeAssistant()` | 開いている WebRTC のつなぎの数・これまでの数・api からのつながりの数 |
 | `setHomeAssistantCameraState(entityId, state)` | カメラの状態を変える |
+| `setCameraSnapshot(entityId, picture)` | カメラの 1 枚（api が、車が家にあるかを確かめる時に取る絵）を決める。`picture` は、地の色（`color: [r, g, b]`）と、置く四角（`box`。車の代わり）。`null` は、絵を出せない事にする。e2e のモデルは、色の平均しか見ないので、「ある時」と「ない時」は、色の違う絵にする。`/reset` で、灰色の絵に戻る |
 | `homeAssistantSwitches()` | 照明とスイッチの、HA の側のいまの状態（`GET /home-assistant/switches`） |
 | `setHomeAssistantSwitchState(entityId, state)` | 照明・スイッチの状態を、HA の側で変える（`on`・`off`・`unavailable`。中身は `setHomeAssistantCameraState` と同じ） |
 | `homeAssistantServiceCalls()` | HA が受けた呼び出し（首振り・照明とスイッチの `turn_on`・`turn_off`） |
@@ -308,27 +321,29 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
 
 ### 写真と検査の道具（`design-preview/`）
 
-作り方の順番は、スキル `comu-screen`（`.claude/skills/comu-screen/SKILL.md`。[エージェントの道具](../operations/agents.md)）。ここは、道具の中身。
+いつ・どう使うかは、[エージェントの道具](../operations/agents.md) の「画面を作る・直す時」（スキル `comu-screen` は、2026-12-13 に廃止した）。ここは、道具の中身。
 
 **`shoot.ts` がする事**:
 
 1. Vite を `127.0.0.1:5199`（`SHOOT_PORT`）で起こす。api は起こさない。
-2. Chromium を起こす（`--disable-features=WebRtcHideLocalIpsWithMdns` だけ。作り物のカメラの映像が、ページの中で WebRTC をつなぐため）。
+2. Chromium を起こす（`--disable-features=WebRtcHideLocalIpsWithMdns`＝作り物のカメラの映像が、ページの中で WebRTC をつなぐため。`--use-angle=swiftshader`・`--enable-unsafe-swiftshader`・`--ignore-gpu-blocklist`＝ガラスを、ソフトウェアの WebGL2 で描かせるため。`SHOOT_NO_GL=1` を付けると、WebGL を切って、ガラスの代わりの、CSS だけの形を撮る）。
 3. 大きさ × 明暗 の組ごとに、入れ物を作り、**組どうしは並べて**、場面は順に撮る。
 4. 場面ごとに:
    - `/api/**` を横取りして、場面の `api`（「`GET /api/me`」のような鍵 → 返事）で答える。無い道は 404。`"abort"` は、つながらない。`"hang"` は、返事をしない。
    - 合図（`/api/realtime/ws`）も横取りして、`hello`（つながっている端末 `online` と、人）と、場面の `push`（通話の合図など）を送る。`online: "down"` は、つながらない。`ping` には `pong` を返す。
    - ブラウザが覚えている物を、場面の通りにする: 文字サイズ（`comu.textSize`）・端末トークン（`comu.deviceToken`）・画面の色（`comu.theme` を消して「自動」）・行き先（`sessionStorage` の `comu.place`）。
    - 開いて、`networkidle` を待ち、場面の `act`（写真の前の操作）をする。
+   - ガラスの部品（`[data-glass-host]`）が、全部、描き終える（`data-glass-ready`）のを待つ。
    - 動きが終わるのを 600 ms 待つ。`<video>` が全部、絵を出すのを待つ（5 秒まで）。映像があれば、捨てる 1 枚を先に撮る（WebRTC の映像は、1 度撮るまで黒く写る）。
    - 写真を撮る。**明るい時の写真の後にだけ**、`inspectLayout({ minTouch: 48, minFont: 15 })` を、ページの中で走らせる（配置は、明暗で同じ）。
    - `SHOOT_SCROLL` があれば、送った先も撮る。
 5. 終わりに、`shots/inspect.json` を書き、場面と大きさごとに、見つけた物を並べ、「崩れ N 件・気配 N 件」と言う。
 
-場面（`SCENES`）は、いま 161 個。名前の頭で、種類が分かる: `login*`・`unreachable`・`home-*`・`rooms-*`・`camera-*`・`people*`・`manage*`・`settings-*`（クライアントの「設定」）・`dialog-*`・`toast-*`・
+場面（`SCENES`）は、いま 157 個（2026-12-13）。名前の頭で、種類が分かる: `login*`・`unreachable`・`home-*`・`rooms-*`・`camera-*`・`people*`・`manage*`・`settings-*`（クライアントの「設定」）・`dialog-*`・`toast-*`・
 `tablet-*`・`more-*`（「その他」）・`pair*`・`call-*`・`quake-*`。1 つの場面（`Scene`）は、`name`・`path`・`api` と、要る時だけ `deviceToken`・`online`・`push`・`textSize`（`"large"`）・`place`・`act`・`narrowKiosk`。
 
 キオスク（登録済みのタブレット。`tablet-*` など）の場面の例: `tablet-rooms`（ほかの部屋）・`tablet-rooms-here`（この端末の部屋。この端末の行が先頭）・`tablet-rooms-offline`（つながらない部屋を選んだ所。レールの選んだ行の中でも、消えた灯りと「つながらない」）・`tablet-rail-many`（部屋の多い家＝`manyRooms`。レールの列だけが送れ、「その他」は動かない）・`tablet-room-large`・`tablet-camera-large`（文字サイズ「大」の、部屋の面とカメラの面）・`tablet-room-empty`（端末の無い部屋）・`tablet-room-switches*`・`tablet-people`・`camera-tablet`・`more-tablet`。
+車の場面（2026-12-13 に足した。作り物の返事は `withCar`＝`GET /api/car`・`GET /api/car/watch`・カメラの 1 枚と見本の絵）: `home-member-car`（クライアントのホームの「家の様子」。車は、ある）・`manage-car`（管理の「車」の段。車は、ない）・`dialog-car`（「車を見るカメラ」。カメラと範囲を決め、見本を覚えさせてある）・`dialog-car-new`（まだ、カメラを選んでいない）・`dialog-car-changed`（カメラを替えた所。「決める」と、見本が消える知らせ）・`home-car`（キオスクのホームの「いまの様子」の升に、車の 1 行）。
 新しい様子（空・失敗・長い名前・多い件数）を作ったら、ここに足す。**写真の無い様子は、確かめていない様子。**
 
 通話の場面は、LiveKit につながない。返事の `media.url` を `preview:` で始めると、画面が `apps/web/src/calls/preview-media.ts`（作り物の相手）を使う。
@@ -345,6 +360,8 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
 | `SHOOT_PALETTE` | 色合いを替えて撮る（`ui/palette-list.ts` の名前。`navy`・`indigo-hour`・`red-horizon` など）。`SHOOT_DIR` と一緒に使う | 茶 |
 | `SHOOT_PORT` | Vite のポート。ほかの人と同時に撮る時は、`SHOOT_DIR` と一緒に変える | 5199 |
 | `SHOOT_FRAMES` | 動きを確かめる。`act` の直後から、110 ms おきに、その枚数を続けて撮る（`.f0.png`…） | 0 |
+| `SHOOT_NO_GL` | `1` にすると、WebGL を切って撮る。WebGL2 の無い端末の見た目（ガラスの代わりの、CSS だけの形）を確かめる | 切らない（ソフトウェアの WebGL2 で、ガラスを描いて撮る） |
+| `SHOOT_WAIT` | 撮る前に、もう少し待つ長さ（ミリ秒）。ソフトウェアの描画では、ガラスのレンズ（行き先の印）の移りが遅く、移る途中が写る事がある。そういう場面を見直す時に `3000`〜`4000` | 待たない |
 
 大きさ（`VIEWPORTS`）:
 
@@ -361,7 +378,7 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
 写真の名前は `shots/<場面>.<大きさ>.<light|dark>.png`。撮れなかった場面があれば、終わりのコードを 1 にする。
 **崩れが見つかっても、終わりのコードは変えない**（0 件にするのは、人とエージェントの決まり）。
 
-**`inspect.ts` が見る物**（`inspectLayout`）。開いているダイアログがあれば、いちばん上のダイアログの中だけを見る（後ろの画面は、押せない）。
+**`inspect.ts` が見る物**（`inspectLayout`）。開いているダイアログがあれば、いちばん上のダイアログの中だけを見る（後ろの画面は、押せない）。 読み上げだけの字（`sr-only`。1px の箱に切り取って、わざと隠してある）は、「字が切れる」に数えない（`ActionButton` の中の、進み具合を読む所）。
 見えていない物（`checkVisibility` が false・1 px に畳んだ読み上げだけの物）は、見ない。
 
 崩れ（直す物）:
@@ -381,7 +398,7 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
 | 種類 | 見つけ方 | しきい値 |
 | --- | --- | --- |
 | 箱の中の箱の中の箱 | 箱＝押す所でなく、角丸が 8 px 以上で、塗りか縁があり、120×48 px 以上の物。それが重なっている | 3 重から |
-| 黄のボタンが、いくつも見える | `.tone-sun` の物が、いま見えている所（画面の高さの中）にある数 | 2 個から |
+| 黄のボタンが、いくつも見える | 黄の地（`bg-sun`）の押す物（`button`・`a`・`role=button`）が、いま見えている所（画面の高さの中）にある数 | 2 個から |
 | 字の大きさの種類が多い | 画面に出ている、字の大きさ（px に丸めた物）の種類 | 7 種から |
 
 あわせて、目安の数（その画面の、字の大きさの種類と、角丸の種類）を `stats` に入れる。
@@ -391,6 +408,8 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
 - 物どうしの重なり・間の抜けた空き・並びの揃い・兄弟の画面との違い。
 - 色と明暗（暗い時は、検査しない。消えた境目・読めない字は、`.dark.png` を見る）。
 - 言葉の良し悪し・同じ様子に 2 つの言い方がある事。
+- 黄（主役）のボタンが、1 つの面に 2 つある事（上の「気配」が、いまは働かない）。
+- ガラスの見え方（後ろの色の映り・字の読みやすさ・ガラスどうしの近さ）。検査は、箱の大きさと字だけを見る。
 - 絵や箱が、縦に切れている事（下で切れるのを見るのは、字だけ）。切り取る・送れる親の中で、物が横にはみ出している事（見るのは、字だけ）。
 - タブレットの「押す所 4rem 以上・主役は 5.5rem 以上」の決まり（検査は、どの大きさでも 48 px だけ）。チェックとラジオの大きさ。
 - 12 字より長い、押す所の言葉の折れ。
@@ -442,10 +461,11 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
 - [タブレットのアプリ](../tablet/README.md) … `tablet-app.ts` が再現している物（橋・`shell/index.html`）
 - [開発環境](../operations/devcontainer.md) … PostgreSQL・Redis・LiveKit
 - [CI とリリースの仕事](../operations/ci.md) … CI での回し方
-- [エージェントの道具](../operations/agents.md) … スキル `comu-screen`（写真と検査を、いつ・どう使うか）
+- [エージェントの道具](../operations/agents.md) … 画面を作る・直す時の手順（写真と検査を、いつ・どう使うか）
 
 ## まだの事
 
+- **振る舞いの試験は、ガラスを描かない形（WebGL を切った形）で回している。** ガラスを描いた時にだけ起きる不具合（重なり・押せない所）は、`glass.spec.ts` の 2 件と、写真でしか見ていない。本物の GPU のある端末（壁のタブレット）での速さは、実機で確かめる。
 - 実機でしか確かめられない事（カメラとマイクの許可・全画面・証明書・本物の音量）は、ここでは見ていない。
 - 音そのものは、聞いていない（鳴らし始めた事を、数えているだけ）。
 - `shoot.ts` の写真には、スクロールの棒が写らない（棒の見た目を確かめる時は、Playwright を `ignoreDefaultArgs: ["--hide-scrollbars"]` で起こす決まり。`shoot.ts` には、その口が無い）。
@@ -454,5 +474,3 @@ api を直に呼ぶ時は、`Origin: ORIGIN` を付ける（api は、`PUBLIC_OR
   行き先の道具は、ページの道で側を見分ける（`isKiosk`）。2026-12-02 に、キオスクを壁のタブレットだけにし（`shell.spec.ts` に、縦に置いたタブレットとスマホの幅の試験を足した）、同じ日に、キオスクの見た目を /ui と同じにした（部屋の面・カメラの面・人を、両方の側で同じ面にした）。この時、`closeCamera` は、どちらの側も「〈部屋〉に戻る」になり、`shoot.ts` に `tablet-rooms-offline`・`tablet-rail-many`・`tablet-room-large`・`tablet-camera-large`・`tablet-room-empty` を足した。
   まだ見ていない事: 縦に積むキオスクのホームで、下の方の面を広げて戻ると、元の所へ戻る事（縦に積むホームが出る事は、`shell.spec.ts` が見る）。
   `deviceCard`・`personCard` の名前は、カードの形だった時のまま（いまは行。中身は `article` を探すので、そのまま使える）。
-- **地震の知らせを、タブレットのアプリが直に受ける形にする**（2026-12-01。まだ作っていない）と、作り物の地震の配信（`stack/support.ts` の `/quake`）の
-  つなぎ方も変わる。[地震の知らせ](alerts.md) の「まだの事」。

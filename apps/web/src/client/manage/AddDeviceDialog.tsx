@@ -4,6 +4,7 @@ import { isApiError } from "../../api";
 import { errorMessage } from "../../messages";
 import { useAddCamera, useAddSwitch, useApprovePairing } from "../../queries";
 import { SWITCH_WORDS } from "../../status-words";
+import { ActionButton } from "../../ui/ActionButton";
 import { Button } from "../../ui/Button";
 import { Dialog, DialogActions, DialogLead } from "../../ui/Dialog";
 import { CodeField, SelectField, TextField } from "../../ui/Field";
@@ -243,9 +244,9 @@ function AddTablet({
         </div>
         {otherError && <Notice tone="danger">{errorMessage(approve.error)}</Notice>}
         <DialogActions>
-          <Button type="submit" variant="primary" busy={approve.isPending}>
+          <ActionButton type="submit" busy={approve.isPending} failed={approve.isError}>
             登録する
-          </Button>
+          </ActionButton>
           <Button onClick={onBack}>もどる</Button>
         </DialogActions>
       </form>

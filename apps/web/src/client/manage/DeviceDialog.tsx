@@ -9,6 +9,7 @@ import {
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../messages";
 import { useDeleteDevice, useUpdateDevice } from "../../queries";
+import { ActionButton } from "../../ui/ActionButton";
 import { Button } from "../../ui/Button";
 import { Dialog, DialogActions, DialogLead } from "../../ui/Dialog";
 import { SelectField, SwitchField, TextField } from "../../ui/Field";
@@ -245,15 +246,15 @@ export function DeviceDialog({ device, rooms, onClose }: Props) {
         </FieldGroup>
         {update.isError && <Notice tone="danger">{errorMessage(update.error)}</Notice>}
         <DialogActions>
-          <Button type="submit" variant="primary" busy={update.isPending}>
+          <ActionButton type="submit" busy={update.isPending} failed={update.isError}>
             保存する
-          </Button>
+          </ActionButton>
           <Button onClick={onClose}>やめる</Button>
         </DialogActions>
       </form>
 
       <Button variant="danger-quiet" className="self-start" onClick={() => setConfirming(true)}>
-        <TrashIcon className="size-5 shrink-0" />
+        <TrashIcon />
         この端末を削除する
       </Button>
     </Dialog>

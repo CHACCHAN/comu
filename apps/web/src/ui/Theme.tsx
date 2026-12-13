@@ -1,9 +1,13 @@
 import { useEffect, useId, useState } from "react";
+import { PANEL } from "./Card";
 import { cx } from "./cx";
+import { FORM_LABEL } from "./Field";
+import { FieldGroup } from "./FieldGroup";
 import { PaletteArt } from "./PaletteArt";
 import { ChoiceCell } from "./PictureChoices";
 import { BASE_PALETTE, PALETTE_LIST, type Palette } from "./palette-list";
 import { Segmented } from "./Segmented";
+import { TextSizeSwitch } from "./TextSize";
 
 /**
  * 画面の色。2 つを、別々に選ぶ（利用者が決めた）:
@@ -100,7 +104,7 @@ function remember(key: string, value: string): void {
   }
 }
 
-/** 画面の色の切り替え（自動・明・暗）。文字サイズの切り替えの横に置く。 */
+/** 画面の色の切り替え（自動・明・暗）。左に名前、右に、選ぶ所。 */
 export function ThemeSwitch({ className }: { className?: string }) {
   const [choice, setChoice] = useStored(KEY, stored);
   const choose = (next: ThemeChoice) => {
@@ -120,12 +124,11 @@ export function ThemeSwitch({ className }: { className?: string }) {
 }
 
 /**
- * 色合いを選ぶ所（茶・紺・紫・灰と、20 種のグラデーション）。見本の絵（その色合いのグラデーションと質感）に、名前を添えた升を、
- * 細い線で区切った格子に並べる（`PictureChoices` と同じ升。選んである升は、濃い縁と、角のチェックの印と、骨組みの色の名前の段。
- * 色だけで伝えない）。
+ * 色合いを選ぶ所（茶・紺・紫・灰と、20 種のグラデーション）。iOS の「設定」の、見本の並ぶ段のように、名前（「色合い」）を
+ * 面の外の左上に置き、丸い面の中に、丸い見本の升（その色合いのグラデーションと質感の絵に、名前を添えた物）を並べる。
+ * 選んである升は、濃い縁と、角の丸い ✓ の印と、骨組みの色の名前の段（色だけで伝えない）。
  * 中は、本物のラジオボタン（読み上げの名前は、色合いの名前。矢印キーで動かせる）。
- * 文字サイズ・画面の色の切り替えと同じ行に置かれても、1 段を、ひとりで使う（24 の升が入る幅）。列の数は、置かれた幅で決まる
- * （スマホ 4 列・文字サイズ「大」のスマホ 3 列・縦置きのタブレット 6 列・広い画面 8 列。どれも 24 を割り切る）。
+ * 列の数は、置かれた幅で決まる（スマホ 4 列・文字サイズ「大」のスマホ 3 列・縦置きのタブレット 6 列・広い画面 8 列。どれも 24 を割り切る）。
  */
 export function PaletteSwitch({ className }: { className?: string }) {
   const [palette, setPalette] = useStored(PALETTE_KEY, storedPalette);
@@ -137,14 +140,17 @@ export function PaletteSwitch({ className }: { className?: string }) {
     apply(stored(), next);
   };
   return (
-    <div className={cx("@container flex w-full basis-full flex-col gap-2", className)}>
-      <span id={labelId} className="font-display text-sm font-extrabold text-ink-soft">
+    <div className={cx("@container flex w-full min-w-0 basis-full flex-col gap-1.5", className)}>
+      <span id={labelId} className={FORM_LABEL}>
         色合い
       </span>
       <div
         role="radiogroup"
         aria-labelledby={labelId}
-        className="grid grid-cols-3 gap-px border border-line bg-line @min-[20rem]:grid-cols-4 @min-[36rem]:grid-cols-6 @min-[52rem]:grid-cols-8"
+        className={cx(
+          PANEL,
+          "grid grid-cols-3 gap-2 p-3 @min-[20rem]:grid-cols-4 @min-[36rem]:grid-cols-6 @min-[36rem]:gap-3 @min-[36rem]:p-4 @min-[52rem]:grid-cols-8",
+        )}
       >
         {PALETTE_LIST.map((option) => {
           const selected = option.name === palette;
@@ -160,8 +166,8 @@ export function PaletteSwitch({ className }: { className?: string }) {
               {/* 選んである升は、名前の段も、骨組みの色で塗る（「文字サイズ」などの切り替えと同じ。暗い時も、はっきり分かる） */}
               <span
                 className={cx(
-                  "block truncate px-1 py-2 text-center font-display text-sm font-bold leading-tight md:py-2.5 md:text-lg",
-                  selected ? "bg-frame text-on-frame" : "bg-surface",
+                  "block truncate px-1 py-2 text-center font-bold font-display text-sm leading-tight md:py-2.5 md:text-lg",
+                  selected ? "bg-frame text-on-frame" : "bg-well",
                 )}
               >
                 {option.label}
@@ -170,6 +176,23 @@ export function PaletteSwitch({ className }: { className?: string }) {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/**
+ * 「この画面」の設定（このブラウザ・この端末だけの事）。iOS の「画面表示と明るさ」の形: 丸い面 1 つに、
+ * 「文字サイズ」と「画面の色」の行（左に名前、右に、選ぶ所）。その下に、色合いの見本の段。
+ * キオスクの「その他」と、クライアントの「設定」の両方が、これを置く。
+ */
+export function ScreenSettings() {
+  return (
+    <div className="flex min-w-0 flex-col gap-5">
+      <FieldGroup legend="文字と明るさ">
+        <TextSizeSwitch />
+        <ThemeSwitch />
+      </FieldGroup>
+      <PaletteSwitch />
     </div>
   );
 }

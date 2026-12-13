@@ -15,10 +15,34 @@ const opened = new Set<BrowserContext>();
 /** `openPage` を通さずに開いた画面の入れ物も、試験が終わったら閉じるようにする。 */
 export function closeAfterTest(context: BrowserContext): void {
   opened.add(context);
+  waitOutClosingDialogs(context);
+}
+
+/**
+ * ダイアログが閉じる動きの間（0.2 秒ほど）は、次の操作を待たせる。
+ * 閉じる動きの間、ダイアログの後ろを押しても、ライブラリ（UI SDK）が、その押しを捨てる（押し抜けを防ぐ、決めた動き）。
+ * 閉じている板と覆いは inert で、Playwright には「下のボタンが押せる」と見えるので、待たずに押して、何も起きない。
+ * 人は、そんなに速く押さないので、試験の側で、閉じ終わるのを待つ（覆いが見えている間は、Playwright が、操作の前に待つ）。
+ */
+function waitOutClosingDialogs(context: BrowserContext): void {
+  const calm = (page: Page) =>
+    page
+      .addLocatorHandler(
+        page.locator('[data-slot="dialog-backdrop"][data-ending-style]'),
+        async () => {},
+      )
+      .catch(() => {});
+  for (const page of context.pages()) void calm(page);
+  context.on("page", (page) => void calm(page));
 }
 
 /** 試験ごとに、DB と Redis を空にしてから始める。終わったら、開いた画面を閉じる。 */
 export const test = base.extend<{ cleanStack: undefined }>({
+  // 初めから渡される画面（`page`）にも、同じ待ち方を付ける
+  page: async ({ page }, use) => {
+    waitOutClosingDialogs(page.context());
+    await use(page);
+  },
   cleanStack: [
     // biome-ignore lint/correctness/noEmptyPattern: Playwright の fixture は、1 つ目の引数を分割代入で書く決まり
     async ({}, use) => {
@@ -95,6 +119,33 @@ export async function failHomeAssistantServices(on: boolean): Promise<void> {
   if (!response.ok) throw new Error(`HA の呼び出しを変えられない: ${await response.text()}`);
 }
 
+/**
+ * 作り物の HA の、カメラの 1 枚（api が、車が家にあるかを確かめる時に取る絵）を決める。1 色の地に、四角を 1 つ置ける
+ * （`@comu/fake-home-assistant` の `fakeCameraPicture`。色は [赤, 緑, 青]）。e2e の api の絵のモデルは、色の平均を出すだけの
+ * 小さい物なので、「車がある時」「ない時」は、色で作り分ける。`null` は、絵を出せない事にする。試験の前の片付けで、灰色の絵に戻る。
+ */
+export async function setCameraSnapshot(
+  entityId: string,
+  picture: {
+    color: readonly [number, number, number];
+    box?: {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      color: readonly [number, number, number];
+    };
+    width?: number;
+    height?: number;
+  } | null,
+): Promise<void> {
+  const response = await fetch(`${SUPPORT_URL}/home-assistant/snapshot`, {
+    method: "POST",
+    body: JSON.stringify({ entityId, picture }),
+  });
+  if (!response.ok) throw new Error(`HA のカメラの絵を変えられない: ${await response.text()}`);
+}
+
 /** 作り物の HA が、開いている WebRTC のつなぎを、全部「失敗」で終える（カメラが落ちた時と同じ）。 */
 export const failHomeAssistantSessions = () => support("/home-assistant/fail-sessions");
 
@@ -160,7 +211,7 @@ export async function openPage(
     isMobile: size === "phone",
     deviceScaleFactor: size === "phone" ? 2 : 1,
   });
-  opened.add(context);
+  closeAfterTest(context);
   return context.newPage();
 }
 
@@ -185,6 +236,34 @@ export function isKiosk(page: Page): boolean {
 /** 部屋を、「部屋」の一覧から開くページか（クライアントだけ。キオスクは、レールに部屋が並ぶ）。 */
 function usesRoomIndex(page: Page): boolean {
   return !isKiosk(page);
+}
+
+/**
+ * 面や板の、様子を言う所（役割は status。「つながっていません」「案 2 を、盤に置きました」など）。
+ * 読み上げだけの、見えない status は、除く: 知らせ（Toast）の読み上げの所（ページに 1 つ、残る）と、
+ * 進み具合を言うボタン（`ActionButton`）の中の所。
+ */
+export function statusOf(scope: Page | Locator): Locator {
+  return scope
+    .getByRole("status")
+    .and(scope.locator(":not(button *):not([data-ui-sdk-announcer])"));
+}
+
+/**
+ * ページの、誤りの知らせ（役割は alert）。知らせ（Toast）の、読み上げだけの、空の alert（ページに 1 つ、いつもある）は除く。
+ * ページの全体から探す時に使う（板や行の中から探す時は、`getByRole("alert")` のままでよい）。
+ */
+export function alertOf(page: Page): Locator {
+  return page.getByRole("alert").and(page.locator(":not([data-ui-sdk-announcer])"));
+}
+
+/**
+ * 終わった知らせ（Toast。「保存しました」など）の言葉。画面の上の「知らせ」の所から探す
+ * （同じ文が、読み上げ用の、見えない所にも入るので、ページの全体からは探さない）。
+ * 知らせは、後ろに重なって残るので、同じ言葉が 2 つあっても、初めの 1 つを見る。
+ */
+export function toastOf(page: Page, text: string | RegExp): Locator {
+  return page.getByRole("region", { name: "知らせ" }).getByText(text).first();
 }
 
 /** 行き先の並び（キオスクのレール、クライアントの上の帯）。どれも名前は「行き先」。 */
@@ -579,7 +658,7 @@ export async function addRoom(
   const dialog = page.getByRole("dialog", { name: "部屋を追加" });
   await dialog.getByLabel("部屋の名前").fill(name);
   await dialog.getByRole("button", { name: "追加する" }).click();
-  await expect(page.getByText(`部屋「${name}」を追加しました`)).toBeVisible();
+  await expect(toastOf(page, `部屋「${name}」を追加しました`)).toBeVisible();
   // 管理では部屋の面、「部屋」の一覧では行に出る
   await expect(from === "manage" ? roomPanel(page, name) : roomPlace(page, name)).toBeVisible();
 }
@@ -636,7 +715,7 @@ export async function registerTablet(
 ): Promise<void> {
   const code = await startRegistration(tablet);
   await submitAddDevice(admin, { code, ...device });
-  await expect(admin.getByText(`端末「${device.name}」を登録しました`)).toBeVisible();
+  await expect(toastOf(admin, `端末「${device.name}」を登録しました`)).toBeVisible();
   await expectTablet(tablet, device.name);
 }
 

@@ -80,7 +80,7 @@ export function RoomFace({
   const roomFailure = calling.failure?.where === roomWhere ? calling.failure.error : null;
   const broadcast = onBroadcast && (
     <Button onClick={onBroadcast}>
-      <MegaphoneIcon className="size-6 shrink-0" />
+      <MegaphoneIcon />
       放送・まとめて呼ぶ
     </Button>
   );
@@ -107,7 +107,7 @@ export function RoomFace({
                     })
                   }
                 >
-                  {!roomPending && <PhoneIcon className="size-6 shrink-0" />}
+                  {!roomPending && <PhoneIcon />}
                   {room.name} を呼ぶ
                 </Button>
               )}

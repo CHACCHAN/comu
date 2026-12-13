@@ -18,7 +18,9 @@
  *
  * 写真は `e2e/design-preview/shots/<画面>.<大きさ>.<明暗>.png` に出る（git には入れない）。
  * 撮った後に、崩れ（はみ出し・切れた字・小さい押す所など）を測って、終わりに並べる（inspect.ts。`shots/inspect.json` にも出る）。
- * 作り方は、スキル `comu-screen`（`.claude/skills/comu-screen/`）。
+ *   SHOOT_NO_GL=1 …                            WebGL2 の無い端末の見た目（ガラスの代わりの、CSS だけの形）を撮る
+ *   SHOOT_WAIT=3000 …                          撮る前に、もう少し待つ（ミリ秒。ソフトウェアの描画では、ガラスのレンズの移りが遅い）
+ * 見た目の決まりは `docs/web/ui.md`。
  */
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -53,6 +55,8 @@ const PORT = Number(process.env.SHOOT_PORT ?? 5199);
 const FRAMES = Number(process.env.SHOOT_FRAMES ?? 0);
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 
+/** 撮る前に、もう少し待つ長さ（`SHOOT_WAIT=3000`。ミリ秒）。 */
+const WAIT = Number(process.env.SHOOT_WAIT ?? 0);
 /** 送った先も撮る時（`SHOOT_SCROLL=1`）の、1 画面ごとの枚数の上限。 */
 const SCROLL_PAGES = process.env.SHOOT_SCROLL ? 5 : 0;
 
@@ -440,6 +444,51 @@ function apiFor(principal: unknown, overrides: Api = {}): Api {
     ...overrides,
   };
 }
+
+/** 車を見るカメラの、いまの 1 枚（作り物。車庫の前に、車が 1 台）。 */
+const carSnapshot = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#8fa3ad"/><rect y="150" width="640" height="210" fill="#6f6a63"/><rect x="60" y="40" width="250" height="130" fill="#d8cfc0"/><rect x="90" y="80" width="190" height="90" fill="#57504a"/><path d="M330 250l28-52h150l34 52h34v54H318v-54z" fill="#2f5d8a"/><path d="M368 244l16-34h56v34zM452 244v-34h46l22 34z" fill="#cfe1ee"/><circle cx="376" cy="304" r="24" fill="#1f1c1a"/><circle cx="532" cy="304" r="24" fill="#1f1c1a"/></svg>`;
+/** 車がない時の 1 枚（作り物）。 */
+const carSnapshotAway = carSnapshot.replace(/<path.*<circle[^>]*\/><circle[^>]*\/>/, "");
+const CAR_REF = [
+  "c0000000-0000-4000-8000-000000000001",
+  "c0000000-0000-4000-8000-000000000002",
+  "c0000000-0000-4000-8000-000000000003",
+  "c0000000-0000-4000-8000-000000000004",
+  "c0000000-0000-4000-8000-000000000005",
+] as const;
+const carNow = {
+  enabled: true,
+  watching: true,
+  state: "home",
+  since: iso(3 * HOUR),
+  checkedAt: iso(0),
+};
+/** 車を見張っている家（リビングのカメラ。見本は、ある時 3 枚・ない時 2 枚）。 */
+const withCar: Api = {
+  "GET /api/car": { body: { car: carNow } },
+  "GET /api/car/watch": {
+    body: {
+      watch: {
+        cameraId: CAMERA.living,
+        region: { x: 0.45, y: 0.45, width: 0.5, height: 0.5 },
+        references: CAR_REF.map((id, index) => ({
+          id,
+          label: index < 3 ? "home" : "away",
+          createdAt: iso((10 - index) * HOUR),
+        })),
+        lastCheck: { state: "home", homeScore: 0.83, awayScore: 0.52, at: iso(0) },
+        modelName: "dinov3-vits16",
+      },
+    },
+  },
+  "GET /api/car/snapshot": { body: carSnapshot, contentType: "image/svg+xml" },
+  ...Object.fromEntries(
+    CAR_REF.map((id, index) => [
+      `GET /api/car/references/${id}/picture`,
+      { body: index < 3 ? carSnapshot : carSnapshotAway, contentType: "image/svg+xml" },
+    ]),
+  ),
+};
 
 /** リビングとキッチンに、管理者が画像を入れてある家。 */
 const withRoomPhotos: Api = {
@@ -1424,7 +1473,7 @@ const SCENES: Scene[] = [
     act: (page) => page.getByRole("button", { name: "出る" }).waitFor(),
   },
   {
-    // 人（クライアント）が呼ばれた。のれんは出さず、ふつうの Web の形
+    // 人（クライアント）が呼ばれた。のれんは出さない
     name: "call-incoming-to-user",
     path: "/",
     api: apiFor(member, { "GET /api/calls/current": { body: { call: kitchenCallsMember } } }),
@@ -2165,6 +2214,73 @@ const SCENES: Scene[] = [
     path: "/",
     api: apiFor(member, { "GET /api/calls/missed": { body: { calls: missedCalls.slice(0, 1) } } }),
   },
+  {
+    // 車を見張っている家: クライアントのホームの下に「家の様子」（車は、ある）
+    name: "home-member-car",
+    path: "/",
+    api: apiFor(member, withCar),
+  },
+  {
+    // 管理の「車」の段（車は、ない）
+    name: "manage-car",
+    path: "/",
+    api: apiFor(admin, {
+      ...withCar,
+      "GET /api/car": { body: { car: { ...carNow, state: "away", since: iso(26 * HOUR) } } },
+    }),
+    act: manage,
+  },
+  {
+    // 車を見るカメラ: カメラと範囲を決め、見本を覚えさせてある
+    name: "dialog-car",
+    path: "/",
+    api: apiFor(admin, withCar),
+    act: manageThen("車を見るカメラ"),
+  },
+  {
+    // 車を見るカメラ: まだ、カメラを選んでいない
+    name: "dialog-car-new",
+    path: "/",
+    api: apiFor(admin, {
+      "GET /api/car": {
+        body: {
+          car: { ...carNow, watching: false, state: "unknown", since: null, checkedAt: null },
+        },
+      },
+      "GET /api/car/watch": {
+        body: {
+          watch: {
+            cameraId: null,
+            region: null,
+            references: [],
+            lastCheck: null,
+            modelName: "dinov3",
+          },
+        },
+      },
+    }),
+    act: manageThen("車を見るカメラ"),
+  },
+  {
+    // 車を見るカメラ: カメラを替えた所（「決める」と、見本が消える知らせ）
+    name: "dialog-car-changed",
+    path: "/",
+    api: apiFor(admin, withCar),
+    act: async (page) => {
+      await manageThen("車を見るカメラ")(page);
+      await page
+        .getByRole("combobox", { name: "見るカメラ" })
+        .selectOption({ label: "キッチン・勝手口" });
+      await page.getByRole("button", { name: "決める", exact: true }).waitFor();
+    },
+  },
+  {
+    // キオスクのホーム: 「いまの様子」の升に、車の 1 行
+    name: "home-car",
+    path: "/",
+    api: apiFor(tablet, withCar),
+    deviceToken: true,
+  },
 ];
 
 // --- 撮る ---
@@ -2241,6 +2357,21 @@ async function shoot(
   }
   // 出てくる時の動きが終わるのを待つ
   await page.waitForTimeout(600);
+  // ガラスが描かれるのを待つ（描かれる前は、CSS だけの形が出ている。WebGL2 が無い時は、待たずに進む）
+  if (!process.env.SHOOT_NO_GL) {
+    await page
+      .waitForFunction(
+        () =>
+          [...document.querySelectorAll("[data-glass-host]")].every((host) =>
+            host.hasAttribute("data-glass-ready"),
+          ),
+        null,
+        { timeout: 4_000 },
+      )
+      .catch(() => {});
+    await page.waitForTimeout(250);
+  }
+  if (WAIT > 0) await page.waitForTimeout(WAIT);
   // 通話とカメラの映像（作りもの）は、最初の 1 枚が出るまで少しかかる
   await page
     .waitForFunction(
@@ -2312,8 +2443,13 @@ const server = await createServer({
 await server.listen();
 // カメラの映像（camera-feed.ts）は、ページの中で WebRTC をつなぐ。コンテナの中では、端末の IP を
 // mDNS の名前で隠すと、つながらない
+// ガラス（Liquid Glass。src/liquid-glass/）は WebGL2 で描く。コンテナには GPU が無いので、ソフトウェアの描画（SwiftShader）を使う。
+// `SHOOT_NO_GL=1` は、WebGL2 の無い端末の見た目（ライブラリが出す、CSS だけの形）を撮る
+const GL = process.env.SHOOT_NO_GL
+  ? ["--disable-gpu", "--disable-webgl", "--disable-webgl2"]
+  : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
 const browser = await chromium.launch({
-  args: ["--disable-features=WebRtcHideLocalIpsWithMdns"],
+  args: ["--disable-features=WebRtcHideLocalIpsWithMdns", ...GL],
 });
 const inspections: ({ scene: string; size: Size } & Inspection)[] = [];
 try {

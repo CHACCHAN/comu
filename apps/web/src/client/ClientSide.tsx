@@ -11,7 +11,7 @@ import { Login } from "./Login";
  *   まだログインしていない … ログインの画面（`Login`）
  *   ログインした人 … クライアントの画面（`ClientApp`。管理も、ここ）
  * タブレット（アプリ・登録してある端末）が開いた時は、キオスク（`/kiosk`）へ送る。
- * ここが出ている間は、`html[data-side="client"]` を付ける（見た目はキオスクと同じ「ふつうの Web」の形で、大きさがクライアントの物になる。`src/web.css`）。
+ * ここが出ている間は、`html[data-side="client"]` を付ける（部品と見た目はキオスクと同じで、大きさがクライアントの物になる。`src/glass.css`）。
  */
 export function ClientSide() {
   const me = useMe();

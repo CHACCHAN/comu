@@ -1,10 +1,14 @@
-import { type ReactNode, useId } from "react";
+import { useId } from "react";
+import { GlassTabs } from "../liquid-glass";
 import { cx } from "./cx";
-import { SlidingPill } from "./motion";
+import { ROW_LABEL } from "./Field";
 
 /**
- * 2〜4 つから 1 つを選ぶ、横並びの切り替え（文字サイズ・画面の色・色合い）。名前を左に、選ぶ所を右に置く。
- * 選んだ方へ、骨組みの色の印が滑って移る。中は、本物のラジオボタン（矢印キーで動かせる）。
+ * 2〜4 つから 1 つを選ぶ、横並びの切り替え（文字サイズ・画面の色・ニュースの分野）。iOS の「設定」の行のように、
+ * 名前を左に、選ぶ所（segmented control）を右に置く。入りきらない時は、選ぶ所が、名前の下の段に回る。
+ * 選ぶ所は、Liquid Glass UI の `GlassTabs`（`src/liquid-glass/glass-tabs.tsx`）: 選んだ方へ、ガラスのレンズが滑って移る。
+ * 選んである所は、骨組みの色。働きは、UI SDK の segmented control（ラジオの組。矢印キーで動かせる。読み上げの名前は `label`）。
+ * 大きさは rem（押す所 3rem。壁のタブレットでは 4rem）で、ライブラリの px を上書きする。
  */
 export function Segmented<T extends string>({
   label,
@@ -14,60 +18,41 @@ export function Segmented<T extends string>({
   className,
 }: {
   /** 切り替えの名前（「文字サイズ」）。読み上げの名前にもなる。 */
-  label: ReactNode;
-  options: ReadonlyArray<{ value: T; label: string; mark?: ReactNode }>;
+  label: string;
+  options: ReadonlyArray<{ value: T; label: string }>;
   value: T;
   onChange: (value: T) => void;
   className?: string;
 }) {
   const labelId = useId();
-  const name = useId();
   return (
-    // 名前と並びが、横に入りきらない時（文字サイズ「大」のスマホ）は、名前を上の段に回す
     <div
-      className={cx("flex max-w-full shrink-0 flex-wrap items-center gap-2 sm:gap-3", className)}
+      className={cx(
+        "flex max-w-full flex-wrap items-center justify-between gap-x-4 gap-y-2",
+        className,
+      )}
     >
-      <span
-        id={labelId}
-        className="whitespace-nowrap font-display text-sm font-extrabold text-ink-soft"
-      >
+      {/* 読み上げの名前は、選ぶ所（radiogroup）が持つ。ここは、目で見る名前 */}
+      <span id={labelId} aria-hidden="true" className={cx(ROW_LABEL, "whitespace-nowrap")}>
         {label}
       </span>
-      <div
-        role="radiogroup"
-        aria-labelledby={labelId}
-        className="flex rounded-full border-[0.09rem] border-line bg-well p-1"
-      >
-        {options.map((option) => {
-          const selected = option.value === value;
-          return (
-            <label
-              key={option.value}
-              className={cx(
-                "relative isolate flex min-h-touch min-w-12 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-display font-extrabold leading-none transition-colors duration-200 sm:min-w-16 sm:px-4",
-                // 印（見本の丸）が付く分、スマホでは、左右を詰める（4 つが 1 行に入るように）
-                option.mark ? "px-2" : "px-3",
-                "has-focus-visible:outline-3 has-focus-visible:outline-focus has-focus-visible:outline-offset-2",
-                selected ? "text-on-frame" : "text-ink",
-              )}
-            >
-              {/* 本物の入力は、見えないまま、押す所の全部に重ねる */}
-              <input
-                type="radio"
-                name={name}
-                checked={selected}
-                onChange={() => onChange(option.value)}
-                className="absolute inset-0 z-10 size-full cursor-pointer opacity-0"
-              />
-              {selected && (
-                <SlidingPill group={name} className="absolute inset-0 -z-1 rounded-full bg-frame" />
-              )}
-              {option.mark}
-              {option.label}
-            </label>
-          );
-        })}
-      </div>
+      <GlassTabs
+        aria-label={label}
+        options={options}
+        value={value}
+        onValueChange={onChange}
+        size="lg"
+        highlightClassName="bg-frame"
+        className={cx(
+          "max-w-full bg-ink/8! dark:bg-ink/12!",
+          // 大きさは rem で決め直す（ライブラリは px。「文字サイズ」で、一緒に大きくなるように）
+          "[&_[role=radio]]:h-12! [&_[role=radio]]:min-w-14! [&_[role=radio]]:px-4! [&_[role=radio]]:text-base! [&_[role=radio]]:font-bold!",
+          "kiosk:[&_[role=radio]]:h-16! kiosk:[&_[role=radio]]:min-w-20! kiosk:[&_[role=radio]]:px-6! kiosk:[&_[role=radio]]:text-xl!",
+          // 字の色は、役目の色（選んである所は、骨組みの色の上の字）
+          "[&_[role=radio]]:text-ink-soft! [&_[role=radio][aria-checked=true]]:text-on-frame!",
+          "[&_[role=radio]:focus-visible]:ring-focus!",
+        )}
+      />
     </div>
   );
 }

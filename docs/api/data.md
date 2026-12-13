@@ -44,10 +44,12 @@
 | `Device`（`devices`） | `devices` | ペアリング済みの端末（タブレット） |
 | `Camera`（`cameras`） | `cameras` | 部屋に置いたカメラ（HA のエンティティ） |
 | `Switch`（`switches`） | `switches` | 部屋に置いた照明とスイッチ（HA のエンティティ） |
+| `CarWatch`（`car_watch`） | `car` | 「車が家にあるか」を、どのカメラの、どの範囲で見るかと、いまの様子（行は 1 つだけ） |
+| `CarReference`（`car_references`） | `car` | 覚えた見本（「車がある時」「ない時」の絵の、特徴ベクトルと小さな絵） |
 | `Call`（`calls`） | `calls` | 通話 1 回 |
 | `CallParticipant`（`call_participants`） | `calls` | 通話の中の 1 人（1 台） |
 
-`homeassistant` と `realtime` は、表を持たない。
+`homeassistant`・`realtime`・`llm`・`vision` は、表を持たない。
 
 #### `User`（持ち主: `auth`）
 
@@ -126,7 +128,31 @@
 | `roomId` → `Room`（`onDelete: Restrict`） | 置いてある部屋。**カメラが残っている部屋は消せない** |
 | `entityId`（一意） | Home Assistant のカメラのエンティティ（`camera.living_room` など）。一意なので、1 台のカメラは 1 つの部屋にだけ置ける |
 
-カメラのパスワード・IP は、ここには無い（HA が持つ）。
+カメラのパスワード・IP は、ここには無い（HA が持つ）。`carWatch` の関連は、`car_watch.cameraId` の外部キーのためだけ（`cameras` のコードからは辿らない）。
+
+#### `CarWatch`（持ち主: `car`）
+
+家に 1 つなので、行は 1 つだけ（`id` は `1` に決め打ち）。行が無い間は、カメラを選んでいない。
+
+| 列 | 何か |
+| --- | --- |
+| `cameraId` → `Camera`（`onDelete: SetNull`） | 見るカメラ。**カメラを消すと `NULL` になる**（`car` は、`cameras.changed` か、次に確かめる時に気づいて、見本を消し、様子を `unknown` に戻す） |
+| `regionX`・`regionY`・`regionWidth`・`regionHeight` | 見る範囲（絵の幅・高さに対する割合 0〜1）。4 つとも `NULL` なら、絵の全部 |
+| `state`・`stateSince` | いまの様子（`home`・`away`・`unknown`）と、そうなった時（`unknown` の間は `NULL`） |
+| `pendingState`・`pendingCount` | いまの様子と違う答えが続いている数と、その答え（2 回続いたら、様子を変える） |
+| `failCount` | 絵か特徴を取れなかったのが続いている数（3 回続いたら `unknown`） |
+| `lastState`・`lastHomeScore`・`lastAwayScore`・`lastCheckedAt` | 最後に確かめた 1 回の答え（その 1 枚だけで決めた物）と、見本との近さ（コサイン）・その時 |
+
+#### `CarReference`（持ち主: `car`）
+
+| 列 | 何か |
+| --- | --- |
+| `label` | `home`（車がある時）か `away`（ない時）。索引がある |
+| `embedding` | 絵の特徴ベクトル（`real[]`。長さ 1 に直した物。DINOv3 ViT-S/16 なら 384 個） |
+| `modelName` | 特徴を取ったモデルの名前。いまのモデルと違う見本は、比べられないので、`car` が消す |
+| `thumbnail` | 見た範囲の小さな絵（JPEG。長い辺が 320px まで）。管理者が、何を覚えたかを確かめる |
+
+合わせて 20 枚まで（`packages/shared` の `CAR_REFERENCE_LIMIT`）。カメラか範囲を変えると、全部消す。詳しくは [car](modules/car.md)。
 
 #### `Switch`（持ち主: `switches`）
 
@@ -168,16 +194,18 @@ erDiagram
   rooms ||--o{ devices : "roomId（Restrict）"
   rooms ||--o{ cameras : "roomId（Restrict）"
   rooms ||--o{ switches : "roomId（Restrict）"
+  cameras ||--o| car_watch : "cameraId（SetNull）"
   calls ||--o{ call_participants : "callId（Cascade）"
   users
   sounds
   sound_effects
   home_board
   home_photos
+  car_references
 ```
 
 - `call_participants.deviceId`・`userId`・`roomId` は、ただの UUID（外部キーではない）。
-- モジュールをまたぐ外部キーは `devices.roomId`・`cameras.roomId`・`switches.roomId` の 3 つだけ。どれも `Restrict` で、`rooms` は「消せなかった」（`P2003`）を 409 `room_in_use` にして返す。
+- モジュールをまたぐ外部キーは `devices.roomId`・`cameras.roomId`・`switches.roomId` と、`car_watch.cameraId` の 4 つだけ。初めの 3 つは `Restrict` で、`rooms` は「消せなかった」（`P2003`）を 409 `room_in_use` にして返す。`car_watch.cameraId` だけは `SetNull`（車を見ているカメラも、消せる。`car` が後から片付ける）。
 
 ### migration の一覧
 
@@ -199,10 +227,11 @@ erDiagram
 | `20261202130000_switches` | `switches` を作る（`entityId` は一意・`roomId` は `rooms` への外部キー・Restrict） |
 | `20261202140000_home_weather_source` | `home_board` に `weatherSource` を足し、`weatherPlace` を消す（`quakePlace` が `NULL` の家には、先に写す） |
 | `20261202140100_home_news_sources` | `home_board` に `newsSources`（並び）を足し、`newsTopics` を消す（Google ニュースの分野は、HA のフィードに写せないので、選び直し） |
+| `20261213064743_car` | `car_watch`（`cameraId` は `cameras` への外部キー・SetNull）と `car_references`（`embedding` は `real[]`・`label` に索引）を作る |
 
 ### Redis の鍵
 
-全部の鍵は、モジュールの名前で始まる（`auth:`・`devices:`・`realtime:`・`home:`・`llm:`）。`calls`・`cameras`・`homeassistant`・`rooms`・`sounds`・`switches` は、Redis を使わない。
+全部の鍵は、モジュールの名前で始まる（`auth:`・`devices:`・`realtime:`・`home:`・`llm:`・`car:`）。`calls`・`cameras`・`homeassistant`・`rooms`・`sounds`・`switches`・`vision` は、Redis を使わない。
 
 | 鍵 | 型 | 中身 | 期限 | 持ち主（ファイル） |
 | --- | --- | --- | --- | --- |
@@ -218,6 +247,7 @@ erDiagram
 | `realtime:revoked:<端末の id>` | 文字列 | `1`（消された端末の印。消される前にもらった切符を断るため） | 60 秒（切符の期限の 2 倍と、在席を書く間隔の 4 倍の、長い方） | `realtime`（`presence.ts`） |
 | `home:quake:<知らせの id>` | 文字列 | `1`（同じ地震の知らせを、もう送った印。`SET … NX`） | 15 分 | `home`（`home.ts`） |
 | `home:news:<フィードの event.* の id>` | ハッシュ | 項目は見出しの字、値は JSON（`title`・`topic`・`source`・`publishedAt`・`related`・`at`）。HA から届いた記事。フィードごとに 40 まで | 3 日（新しい記事が届くたびに延びる。3 日を過ぎた項目も、その時に消す） | `home`（`news.ts`） |
+| `car:check` | 文字列 | `1`（「いま、この回の見張りを受け持つ api がいる」の印。`SET … NX PX`。api が複数あっても、1 回の見張りは 1 つだけが行う） | 見張りの間隔より 0.5 秒短い（`CAR_CHECK_SECONDS` × 1000 − 500 ms） | `car`（`routes.ts`） |
 | `llm:requests:<時（1 時間ごとの番号）>` | 文字列（数） | その 1 時間に LLM へ頼んだ回数（家じゅうで。`INCR`）。上限（`LLM_REQUESTS_PER_HOUR`）を越えたら断る | 2 時間 | `llm`（`limit.ts`） |
 
 pub/sub のチャンネル（鍵ではない）:
@@ -308,7 +338,7 @@ Redis の 15 番は e2e が使うので、`COMU_TEST_SLOT` は 13 まで（`test
 ## つながり
 
 - つながりを作る所: [土台](platform.md)（`db`・`redis`）
-- 持ち主のページ: [auth](modules/auth.md)・[devices](modules/devices.md)・[rooms](modules/rooms.md)・[sounds](modules/sounds.md)・[realtime](modules/realtime.md)・[calls](modules/calls.md)・[cameras](modules/cameras.md)・[home](modules/home.md)
+- 持ち主のページ: [auth](modules/auth.md)・[devices](modules/devices.md)・[rooms](modules/rooms.md)・[sounds](modules/sounds.md)・[realtime](modules/realtime.md)・[calls](modules/calls.md)・[cameras](modules/cameras.md)・[home](modules/home.md)・[car](modules/car.md)
 - 形の約束（`SOUND_SLOTS`・`homeLayoutSchema` など）: [shared](../packages/shared.md)
 - 開発の PostgreSQL・Redis（`.devcontainer/data/` にバインド）: [開発環境](../operations/devcontainer.md)
 - 本番の migration（initContainer）と Redis: [Helm のチャート](../operations/helm.md)・[本番のイメージ](../operations/docker.md)

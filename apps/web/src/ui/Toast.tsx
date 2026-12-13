@@ -1,66 +1,77 @@
-import { AnimatePresence, motion } from "motion/react";
-import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from "react";
+import { type ReactNode, useCallback } from "react";
+import {
+  GlassToast,
+  GlassToaster,
+  GlassToastTitle,
+  toast as push,
+} from "../liquid-glass/glass-toast";
 import { CheckIcon } from "./icons";
-import { LEAVE, SPRING } from "./motion";
 
-type Toast = { id: number; message: string };
-
-const ToastContext = createContext<(message: string) => void>(() => {});
-
+/** 知らせを出しておく長さ（描かれてから数える）。 */
 const SHOW_MS = 4_000;
 
+/** 重なった知らせを開いた時の、頭のボタンの言葉。 */
+const LABELS = { less: "たたむ", clear: "全部消す" };
+
 /**
- * 終わったことを、画面の下に少しの間だけ知らせる（「保存しました」など）。ココアの丸い札に、はちみつ色の縁と印。
- * 下から跳ねて出て、印が弾み、下の縁の線が縮みきると、すっと消える。
+ * 終わったことを、画面の上に少しの間だけ知らせる（「保存しました」など）。Liquid Glass UI の Toast
+ * （`src/liquid-glass/glass-toast.tsx` の `GlassToaster`）: 上のまん中に、ガラスの板が、ふくらんで出て、
+ * 4 秒で消える。出る時に、ページを板の方へ寄せる動き（ライブラリの `gather`）は、切ってある: ページの全部を絵に
+ * 写すので重く、動きは控えめにする決まりにも合わない（作った側が決めた。2026-12-14）。続けて出た知らせは、
+ * いちばん新しい物の後ろに重なり、押すと、一覧に開く（「たたむ」「全部消す」）。1 つずつ、横へ払っても消せる（Esc でも）。
+ * 板には、はちみつ色の丸の、できた印と、言葉。キオスクでも、クライアントでも、同じ形（字の大きさだけが、側で違う）。
+ * 開いているダイアログ・通話の画面よりも、前に出る（いちばん上の層。働き＝並び・読み上げ・払う・Esc は、UI SDK）。
+ * ライブラリの、角の小さな ×（22px。読み上げの名前は "Close" で、言葉を渡す口が無い）は、出さない: 押す所は 48px
+ * 以上、の決まりに合わず、4 秒で消える物に、消すボタンは要らない。
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<Toast[]>([]);
-  const nextId = useRef(0);
-
-  const show = useCallback((message: string) => {
-    const id = nextId.current++;
-    setToasts((current) => [...current, { id, message }]);
-    setTimeout(() => setToasts((current) => current.filter((t) => t.id !== id)), SHOW_MS);
-  }, []);
-
   return (
-    <ToastContext value={show}>
+    <>
       {children}
-      <div
-        aria-live="polite"
-        // 画面の下の真ん中に出す（下の帯は、どちらの側にも無い）。キオスクは、どの幅でも左にレール（のれん）があるので、その分を除いた、中身の真ん中
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-[max(2rem,env(safe-area-inset-bottom))] kiosk:pl-[calc(var(--spacing-rail)+1rem)]"
+      <GlassToaster
+        gather={false}
+        side="top"
+        align="center"
+        aria-label="知らせ"
+        labels={LABELS}
+        tint={0.8}
+        // 広い画面のクライアントでは、上に浮かぶ行き先の帯（`TopBar`）に重ならないよう、帯の下に出す
+        className="w-[min(34rem,calc(100vw-2rem))] text-ink client:md:top-[calc(var(--alert-space,0px)+max(0.75rem,env(safe-area-inset-top,0px))+var(--spacing-bar)+0.75rem)]!"
       >
-        <AnimatePresence>
-          {toasts.map((toast) => (
-            <motion.div
-              key={toast.id}
-              role="status"
-              layout="position"
-              initial={{ opacity: 0, y: 56, scale: 0.8 }}
-              animate={{ opacity: 1, y: 0, scale: 1, transition: SPRING.bounce }}
-              exit={{ opacity: 0, y: 16, scale: 0.94, transition: LEAVE }}
-              className="relative flex max-w-[min(36rem,100%)] items-center gap-3.5 overflow-hidden rounded-full border-[0.12rem] border-sun bg-band py-2.5 pr-7 pl-2.5 font-display text-lg font-extrabold leading-snug text-on-band shadow-[var(--shadow-raised)] md:gap-4 md:py-3 md:pr-9 md:pl-3 md:text-xl"
-            >
-              {/* はちみつ色の丸に、できた印。出たあとに、1 度だけ弾む */}
-              <span className="flex size-11 shrink-0 animate-hop items-center justify-center rounded-full bg-sun text-on-sun shadow-ledge-sun md:size-12 [animation-delay:220ms]">
-                <CheckIcon className="size-7" />
+        {() => (
+          <GlassToast
+            // 角の ×（ライブラリの物。22px で、名前は "Close"）は、出さない
+            className="rounded-card text-base! md:text-lg! kiosk:text-xl! [&>button[aria-label=Close]]:hidden"
+            // はちみつ色の丸に、できた印
+            icon={
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sun text-on-sun kiosk:size-12">
+                <CheckIcon className="size-6 kiosk:size-7" />
               </span>
-              {toast.message}
-              {/* 消えるまでの残り。下の縁を、左へ縮む */}
-              <span
-                aria-hidden="true"
-                style={{ animationDuration: `${SHOW_MS}ms` }}
-                className="absolute inset-x-6 bottom-0 h-1 origin-left animate-countdown rounded-full bg-sun"
-              />
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
-    </ToastContext>
+            }
+          >
+            <GlassToastTitle className="min-w-0 flex-1 py-0.5 pr-3 font-bold font-display leading-snug" />
+          </GlassToast>
+        )}
+      </GlassToaster>
+    </>
   );
 }
 
+/**
+ * 知らせを出す働き（`show("保存しました")`）。どこから呼んでも、同じ 1 つの並びに出る。
+ *
+ * 4 秒は、出した時からではなく、描かれてから数える: ライブラリの持ち時間は、出した時から進むので、画面を描くのが
+ * 遅い時（ダイアログが閉じる・ガラスを作る、が重なる所）には、1 度も見えないまま、消える事があった（ソフトウェアで
+ * 描く環境で、1 枚に数秒かかり、そうなった。2026-12-14）。それで、持ち時間は渡さず（消えない知らせにして）、
+ * 絵が 2 枚進んでから、こちらで数えて消す。見えていないタブでは、絵が進まないので、戻ってきてから数える。
+ */
 export function useToast(): (message: string) => void {
-  return useContext(ToastContext);
+  return useCallback((message: string) => {
+    const id = push.success(message, { duration: Number.POSITIVE_INFINITY });
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        window.setTimeout(() => push.dismiss(id), SHOW_MS);
+      }),
+    );
+  }, []);
 }

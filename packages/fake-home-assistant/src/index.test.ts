@@ -22,6 +22,7 @@ import {
   type FakeHomeAssistantOptions,
   type FakeSwitchEntity,
   type FakeWeatherEntity,
+  fakeCameraPicture,
   startFakeHomeAssistant,
 } from "./index";
 
@@ -1133,4 +1134,41 @@ test("フィード: denyFeedreaderEvents なら、feedreader の知らせの購�
   const conn = await connect();
   expect(watchEvents(conn, "feedreader")).rejects.toMatchObject({ code: "unauthorized" });
   await watchEvents(conn, "device_registry_updated");
+});
+
+test("カメラの 1 枚: camera_proxy が、決めた絵を返す。トークンが無ければ 401、無いカメラは 404、出せない時は 500", async () => {
+  const { ha } = await start();
+  const auth = { authorization: `Bearer ${TOKEN}` };
+  const proxy = (entityId: string) => `${ha.url}/api/camera_proxy/${entityId}`;
+
+  expect((await fetch(proxy(LIVING.entityId))).status).toBe(401);
+  expect((await fetch(proxy("camera.nowhere"), { headers: auth })).status).toBe(404);
+
+  // 決めていないカメラは、灰色の PNG
+  const first = await fetch(proxy(LIVING.entityId), { headers: auth });
+  expect(first.status).toBe(200);
+  expect(first.headers.get("content-type")).toBe("image/png");
+  const png = new Uint8Array(await first.arrayBuffer());
+  expect([...png.slice(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+
+  const picture = fakeCameraPicture({
+    color: [90, 90, 90],
+    box: { x: 0.25, y: 0.25, width: 0.5, height: 0.5, color: [200, 30, 30] },
+  });
+  ha.setCameraSnapshot(LIVING.entityId, picture);
+  const second = await fetch(proxy(LIVING.entityId), { headers: auth });
+  expect(new Uint8Array(await second.arrayBuffer())).toEqual(picture);
+
+  ha.setCameraSnapshot(LIVING.entityId, null);
+  expect((await fetch(proxy(LIVING.entityId), { headers: auth })).status).toBe(500);
+  ha.setState(GATE.entityId, "unavailable");
+  expect((await fetch(proxy(GATE.entityId), { headers: auth })).status).toBe(503);
+
+  expect(ha.snapshotRequests()).toEqual([
+    "camera.nowhere",
+    LIVING.entityId,
+    LIVING.entityId,
+    LIVING.entityId,
+    GATE.entityId,
+  ]);
 });

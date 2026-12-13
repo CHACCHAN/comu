@@ -148,10 +148,13 @@ jobs:
           LIVEKIT_API_SECRET=comu-ci-secret-not-for-production-0000
           HOME_ASSISTANT_URL=http://localhost:9
           HOME_ASSISTANT_TOKEN=comu-ci-not-a-real-token
+          VISION_MODEL_PATH=/comu/apps/api/src/modules/vision/testdata/tiny-cls.onnx
           HOME=/tmp
           EOF
           run="docker run --network host --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --env-file image.env"
           $run --rm comu:ci bun --bun prisma migrate deploy
+          # 絵の特徴を取る仕組み（ONNX Runtime・sharp）が、このイメージで動く（モデルは、試験用の小さい物）
+          $run --rm comu:ci bun scripts/vision-check.ts
           $run --detach --name comu comu:ci
           for _ in $(seq 1 30); do
             curl --silent --fail --output /dev/null http://localhost:3000/api/health && break

@@ -12,6 +12,7 @@ import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import { errorMessage } from "../../messages";
 import { useHomeLayoutProposals, useLlmAvailable, useSaveHomeLayout } from "../../queries";
 import { WIDGETS } from "../../screens/home/widgets";
+import { ActionButton } from "../../ui/ActionButton";
 import {
   BOARD_REMOVE,
   BOARD_RESIZE,
@@ -208,7 +209,7 @@ export function HomeLayoutDialog({ home, onClose }: { home: Home; onClose: () =>
         action={
           canPropose ? (
             <Button onClick={startProposing}>
-              <PencilIcon className="size-5 shrink-0" />
+              <PencilIcon />
               配置の案を作る
             </Button>
           ) : undefined
@@ -329,10 +330,10 @@ export function HomeLayoutDialog({ home, onClose }: { home: Home; onClose: () =>
 
       {save.isError && <Notice tone="danger">{errorMessage(save.error)}</Notice>}
       <DialogActions>
-        <Button
-          variant="primary"
+        <ActionButton
           busy={save.isPending}
-          onClick={() => {
+          failed={save.isError}
+          onPress={() => {
             if (!changed) {
               onClose();
               return;
@@ -346,7 +347,7 @@ export function HomeLayoutDialog({ home, onClose }: { home: Home; onClose: () =>
           }}
         >
           保存する
-        </Button>
+        </ActionButton>
         <Button onClick={onClose}>やめる</Button>
         <Button
           variant="quiet"

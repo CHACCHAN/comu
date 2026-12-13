@@ -39,8 +39,8 @@
 
 ## 動き
 
-- `Starting`: 枠（`WebFrame`。上の帯に「comu」、下の帯に文字サイズ）だけを出す。待っている印（3 つの点）は、350ms 遅れて出る（すぐに済む時は、何も出ない）。読み上げには「読み込んでいます」。
-- `Unreachable`: 同じ枠に、入口の顔（`PageHero`。ログインの画面と同じ形）。大きな見出し「いまは使えません」・訳（`errorMessage(error)`。届かない時は「サーバーに届きません。Wi-Fi を確かめて、もう一度試してください。」）・主役のボタン「もう一度試す」と、その横に静かな 1 行「つながるまで、自動で試し続けます」（`useMe` が 5 秒ごとに試す）。広い画面では、右の升に絵（タブレットからサーバーへ、点が向かっていく。くり返す動きは、その点だけ）。スマホでは、絵は下に回る。
+- `Starting`: 枠（`WebFrame`。上に「comu」、下に文字サイズ。線は引かない。後ろは、どの画面とも同じ地＝`src/glass.css` の、うすいグラデーション）だけを出す。待っている印（3 つの点）は、350ms 遅れて出る（すぐに済む時は、何も出ない）。読み上げには「読み込んでいます」。
+- `Unreachable`: 同じ枠に、入口の顔（`PageHero`。ログインの画面と同じ形）。大きな見出し「いまは使えません」・訳（`errorMessage(error)`。届かない時は「サーバーに届きません。Wi-Fi を確かめて、もう一度試してください。」）・主役のボタン「もう一度試す」（黄のガラス。`Button` の `primary`）と、その横に静かな 1 行「つながるまで、自動で試し続けます」（`useMe` が 5 秒ごとに試す）。広い画面では、右の、角の丸い面（`PANEL`）の升に絵（タブレットからサーバーへ、点が向かっていく。くり返す動きは、その点だけ）。スマホでは、絵は下に回る。
 - サーバーが止まっていても、タブレットにはこれが出る（アプリの殻の「つながりません」は、画面そのものを読めない時の物。[タブレットのアプリ](../tablet/README.md)）。
 - 1 度でも送り主が分かった後は、確かめ直しに失敗しても、これらは出ない（それぞれの側が、分かっている送り主の画面を出し続ける）。
 - アプリの中で `/` を開いた時は、`Dispatch` が、送り主を待たずに `/kiosk` へ移す。そこで、`KioskSide` が、`Starting`・`Unreachable` を出す。
@@ -56,7 +56,7 @@
 
 小さな試験は無い。画面を通した試験（`apps/web/e2e/*.spec.ts`。[画面を通した試験](e2e.md)）にも、`Starting`・`Unreachable` の言葉（「いまは使えません」）を見ている spec は、無い。`e2e/tablet-app.spec.ts` の「サーバーに届かない間は…」が見ているのは、アプリの殻の「つながりません」（別の物）。
 
-見た目（スキル `comu-screen` の手順 7）: `apps/web` で `SHOOT_SIZES=small,phone SHOOT_SCROLL=1 bun e2e/design-preview/shoot.ts unreachable`。場面（`shoot.ts` の `SCENES`）は `unreachable` の 1 つ。`Starting` には、場面が無い。
+見た目（[エージェントの道具](../operations/agents.md) の「画面を作る・直す時」）: `apps/web` で `SHOOT_SIZES=small,phone SHOOT_SCROLL=1 bun e2e/design-preview/shoot.ts unreachable`。場面（`shoot.ts` の `SCENES`）は `unreachable` の 1 つ。`Starting` には、場面が無い。
 
 ## つながり
 
@@ -70,4 +70,4 @@
 ## まだの事
 
 - **道を分けた時に、ここは `Status.tsx` だけになった**（2026-12-01）。ログインの画面は `client/Login.tsx`、タブレットの登録は `kiosk/Pair.tsx` へ移した。→ [開発計画](../plan.md) の 9 章
-- 見た目の class の数は `bash .claude/skills/comu-screen/scripts/visual-classes.sh entry` で見られる（2026-12-02 に、`WebFrame`・`PageHero` で組み直して、0 になった）。
+- `Status.tsx` に残る class は、並べ方と大きさと、遅れて出す動き（`animate-fade`・`[animation-delay:350ms]`）だけ（`className` は 7 つ。2026-12-13。色・角・線は、`WebFrame`・`PageHero`・`Button` が持つ）。数える道具だった、スキルの `visual-classes.sh` は、スキルと一緒に消えた（2026-12-13）。

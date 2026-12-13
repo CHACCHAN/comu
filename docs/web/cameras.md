@@ -24,7 +24,7 @@
 | `webrtc.ts` | 映し始める・止める（`playCamera`）。offer を作り、答えの流れ（NDJSON）を読んで、`RTCPeerConnection` につなぐ。React には頼らない |
 | `CameraView.tsx` | 映像の窓。`playCamera` を、開いている間だけ動かし、様子（`CameraPlayState`）を言葉と絵で出す |
 | `PanTiltPad.tsx` | 首振りの、4 つの向きのボタン（上・左・右・下）。押した向きを、置く側の `moving`（`usePanTiltCamera` の返り値）に渡す |
-| `CameraStage.tsx` | カメラの面の、映像の窓と首振りのボタンをまとめた物（`CameraView` と `PanTiltPad`）。押した向きへ、映像を少し寄せる。音（`sound`・`onAudio`）は、`CameraView` へそのまま渡す。映像の窓は、角も縁も付けない（置く側の枠＝`ui/WebPage.tsx` の `PageStage` に、ぴったり入る）。カメラの面（`screens/room/CameraFace.tsx`）が置く |
+| `CameraStage.tsx` | カメラの面の、映像の窓と首振りのボタンをまとめた物（`CameraView` と `PanTiltPad`）。押した向きへ、映像を少し寄せる。音（`sound`・`onAudio`）は、`CameraView` へそのまま渡す。映像の窓そのものには、角も縁も付けず（`CameraView` の `framed={false}`）、入れ物が、上の角だけを丸く切る（`rounded-t-card`。置く側の枠＝`ui/WebPage.tsx` の `PageStage` の、丸い面の上の端に、ぴったり入る）。カメラの面（`screens/room/CameraFace.tsx`）が置く |
 
 このディレクトリに、試験のファイル（`*.test.ts`）は無い。確かめているのは e2e（下の「試験」）。
 
@@ -35,7 +35,7 @@
 | 物 | 形 | 使う所 |
 | --- | --- | --- |
 | `CameraStage` | `{ camera: Camera; moving: ReturnType<typeof usePanTiltCamera> }` | `screens/room/CameraFace.tsx` |
-| `CameraView` | `{ camera: Camera; edgeControls?: boolean; className?: string }` | `CameraStage.tsx` |
+| `CameraView` | `{ camera: Camera; edgeControls?: boolean; framed?: boolean; className?: string }`。`framed`（初めは true）は、窓に、丸い角（`rounded-card`）と、映せない時の点線の縁を付ける。置く側が、丸い枠の中に、ぴったり入れる時は false | `CameraStage.tsx` |
 | `PanTiltPad` | `{ camera: Camera; moving: ReturnType<typeof usePanTiltCamera>; onMove?: (direction) => void; className?: string }` | 同上 |
 | `PAN_TILT_STEP` | 向き → `{ x, y }`（`up` は `y: -1`、`left` は `x: -1`） | 同上（映像を、押した向きへ少し寄せるのに使う） |
 | `playCamera({ open, video, onState })` → 止める関数 | `webrtc.ts` | `CameraView.tsx` |
@@ -146,13 +146,15 @@ sequenceDiagram
 ### 首振り（`PanTiltPad`）
 
 - 4 つの向きのボタン。読み上げの名前は「上へ向ける」「左へ向ける」「右へ向ける」「下へ向ける」。全体の名前は「カメラの向き」。
-- **置き方**（2026-12-02 に作り直した。利用者が、前の形＝映像の右下に重ねた、丸い暗い台を「ダサすぎない?」と言い、キオスクも作り直すかに「はい」と答えた。形は、作った側が決めた）: 広い窓（入れ物が 42rem から。コンテナクエリ `@2xl`）では、映像の 4 つの辺のまん中に、1 つずつ重ねる（向けたい側の辺を押す。映像を、台で隠さない）。狭い窓では、映像を隠さないように、映像の下に並べる。同じ 4 つのボタンを、CSS だけで置き換えている。
+- **置き方**（2026-12-02 に作り直した。利用者が、前の形＝映像の右下に、4 つをまとめて重ねた、丸い暗い台を「ダサすぎない?」と言い、キオスクも作り直すかに「はい」と答えた。形は、作った側が決めた）: 広い窓（入れ物が 42rem から。コンテナクエリ `@2xl`）では、映像の 4 つの辺のまん中に、1 つずつ重ねる（向けたい側の辺を押す。映像を、台で隠さない）。狭い窓では、映像を隠さないように、映像の下に並べる。同じ 4 つのボタンを、CSS だけで置き換えている。
 - 押すと、`onMove(direction)`（置く側が、映像を同じ向きへ少し寄せる）→ `moving.mutate({ cameraId, direction })`。1 回で、その向きへ 1 歩。
 - **動かしている間は、どの向きも押せない**（`moving.isPending`）。押した向きだけは、暗くしない（動いていることを、矢印が見せる）。
 - 映せない間（`camera.available` が false）は、押せない。
-- 押した矢印は、その向きへ少し寄って戻る（`animate-nudge`。0.45rem）。
-- **形は 1 つ**（キオスクもクライアントも同じ。2026-12-02 に、キオスクの見た目を /ui と同じにした時、`look` の `"chunky"`＝ぷっくりした丸いボタンを消し、平らな四角の矢印だけにした）。広い窓では、映像の上に重ねる、暗い四角の矢印（`bg-band/70`）。狭い窓では、映像のすぐ下の、細い線で区切った 1 列（左・上・下・右。順は `order-*`）。
-- 大きさは 3.5rem。壁のタブレット（キオスク）では 4rem（`kiosk:h-16`・`kiosk:@2xl:size-16`。部品は 1 つで、大きさだけを、側の印で変える）。
+- **形は 1 つ**（キオスクもクライアントも同じ。2026-12-13 に、Liquid Glass へ移した。手本は、iOS の「ホーム」のカメラ。丸いガラスにしたのは、作った側で、2026-12-14 に、利用者が「丸いガラス」と決めた）: 矢印は、1 つずつ、丸いガラスのボタン（`ui/IconButton.tsx`）。広い窓では、映像の 4 つの辺のまん中に浮かぶ。狭い窓では、映像のすぐ下の 1 列（左・上・下・右。順は `order-*`。間は 0.75rem）。
+  - ガラスは、後ろの映像を映さず、映像の窓の地の色を映す: 明るい画面では、白いガラスに濃い矢印、暗い画面では、暗いガラスに白い矢印（字の色は、ライブラリが、ガラスの明るさに合わせて決める）。どちらも、映像の上で、丸い形が見える。
+  - **後ろを描き直し続ける `live` は、付けない。** ライブラリのガラスは、WebRTC の `<video>`（`srcObject`）を映さない（後ろの映像は、曲がって見えない）。`live` にしても映らず、重くなるだけ: 1280×720 の動く映像の上で測ると（2026-12-13。SwiftShader）、`live` の無いガラスは、4 つ置いても 60fps のまま、`live` のガラスは、4 つで 25fps・10 で 14fps に落ちた。
+  - 矢印の寄る動き（`animate-nudge`）は、やめた（押した手応えは、ガラスが、ふくらんで見せる）。映像の寄り（`onMove`）は、そのまま。
+- 大きさは 3.5rem。壁のタブレット（キオスク）では 4rem（`IconButton` が、側の印で変える。部品は 1 つ）。
 - `PanTiltPad` を出すかどうか（`camera.panTilt`）と、「元の向き」（`camera.panTiltHome`。`direction: "home"`）は、置く側が決める（`PanTiltPad` は `CameraStage.tsx`、「元の向き」は、カメラの面 `screens/room/CameraFace.tsx` の、映像の下の帯）。
 
 ## 決まりと、その訳

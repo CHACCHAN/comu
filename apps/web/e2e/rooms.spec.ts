@@ -19,6 +19,7 @@ import {
   seedRoom,
   setFakeLlmReply,
   test,
+  toastOf,
 } from "./support";
 
 /** 「部屋の変更」を開いて、「画像を選ぶ」から、ファイルを選ぶ。 */
@@ -52,7 +53,7 @@ test("部屋を追加し、名前を変える", async ({ browser }) => {
   await dialog.getByLabel("部屋の名前").fill("居間");
   await dialog.getByRole("button", { name: "保存する" }).click();
 
-  await expect(page.getByText("部屋の名前を変えました")).toBeVisible();
+  await expect(toastOf(page, "部屋の名前を変えました")).toBeVisible();
   await expect(roomPanel(page, "居間")).toBeVisible();
   await expect(roomPanel(page, "リビング")).toHaveCount(0);
 
@@ -75,7 +76,7 @@ test("同じ名前の部屋は作れず、名前を変えれば続けられる",
 
   await dialog.getByLabel("部屋の名前").fill("キッチン");
   await dialog.getByRole("button", { name: "追加する" }).click();
-  await expect(page.getByText("部屋「キッチン」を追加しました")).toBeVisible();
+  await expect(toastOf(page, "部屋「キッチン」を追加しました")).toBeVisible();
   await expect(roomPanel(page, "キッチン")).toBeVisible();
 });
 
@@ -121,7 +122,7 @@ test("端末が無い部屋は、確かめてから削除できる", async ({ pa
 
   await page.getByRole("button", { name: "この部屋を削除する" }).click();
   await confirm.getByRole("button", { name: "削除する" }).click();
-  await expect(page.getByText("部屋「書斎」を削除しました")).toBeVisible();
+  await expect(toastOf(page, "部屋「書斎」を削除しました")).toBeVisible();
   await expect(roomPanel(page, "書斎")).toHaveCount(0);
   await expect(roomPanel(page, "リビング")).toBeVisible();
 
@@ -158,7 +159,7 @@ test("部屋に画像を入れると、絵の代わりに、管理の面と、�
   await expect(roomPhoto(page, "リビング")).toHaveCount(0);
   await dialog.getByRole("button", { name: "保存する" }).click();
 
-  await expect(page.getByText("部屋の画像を変えました")).toBeVisible();
+  await expect(toastOf(page, "部屋の画像を変えました")).toBeVisible();
   // 送る前に縮めている（長い辺は 1280px まで。縦横の比はそのまま）
   expect(await expectPhotoShown(roomPhoto(page, "リビング"))).toEqual({ width: 1280, height: 853 });
   // 家族の画面（開いていた、部屋を選ぶ所）にも、読み込み直さなくても出る
@@ -210,7 +211,7 @@ test("部屋の画像は、入れ替えたり、外したりできる。外す�
   await page.getByRole("button", { name: "部屋「リビング」を変更" }).click();
   await dialog.getByRole("button", { name: "画像を外す" }).click();
   await dialog.getByRole("button", { name: "保存する" }).click();
-  await expect(page.getByText("部屋の画像を外しました")).toBeVisible();
+  await expect(toastOf(page, "部屋の画像を外しました")).toBeVisible();
   await expect(roomPhoto(page, "リビング")).toHaveCount(0);
   await page.reload();
   await expect(roomPanel(page, "リビング")).toBeVisible();
@@ -233,7 +234,7 @@ test("新しい部屋を追加する時にも、画像を一緒に入れられ�
   await expectPhotoShown(dialog.locator("img"));
   await dialog.getByRole("button", { name: "追加する" }).click();
 
-  await expect(page.getByText("部屋「書斎」を追加しました")).toBeVisible();
+  await expect(toastOf(page, "部屋「書斎」を追加しました")).toBeVisible();
   await openManage(page);
   await expectPhotoShown(roomPhoto(page, "書斎"));
 });
@@ -319,7 +320,7 @@ test("部屋の名前から、絵の候補を作り、選んだ絵を、部屋�
   await expect(roomPhoto(page, "リビング")).toHaveCount(0);
   await dialog.getByRole("button", { name: "保存する" }).click();
 
-  await expect(page.getByText("部屋の画像を変えました")).toBeVisible();
+  await expect(toastOf(page, "部屋の画像を変えました")).toBeVisible();
   // 絵は、写真と同じ形（4:3 の画像）で保存される
   expect(await expectPhotoShown(roomPhoto(page, "リビング"))).toEqual({ width: 1024, height: 768 });
   await page.reload();
@@ -379,7 +380,7 @@ test("新しい部屋でも、名前を入れれば、絵を作れる。名前�
     .getByRole("dialog", { name: "部屋を追加" })
     .getByRole("button", { name: "追加する" })
     .click();
-  await expect(page.getByText("部屋「書斎」を追加しました")).toBeVisible();
+  await expect(toastOf(page, "部屋「書斎」を追加しました")).toBeVisible();
   await expectPhotoShown(roomPhoto(page, "書斎"));
 });
 

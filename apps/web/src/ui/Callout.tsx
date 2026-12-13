@@ -5,16 +5,18 @@ type Tone = "sun" | "lamp";
 
 const TONE: Record<Tone, { box: string; badge: string }> = {
   // してほしい事がある（出られなかった呼び出し）
-  sun: { box: "border-sun bg-sun-wash", badge: "bg-sun text-on-sun" },
+  sun: { box: "bg-sun-wash ring-sun", badge: "bg-sun text-on-sun" },
   // いま起きている（続いている通話・サーバーとつなぎ直している）
-  lamp: { box: "border-lamp bg-lamp-wash", badge: "bg-lamp text-on-lamp" },
+  lamp: { box: "bg-lamp-wash ring-lamp", badge: "bg-lamp text-on-lamp" },
 };
 
 /**
  * 気づいてほしい知らせの面（出られなかった呼び出し・続いている通話・サーバーとつなぎ直している）。
- * うすく色の差した面に、丸い印・見出し・様子の 1 言・補足・押す所。`Notice`（1 行の知らせ）の、操作のある兄。
+ * うすく色の差した、丸い面（一覧の面と同じ丸み。ガラスにはしない）に、丸い印・見出し・様子の 1 言・補足・押す所。
+ * `Notice`（1 行の知らせ）の、操作のある兄。
  *   スマホ     … 上に印と言葉、下の段に押す所（横に並べ、入らなければ次の段へ回る）
- *   広い画面   … 左に印と言葉、右に押す所（`stacked` は、広い画面でも縦に積む: 細い面の中に置く時）
+ *   広い画面   … 左に印と言葉、右に押す所（`stacked` は、広い画面でも縦に積む: 細い面の中に置く時。
+ *                 縦に置いたタブレットのキオスクも、中身の幅が狭いので、スマホと同じに積む）
  * 細い面（幅 17rem まで。ホームの「いまの様子」の列）の中では、印を上に、言葉をまん中に寄せる。
  * 読み上げの名前は、`titleId` を付けて、置く側が `aria-labelledby` で指す（か、`aria-label` を渡す）。
  */
@@ -62,8 +64,10 @@ export function Callout({
   return (
     <Tag
       className={cx(
-        "flex flex-col gap-3 rounded-md border-[0.12rem] p-3",
-        !stacked && "md:flex-row md:items-center md:gap-5 md:p-4",
+        "flex flex-col gap-3 rounded-card p-4 ring-1",
+        // 縦に置いたタブレット（キオスク）は、中身の幅が狭いので、スマホと同じに、縦に積む（横に並べるのは `lg` から）
+        !stacked &&
+          "md:flex-row md:items-center md:gap-5 md:px-5 kiosk:max-lg:flex-col kiosk:max-lg:items-stretch",
         TONE[tone].box,
         className,
       )}
@@ -115,7 +119,9 @@ export function Callout({
         <div
           className={cx(
             "flex flex-wrap gap-3 *:grow *:px-3",
-            stacked ? "md:*:px-3" : "md:shrink-0 md:flex-nowrap md:*:grow-0 md:*:px-8",
+            stacked
+              ? "md:*:px-3"
+              : "md:shrink-0 md:flex-nowrap md:*:grow-0 md:*:px-8 kiosk:max-lg:flex-wrap kiosk:max-lg:*:grow kiosk:max-lg:*:px-3",
           )}
         >
           {actions}

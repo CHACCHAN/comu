@@ -3,12 +3,21 @@ import {
   approvePairingResponseSchema,
   type Camera,
   type CameraPanTiltMove,
+  type Car,
+  type CarCheck,
+  type CarLabel,
+  type CarReference,
+  type CarWatch,
   type ClaimPairingResponse,
   type CreateCameraRequest,
   type CreateSwitchRequest,
   cameraListResponseSchema,
   cameraResponseSchema,
   cameraSourcesResponseSchema,
+  carCheckResponseSchema,
+  carReferenceResponseSchema,
+  carResponseSchema,
+  carWatchResponseSchema,
   claimPairingResponseSchema,
   type Device,
   deviceListResponseSchema,
@@ -50,6 +59,7 @@ import {
   switchResponseSchema,
   switchSourcesResponseSchema,
   type UpdateCameraRequest,
+  type UpdateCarWatchRequest,
   type UpdateDeviceRequest,
   type UpdateHomeSettingsRequest,
   type UpdateSwitchRequest,
@@ -80,6 +90,9 @@ const keys = {
   switches: ["switches"],
   /** 先が `switches` と同じなので、`switches` を取り直すと、これも取り直す */
   switchSources: ["switches", "sources"],
+  /** 車が家にあるか。`car` の合図で、`["car", …]` の全部を取り直す */
+  car: ["car"],
+  carWatch: ["car", "watch"],
   people: ["people"],
   ongoingCalls: ["ongoing-calls"],
   missedCalls: ["missed-calls"],
@@ -252,6 +265,81 @@ export function useDeleteCamera() {
     mutationFn: (id: string) => call(api.cameras[":id"].$delete({ param: { id } })),
     onSettled: () => client.invalidateQueries({ queryKey: keys.cameras }),
   });
+}
+
+/**
+ * 車が家にあるか（見られる人と端末の全部）。api が、管理者の選んだカメラの絵を見本と比べて決める。
+ * 様子が変わった時は、`car` の合図で取り直す。`enabled` が false なら、画面は、この働きを出さない。
+ */
+export function useCar(enabled = true) {
+  return useQuery({
+    queryKey: keys.car,
+    queryFn: async (): Promise<Car> => (await call(api.car.$get(), carResponseSchema)).car,
+    refetchInterval: LIST_REFRESH_MS,
+    retry: false,
+    enabled,
+  });
+}
+
+/** 車の見張りの設定（見るカメラ・範囲・見本・最後に確かめた結果。管理者だけ）。 */
+export function useCarWatch(enabled = true) {
+  return useQuery({
+    queryKey: keys.carWatch,
+    queryFn: async (): Promise<CarWatch> =>
+      (await call(api.car.watch.$get(), carWatchResponseSchema)).watch,
+    retry: false,
+    enabled,
+  });
+}
+
+/** 見るカメラと範囲を変える（管理者）。変えると、見本は全部消える。 */
+export function useUpdateCarWatch() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (json: UpdateCarWatchRequest): Promise<CarWatch> =>
+      (await call(api.car.watch.$put({ json }), carWatchResponseSchema)).watch,
+    onSettled: () => client.invalidateQueries({ queryKey: keys.car }),
+  });
+}
+
+/** いまのカメラの絵を、見本として覚える（管理者）。絵を撮って特徴を取るので、少しかかる。 */
+export function useAddCarReference() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (label: CarLabel): Promise<CarReference> =>
+      (await call(api.car.references.$post({ json: { label } }), carReferenceResponseSchema))
+        .reference,
+    onSettled: () => client.invalidateQueries({ queryKey: keys.car }),
+  });
+}
+
+/** 見本を 1 枚、外す（管理者）。 */
+export function useDeleteCarReference() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => call(api.car.references[":id"].$delete({ param: { id } })),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.car }),
+  });
+}
+
+/** いまの絵で、確かめる（管理者）。その 1 枚の答えと、見本との近さが返る。 */
+export function useCheckCar() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<CarCheck> =>
+      (await call(api.car.check.$post(), carCheckResponseSchema)).check,
+    onSettled: () => client.invalidateQueries({ queryKey: keys.car }),
+  });
+}
+
+/** 車を見るカメラの、いまの 1 枚（管理者）。`<img>` に渡す道。`stamp` を変えると、撮り直す。 */
+export function carSnapshotUrl(cameraId: string, stamp: number): string {
+  return `/api/car/snapshot?cameraId=${encodeURIComponent(cameraId)}&t=${stamp}`;
+}
+
+/** 見本の小さな絵（管理者）。`<img>` に渡す道。 */
+export function carReferencePictureUrl(referenceId: string): string {
+  return `/api/car/references/${encodeURIComponent(referenceId)}/picture`;
 }
 
 /**

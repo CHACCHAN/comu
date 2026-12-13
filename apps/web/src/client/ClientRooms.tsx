@@ -39,7 +39,7 @@ export function ClientRooms({
         action={
           onBroadcast && (
             <Button onClick={onBroadcast}>
-              <MegaphoneIcon className="size-6 shrink-0" />
+              <MegaphoneIcon />
               放送・まとめて呼ぶ
             </Button>
           )
