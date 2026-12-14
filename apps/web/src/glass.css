@@ -42,3 +42,27 @@ body {
 :is(h1, h2, h3) {
   letter-spacing: -0.01em;
 }
+
+/*
+ * ガラスの見た目「なし」（`html[data-glass="off"]`。`src/ui/GlassMode.tsx`。壁のタブレットで、ガラスを描くのが重い時に、切る）。
+ * ライブラリは、WebGL2 の無い端末と同じ、CSS だけの形になっている。その形が使う、後ろのぼかし（backdrop-filter）も、
+ * 重い端末では、描くたびに効くので、切る。ぼかさないと、うすく透ける面（ダイアログの板・知らせ）の後ろの字が、
+ * そのまま見えてしまうので、その 2 つは、透けない面にする（iOS の「透明度を下げる」と同じ考え）。
+ * WebGL2 が無くて、CSS だけの形になった端末（設定は「あり」のまま）には、当てない（ライブラリの形のまま）。
+ */
+html[data-glass="off"] *,
+html[data-glass="off"] *::before,
+html[data-glass="off"] *::after {
+  /* biome-ignore lint/complexity/noImportantStyles: ライブラリが、要素の style に直に書くぼかし（知らせ）にも勝つため */
+  -webkit-backdrop-filter: none !important;
+  /* biome-ignore lint/complexity/noImportantStyles: 上と同じ */
+  backdrop-filter: none !important;
+}
+/* ダイアログの板（ライブラリの `GlassCard`。色は、ガラスの時と同じ、地の色＝`ui/Dialog.tsx`） */
+html[data-glass="off"] [data-glass-host]:is([role="dialog"], [role="alertdialog"]) {
+  background-color: var(--color-ground);
+}
+/* 知らせ（Toast）の板 */
+html[data-glass="off"] [data-glass-toast] {
+  background-color: var(--color-surface);
+}

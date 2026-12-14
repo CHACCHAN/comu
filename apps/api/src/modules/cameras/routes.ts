@@ -338,11 +338,6 @@ export function createCameras(options: CamerasOptions) {
 
   return {
     routes,
-    /** 部屋に置いたカメラの全部（ほかのモジュールが、app.ts を通して使う。いまは car）。 */
-    async list(): Promise<Camera[]> {
-      const rows = await db.camera.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
-      return rows.map(toCamera);
-    },
     /** stop() の後に、また HA を見始める（作った時は、もう見ている）。 */
     start() {
       watch();

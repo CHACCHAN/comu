@@ -8,10 +8,8 @@
 // api の試験の道具（apps/api/test）は使わない。api の中身には、DB と Redis の外からだけ触る。
 import {
   type FakeCameraEntity,
-  type FakeCameraPictureOptions,
   type FakeFeedEntry,
   type FakeSwitchEntity,
-  fakeCameraPicture,
   startFakeHomeAssistant,
 } from "@comu/fake-home-assistant";
 import { type FakeLlmReply, startFakeLlm } from "@comu/fake-llm";
@@ -67,7 +65,6 @@ async function resetOnce(): Promise<void> {
   homeAssistant.setWeathers(FAKE_HOME_ASSISTANT.weathers);
   homeAssistant.setFeeds(FAKE_HOME_ASSISTANT.feeds);
   homeAssistant.clearServiceCalls();
-  homeAssistant.clearCameraSnapshots();
   homeAssistant.failServices(false);
   llm.reset();
 }
@@ -208,21 +205,6 @@ const server = Bun.serve({
           entries: FakeFeedEntry[];
         };
         return reply(async () => homeAssistant.publishFeed(entityId, entries));
-      },
-    },
-    // カメラの 1 枚（api が、車が家にあるかを確かめる時に取る絵）を決める。`picture` が null なら、絵を出せない事にする
-    "/home-assistant/snapshot": {
-      POST: async (request) => {
-        const { entityId, picture } = (await request.json()) as {
-          entityId: string;
-          picture: FakeCameraPictureOptions | null;
-        };
-        return reply(async () =>
-          homeAssistant.setCameraSnapshot(
-            entityId,
-            picture === null ? null : fakeCameraPicture(picture),
-          ),
-        );
       },
     },
     // HA が受けたサービスの呼び出し（首振り・点ける・消す）と、呼び出しを全部しくじらせる

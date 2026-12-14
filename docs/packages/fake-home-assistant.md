@@ -16,7 +16,7 @@
 
 - 開発の HA。`bun dev` の相手は、compose が上げる本物の HA（`homeassistant`）と、作り物の ONVIF カメラ → [開発環境](../operations/devcontainer.md)・[fake-onvif-camera](fake-onvif-camera.md)。
 - api の `cameras`・`switches` モジュールの試験。そちらは、手で書いた ports を使い、HA には触らない（[cameras](../api/modules/cameras.md)・[switches](../api/modules/switches.md)）。
-- HA のほかの働き（照明の明るさ・色・自動化・履歴・REST の大部分。REST で持つのは、診断と、カメラの 1 枚だけ）。
+- HA のほかの働き（照明の明るさ・色・自動化・履歴・REST の大部分）。
 
 ## 中身
 
@@ -43,7 +43,6 @@
 | `FakeWeatherEntity` | 天気 1 つ（`weather.*`）: `entityId`・`name`・`condition`（状態。省けば `sunny`。`unavailable` もできる）・`temperature`（省けば 15）・`daily`・`hourly`（省けば、いまから数えた決まった予報。`null` は、出せない天気）・`twiceDaily`（昼と夜。省けば、出せない） |
 | `FakeFeed`・`FakeFeedEntry` | ニュースのフィード 1 つ（feedreader の連携）: `entityId`（`event.*`）・`name`・`url`（機器の `configuration_url` と、知らせの `feed_url`）・`entries`（初めからある記事。新しい順。省けば無い）・`state`（`unavailable` もできる）。記事は `title`・`summary`・`source`・`published`・`link` |
 | `FakeForecast`・`FakeSun` | 予報の 1 つ（本物の `weather.get_forecasts` の答えと同じ形。単位は ℃・mm・km/h）・`sun.sun`（`state`・`nextRising`・`nextSetting`） |
-| `fakeCameraPicture(options)` | 作り物のカメラの 1 枚（PNG の中身）。1 色の地（`color`）に、四角（`box`。場所と大きさは、絵に対する割合 0〜1）を 1 つ置ける。大きさは、省けば 64×36。`setCameraSnapshot` に渡す。色の違う絵は、絵の特徴も違うので、「車がある時」「ない時」を、色で作り分けられる。型は `FakeCameraPictureOptions`・`FakeColor`（`[r, g, b]`） |
 | `FakeIceCandidate`・`FakeServiceCall`・`FakeWebRtcSession` | ICE の候補・呼ばれたサービス・WebRTC のつなぎの記録の型 |
 | `FAKE_HA_VERSION` | 名乗る HA の版（`2026.11.0`） |
 | `FAKE_PROFILE_TOKEN` | 首振りできるカメラの、ただ 1 つの profile の token（`profile_1`） |
@@ -57,7 +56,6 @@ HTTP と WebSocket:
 | --- | --- |
 | `GET /api/websocket`（WebSocket） | HA の WebSocket の API。下の命令に応える |
 | `GET /api/diagnostics/config_entry/<id>`（REST） | 設定（config entry）の診断。`Authorization: Bearer <token>` が違えば 401、`denyDiagnostics` なら 403、無い設定は 404。首振りできるカメラについて、本物の HA の ONVIF の連携の診断と同じ形（profile の `ptz.continuous`・`relative`・`absolute`）を返す。`host`・`username`・`password` は、本物と同じく `**REDACTED**` |
-| `GET /api/camera_proxy/<エンティティの id>`（REST） | カメラの、いまの 1 枚。`Authorization: Bearer <token>` か、カメラのアクセストークン（`?token=`）で通る。違えば 401、無いカメラは 404、使えない（`unavailable`）カメラは 503、絵を出せない事にしてあれば 500。返す絵は、`setCameraSnapshot` で決めた物（決めていなければ、灰色の PNG）。`content-type` は、中身で決める |
 | `GET /peer` | 映す側のページ（HTML） |
 | `GET /peer/ws`（WebSocket） | 映す側のページと、作り物の HA の間の口（HA には無い、作り物だけの物） |
 | ほか | 404 |
@@ -99,9 +97,6 @@ WebSocket の命令（`/api/websocket`）:
 | `setFeeds(feeds)` | ニュースのフィードを入れ替える（エンティティと機器。登録簿の知らせも送る） |
 | `publishFeed(entityId, entries)` | HA の feedreader が、フィードに新しい記事を見つけた事にする（新しい順）。記事ごとに `feedreader` の知らせを送り、エンティティの状態と属性を、いちばん新しい記事にする |
 | `rotateAccessTokens()` | カメラのアクセストークンを新しくする（本物は、5 分ごとにする。属性だけが変わる） |
-| `setCameraSnapshot(entityId, image)` | カメラの 1 枚（`camera_proxy` が返す絵）を決める。JPEG か PNG の中身を渡す（作り物の絵は `fakeCameraPicture`）。`null` は、絵を出せない事にする（500） |
-| `clearCameraSnapshots()` | 決めた 1 枚を、全部忘れる（どのカメラも、灰色の絵に戻る）。頼まれた記録も、空にする |
-| `snapshotRequests()` | 1 枚を頼まれたカメラ（エンティティ。断った物も。頼まれた順） |
 | `serviceCalls()`・`clearServiceCalls()` | 呼ばれたサービスの記録と、その片付け |
 | `failServices(on)` | true の間、サービス（`onvif.ptz`・`weather.get_forecasts`・照明とスイッチの `turn_on` など）を `home_assistant_error` で断る（照明とスイッチの状態は、変えない） |
 | `sessions()`・`openSessions` | WebRTC のつなぎの記録（閉じた物も）と、開いている数 |
@@ -141,13 +136,13 @@ sequenceDiagram
 | 所 | 起こし方 | ポート・トークン |
 | --- | --- | --- |
 | 自分の試験（`src/index.test.ts`） | 試験ごとに `startFakeHomeAssistant` | 空いている所・試験専用のトークン |
-| api の試験の準備（`apps/api/test/setup.ts`） | 試験を回す時に 1 度（カメラも機器も無い。照明は `light.fake_lamp` だけ）。`app.ts` を通す試験の api は、ここへつなぐ（`src/switches.acceptance.test.ts` が、この照明を使う。`src/car.acceptance.test.ts` は、`test/home-assistant.ts` の `testHomeAssistant()` で受け取って、カメラを足し、カメラの 1 枚を決め、終わりに戻す） | 空いている所・試験専用のトークン |
+| api の試験の準備（`apps/api/test/setup.ts`） | 試験を回す時に 1 度（カメラも機器も無い。照明は `light.fake_lamp` だけ）。`app.ts` を通す試験の api は、ここへつなぐ（`src/switches.acceptance.test.ts` が、この照明を使う） | 空いている所・試験専用のトークン |
 | api の `homeassistant` の試験（`apps/api/src/modules/homeassistant/home-assistant.test.ts`） | 試験ごとに `startFakeHomeAssistant` | 空いている所・試験専用のトークン |
 | e2e（`apps/web/e2e/stack/support.ts`） | 一式を起こす時に 1 度。e2e の api は、環境変数 `HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN` で、ここへつなぐ | 3103 番（`127.0.0.1`）。値は `apps/web/e2e/stack/env.ts` の `FAKE_HOME_ASSISTANT` |
 
-e2e の中身（`FAKE_HOME_ASSISTANT`）: カメラは 3 台 — `camera.living_room`（「リビングのカメラ」。首振りでき、元の向きへも戻せる＝`ptz: "relative"`）・`camera.entrance`（「玄関のカメラ」）・`camera.old_camera`（「古いカメラ」。WebRTC で映せず、首振りは `continuous` だけ）。照明とスイッチは 2 つ — `light.living_room`（「リビングの照明」）・`switch.fan`（「扇風機」）。どちらも初めは消えていて、それぞれ同じ名前の機器にある。機器は 8 つ（カメラの機器 2 つ・照明の機器 1 つ・スイッチの機器 1 つ・カメラも照明もスイッチも無い機器 2 つ＝温度計・玄関のセンサー・サービス 1 つ・止めてある機器 1 つ）。天気は 2 つ — `weather.chiba`（「千葉」）・`weather.backyard`（「庭の観測所」。使えない＝`unavailable`）。試験ごとの片付け（`/reset`）で、カメラ・照明とスイッチ（消えている形）・機器・天気を初めの形に戻し、サービスの記録を空にし、決めたカメラの 1 枚を忘れる（`clearCameraSnapshots`）。
+e2e の中身（`FAKE_HOME_ASSISTANT`）: カメラは 3 台 — `camera.living_room`（「リビングのカメラ」。首振りでき、元の向きへも戻せる＝`ptz: "relative"`）・`camera.entrance`（「玄関のカメラ」）・`camera.old_camera`（「古いカメラ」。WebRTC で映せず、首振りは `continuous` だけ）。照明とスイッチは 2 つ — `light.living_room`（「リビングの照明」）・`switch.fan`（「扇風機」）。どちらも初めは消えていて、それぞれ同じ名前の機器にある。機器は 8 つ（カメラの機器 2 つ・照明の機器 1 つ・スイッチの機器 1 つ・カメラも照明もスイッチも無い機器 2 つ＝温度計・玄関のセンサー・サービス 1 つ・止めてある機器 1 つ）。天気は 2 つ — `weather.chiba`（「千葉」）・`weather.backyard`（「庭の観測所」。使えない＝`unavailable`）。試験ごとの片付け（`/reset`）で、カメラ・照明とスイッチ（消えている形）・機器・天気を初めの形に戻し、サービスの記録を空にする。
 
-e2e の試験は、作り物の HA を、片付けの口（`http://127.0.0.1:3102`）越しに変える: `/home-assistant`（様子）・`/home-assistant/switches`（照明とスイッチの、いまの状態）・`/home-assistant/state`（カメラ・照明・スイッチの状態を変える）・`/home-assistant/snapshot`（カメラの 1 枚を決める。本文は `{ entityId, picture }`。`picture` は `fakeCameraPicture` に渡す物か、`null`＝出せない）・`/home-assistant/service-calls`・`/home-assistant/fail-services`・`/home-assistant/fail-sessions`。呼ぶのは `apps/web/e2e/support.ts` の `setHomeAssistantCameraState`・`setCameraSnapshot`・`failHomeAssistantSessions`・`openCameraPeer` など。
+e2e の試験は、作り物の HA を、片付けの口（`http://127.0.0.1:3102`）越しに変える: `/home-assistant`（様子）・`/home-assistant/switches`（照明とスイッチの、いまの状態）・`/home-assistant/state`（カメラ・照明・スイッチの状態を変える）・`/home-assistant/service-calls`・`/home-assistant/fail-services`・`/home-assistant/fail-sessions`。呼ぶのは `apps/web/e2e/support.ts` の `setHomeAssistantCameraState`・`failHomeAssistantSessions`・`openCameraPeer` など。
 
 このパッケージそのものは、環境変数を読まない。
 
@@ -171,7 +166,6 @@ e2e の試験は、作り物の HA を、片付けの口（`http://127.0.0.1:310
 - エンティティの購読（全部 → 違いだけ）・カメラのできること・WebRTC の設定
 - 登録簿（機器が無い時・本物の形・`denyRegistry`・`setDevices` の知らせ）
 - 首振り（登録簿で ONVIF のカメラになる・診断の形・診断の 401／404／403・`setCameras` での知らせ・`call_service` の答えと記録・断る時）
-- カメラの 1 枚（`camera_proxy` が、決めた絵を返す・トークンが無ければ 401・無いカメラは 404・出せない時は 500）
 - 照明とスイッチ（省けば `light.fake_lamp` だけ・本物の形でエンティティと登録簿に出る・`setSwitches`・`setState` の知らせ・`turn_on`・`turn_off`・`toggle` で変わり、知らせが答えより先に届く・ほかのドメイン／無い物／使えない物は黙って飛ばす・無いサービス・形の違う `service_data`・`failServices` は断り、状態を変えない）
 - 天気（エンティティと `sun.sun` が出る・`setWeathers` の知らせ・`get_config`・`weather.get_forecasts` の答えと、`return_response` が無い・無い天気・出せない種類を断る）
 - ニュース（フィードのエンティティ・機器・登録簿が本物の形・`publishFeed` で知らせとエンティティが変わる・`denyFeedreaderEvents` で購読を断る）
@@ -185,7 +179,6 @@ e2e の試験は、作り物の HA を、片付けの口（`http://127.0.0.1:310
 - [homeassistant](../api/modules/homeassistant.md) — api の、HA とのつながり（ここを相手に試す）
 - [cameras](../api/modules/cameras.md) — 部屋に置いたカメラ・映像の取り次ぎ・首振り
 - [switches](../api/modules/switches.md) — 部屋に置いた照明とスイッチ・点ける・消す
-- [car](../api/modules/car.md) — 車が家にあるか（カメラの 1 枚を使う）
 - [カメラの映像](../web/cameras.md) — 画面の側の WebRTC
 - [画面を通した試験](../web/e2e.md) — `cameras.spec.ts`・`stack/support.ts`・`openCameraPeer`
 - [fake-onvif-camera](fake-onvif-camera.md) — 開発の、本物の HA に足す、作り物のカメラ（こちらとは、使う所が違う）

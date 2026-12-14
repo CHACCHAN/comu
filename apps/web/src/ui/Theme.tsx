@@ -1,8 +1,9 @@
 import { useEffect, useId, useState } from "react";
 import { PANEL } from "./Card";
 import { cx } from "./cx";
-import { FORM_LABEL } from "./Field";
+import { FORM_LABEL, FORM_NOTE } from "./Field";
 import { FieldGroup } from "./FieldGroup";
+import { GlassSwitch } from "./GlassMode";
 import { PaletteArt } from "./PaletteArt";
 import { ChoiceCell } from "./PictureChoices";
 import { BASE_PALETTE, PALETTE_LIST, type Palette } from "./palette-list";
@@ -182,7 +183,8 @@ export function PaletteSwitch({ className }: { className?: string }) {
 
 /**
  * 「この画面」の設定（このブラウザ・この端末だけの事）。iOS の「画面表示と明るさ」の形: 丸い面 1 つに、
- * 「文字サイズ」と「画面の色」の行（左に名前、右に、選ぶ所）。その下に、色合いの見本の段。
+ * 「文字サイズ」と「画面の色」の行（左に名前、右に、選ぶ所）。その下に、「ガラスの見た目」（あり・なし。`GlassMode.tsx`）の行と、
+ * 色合いの見本の段。
  * キオスクの「その他」と、クライアントの「設定」の両方が、これを置く。
  */
 export function ScreenSettings() {
@@ -191,6 +193,16 @@ export function ScreenSettings() {
       <FieldGroup legend="文字と明るさ">
         <TextSizeSwitch />
         <ThemeSwitch />
+      </FieldGroup>
+      <FieldGroup
+        legend="ガラス"
+        after={
+          <p className={cx(FORM_NOTE, "px-4 md:px-5")}>
+            「なし」にすると、動きが軽くなります。変えると、画面を読み込み直します。
+          </p>
+        }
+      >
+        <GlassSwitch />
       </FieldGroup>
       <PaletteSwitch />
     </div>

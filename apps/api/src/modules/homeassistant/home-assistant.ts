@@ -88,10 +88,6 @@ const DIAGNOSTICS_TIMEOUT_MS = 10_000;
 const FORECAST_TIMEOUT_MS = 10_000;
 /** 首振りを頼んでから、HA の結果を待つ長さ（ContinuousMove は、止めるまで答えない）。 */
 const PAN_TILT_TIMEOUT_MS = 10_000;
-/** カメラの 1 枚を頼んでから、諦めるまでの長さ（HA は、カメラが答えるまで待つ）。 */
-const SNAPSHOT_TIMEOUT_MS = 10_000;
-/** カメラの 1 枚の、大きさの上限（これより大きい物は、絵でないか、壊れている）。 */
-const SNAPSHOT_MAX_BYTES = 16 * 1024 * 1024;
 /**
  * RelativeMove で、1 回に動かす幅（HA の distance。初めの値と同じ）。ONVIF の決まりの空間では、
  * 端から端が 2（-1〜1）なので、1 回で、動ける幅の 5% ほど。
@@ -586,38 +582,6 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
     }
   }
 
-  /** カメラの、いまの 1 枚。HA が、カメラから取って返す（HA の WebSocket ではなく、REST）。 */
-  async function cameraSnapshot(entityId: string): Promise<Uint8Array> {
-    if (stopped || connection === null || status !== "connected") {
-      throw new HomeAssistantError("home_assistant_unavailable", "HA につながっていない");
-    }
-    if (!cameras.some((candidate) => candidate.entityId === entityId)) {
-      throw new HomeAssistantError("camera_not_in_home_assistant", `HA に ${entityId} が無い`);
-    }
-    let reason: string;
-    try {
-      const response = await fetch(`${url}/api/camera_proxy/${encodeURIComponent(entityId)}`, {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(SNAPSHOT_TIMEOUT_MS),
-      });
-      if (response.ok) {
-        const image = new Uint8Array(await response.arrayBuffer());
-        if (image.length > 0 && image.length <= SNAPSHOT_MAX_BYTES) return image;
-        reason = image.length === 0 ? "空" : "大きすぎる";
-      } else {
-        // 中身は読まずに捨てる
-        await response.body?.cancel();
-        reason = String(response.status);
-      }
-    } catch (error) {
-      reason = error instanceof Error ? error.name : "?";
-    }
-    throw new HomeAssistantError(
-      "camera_snapshot_failed",
-      `HA が ${entityId} の絵を出せない（${reason}）`,
-    );
-  }
-
   // --- 照明とスイッチ ---
 
   async function turn(entityId: string, on: boolean): Promise<void> {
@@ -975,7 +939,6 @@ export function createHomeAssistant(options: HomeAssistantOptions): HomeAssistan
     },
     startWebRtc,
     panTilt,
-    cameraSnapshot,
     async start() {
       if (!stopped) return;
       stopped = false;

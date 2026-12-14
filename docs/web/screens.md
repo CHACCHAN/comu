@@ -1,6 +1,6 @@
 # 両方が使う面（`apps/web/src/screens/`）
 
-> キオスク（壁のタブレット）とクライアント（スマホ・パソコン）の、両方の側が置く面と、その働き: 部屋の面（`RoomFace`）・カメラの面（`CameraFace`）・人の面（`PeopleFace`）と、その行（`rows.tsx`）、様子の決め方・部屋の様子の 1 行・カメラの面の働き・人の一覧・続いている通話・出られなかった呼び出し・車が家にあるかの 1 行・音のダイアログ・ホームに置ける物の名前。
+> キオスク（壁のタブレット）とクライアント（スマホ・パソコン）の、両方の側が置く面と、その働き: 部屋の面（`RoomFace`）・カメラの面（`CameraFace`）・人の面（`PeopleFace`）と、その行（`rows.tsx`）、様子の決め方・部屋の様子の 1 行・カメラの面の働き・人の一覧・続いている通話・出られなかった呼び出し・音のダイアログ・ホームに置ける物の名前。
 > **2026-12-02 から、部屋・カメラ・人の面は、両方の側が同じ物を置く**（クライアントの `client/ClientRoom.tsx`・`ClientCamera.tsx`・`ClientPeople.tsx`・`rows.tsx` の行を、ここへ移し、キオスクの `kiosk/room/`・`kiosk/PeopleTab.tsx` は消した。利用者が「ボタンなどの部品は共通、キオスクと /ui で違うのはレイアウトと項目数」と頼んだ）。側で違う所は、props で受ける。
 > キオスクだけの面（ホームの掲示板・「いまの様子」）は `kiosk/`（[キオスク](kiosk.md)）、クライアントだけの面（すぐ呼べるホーム・部屋の一覧・「設定」）は `client/`（[クライアント](client.md)）。
 
@@ -13,7 +13,6 @@
 - 部屋・タブレット・照明とスイッチの「いまの様子」を、在席（合図）と続いている通話から決める事（`room/status.ts`・`room/tablet-state.ts`・`room/switch-state.ts`・`room/room-status.tsx`）と、部屋の面の並べる順と主役を決める事（`room/room-plan.ts`）。
 - カメラの面の働き（`room/use-camera-face.ts`）・照明とスイッチ 1 つの働き（`room/use-switch-control.ts`）・効果音を選ぶダイアログ（`room/SoundDialog.tsx`）。
 - 出られなかった呼び出し・続いている通話の出し方（`MissedCalls.tsx`・`OngoingCalls.tsx`）。
-- 車が家にあるかの 1 行と、その言葉・灯り・「いつから」の決め方（`CarLine.tsx`・`car.ts`。キオスクの「いまの様子」と、クライアントのホームの「家の様子」が置く。2026-12-13）。
 - いま呼べる人の一覧（`PeopleList.tsx`）。
 - 部屋と端末の一覧を待つ・取れない時の出し方（`Lists.tsx`）。
 - ホームに置ける物の名前と印（`home/widgets.tsx` の `WIDGETS`）。
@@ -42,8 +41,6 @@
 | `PeopleList.tsx` | いま呼べる人（`useOnlinePeople`）と、その数（`useOnlinePeopleCount`）・呼ぶ時の印（`whereOf`） |
 | `OngoingCalls.tsx` | いま続いている通話と放送の並び（`OngoingCalls`。「参加する」。見出しの段は `heading` で選び、`showHeading={false}` で読み上げだけにする。`h2`＝面に直に置く時の見出しは、段の見出し（`PageSection`）と同じ形: 面の外の左上に、小さめの、うすい字。2026-12-13）。`useActivity`・`useOngoingSummary`・`ActivityChip`・`WhoText`・`ONGOING_TITLE`（「いまの通話」）・`SUBHEADING` |
 | `MissedCalls.tsx` | 出られなかった呼び出しの知らせ（「呼び返す」「見ました」） |
-| `car.ts` | 車の様子の言葉と形: `carWordOf`（「ある」「ない」「分からない」。`status-words.ts` から）・`CAR_LAMP`（様子 → 灯り）・`carSinceShort`（「18:40 から」「昨日から」）・`useCarStatus`（画面に出してよい時だけ、車の様子を返す）。2026-12-13 |
-| `CarLine.tsx` | 車が家にあるかの 1 行（`CarLine`。`LineRow` に、灯りと 1 言と「いつから」）。見張っていない間は、何も出さない。2026-12-13 |
 | `when.ts`・`when.test.ts` | `whenOf`。「きょう 14:05」「きのう 9:12」「11月28日 9:12」 |
 
 側だけのファイルは、2026-12-01 に、`kiosk/`・`client/` へ移した: 組み立て（`KioskApp`・`ClientApp`）・`Manage`・ログインの画面・登録・暗い画面、行き先を選ぶ所（前の `Navigation.tsx` → `kiosk/KioskNav.tsx`）・行き先の型（前の `place.ts` → `kiosk/place.ts`）・「その他」（`MoreDialog.tsx` → `kiosk/`）・管理の部屋の組の様子（前の `room-parts.tsx` → `client/manage-parts.tsx`）。確かめている間・届かない時の `Status.tsx` は `entry/`。
@@ -94,9 +91,6 @@
 | `useOnlinePeople`・`whereOf` | `PeopleList.tsx` | `PeopleFace`・クライアントのホームの「つながっている人」・`PersonRow` |
 | `Lists` | `{ children(rooms, devices); wrap? }` | 両方（部屋の行き先。クライアントはホームと「設定」の管理も） |
 | `MissedCalls`・`OngoingCalls`・`useActivity` | `MissedCalls.tsx`・`OngoingCalls.tsx` | 両方（キオスクは、`HomeBoard`・`NowPanel` の中で。クライアントは、ホームと部屋の面で、`OngoingCalls` に `heading="h2"`） |
-| `CarLine` | 引数なし（中で `useCarStatus()`） | 両方。キオスクは「いまの様子」（`kiosk/NowPanel.tsx` の `House`。升と、広げたダイアログ）、クライアントはホームの「家の様子」（`client/ClientHome.tsx` の `HouseDial`）。どちらも、`LineList`（名前は「家の様子」）の中に置く |
-| `useCarStatus` | `()` → `Car \| null`（api が絵の特徴を取れ＝`enabled`、見張っている＝`watching` の時だけ、車の様子。ほかは null） | 両方（null なら、「家の様子」の段ごと出さない） |
-| `carWordOf`・`CAR_LAMP`・`carSinceShort` | `car.ts` | `CarLine` のほか、管理の「車」の行（`client/Manage.tsx`）と「車を見るカメラ」（`client/manage/CarDialog.tsx`）が、同じ言葉と灯りにするために使う |
 | `useCameraFace` | `room/use-camera-face.ts` | `CameraFace` が使う |
 | `tabletStateOf`・`callReasonOf`・`canSoundOf`・`offlineSinceShort` | `room/tablet-state.ts` | `TabletRow`・`roomPlanOf`・クライアントのホーム |
 | `roomPlanOf` | `room/room-plan.ts` | `RoomFace` が使う |
@@ -127,7 +121,6 @@ e2e は、役割と名前と文言で書いてある。面の名前は、両方�
 | 人 | `region`「つながっている人」（見出しは `h1`）の中の `article`（名前は「〈名前〉 さん」。説明が、いまの様子）・ボタン「〈名前〉 さんを呼び出す」 |
 | 出られなかった呼び出し | `region`「出られなかった呼び出し」。中に「〈相手〉から 呼び出しがありました」（「から 呼び出しがありました」は、読み上げだけ） |
 | 続いている通話 | ボタン「〈誰と誰〉 の通話に参加する」 |
-| 車の 1 行 | `listitem`（中の `article` の名前は「車」。説明が、いまの様子＝「ある」「ない」「分からない」と、「18:40 から」）。e2e（`car.spec.ts`）は、側が置く入れ物から探す: クライアントは `region`「家の様子」、キオスクは `region`「いまの様子」の中の、「車」を含む `listitem` |
 | 音を鳴らす | `dialog`「音を鳴らす」 |
 
 キオスクのホーム・「いまの様子」・「その他」・暗い画面の名前は [キオスク](kiosk.md)、クライアントのホーム・部屋の一覧・「設定」・管理の名前は [クライアント](client.md)。
@@ -281,22 +274,6 @@ flowchart LR
 - `breathe` を渡すと、いちばん上の通話の灯りが息をする。いま、渡している所は無い。
 - `useOngoingSummary()` は、いちばん上の 1 件と、ほかの数（「いまの様子」の札が使う）。サーバーとつながっていない間は、空として扱う。
 
-### 車が家にあるか: `CarLine`（`car.ts`）
-
-使うフック: `useCar()`（`queries.ts`。60 秒ごとと、合図の `car` で取り直す。→ [web の全体](README.md)）。決めるのは api（`car` モジュール）で、画面は、決まった様子を出すだけ。
-
-1. `useCarStatus()` が、出してよいかを決める: `enabled`（api が絵の特徴を取れる）で、`watching`（カメラと見本がそろい、見張っている）の時だけ、車の様子を返す。ほかの時（読み込みの途中・取れなかった時も）は null で、`CarLine` は何も出さず、置く側（`House`・`HouseDial`）は、「家の様子」の段ごと出さない。見張っていない家の画面に、車の事を出さないため。
-2. 行（`LineRow`）の名前は「車」。説明に、灯り（`StatusLamp`）と 1 言（`StatusWord`）、その右に、うすい字で「いつから」。
-
-| 様子（`state`） | 1 言（`carWordOf`） | 灯り（`CAR_LAMP`） | 「いつから」 |
-| --- | --- | --- | --- |
-| `home` | 「ある」 | 点いている（`lit`） | 出す |
-| `away` | 「ない」 | 消えた輪（`off`） | 出す |
-| `unknown` | 「分からない」（行ごと、うすく＝`off`・`quiet`） | うすい（`dim`） | 出さない |
-
-3. 「いつから」（`carSinceShort`。`since` から）: きょうなら「18:40 から」、きのうは「昨日から」、6 日前までは「3 日前から」、それより前は「12月5日から」。`since` が無い・読めない時は、出さない。日の数は、日付の変わり目で数える（時間の差ではない）。
-4. 側で違うのは、置く所だけ: キオスクは「いまの様子」の升と、広げたダイアログ（[キオスク](kiosk.md)）、クライアントはホームの「家の様子」の段（[クライアント](client.md)）。行そのものは、同じ物。
-
 ### 部屋の様子の決め方
 
 部屋の 1 言（`room/status.ts` の `roomStatusOf`。キオスクのレールの行と、クライアントの部屋の一覧の行で同じ）。上から順に決まる:
@@ -391,7 +368,6 @@ flowchart LR
 | `people.spec.ts` | 「人」の面から呼ぶ・人から人へ・同じ人の 2 つの画面・行き先の「人」の数 |
 | `cameras.spec.ts` | 部屋の面のカメラ・「映す」・首振り・元の向き・「〈部屋〉に戻る」 |
 | `switches.spec.ts` | 部屋の面の照明・スイッチ（点ける・消す・ほかの画面にすぐ出る・使えない時の訳）。→ [管理の操作](manage.md) |
-| `car.spec.ts` | 車の 1 行が、見張っている時だけ、クライアントのホームとタブレットの「いまの様子」に出る・様子が変わると、言葉が変わる。→ [管理の操作](manage.md) |
 | `sound-panel.spec.ts` | 「音」から鳴らす |
 | `realtime.spec.ts` | 灯りが点く・消える、ほかの画面にすぐ出る、端末を削除されると登録の番号へ戻る、つながらない知らせ |
 | `tablet-app.spec.ts` | アプリの中のタブレットの画面（`expectTabletHome`: 行き先があり、「その他」に、「この端末」と名前が出る）。暗い画面などは [キオスク](kiosk.md) |
@@ -405,7 +381,7 @@ e2e の `login`・`openTablet` は、ホームが出た所で終わる。部屋�
 | 部屋の面 | `rooms-admin`・`rooms-member`・`rooms-large`・`rooms-two-callable`・`rooms-in-call`・`rooms-lost`・`rooms-kitchen`・`rooms-kids`・`rooms-study-empty`・`rooms-sounds`・`rooms-sound-played`・`rooms-switches`・`rooms-switches-large`・`rooms-switches-ha-off`・`rooms-switch-failed` | `tablet-rooms`・`tablet-rooms-here`・`tablet-rooms-offline`・`tablet-room-switches`・`tablet-room-switches-ha-off`・`tablet-room-light-only`・`tablet-room-switch-failed`・`tablet-room-large`・`tablet-room-empty` |
 | カメラの面 | `camera-pan-tilt`・`camera-unavailable`・`camera-large`・`camera-moving`・`camera-move-failed`・`camera-connecting`・`camera-failed` | `camera-tablet`・`tablet-camera-large` |
 | 人 | `people`・`people-empty`・`people-one`・`people-in-call`・`people-large` | `tablet-people` |
-| ホーム（`MissedCalls`・`OngoingCalls`・`CarLine` が出る） | `home-admin`・`home-member`・`home-member-call`・`home-member-missed`・`home-call-refused`・`home-member-car`（車の 1 行） ほか（[クライアント](client.md)） | `tablet-home`・`tablet-home-call`・`home-missed`・`home-car`（車の 1 行） ほか（[キオスク](kiosk.md)） |
+| ホーム（`MissedCalls`・`OngoingCalls` が出る） | `home-admin`・`home-member`・`home-member-call`・`home-member-missed`・`home-call-refused` ほか（[クライアント](client.md)） | `tablet-home`・`tablet-home-call`・`home-missed` ほか（[キオスク](kiosk.md)） |
 
 部屋の一覧・ログインの画面・「設定」と管理の場面は [クライアント](client.md)、登録・ホーム・レール・「その他」の場面は [キオスク](kiosk.md)、届かない時の場面は [入口](entry.md) に並べてある。
 
@@ -432,7 +408,6 @@ e2e の `login`・`openTablet` は、ホームが出た所で終わる。部屋�
 - **3 つ目の、ここの分は済んだ**（2026-12-02）。一時は、部屋・カメラ・人の面を、側ごとに別に持った（クライアントは細い線の一覧＝2026-12-01、キオスクは大きなカード）。2026-12-02 に、キオスクの見た目をクライアントと同じ形にした時（利用者が頼んだ）、両方の側が、ここの 1 つの面を置く形にした。
 - **`roomPlanOf` の `lampTablet`・`lampCamera`（息をする灯りを決める物）は、いま、画面が使っていない**（前のキオスクのカードが使っていた。試験だけが見ている）。
 - **息をする灯りは、いま、どの画面でも動かない**（`index.css` の `@theme` が、`--animate-breathe: none` で止めている。灯りは点いたまま。前は、消した `src/web.css` が止めていた）。
-- **画面に、見た目の class が残っている**（「画面は並べるだけ」の借り。触るファイルでは、増やさず、減らす）。数える道具（消したスキルの `visual-classes.sh`）は、2026-12-13 に無くなったので、`grep -c className apps/web/src/screens/*.tsx apps/web/src/screens/room/*.tsx` で見る（2026-12-13 は、`MissedCalls.tsx` 9・`Lists.tsx` 8・`OngoingCalls.tsx` 7・`room/SoundDialog.tsx` 5・`room/RoomStatusLine.tsx` 3・`CarLine.tsx` 1。`className` の数なので、並べ方だけの物も入る）。
+- **画面に、見た目の class が残っている**（「画面は並べるだけ」の借り。触るファイルでは、増やさず、減らす）。数える道具（消したスキルの `visual-classes.sh`）は、2026-12-13 に無くなったので、`grep -c className apps/web/src/screens/*.tsx apps/web/src/screens/room/*.tsx` で見る（2026-12-13 は、`MissedCalls.tsx` 9・`Lists.tsx` 8・`OngoingCalls.tsx` 7・`room/SoundDialog.tsx` 5・`room/RoomStatusLine.tsx` 3。`className` の数なので、並べ方だけの物も入る）。
 - **「音を鳴らす」のダイアログ（`room/SoundDialog.tsx`）の、どこで鳴るかの 1 行は、型になっていない**（表札 `Plate` と字を、画面の中の class で並べている）。
-- **車の 1 行の言葉（`carSinceShort`）と、出すかの決め方（`useCarStatus`）には、小さな試験が無い**（`screens/car.test.ts` は無い。確かめているのは、e2e の `car.spec.ts` だけ）。
 - 通話の画面の借り（360×640 で 3 人より多い時・文字サイズ「大」の「出ない」）は [通話](calls.md)。

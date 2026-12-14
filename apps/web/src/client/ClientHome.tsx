@@ -2,8 +2,6 @@ import type { Camera, Device, Room } from "@comu/shared";
 import type { ReactNode } from "react";
 import type { useStartCall } from "../calls/CallProvider";
 import { useConnectionLost, usePresence } from "../realtime/RealtimeProvider";
-import { CarLine } from "../screens/CarLine";
-import { useCarStatus } from "../screens/car";
 import { Lists } from "../screens/Lists";
 import { MissedCalls } from "../screens/MissedCalls";
 import { OngoingCalls, useActivity } from "../screens/OngoingCalls";
@@ -30,7 +28,7 @@ type Calling = ReturnType<typeof useStartCall>;
  * クライアント（スマホ・パソコン）のホーム。手元の端末でいちばんしたい事＝「呼ぶ」を、開いてすぐ押せる一覧にする。
  * 壁のタブレットのホーム（時計・天気・ニュース・写真の掲示板）は、ここには置かない（手元の端末には、時計も天気も別にある）。
  *   見出しと「放送・まとめて呼ぶ」 → 出られなかった呼び出し・いまの通話 → 部屋ごとの升に、タブレット（呼ぶ）とカメラ（映す）
- *   → いま開いている人（呼ぶ）→ 家の様子（車があるか。見張っている時だけ）
+ *   → いま開いている人（呼ぶ）
  * 音を鳴らす・カメラの首振りは、「部屋」の面で。
  * いちばんしてほしい事の印（黄）は、出られなかった呼び出しの「呼び返す」だけ（「呼ぶ」が並ぶので、どれか 1 つを主役にできない）。
  */
@@ -90,7 +88,6 @@ export function ClientHome({
         }
       </Lists>
       <PeopleDial userId={userId} calling={calling} />
-      <HouseDial />
     </>
   );
 }
@@ -164,19 +161,6 @@ function PeopleDial({ userId, calling }: { userId: string; calling: Calling }) {
           ))}
         </LineList>
       )}
-    </PageSection>
-  );
-}
-
-/** 家の様子の段。いまは、車があるか（api が、カメラの絵から決める）だけ。見張っていない間は、段ごと出さない。 */
-function HouseDial() {
-  const car = useCarStatus();
-  if (car === null) return null;
-  return (
-    <PageSection title="家の様子">
-      <LineList>
-        <CarLine />
-      </LineList>
     </PageSection>
   );
 }

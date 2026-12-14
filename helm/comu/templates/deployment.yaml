@@ -119,13 +119,6 @@ spec:
                   key: LLM_API_KEY
                   optional: true
             {{- end }}
-            {{- if .Values.vision.modelPath }}
-            # 絵の特徴を取るモデル（イメージには入っていない。下のボリュームで渡す）
-            - name: VISION_MODEL_PATH
-              value: {{ .Values.vision.modelPath | quote }}
-            - name: CAR_CHECK_SECONDS
-              value: {{ .Values.car.checkSeconds | quote }}
-            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -159,18 +152,9 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
-            {{- if and .Values.vision.modelPath .Values.vision.volume }}
-            - name: models
-              mountPath: {{ .Values.vision.mountPath | quote }}
-              readOnly: true
-            {{- end }}
       volumes:
         - name: tmp
           emptyDir: {}
-        {{- if and .Values.vision.modelPath .Values.vision.volume }}
-        - name: models
-          {{- toYaml .Values.vision.volume | nindent 10 }}
-        {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

@@ -2,7 +2,7 @@ import type { Camera, Device, Room, Switch, UserPrincipal } from "@comu/shared";
 import { useState } from "react";
 import { useStartCall } from "../calls/CallProvider";
 import { StartCallDialog } from "../calls/StartCallDialog";
-import { useCameras, useCar, useDevices, useHome, useRooms, useSwitches } from "../queries";
+import { useCameras, useDevices, useHome, useRooms, useSwitches } from "../queries";
 import { ConnectionNotice } from "../realtime/ConnectionNotice";
 import { Lists } from "../screens/Lists";
 import { PeopleFace } from "../screens/PeopleFace";
@@ -20,7 +20,6 @@ import { ClientRooms } from "./ClientRooms";
 import { Manage } from "./Manage";
 import { AddDeviceDialog } from "./manage/AddDeviceDialog";
 import { CameraDialog } from "./manage/CameraDialog";
-import { CarDialog } from "./manage/CarDialog";
 import { DeviceDialog } from "./manage/DeviceDialog";
 import { HomeLayoutDialog } from "./manage/HomeLayoutDialog";
 import { HomePhotosDialog } from "./manage/HomePhotosDialog";
@@ -46,7 +45,6 @@ type Open =
   | { kind: "home-settings" }
   | { kind: "quake-settings" }
   | { kind: "home-photos" }
-  | { kind: "car" }
   | { kind: "start-call" };
 
 /**
@@ -69,7 +67,6 @@ export function ClientApp({ user }: { user: UserPrincipal }) {
   const cameras = useCameras().data ?? [];
   const switches = useSwitches().data ?? [];
   const home = useHome().data;
-  const car = useCar().data;
   const online = useOnlinePeopleCount(user.userId);
   // 消えた部屋は、ホームに戻す（一覧が取れるまでは、そのまま待つ）
   const [place, setPlace] = useClientPlace(
@@ -132,7 +129,6 @@ export function ClientApp({ user }: { user: UserPrincipal }) {
                   devices={devices}
                   cameras={cameras}
                   switches={switches}
-                  car={car?.enabled ? car : undefined}
                   onAddRoom={() => setOpen({ kind: "add-room" })}
                   onAddDevice={() => setOpen({ kind: "add-device" })}
                   onEditRoom={(room) => setOpen({ kind: "edit-room", room })}
@@ -145,7 +141,6 @@ export function ClientApp({ user }: { user: UserPrincipal }) {
                   onEditHomeSettings={() => setOpen({ kind: "home-settings" })}
                   onEditQuakeSettings={() => setOpen({ kind: "quake-settings" })}
                   onEditHomePhotos={() => setOpen({ kind: "home-photos" })}
-                  onEditCar={() => setOpen({ kind: "car" })}
                 />
               )}
             </Lists>
@@ -238,9 +233,6 @@ export function ClientApp({ user }: { user: UserPrincipal }) {
         )}
         {open?.kind === "home-photos" && home && (
           <HomePhotosDialog key="home-photos" home={home} onClose={close} />
-        )}
-        {open?.kind === "car" && (
-          <CarDialog key="car" cameras={cameras} rooms={rooms} onClose={close} />
         )}
         {open?.kind === "start-call" && (
           <StartCallDialog

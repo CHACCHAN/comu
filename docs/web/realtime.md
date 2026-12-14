@@ -147,9 +147,8 @@ stateDiagram-v2
 | `home` | `refreshHome` | `home`・`home-weather`・`home-news` の鍵（`keys.home`・`keys.weather`・`keys.news`） |
 | `cameras` | `refreshCameras` | `cameras`（`["cameras", "sources"]` も、頭が同じなので、一緒に取り直す） |
 | `switches` | `refreshSwitches` | `switches`（`["switches", "sources"]` も、頭が同じなので、一緒に取り直す） |
-| `car` | （`RealtimeProvider` が、直に `invalidateQueries`） | `car`（車が家にあるか。`GET /api/car`・`GET /api/car/watch` の問い合わせの鍵は、どれも `["car", …]` にする。画面は、まだ無い） |
 
-`RealtimeProvider` の分け方は、「`sounds`・`users`・`calls`・`home`・`cameras`・`switches`・`car` でなければ、`refreshLists`」。だから `rooms` と `devices` は、同じ道を通る。
+`RealtimeProvider` の分け方は、「`sounds`・`users`・`calls`・`home`・`cameras`・`switches` でなければ、`refreshLists`」。だから `rooms` と `devices` は、同じ道を通る。
 
 `hello`（つながった・つなぎ直した）の時は、**全部**を取り直す: `refreshLists`・`refreshPeople`・`refreshOngoingCalls`・`refreshSounds`・`refreshHome`・`refreshCameras`・`refreshSwitches`。
 つながっていなかった間の変化は、届いていないため。あわせて `noteServedBuild(event.webBuild)`（`apps/web/src/web-build.ts`）で、

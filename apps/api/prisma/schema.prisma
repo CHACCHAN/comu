@@ -158,60 +158,8 @@ model Camera {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  /// 外部キーのためだけの関連。cameras のコードからは辿らない
-  carWatch CarWatch[]
-
   @@index([roomId])
   @@map("cameras")
-}
-
-/// 持ち主: car。「車が家にあるか」を、どのカメラの、どの範囲で見るかと、いまの様子。家に 1 つなので、行は 1 つだけ（id は 1）。
-/// 行が無い間は、カメラを選んでいない（様子は unknown）。
-model CarWatch {
-  id            Int       @id @default(1)
-  /// 見るカメラ（部屋に置いたカメラ）。カメラを消すと null になる（car は、次に確かめる時に気づいて、見本を消す）
-  cameraId      String?   @db.Uuid
-  /// 外部キーのためだけの関連。car のコードからは辿らない
-  camera        Camera?   @relation(fields: [cameraId], references: [id], onDelete: SetNull)
-  /// 見る範囲（絵の幅・高さに対する割合 0〜1）。4 つとも null なら、絵の全部
-  regionX       Float?
-  regionY       Float?
-  regionWidth   Float?
-  regionHeight  Float?
-  /// いまの様子（home・away・unknown）。同じ答えが 2 回続いた時に変わる
-  state         String    @default("unknown")
-  /// いまの様子になった時（unknown の間は null）
-  stateSince    DateTime? @db.Timestamptz(3)
-  /// いまの様子と違う答えが、続いている数と、その答え（2 回続いたら、様子を変える）
-  pendingState  String?
-  pendingCount  Int       @default(0)
-  /// 絵を取れなかった・特徴を取れなかったのが、続いている数（3 回続いたら unknown）
-  failCount     Int       @default(0)
-  /// 最後に確かめた 1 回の答え（その 1 枚だけで決めた物）と、見本との近さ
-  lastState     String?
-  lastHomeScore Float?
-  lastAwayScore Float?
-  lastCheckedAt DateTime? @db.Timestamptz(3)
-  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
-
-  @@map("car_watch")
-}
-
-/// 持ち主: car。覚えた見本（「車がある時」「ない時」の絵の、特徴ベクトルと小さな絵）。カメラか範囲を変えると、全部消す。
-model CarReference {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  /// home（自分の車がある時）か away（ない時）
-  label     String
-  /// 絵の特徴ベクトル（長さ 1 に直した物）
-  embedding Float[]  @db.Real
-  /// 特徴を取ったモデルの名前。いまのモデルと違う見本は、比べるのに使わない
-  modelName String
-  /// 見た範囲の小さな絵（JPEG。長い辺が 320px まで）。管理者が、何を覚えたかを確かめる
-  thumbnail Bytes
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-
-  @@index([label])
-  @@map("car_references")
 }
 
 /// 持ち主: switches。部屋に置いた照明とスイッチ。物そのものは Home Assistant にあり、ここには、そのエンティティを置く。

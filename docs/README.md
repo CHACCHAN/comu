@@ -41,8 +41,6 @@ comu の仕様書。**ディレクトリごとに 1 ページ**あり、そこ�
 | [switches](api/modules/switches.md) | `…/modules/switches/` | 部屋に置いた照明とスイッチ・点ける・消す |
 | [homeassistant](api/modules/homeassistant.md) | `…/modules/homeassistant/` | Home Assistant とのつながり |
 | [llm](api/modules/llm.md) | `…/modules/llm/` | LLM（LiteLLM）とのつながり・部屋の絵の候補を作る |
-| [vision](api/modules/vision.md) | `…/modules/vision/` | 絵の特徴ベクトルを取る（ONNX Runtime。DINOv3） |
-| [car](api/modules/car.md) | `…/modules/car/` | 車が家にあるか（選んだカメラの絵を、覚えた見本と比べて決める） |
 | [home](api/modules/home.md) | `…/modules/home/` | ホームの画面・天気・ニュース・写真・地震の知らせ |
 
 ### web（`apps/web`）

@@ -487,3 +487,50 @@ test("キオスクの「いまの様子」に、つながっている端末が�
     });
   });
 });
+
+test("タブレットの「その他」で、「ガラスの見た目」を「なし」にできる。画面を読み込み直して、開き直しても覚えている", async ({
+  browser,
+}) => {
+  const admin = await openPage(browser, "desktop");
+  await login(admin, "admin");
+  const living = await seedRoom(admin, "リビング");
+  const tablet = await openTablet(browser, admin, { name: "リビングのタブレット", room: living });
+  const html = tablet.locator("html");
+  const glass = async () =>
+    (await openMore(tablet)).getByRole("radiogroup", { name: "ガラスの見た目" });
+
+  const first = await glass();
+  await expect(first.getByRole("radio")).toHaveCount(2);
+  await expect(first.getByRole("radio", { name: "あり" })).toBeChecked();
+  await expect(html).not.toHaveAttribute("data-glass", "off");
+
+  await test.step("「なし」を選ぶと、読み込み直して、登録したタブレットのまま、ホームに戻る", async () => {
+    await Promise.all([
+      tablet.waitForEvent("load"),
+      first.getByRole("radio", { name: "なし" }).click(),
+    ]);
+    await expect(roomPlace(tablet, "リビング")).toContainText("ここ");
+    await expect(html).toHaveAttribute("data-glass", "off");
+    await expect((await glass()).getByRole("radio", { name: "なし" })).toBeChecked();
+    await closeMore(tablet);
+  });
+
+  await test.step("「なし」の間も、行き先を選んで、部屋の面を開ける", async () => {
+    await openRoom(tablet, "リビング");
+    await expect(roomHeading(tablet, "リビング")).toBeVisible();
+  });
+
+  await test.step("開き直しても、「なし」のまま。「あり」で戻る", async () => {
+    await tablet.reload();
+    await expect(html).toHaveAttribute("data-glass", "off");
+    const again = await glass();
+    await expect(again.getByRole("radio", { name: "なし" })).toBeChecked();
+    await Promise.all([
+      tablet.waitForEvent("load"),
+      again.getByRole("radio", { name: "あり" }).click(),
+    ]);
+    await expect(roomPlace(tablet, "リビング")).toContainText("ここ");
+    await expect(html).not.toHaveAttribute("data-glass", "off");
+    await expect((await glass()).getByRole("radio", { name: "あり" })).toBeChecked();
+  });
+});

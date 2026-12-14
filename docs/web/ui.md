@@ -41,7 +41,6 @@
 | `FieldGroup.tsx` | `FieldGroup` | 入力の組（`<fieldset>`）。丸い面 1 つに、中の欄が 1 行ずつ並ぶ（iOS の inset grouped list） |
 | `CheckChips.tsx` | `CheckChips` | いくつでも選べる並び（✓ の付く行。`ChoiceList`・`ChoiceRow` で組む） |
 | `PictureChoices.tsx` | `PictureChoices`・型 `PictureChoice`・`ChoiceCell`・`ChoiceWaiting`・`BLANK_CELL` | 絵の候補を、丸い升の格子（2 列）に並べて、1 つ選ぶ。選ぶ格子の升 1 つ（`ChoiceCell`）と、待っている間の 1 言（`ChoiceWaiting`）・空の升の class（`BLANK_CELL`）は、`BoardChoices` と色合いの見本も使う |
-| `RegionPicker.tsx` | `RegionPicker`・型 `Region` | 絵の上を、指かマウスでなぞって、四角い範囲を決める（車を見るカメラの「見る範囲」）。2026-12-13 に足した |
 
 ### 知らせ・様子
 
@@ -127,6 +126,7 @@
 | `Segmented.tsx` | `Segmented` | 2〜4 つから 1 つを選ぶ、横並びの切り替え（名前が左、選ぶ所が右。Liquid Glass UI の `GlassTabs`。選んだ方へ、ガラスのレンズが滑る）。文字サイズ・画面の色・ニュースの分野が使う |
 | `TextSize.tsx` | `TextSizeSwitch`・`applyStoredTextSize`・型 `TextSize` | 文字サイズ（標準・大） |
 | `Theme.tsx` | `ScreenSettings`・`ThemeSwitch`・`PaletteSwitch`・`applyStoredTheme`・型 `ThemeChoice` | 画面の色（自動・明・暗）と、色合い（24。下の「色合い」）。`ScreenSettings` は、「この画面」の設定のまとまり（文字サイズ・画面の色の行と、色合いの見本） |
+| `GlassMode.tsx` | `GlassSwitch`・`applyStoredGlass`・型 `GlassMode` | ガラスの見た目（あり・なし）。「なし」は、ガラスを描かない形（CSS だけ・ぼかし無し）にする。重い端末のため。2026-12-14 に足した |
 | `theme-color.ts` | `useThemeColor`・型 `ThemeColorName` | いまの `@theme` の色（`--color-<名前>`）を `#rrggbb` で返す hook。明・暗と色合いが変わると、返す値も変わる。Liquid Glass の部品のうち、canvas で描く物（`Switch`）と、ガラスに混ぜる色（`Dialog` の板）は、色を CSS の変数では受け取れないので、これで渡す |
 | `palette-list.ts` | `PALETTE_LIST`・`BASE_PALETTE`・型 `Palette`・`Texture` | 色合いの元の一覧（名前・画面の名前・色・質感）。選ぶ所と、色を作る道具（`scripts/palettes.ts`）の両方が読む |
 | `PaletteArt.tsx` | `PaletteArt`・`ArtCell` | 色合いの絵（グラデーションに質感を重ねた、ざらっとした飾り。読み上げない）と、その絵を丸い面いっぱいに敷き、上に、ガラスの札（Liquid Glass の `GlassCard`。見出しと 1 行）を載せた升 `ArtCell`（色の上に浮かぶ小さな面なので、ガラス。字は、絵の上に直に置かない） |
@@ -150,7 +150,7 @@
 | 升の形の、大きな押す物（効果音の升） | `PadButton` | 角の丸い四角の、色の付いたガラス。絵と名前を縦に積む。色は、升ごとに、置く側が渡す（決まりのうすい色） |
 | 映像や暗い帯の上の、短い言葉の札（通話の「〇〇 さん」「こちら」） | `GlassChip` | 丸薬の形の、色の付いたガラス（帯の色。`lamp` は、灯りの色）。押す物ではない。透明なガラスにはしない（映像を映さないため） |
 | 字だけの、静かな押す所（段の見出しの右の「変更」） | `TextAction`（`WebPage.tsx`） | ガラスにしない。骨組みの色の字。主役と、行の主な操作には使わない |
-| 一覧の 1 件（部屋・人・端末・設定の項目・手順）と、その場で操作する物（タブレット・カメラ・照明とスイッチ・人・車の様子） | `LineList`・`LineRow`。タブレット・カメラ・照明とスイッチ・人の行は `screens/rows.tsx` の `TabletRow`・`CameraRow`・`SwitchRow`・`PersonRow`、車は `screens/CarLine.tsx`（両方の側）、部屋の行は `client/rows.tsx` の `RoomRow`（クライアントの部屋の一覧だけ） | 丸い面 1 つに、字の頭から始まる線で区切った行。左に名前と様子、右に、その行の操作。ボタンが 2 つある行は `stack`。押せない訳は `hint`。押して次へ進む行は `onOpen`（行の全部がボタン。右に「進む」の印）。失敗の訳は `note` |
+| 一覧の 1 件（部屋・人・端末・設定の項目・手順）と、その場で操作する物（タブレット・カメラ・照明とスイッチ・人） | `LineList`・`LineRow`。タブレット・カメラ・照明とスイッチ・人の行は `screens/rows.tsx` の `TabletRow`・`CameraRow`・`SwitchRow`・`PersonRow`、部屋の行は `client/rows.tsx` の `RoomRow`（クライアントの部屋の一覧だけ） | 丸い面 1 つに、字の頭から始まる線で区切った行。左に名前と様子、右に、その行の操作。ボタンが 2 つある行は `stack`。押せない訳は `hint`。押して次へ進む行は `onOpen`（行の全部がボタン。右に「進む」の印）。失敗の訳は `note` |
 | 面を組む（両方の側） | `ui/WebPage.tsx` の `PageHead`（大きな `h1` と操作。`back` は、見出しの上の戻り道）・`PageSection`（まとまり。`h2` は面の外。`aside` に、段の操作）・`PageCard`（一覧でない中身を載せる面）・`PageActions`（並べたボタン）・`PageBand`（知らせの帯）・`PageGrid`（2 列の並び）・`PageCell`（見出しを中に持つ升＝ウィジェット）・`PageStage`／`PageStageSection`（大きな 1 つの物＝カメラの映像と、その下の帯）・`PageFoot`（面の終わりの帯）・`PageNote`（静かな 1 行）・`PageBody` | iOS の「設定」: 大きな見出しの下に、丸い面のまとまりが、余白を空けて並ぶ。画面で、字の大きさ・面・線を書かない |
 | 面そのもの（`ui/` の部品の土台） | `Card.tsx` の `PANEL`（class）・`InPanel` | 角の丸い、平らな面。ガラスにしない。面の中に、面を置かない（中の一覧は、行の線だけになる） |
 | 画面の枠・行き先（キオスク） | `AppShell`・`Rail`（`kiosk/KioskNav.tsx` が `items` を組む） | どの幅でも、左に浮かぶ丸い面のレール。`<main>` だけが送る |
@@ -166,7 +166,6 @@
 | 配置の案から 1 つを選ぶ（LLM が作ったホームの配置） | `BoardChoices`（`Board.tsx`。見本 1 つは `BoardPreview`） | 盤の小さな見本（3:2）を、スマホ 1 列・`md` 2 列・`lg` 3 列。選んだ升・待っている間は `PictureChoices` と同じ |
 | キオスクのホームの配置を変える盤 | `Board.tsx`（`Board`・`BoardPiece`・`BoardGhost`・`BoardLabel`…） | ます目・置いた物・つまみ・点線の枠。働きは置く側 |
 | 写真を並べて選ぶ | `PhotoGrid`・`PhotoTile` | 角の丸い窓を、3〜6 列。押して選ぶ時は、骨組みの色の輪と、角の印 |
-| 絵の上を、なぞって範囲を決める（車を見るカメラの「見る範囲」） | `RegionPicker` | 絵の上の、黄の枠。範囲の外は暗くなる。キーボードでは描けないので、置く側が「全体を見る」を添える |
 | 部屋の名前 | `RoomName`（選ぶ行・ダイアログ・通話の画面。板の無い、ふつうの太い字）・`Plate`（札にして出す所＝出られなかった呼び出し・音のダイアログ・通話。丸薬の形の、平らな札）。面の見出しでは、`PageHead` の `title` に、名前をそのまま | 部屋の名前にだけ使う。文の途中に置かない。折れない（長い名前は「…」） |
 | 部屋の見本（名前と絵か画像） | `RoomPreview` | 部屋の変更の頭 |
 | いまの様子の 1 言 | `Status.tsx` の `StatusWord`＋`StatusLamp`（灯り）か `StatusChip`（通話中・この端末）。添える小さな札は `SmallChip` | 灯りと言葉は離れない。できない様子は `quiet`。言葉は `src/status-words.ts`（下の「言葉」） |
@@ -185,7 +184,7 @@
 
 型に無い見た目（点線の枠・黄の枠・色の付いた行・自分で作った札・自分で置いたガラス）を、画面で足さない。要るなら、型の props にする。
 
-使い方の実例: `screens/room/RoomFace.tsx`（`PageHead`・`PageBand`・`LineList` と `screens/rows.tsx` の行・キオスクの `PageFoot`）・`screens/room/CameraFace.tsx`（`PageStage`）・`screens/PeopleFace.tsx`（`PersonRow`）・`client/Manage.tsx`（`PageSection`・押して開く `LineRow`）・`client/manage/CarDialog.tsx`（`Dialog`・`SelectField`・`FieldGroup`・`RegionPicker`・`PhotoGrid`・`DialogBar`）・`kiosk/KioskNav.tsx`（`Rail` の `items` を組むだけ）・`kiosk/home/NewsWidget.tsx`（`PageCell`＋`HomeCellAside`＋`LineList dense`）・`kiosk/Pair.tsx`（`WebFrame`・`SetupPage`・`DigitBoxes`・`DrainLine`）・`calls/StartCallDialog.tsx`（`ChoiceRow`）。
+使い方の実例: `screens/room/RoomFace.tsx`（`PageHead`・`PageBand`・`LineList` と `screens/rows.tsx` の行・キオスクの `PageFoot`）・`screens/room/CameraFace.tsx`（`PageStage`）・`screens/PeopleFace.tsx`（`PersonRow`）・`client/Manage.tsx`（`PageSection`・押して開く `LineRow`）・`kiosk/KioskNav.tsx`（`Rail` の `items` を組むだけ）・`kiosk/home/NewsWidget.tsx`（`PageCell`＋`HomeCellAside`＋`LineList dense`）・`kiosk/Pair.tsx`（`WebFrame`・`SetupPage`・`DigitBoxes`・`DrainLine`）・`calls/StartCallDialog.tsx`（`ChoiceRow`）。
 
 **大きさ**（部品が決める。画面では書かない）
 
@@ -217,7 +216,6 @@
 | 照明が点いている／消えている | 点いている／消えている（ボタンは「点ける」「消す」。待つ間は「点けています」「消しています」） | — |
 | スイッチが入っている／切れている | 入っている／切れている（ボタンは「入れる」「切る」。待つ間は「入れています」「切っています」） | — |
 | 照明・スイッチを、いまは操作できない | 使えない | 訳を、文で添える |
-| 車が、家にある／ない／決められない | ある／ない／分からない（`carHome`・`carAway`・`unknown`。`screens/car.ts` の `carWordOf`） | 車は、ある（管理の行） |
 
 文言を変える時は、先に `grep -rn "その文言" apps/web/e2e/*.ts`（e2e は、役割と名前と文言で書いてある）。
 
@@ -269,7 +267,7 @@ Liquid Glass UI の `GlassButton`（`src/liquid-glass/glass-button.tsx`）を包
 - 色の付いたガラス（`tinted`）。大きさ・字は、`Button` の `md` と同じ（rem）。
 - 使わない所: ファイルを選ぶ所から始まるボタン（「音のファイルを選んで足す」）・削除の確かめ（赤い `Button`。`busy`）・行の中のボタン。
 
-使っている所: `client/manage/` の `RoomDialog`・`DeviceDialog`・`AddDeviceDialog`・`HomeAssistantForm`・`HomeSettingsDialog`・`QuakeSettingsDialog`・`HomeLayoutDialog`・`CarDialog`。
+使っている所: `client/manage/` の `RoomDialog`・`DeviceDialog`・`AddDeviceDialog`・`HomeAssistantForm`・`HomeSettingsDialog`・`QuakeSettingsDialog`・`HomeLayoutDialog`。
 
 ### `IconButton`（`IconButton.tsx`）
 
@@ -386,7 +384,6 @@ Liquid Glass UI の `GlassButton`（`src/liquid-glass/glass-button.tsx`）を包
 
 `Dialog` は、開いた時に、`data-autofocus` を付けた欄へ行く（`client/manage/RoomDialog.tsx`・`client/manage/AddDeviceDialog.tsx`）。
 
-**`RegionPicker`（`RegionPicker.tsx`）**（`src`・`alt`・`region`・`onChange`・`onError`・`disabled`・`className`）— 絵（`<img>`。`alt` は、絵の説明）の上を、指かマウスでなぞって、四角い範囲を決める。`region` は、`{ x, y, width, height }`（左上と、幅・高さ。どれも、絵の幅・高さに対する割合 0〜1。型 `Region`）か、`null`（絵の全部＝何も暗くしない）。範囲は、黄の枠で、その外を暗くして見せる（`index.css` の `.region-box`）。なぞり終えた時に、`onChange` を呼ぶ。一辺が 0.05 より小さい範囲（指が触れただけ）は、決めない（api の決まり＝`packages/shared/src/car.ts` と同じ値）。なぞっている間は、ページを送らない（`touch-none`）。`onError` は、絵を読めなかった時。`disabled` の間は、なぞれない。**キーボードでは、範囲を描けない**ので、置く側が、「全体を見る」のボタンを添える。使っているのは `client/manage/CarDialog.tsx`。
 
 ### ダイアログ（`Dialog.tsx`・`DialogFooter.tsx`）
 
@@ -458,8 +455,8 @@ props と形は、上の「中身」の下の箇条（`NavItem`・`NavButton`・
 ### 設定と道具
 
 - `TextSizeSwitch`・`ThemeSwitch`・`PaletteSwitch`: どれも `role="radiogroup"`。名前は「文字サイズ」「画面の色」「色合い」、選ぶ物は「標準・大」「自動・明・暗」と、色合いの画面の名前（「茶」「紺」…「宵の藍」…「茜」。e2e は、この名前で探す）。文字サイズと画面の色は `Segmented`（左に名前、右に `GlassTabs`。中の 1 つずつは `role="radio"` のボタン）。色合いは、名前を面の外の左上に置き、丸い面（`PANEL`）の中に、24 の丸い升（`ChoiceCell`。見本の絵＝`PaletteArt` と、名前）を並べる（置かれた幅で 3・4・6・8 列）。選んである升は、濃い縁・角の丸い ✓ の印・骨組みの色で塗った名前の段（色だけで伝えない）。
-- `ScreenSettings`: 「この画面」の設定のまとまり（iOS の「画面表示と明るさ」の形）。丸い面 1 つ（`FieldGroup`）に、「文字サイズ」と「画面の色」の行。その下に、色合いの見本の段（`PaletteSwitch`）。キオスクの「その他」（`kiosk/MoreDialog.tsx`）と、クライアントの「設定」（`client/Settings.tsx`）が置く。
-- `applyStoredTextSize()`・`applyStoredTheme()`: `main.tsx` が、最初の描画の前に 1 度ずつ呼ぶ。
+- `ScreenSettings`: 「この画面」の設定のまとまり（iOS の「画面表示と明るさ」の形）。丸い面 1 つ（`FieldGroup`）に、「文字サイズ」と「画面の色」の行。その下に、もう 1 つの丸い面に「ガラスの見た目」（`GlassSwitch`。あり・なし）の行と、添え書き（「「なし」にすると、動きが軽くなります。変えると、画面を読み込み直します。」）。その下に、色合いの見本の段（`PaletteSwitch`）。キオスクの「その他」（`kiosk/MoreDialog.tsx`）と、クライアントの「設定」（`client/Settings.tsx`）が置く。
+- `applyStoredTextSize()`・`applyStoredTheme()`・`applyStoredGlass()`: `main.tsx` が、最初の描画の前に 1 度ずつ呼ぶ。
 - `useRoomy()`: `(min-width: 64rem) and (min-height: 36rem)`。ホームの配置を、送らずに 1 画面に収められる広さか。`kiosk/KioskApp.tsx` が、`AppShell` の `fit` を決めるのに使う（キオスクのホームだけ）。`useWide()`（`(min-width: 64rem)`）は、いまは使っていない。
 - `useTapSound(enabled)`: `document` の `click` を 1 か所で聞き（capture）、押せる物（`button`・`a[href]`・`select`・`summary`・チェック・ラジオ・ファイルの入力・`[role="button"]`・`[data-pressable]`）を押した時に、`playUiSound("tap")` を鳴らす。`role="tab"` は `"tab"` の音。押せなくしてある物（`:disabled`・`aria-disabled="true"`）は鳴らさない。呼んでいるのは `kiosk/KioskApp.tsx` だけ（端末の設定 `tapSound` が入で、通話の途中でない間だけ）。クライアント（スマホ・パソコン）では、鳴らさない（利用者が決めた。2026-12-01）。
 - `AppBuild`: タブレットのアプリの版（`appBuild`）と「つなぐ先を変える」（`canOpenAppSettings` の時）。ブラウザでは、何も出さない。`kiosk/MoreDialog.tsx`・`kiosk/Pair.tsx`・`client/Settings.tsx`。
@@ -546,7 +543,6 @@ Liquid Glass の部品（`src/liquid-glass/`）が、自分の class で使う�
 
 **部品の class と、印で効かせる class**
 
-- `.region-box`（`@layer components`）: 絵の中の、選んだ範囲（`RegionPicker`）。範囲の外を、幕の色（`scrim`）の大きな影で暗くする（入れ物が、はみ出しを切る）。
 - `.palette-art`（`@layer components`）: 色合いの絵（下の「色合い」）。
 - `dark:`（`@custom-variant`）: `data-theme="dark"` の付いた要素と、その中で効く（Tailwind の既定＝端末の設定、ではない。端末の設定は、`Theme.tsx` が `html[data-theme]` に直す）。Liquid Glass の部品が使う。comu の部品が使うのは、`PANEL` の輪と `Segmented` のみぞだけ（色は、変数が入れ替わるので、ふつうは要らない）。要素に `data-theme="dark"` を付けると、その中のガラスだけ、暗い時の形になる（映像の上の `IconButton`・通話の画面）。**役目の色の変数（`--color-…`）は、`html` の印でしか入れ替わらない**ので、中の comu の色は変わらない。
 - `kiosk:`・`client:`（`@custom-variant`）: 側の印（`html[data-side]`）で効かせる class。大きさを側で変える時だけ（下の「見た目」）。
@@ -645,6 +641,7 @@ flowchart TD
    - 後ろの絵は、ページを送り終えた時に撮り直す（毎コマ撮り直す `live` は、重いので付けない。送らずに後ろが替わる時＝行き先を替えた・一覧が届いた・行が増えた時は、画面の枠（`AppShell`・`WebShell`）が、`backdrop-nudge.ts` の `useBackdropNudge` で、枠の中のガラスに撮り直させる。撮り直さないと、前の並びの字が、ガラスのボタンの中に、うっすら残る）。
    - 近くのガラスのボタンどうしを、水滴のように溶け合わせる働き（ライブラリの `COHESION`）は、切ってある（`ui/glass-rules.ts`。ダイアログの中のボタンが、後ろのページのボタンと溶け合うため）。
    - e2e のブラウザは、WebGL を切って、CSS だけの形で動かす（コンテナの中のソフトウェアの WebGL は重い）。ガラスを描いた時の振る舞いは、`e2e/glass.spec.ts` だけが確かめ、写真の道具（`shoot.ts`）は、ガラスを描いて撮る（[画面を通した試験](e2e.md)）。壁のタブレット（Android の WebView）での速さは、実機で、まだ確かめていない（「まだの事」）。
+   - **ガラスは、端末ごとに切れる**（「この画面」の設定の「ガラスの見た目」。あり・なし。`GlassMode.tsx`。下の「ガラスの見た目（あり・なし）」）。
 
 6. **大きさは、rem で上書きする**: ライブラリの大きさは px。そのままでは、「文字サイズ」（根の字）で大きくならず、壁のタブレットの大きさ（押す所 4rem）にもならない。`ui/` の部品が、rem の class を、`!`（important）付きで重ねて、ライブラリの class より強く効かせる（`Button` の `h-auto! min-h-touch px-6! text-base!`、`Segmented` の `[&_[role=radio]]:h-12!`）。canvas で描く `Switch` だけは、px のまま（「文字サイズ」では大きくならない）。
 
@@ -666,6 +663,23 @@ flowchart TD
    形（丸み・面・ガラス）は、両方の側で同じにする。側の class で変えてよいのは、大きさだけ。色（役目の色・色合い・明暗）は、変えない。
 
 10. **通話の画面（`calls/`）**: 形は、両方の側で同じ（暗い帯の上の、特別な面。`calls/call.css`）。詳しくは [通話](calls.md)。
+
+### ガラスの見た目（あり・なし）
+
+利用者が頼んだ（2026-12-14。「キオスク端末側の負荷が高くて動作が重たいので、Liquid Glass あり、なしを切り替えできるようにしてほしい」）。「この画面」の設定（キオスクの「その他」・クライアントの「設定」）の「ガラスの見た目」で選ぶ（`GlassMode.tsx` の `GlassSwitch`）。
+
+| 選ぶ物 | 何が起きるか |
+| --- | --- |
+| あり（初めの値） | ライブラリが、WebGL2 でガラスを描く（上の「描き方」） |
+| なし | ガラスを描かない。ライブラリは、WebGL2 の無い端末と同じ、CSS だけの形になる（役割・名前・言葉は同じ）。後ろのぼかし（`backdrop-filter`）も切り、ダイアログの板と知らせ（Toast）は、透けない面にする |
+
+1. 選んだ物は `localStorage` の `comu.glass`（`off` か `on`。選んだ事が無ければ、何も無く、「あり」）。ブラウザ（タブレットのアプリでは端末）ごとに覚える。サーバーには置かない。壁のタブレットだけ「なし」にして、スマホは「あり」のまま、にできる。
+2. **切り方**: ライブラリには、ガラスを切る口が無い（`src/liquid-glass/` は、手で直さない）。ライブラリは、ガラスを描く仕組み（エンジン）を、初めて要る時に 1 度だけ作り、`canvas.getContext("webgl2")` が null なら、CSS だけの形に倒れる。そこで、「なし」の時は、`main.tsx` が、最初の描画の前に `applyStoredGlass()` を呼び、`HTMLCanvasElement.prototype.getContext` を包んで、`webgl2`・`webgl`・`experimental-webgl` の頼みにだけ null を返す。2D の絵（部屋の画像を縮める `room-image.ts`・色を読む `theme-color.ts`・ライブラリのレンズ）は、そのまま通す。comu は、ほかに WebGL を使わない（使う物を足す時は、ここを見る）。
+3. **選び直すと、画面を読み込み直す**（`location.reload()`）。エンジンは、作り直せないため。行き先は `sessionStorage` に覚えてあるので、同じ所に戻る（キオスクの「その他」のダイアログは、閉じる）。通話の間は、通話の画面が全部を覆うので、この設定には届かない。覚えられないブラウザ（`localStorage` が使えない）では、何も変えない。
+4. **「なし」の見た目**（`src/glass.css` の `html[data-glass="off"]`）: 印は、`applyStoredGlass()` が `<html>` に付ける。全部の要素の `backdrop-filter` を切る（重い端末では、ぼかしも、描くたびに効く。ライブラリが `style` に直に書く物にも勝つように、ここだけ `!important`）。ぼかさないと、うすく透ける面の後ろの字が、そのまま読めてしまうので、ダイアログの板（`[data-glass-host]` の `dialog`・`alertdialog`）は地の色（`ground`。ガラスの時の板の色と同じ）、知らせの板（`[data-glass-toast]`）は面の色（`surface`）で、塗りつぶす。iOS の「透明度を下げる」と同じ考え。ほかの物（色の付いたボタン・行き先の帯・レール・面）は、もともと透けないので、そのまま。
+5. WebGL2 が無くて、CSS だけの形になった端末（設定は「あり」のまま）には、4 を当てない（ライブラリの形＝ぼかしのあるまま）。
+6. 試験: e2e の `glass.spec.ts`（ガラスを描くブラウザで、「なし」にすると描かなくなり、開き直しても覚えていて、「あり」で戻る）と `shell.spec.ts`（タブレットの「その他」から）。写真は `SHOOT_GLASS=off`（[画面を通した試験](e2e.md)）。**壁のタブレットで、どれだけ軽くなるかは、実機で確かめる（まだ）。**
+
 
 ### 文字サイズ
 
@@ -784,7 +798,7 @@ flowchart TD
 
 ## まだの事
 
-- **壁のタブレット（Android の WebView）で、ガラス（WebGL2）が、なめらかに動くかを、実機で確かめていない。** 重い時は、CSS だけの形に落とす切り替えを足す。→ [開発計画](../plan.md) の 9 章
+- **壁のタブレット（Android の WebView）では、ガラス（WebGL2）が重い**（2026-12-14 に、利用者が、実機で「負荷が高くて動作が重たい」と言った）。「ガラスの見た目」を「なし」にできるようにした（上の節）。**「なし」で、どれだけ軽くなるか・まだ重い所が残るかは、実機で確かめていない。** 初めの値は「あり」のまま（キオスクだけ、初めから「なし」にするかは、決めていない）。→ [開発計画](../plan.md) の 9 章
 - **使っていない色が、`index.css` の `@theme` に残る**: 前の形（厚みのあるボタン）の色（`frame-deep`・`key`…`key-ledge`・`sun-light`・`danger-deep`・`answer-deep`・`hangup-deep`）と、影の色の変数（`ledge-shade`・`ledge-haze`・`raised-shade`）。色合いの道具（`scripts/palettes.ts`）が、まだ塗り替えているので、消す時は、道具と `palettes.css`・`palettes.test.ts` も一緒に直す。`animate-breathe` は、値を `none` にして止めてある（`StatusLamp` の `breathe` は、いまは、何も動かさない）。`--ease-spring` は、`--ease-settle` と同じ値。
 - **前の形の言葉が、コードの注釈に残る**: `src/side.ts`・`kiosk/KioskSide.tsx`・`client/ClientSide.tsx` の「ふつうの Web」、`index.css` の `@theme` の上の説明（「細い線で区切った一覧と升」）と、帯の高さの注釈の `web.css`、`Dialog.tsx` の `DialogLead` の `tone`（前の形の名残で、見た目は変えない）。
 - **`StatusLamp` の `breathe`・`StatusPill` の `lit`（「息をする」）は、いまは動かない**（`animate-breathe` を止めてあるので）。props は残っている。

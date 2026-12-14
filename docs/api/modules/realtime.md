@@ -73,7 +73,7 @@ api → 画面（`realtimeServerMessageSchema`）:
 | `hello` | `onlineDeviceIds`・`onlineUserIds`・`webBuild`（画面を配っている時だけ） | つないだ本人に、つながった直後に 1 度 | ハブ |
 | `presence` | `deviceId`・`online` | 全部の接続 | 在席（端末の、最初の 1 本が開いた・最後の 1 本が閉じた） |
 | `userPresence` | `userId`・`online` | 全部の接続 | 在席（人の、最初の 1 つが開いた・最後の 1 つが閉じた） |
-| `changed` | `topic`（`rooms`・`devices`・`sounds`・`users`・`calls`・`home`・`cameras`・`switches`・`car`） | 全部の接続 | `platform/events` の `<topic>.changed` |
+| `changed` | `topic`（`rooms`・`devices`・`sounds`・`users`・`calls`・`home`・`cameras`・`switches`） | 全部の接続 | `platform/events` の `<topic>.changed` |
 | `alert` | `alert`（`homeAlertSchema`） | **端末（タブレット）だけ** | `platform/events` の `home.alert` |
 | `call` | `call`（`callSchema`） | その通話にいる端末と利用者だけ | `calls` が `sendRealtime` で |
 | `soundEffect` | `effect`・`from` | 鳴らす先のタブレットだけ | `sounds` が `sendRealtime` で |
@@ -98,7 +98,7 @@ api → 画面（`realtimeServerMessageSchema`）:
 
 | 向き | 名前 | すること |
 | --- | --- | --- |
-| 聞く | `rooms.changed`・`devices.changed`・`sounds.changed`・`users.changed`・`calls.changed`・`home.changed`・`cameras.changed`・`switches.changed`・`car.changed` | 全部の接続へ `{ type: "changed", topic }` |
+| 聞く | `rooms.changed`・`devices.changed`・`sounds.changed`・`users.changed`・`calls.changed`・`home.changed`・`cameras.changed`・`switches.changed` | 全部の接続へ `{ type: "changed", topic }` |
 | 聞く | `home.alert`（`{ alert }`） | 端末にだけ `{ type: "alert", alert }`（`only: "devices"`） |
 | 聞く | `device.deleted`（`{ deviceId }`） | `revokeDevice`: 在席から外し、全部の api に「この端末の WebSocket を閉じる」と知らせる。消された印を 60 秒残す |
 | 出す | `device.offline`（`{ deviceId, at }`） | 端末の、最後の接続が切れた時。**api が何台あっても 1 度だけ**。人には出さない。消された端末にも出さない |

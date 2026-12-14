@@ -38,7 +38,6 @@
 | `src/sounds.ts` | 家の音と、サウンドパネルの効果音 |
 | `src/cameras.ts` | 部屋に置くカメラ・HA のカメラの一覧・映像のつなぎ（WebRTC）の合図・首振り |
 | `src/switches.ts` | 部屋に置く照明とスイッチ・HA の照明とスイッチの一覧・点ける・消す |
-| `src/car.ts` | 車が家にあるか（いまの様子・見るカメラと範囲・覚えた見本・確かめた 1 回の答え） |
 | `src/home.ts` | ホームの画面（配置・設定・写真）・天気・ニュース・地震の知らせの形 |
 | `src/quake.ts` | 地震の知らせの読み方（P2P地震情報から届いた物を、家の設定で絞る）と、タブレットが api に渡す口 |
 | `src/llm.ts` | LLM（部屋の絵の候補） |
@@ -123,7 +122,7 @@
 | `hello` | `onlineDeviceIds`・`onlineUserIds`（いまつながっている端末と人）・`webBuild`（サーバーが配っている画面の版。開発では `null`） | つながった直後に 1 度 |
 | `presence` | `deviceId`・`online` | 端末がつながった・切れた |
 | `userPresence` | `userId`・`online` | 人が画面を開いた・全部閉じた（最初の 1 つと、最後の 1 つの時だけ） |
-| `changed` | `topic`（`rooms`・`devices`・`sounds`・`users`・`calls`・`home`・`cameras`・`switches`・`car`） | 一覧が変わった。画面は、それを取り直す |
+| `changed` | `topic`（`rooms`・`devices`・`sounds`・`users`・`calls`・`home`・`cameras`・`switches`） | 一覧が変わった。画面は、それを取り直す |
 | `call` | `call`（通話のいまの全部） | その通話にいる端末と利用者にだけ |
 | `alert` | `alert`（`homeAlertSchema`） | 地震の知らせ。タブレット（端末トークンでつないだ画面）にだけ |
 | `soundEffect` | `effect`・`from` | サウンドパネルで鳴らされた、宛先のタブレットにだけ |
@@ -215,24 +214,6 @@
 | `switchListResponseSchema`・`switchResponseSchema` | `SwitchListResponse`・`SwitchResponse` | `GET /api/switches` と、作る・変える・点ける・消す操作の返事 |
 | `switchSourceSchema` | `SwitchSource` | HA にある照明かスイッチ（`entityId`・`name`・`kind`・`available`・`switchId`） |
 | `switchSourcesResponseSchema` | `SwitchSourcesResponse` | `GET /api/switches/sources`（管理者だけ。`status`・`sources`） |
-
-### `car.ts`
-
-api の `car` モジュール（[car](../api/modules/car.md)）と、その画面の約束。
-
-| 出している物 | 型 | 使う所 |
-| --- | --- | --- |
-| `CAR_STATES`・`carStateSchema` | `CarState` | 様子（`home`＝ある・`away`＝ない・`unknown`＝分からない） |
-| `CAR_LABELS`・`carLabelSchema` | `CarLabel` | 見本の札（`home`＝車がある時・`away`＝ない時） |
-| `CAR_REFERENCE_LIMIT` | — | 覚えられる見本の数（合わせて 20。越えると 409 `car_reference_limit`） |
-| `carRegionSchema` | `CarRegion` | 見る範囲（`x`・`y`・`width`・`height`。絵の幅・高さに対する割合 0〜1。幅と高さは 0.05 から。絵からはみ出す物は断る） |
-| `carSchema`・`carResponseSchema` | `Car`・`CarResponse` | `GET /api/car`（誰でも）。`enabled`（モデルが入れてあるか。`false` なら、画面に出さない）・`watching`（カメラを選び、「ある時」「ない時」の見本が 1 枚ずつはあるか）・`state`・`since`（その様子になった時。`unknown` の間は `null`）・`checkedAt`（最後に確かめた時） |
-| `carReferenceSchema` | `CarReference` | 見本 1 枚（`id`・`label`・`createdAt`。絵は `GET /api/car/references/:id/picture`。特徴ベクトルは出さない） |
-| `carCheckSchema` | `CarCheck` | 確かめた 1 回（`state`＝その 1 枚だけで決めた答え・`homeScore`・`awayScore`＝見本との近さ（コサイン。見本が無い側は `null`）・`at`） |
-| `carWatchSchema`・`carWatchResponseSchema` | `CarWatch`・`CarWatchResponse` | `GET`・`PUT /api/car/watch`（管理者だけ）。`cameraId`・`region`（`null` は絵の全部）・`references`（古い順）・`lastCheck`・`modelName`（モデルが無ければ `null`） |
-| `updateCarWatchRequestSchema` | `UpdateCarWatchRequest` | `PUT /api/car/watch` の本文（`cameraId`・`region`。どちらも `null` にできる。**変えると、見本は全部消える**） |
-| `createCarReferenceRequestSchema`・`carReferenceResponseSchema` | `CreateCarReferenceRequest`・`CarReferenceResponse` | `POST /api/car/references` の本文（`label`。絵は、api が、その時のカメラの 1 枚を取る）と、その返事 |
-| `carCheckResponseSchema` | `CarCheckResponse` | `POST /api/car/check`（管理者だけ。いま 1 度確かめて、その 1 枚の答えを返す。見張りの 1 回と同じに数えるので、同じ答えが 2 回続けば、様子も変わる） |
 
 ### `home.ts`
 
@@ -345,7 +326,7 @@ api の `llm` モジュール（[llm](../api/modules/llm.md)）と、管理の�
 
 - [api の全体](../api/README.md) — 道（URL）の一覧。本文と返事の形は、このページ
 - [土台](../api/platform.md) — `validate`（`platform/http.ts`）・送り主（`platform/principal.ts`）
-- api のモジュール: [auth](../api/modules/auth.md)・[devices](../api/modules/devices.md)・[rooms](../api/modules/rooms.md)・[sounds](../api/modules/sounds.md)・[realtime](../api/modules/realtime.md)・[calls](../api/modules/calls.md)・[cameras](../api/modules/cameras.md)・[home](../api/modules/home.md)・[car](../api/modules/car.md)
+- api のモジュール: [auth](../api/modules/auth.md)・[devices](../api/modules/devices.md)・[rooms](../api/modules/rooms.md)・[sounds](../api/modules/sounds.md)・[realtime](../api/modules/realtime.md)・[calls](../api/modules/calls.md)・[cameras](../api/modules/cameras.md)・[home](../api/modules/home.md)
 - [web の全体](../web/README.md) — `api.ts`（RPC クライアント）
 - [合図の受け取り](../web/realtime.md) — 合図の読み方
 - [タブレットのアプリ](../tablet/README.md) — `tablet.ts` の使い道

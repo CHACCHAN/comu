@@ -207,10 +207,6 @@ export function apiEnv(env: Record<string, string | undefined>): Record<string, 
     LLM_API_KEY: FAKE_LLM.apiKey,
     LLM_MODEL: FAKE_LLM.model,
     LLM_EFFORT: FAKE_LLM.effort,
-    // 絵の特徴を取るモデル: 本物（DINO）ではなく、色の平均を出すだけの小さい ONNX（api の試験と同じ物。場所は、api の
-    // ディレクトリから）。車が家にあるかは、1 秒ごとに確かめる（様子は、同じ答えが 2 回続くと変わる）
-    VISION_MODEL_PATH: "src/modules/vision/testdata/tiny-cls.onnx",
-    CAR_CHECK_SECONDS: "1",
     // 映像・音声: 試験のブラウザも開発コンテナの中で動くので、LiveKit にはサービス名で直接つなぐ
     // （開発の入口の URL は、コンテナの中からは届かない）。api からの接続先と鍵は、コンテナの環境変数のまま
     LIVEKIT_PUBLIC_URL: E2E_LIVEKIT_URL,

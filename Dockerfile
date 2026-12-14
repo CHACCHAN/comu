@@ -4,8 +4,6 @@
 # 動かすのに要る環境変数は apps/api/src/platform/env.ts。DB の migration は、同じイメージで
 #   bun --bun prisma migrate deploy
 # を流す（Helm のチャートが、api を起こす前に流す）。
-# 絵の特徴を取るモデル（VISION_MODEL_PATH の ONNX。車が家にあるか）は、イメージに入れない（大きく、ライセンスも別）。
-# 動かす所で、ボリュームで渡す。入っているのは、動かす仕組み（onnxruntime-node・sharp）だけ。
 ARG BUN_VERSION=1.4.5
 
 FROM oven/bun:${BUN_VERSION}-slim AS base
@@ -41,13 +39,6 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
     bun install --frozen-lockfile --production --filter '@comu/api'
 # Prisma の client（apps/api/src/generated/prisma）を作る。絞って入れた時は、postinstall が走らないので、ここで作る
 RUN cd apps/api && bun --bun prisma generate
-# ONNX Runtime（onnxruntime-node）は、全部の OS と CPU の実行ファイルを持って来る（約 300 MB）。
-# このイメージで使う物（Linux の、この CPU）だけを残す
-RUN arch="$(uname -m | sed -e 's/x86_64/x64/' -e 's/aarch64/arm64/')" \
-    && bin="$(echo node_modules/.bun/onnxruntime-node@*/node_modules/onnxruntime-node/bin/napi-v*)" \
-    && test -f "$bin/linux/$arch/onnxruntime_binding.node" \
-    && rm -rf "$bin/darwin" "$bin/win32" \
-    && find "$bin/linux" -mindepth 1 -maxdepth 1 -type d ! -name "$arch" -exec rm -rf {} +
 
 # ---- 本番のイメージ
 FROM base AS runtime

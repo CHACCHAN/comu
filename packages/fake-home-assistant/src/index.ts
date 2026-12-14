@@ -8,12 +8,10 @@
 // 本物の HA と同じく、状態が変わった知らせを送ってから、結果を返す。
 // 天気（weather.*）と、日の出・日の入り（sun.sun）と、ニュースのフィード（feedreader の event.*）は、渡した時だけ、エンティティに出る。
 // フィードの新しい記事は、試験が publishFeed で届ける（本物と同じく、subscribe_events の feedreader の知らせで）。
-// REST は、設定（config entry）の診断（/api/diagnostics/config_entry/<id>）と、カメラの 1 枚（/api/camera_proxy/<entity_id>。
-// 絵は、試験が setCameraSnapshot で決める。作り物の絵は fakeCameraPicture）。首振りできるカメラ（ptz がある物）は、
+// REST は、設定（config entry）の診断（/api/diagnostics/config_entry/<id>）だけ。首振りできるカメラ（ptz がある物）は、
 // 本物の HA の ONVIF の連携のカメラのように、エンティティの登録簿と診断に出る。
 // WebRTC の答え（answer と候補）は、映す側のページ（/peer）が開いていれば、そのページが作る（本物の映像が流れる）。
 // 開いていなければ、決まった答え（CANNED_ANSWER・CANNED_CANDIDATE）を返す（api の試験で、取り次ぎだけを確かめる時）。
-import { deflateSync } from "node:zlib";
 import type { Server, ServerWebSocket } from "bun";
 import { PEER_PAGE } from "./peer-page";
 
@@ -236,16 +234,6 @@ export type FakeHomeAssistant = {
   setState: (entityId: string, state: string) => void;
   /** カメラのアクセストークンを新しくする（本物の HA は、5 分ごとにする。属性だけが変わる） */
   rotateAccessTokens: () => void;
-  /**
-   * カメラの 1 枚（`GET /api/camera_proxy/<entity_id>` が返す絵）を決める。JPEG か PNG の中身を渡す
-   * （作り物の絵は `fakeCameraPicture`）。null は、絵を出せないことにする（本物の HA のように 500 で断る）。
-   * 決めていないカメラは、灰色の絵を返す。
-   */
-  setCameraSnapshot: (entityId: string, image: Uint8Array | null) => void;
-  /** 決めた 1 枚を、全部忘れる（どのカメラも、灰色の絵に戻る）。頼まれた記録も、空にする */
-  clearCameraSnapshots: () => void;
-  /** これまでに、1 枚を頼まれたカメラ（エンティティ。断った物も。頼まれた順の写し） */
-  snapshotRequests: () => string[];
   /** これまでに呼ばれたサービス（断った物も。呼ばれた順の写し） */
   serviceCalls: () => FakeServiceCall[];
   /** 呼ばれたサービスの記録を、空にする */
@@ -430,9 +418,6 @@ export async function startFakeHomeAssistant(
   const peers: Socket[] = [];
   const sessions: Session[] = [];
   const serviceCalls: FakeServiceCall[] = [];
-  /** カメラの 1 枚（決めた物だけ。null は、出せない） */
-  const snapshots = new Map<string, Uint8Array<ArrayBuffer> | null>();
-  const snapshotRequests: string[] = [];
   let failingServices = false;
   const startedAt = Date.now() / 1000;
   setSwitches(options.switches ?? DEFAULT_SWITCHES);
@@ -458,10 +443,6 @@ export async function startFakeHomeAssistant(
       }
       if (path === "/peer") {
         return new Response(PEER_PAGE, { headers: { "content-type": "text/html; charset=utf-8" } });
-      }
-      const snapshot = path.match(/^\/api\/camera_proxy\/([^/]+)$/);
-      if (snapshot?.[1] !== undefined) {
-        return snapshotResponse(request, decodeURIComponent(snapshot[1]));
       }
       const diagnostics = path.match(/^\/api\/diagnostics\/config_entry\/([^/]+)$/);
       if (diagnostics?.[1] !== undefined) {
@@ -820,32 +801,6 @@ export async function startFakeHomeAssistant(
       putSwitch(entityId, on ? "on" : "off");
     }
     return result(ws, id, { context: { id: ulid(), parent_id: null, user_id: null } });
-  }
-
-  // --- カメラの 1 枚（REST） ---
-
-  /**
-   * 本物の HA の GET /api/camera_proxy/<entity_id> と同じ。長く使えるトークン（Authorization）か、
-   * カメラのアクセストークン（`?token=`）で通る。無いカメラは 404、使えない（unavailable）カメラは 503、絵を出せない時は 500。
-   */
-  function snapshotResponse(request: Request, entityId: string): Response {
-    if (request.method !== "GET") return new Response("405: Method Not Allowed", { status: 405 });
-    const camera = cameras.get(entityId);
-    const queryToken = new URL(request.url).searchParams.get("token");
-    const allowed =
-      request.headers.get("authorization") === `Bearer ${options.token}` ||
-      (camera !== undefined && queryToken === camera.accessToken);
-    if (!allowed) return new Response("401: Unauthorized", { status: 401 });
-    snapshotRequests.push(entityId);
-    if (camera === undefined) return new Response("404: Not Found", { status: 404 });
-    if (camera.entity.state === "unavailable") {
-      return new Response("503: Service Unavailable", { status: 503 });
-    }
-    const image = snapshots.has(entityId) ? snapshots.get(entityId) : DEFAULT_SNAPSHOT;
-    if (image === null || image === undefined) {
-      return new Response("500 Internal Server Error", { status: 500 });
-    }
-    return new Response(image, { headers: { "content-type": imageTypeOf(image) } });
   }
 
   // --- 設定の診断（REST） ---
@@ -1458,14 +1413,6 @@ export async function startFakeHomeAssistant(
     publishFeed,
     setState,
     rotateAccessTokens,
-    setCameraSnapshot(entityId, image) {
-      snapshots.set(entityId, image === null ? null : new Uint8Array(image));
-    },
-    clearCameraSnapshots() {
-      snapshots.clear();
-      snapshotRequests.length = 0;
-    },
-    snapshotRequests: () => [...snapshotRequests],
     serviceCalls: () => structuredClone(serviceCalls),
     clearServiceCalls() {
       serviceCalls.length = 0;
@@ -1573,78 +1520,6 @@ function invalidSwitchData(
         : [...TARGET_FIELDS, ...LIGHT_TURN_ON_FIELDS];
   const extra = Object.keys(data).find((field) => !allowed.includes(field));
   return extra === undefined ? null : `extra keys not allowed @ data['${extra}']`;
-}
-
-/** 色（赤・緑・青。0〜255）。 */
-export type FakeColor = readonly [number, number, number];
-
-export type FakeCameraPictureOptions = {
-  /** 省けば 64 */
-  width?: number;
-  /** 省けば 36 */
-  height?: number;
-  /** 地の色 */
-  color: FakeColor;
-  /** 絵の中に置く四角（車の代わり）。場所と大きさは、絵の幅・高さに対する割合（0〜1） */
-  box?: { x: number; y: number; width: number; height: number; color: FakeColor };
-};
-
-/**
- * 作り物のカメラの 1 枚（PNG）。1 色の地に、四角を 1 つ置ける。`setCameraSnapshot` に渡す。
- * 色の違う絵は、絵の特徴（comu の vision）も違うので、「車がある時」「ない時」を、色で作り分けられる。
- */
-export function fakeCameraPicture(options: FakeCameraPictureOptions): Uint8Array<ArrayBuffer> {
-  const width = options.width ?? 64;
-  const height = options.height ?? 36;
-  const { box } = options;
-  const rows = new Uint8Array(height * (1 + width * 3));
-  for (let y = 0; y < height; y++) {
-    const row = y * (1 + width * 3);
-    // 行の頭は、フィルタの種類（0＝そのまま）
-    rows[row] = 0;
-    for (let x = 0; x < width; x++) {
-      const inBox =
-        box !== undefined &&
-        x >= box.x * width &&
-        x < (box.x + box.width) * width &&
-        y >= box.y * height &&
-        y < (box.y + box.height) * height;
-      rows.set(inBox ? box.color : options.color, row + 1 + x * 3);
-    }
-  }
-  const header = new Uint8Array(13);
-  const view = new DataView(header.buffer);
-  view.setUint32(0, width);
-  view.setUint32(4, height);
-  // 8 ビット・RGB・圧縮 0・フィルタ 0・インターレース無し
-  header.set([8, 2, 0, 0, 0], 8);
-  return new Uint8Array(
-    Buffer.concat([
-      PNG_SIGNATURE,
-      pngChunk("IHDR", header),
-      pngChunk("IDAT", deflateSync(rows)),
-      pngChunk("IEND", new Uint8Array(0)),
-    ]),
-  );
-}
-
-const PNG_SIGNATURE = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-
-function pngChunk(type: string, data: Uint8Array): Uint8Array {
-  const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
-  const chunk = new Uint8Array(4 + body.length + 4);
-  const view = new DataView(chunk.buffer);
-  view.setUint32(0, data.length);
-  chunk.set(body, 4);
-  view.setUint32(4 + body.length, Bun.hash.crc32(body));
-  return chunk;
-}
-
-/** 決めていないカメラが返す絵（灰色）。 */
-const DEFAULT_SNAPSHOT = fakeCameraPicture({ color: [128, 128, 128] });
-
-function imageTypeOf(image: Uint8Array): string {
-  return image[0] === 0x89 && image[1] === 0x50 ? "image/png" : "image/jpeg";
 }
 
 /** カメラごとに決まった、作り物の MAC（エンティティから作る）。 */

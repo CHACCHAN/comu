@@ -6,7 +6,7 @@
 
 ## 技術
 
-TypeScript（Bun）／Hono／React + Vite／Prisma + PostgreSQL／Redis／LiveKit／Authentik（OIDC）／Home Assistant（カメラ。`home-assistant-js-websocket`）／Liquid Glass UI（画面のガラスの部品。`apps/web/src/liquid-glass/` に写してある）と UI SDK（`@ui-sdk/core`・`@ui-sdk/react`）／ONNX Runtime（`onnxruntime-node`。画像の特徴ベクトル）。タブレットは Capacitor 8 の APK（`apps/tablet`）。APK は殻で、中の WebView が、サーバーの画面（`apps/web`）を開く。整形と lint は Biome。パッケージの操作は `bun`（`npm`・`yarn`・`pnpm` は使わない）。
+TypeScript（Bun）／Hono／React + Vite／Prisma + PostgreSQL／Redis／LiveKit／Authentik（OIDC）／Home Assistant（カメラ。`home-assistant-js-websocket`）／Liquid Glass UI（画面のガラスの部品。`apps/web/src/liquid-glass/` に写してある）と UI SDK（`@ui-sdk/core`・`@ui-sdk/react`）。タブレットは Capacitor 8 の APK（`apps/tablet`）。APK は殻で、中の WebView が、サーバーの画面（`apps/web`）を開く。整形と lint は Biome。パッケージの操作は `bun`（`npm`・`yarn`・`pnpm` は使わない）。
 
 - Prisma は 7 系に固定している（`prisma`・`@prisma/client`・`@prisma/adapter-pg` を同じ版に）。npm の `latest` が 8 の RC を指すので、版を書かずに `bun add prisma` しない。設定ファイルは `apps/api/prisma7.config.ts`。
 - Redis は Bun の内蔵クライアント（`import { RedisClient } from "bun"`）を使う。
@@ -17,7 +17,7 @@ TypeScript（Bun）／Hono／React + Vite／Prisma + PostgreSQL／Redis／LiveKi
 
 ```
 apps/api/src/platform/   土台（env・db・redis・http・principal・events）。どのモジュールからも使える
-apps/api/src/modules/    機能のモジュール（auth・devices・cameras・switches・homeassistant・llm・vision・car・rooms・sounds・calls・realtime・home）
+apps/api/src/modules/    機能のモジュール（auth・devices・cameras・switches・homeassistant・llm・rooms・sounds・calls・realtime・home）
 apps/api/src/app.ts      ルートの組み立てと、送り主（principal）の決定。型 AppType を web が使う
 apps/api/prisma/         schema と migration
 apps/api/test/           試験の準備（setup.ts）と、モジュールの決まりの検査
@@ -48,7 +48,6 @@ docs/                    wiki（仕様書）。入口は README.md。ディレ�
 | `docker build -t comu .` | 本番のイメージを作る |
 | `helm lint --strict helm/comu -f helm/comu/ci/test-values.yaml` | チャートを確かめる（`helm template` も同じ値で） |
 | `bun run --filter '@comu/api' db:migrate` | schema を変えた後、migration を作って開発の DB に当てる |
-| `bun run --filter '@comu/api' vision:model` | 絵の特徴を取るモデル（DINOv3 ViT-S/16 の ONNX）を、`.devcontainer/data/models/` へ取ってくる（車の働きに要る。`.env` の `VISION_MODEL_PATH` に、その道を入れる） |
 | `bun run --filter '@comu/web' liquid-glass` | Liquid Glass UI を、決めたコミットから `apps/web/src/liquid-glass/` へ写し直す |
 
 ## 開発環境
@@ -56,7 +55,7 @@ docs/                    wiki（仕様書）。入口は README.md。ディレ�
 - 作業は devcontainer の中で行う（`/comu`）。`postgres`・`redis`・`livekit`・`homeassistant`・`camera`・`go2rtc`・`caddy` は `.devcontainer/compose.yaml` が一緒に上げる。中からはサービス名で届く（`postgres:5432`・`redis:6379`・`livekit:7880`・`homeassistant:8123`）。
 - 開発の Home Assistant は、コンテナを作った時に `.devcontainer/homeassistant/setup.ts`（post-create）が整える（利用者が決めた。何度走らせてもよい）: 持ち主 `comu-dev`（パスワードは `.devcontainer/data/comu-dev/homeassistant-owner.json`。見ない・出さない）、api のトークン（`.env` の `HOME_ASSISTANT_TOKEN` に入れる。api の `dev` は `--env-file=../../.env` で読む）、天気（鍵の要らない Met.no の連携。HA の家の場所が無ければ東京にする）、仮想のカメラ `camera.comu_dev_camera`（「テスト用 カメラ」。作り物の ONVIF カメラ `packages/fake-onvif-camera`＝compose の `camera` を、HA の ONVIF の連携で足した物。首振りでき、絵の中の見える所が動く。映像は、go2rtc の ffmpeg が `camera` の絵を H.264 にして出す）。HA の画面は、VS Code のポート転送（`homeassistant:8123`。`devcontainer.json` の `forwardPorts`）か、ホストの `http://127.0.0.1:8123`。LAN には出さない。本物のカメラは HA の画面で足す。映像は、別のコンテナの `go2rtc`（8555。宛先は `COMU_DEV_HOST_IP`）が、端末へ直に送る（HA の中の go2rtc は、コンテナの IP を知らせるので使わない。`.devcontainer/go2rtc.yaml`・`homeassistant/configuration.yaml`）。
 - 画面を確かめる入口は `https://<COMU_DEV_HOST_IP>:8443`（Caddy・自己署名）。IP は `.env` にある。
-- 接続先と鍵は環境変数（`DATABASE_URL`・`REDIS_URL`・`LIVEKIT_URL`・`LIVEKIT_PUBLIC_URL`・`LIVEKIT_API_KEY`・`LIVEKIT_API_SECRET`・`PUBLIC_ORIGIN`・`OIDC_*`・`HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN`・`LLM_BASE_URL`・`LLM_MODEL`・`LLM_API_KEY`・`LLM_EFFORT`・`VISION_MODEL_PATH`・`CAR_CHECK_SECONDS`）から読む。コードに直接書かない。
+- 接続先と鍵は環境変数（`DATABASE_URL`・`REDIS_URL`・`LIVEKIT_URL`・`LIVEKIT_PUBLIC_URL`・`LIVEKIT_API_KEY`・`LIVEKIT_API_SECRET`・`PUBLIC_ORIGIN`・`OIDC_*`・`HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN`・`LLM_BASE_URL`・`LLM_MODEL`・`LLM_API_KEY`・`LLM_EFFORT`）から読む。コードに直接書かない。
 - ホストの LAN の IP（入口の URL）は、コンテナの中からは届かない。中から入口を通す時は `caddy:8443` へ向ける。映像・音声は入口を通しては中から確かめられないので、e2e（`ws://livekit:7880`）で確かめる。
 - APK を作る道具（JDK 21・Android SDK。`ANDROID_HOME=/opt/android-sdk`）は、開発コンテナに入っている（`.devcontainer/install-android.sh`）。Android の実機も仮想の端末も、コンテナの中には無い。アプリの中の画面は e2e（`apps/web/e2e/tablet-app.spec.ts`）で確かめ、WebView の外の事（許可・全画面・証明書）は実機で確かめる。
 - サービスが書くデータ（DB・HA・go2rtc）は、名前付きボリュームにせず、`.devcontainer/data/` の下にバインドする（利用者が決めた。git には入れない。秘密を含む）。サービスを足す時も同じ。
@@ -70,7 +69,7 @@ docs/                    wiki（仕様書）。入口は README.md。ディレ�
 - 送り主は「利用者（OIDC のセッション）」か「端末（ヘッダの端末トークン）」。タブレット専用の機能は、端末トークンで来たリクエストにだけ出す。ルートの入口では `platform/principal.ts` の `requirePrincipal`・`requireUser`・`requireAdmin`・`requireDevice` を使う。
 - 地震の知らせ（緊急地震速報・地震情報など、家に向けた知らせ）は、タブレットだけの機能（利用者が決めた）。P2P地震情報へ直につなぐのはタブレット（`apps/web/src/alerts/useQuakeFeed.ts`）で、api はつながない（利用者が決めた。2026-12-02）。タブレットは受けた物を api にも渡し（`POST /api/home/quake`）、api は同じ物を 1 度だけにして、端末にだけ送る（`realtime` の `only: "devices"`。つなげなかったタブレットにも届く）。絞り方は `packages/shared/src/quake.ts`。スマホやパソコンで開いている画面には、出さない（管理者が「地震の知らせを決める」で見え方を試す時だけ、別）。
 - モジュールどうしは import しない。2 つのモジュールにまたがる組み立て（送り主の決定など）は `app.ts` に置く。ほかのモジュールに「起きたこと」を伝える時は `platform/events` に出す（名前と中身は `DomainEvents` に足す）。
-- 画面に出ている一覧（部屋・端末・人・続いている通話）や家の音・ホームの画面を変えたら、`events.emit("rooms.changed" | "devices.changed" | "sounds.changed" | "users.changed" | "calls.changed" | "home.changed" | "cameras.changed" | "switches.changed" | "car.changed", {})` で知らせる。`realtime` が全部の画面へ `changed` を送り、画面が取り直す。新しい一覧を足す時は、`packages/shared/src/realtime.ts` の `topic` と、画面の `apps/web/src/realtime/` も足す。
+- 画面に出ている一覧（部屋・端末・人・続いている通話）や家の音・ホームの画面を変えたら、`events.emit("rooms.changed" | "devices.changed" | "sounds.changed" | "users.changed" | "calls.changed" | "home.changed" | "cameras.changed" | "switches.changed", {})` で知らせる。`realtime` が全部の画面へ `changed` を送り、画面が取り直す。新しい一覧を足す時は、`packages/shared/src/realtime.ts` の `topic` と、画面の `apps/web/src/realtime/` も足す。
 - モジュールが、ほかのモジュールの持ち物（端末の一覧・在席・画面への合図）を要る時は、要るものを自分の `ports.ts` に型で書き、中身は `app.ts` が渡す（`calls` がその形）。試験では、その ports を手で書いた代わりにする。
 - 通話が終わると、api は LiveKit の部屋を消す。画面には「部屋が閉じた」（LiveKit）と「通話が終わった」（合図）が別々の道で届き、順は決まらない。部屋が閉じたのを「接続が切れた」と扱わない（`apps/web/src/calls/media.ts` の `closed` と `lost`。`controller.ts` は、合図を少し待ち、来なければサーバーに確かめる）。
 - 通話は `calls` モジュール。LiveKit に触るのは `calls` だけ。通話が変わったら、その通話にいる全員へ `{ type: "call", call }` を送り、家じゅうの画面へ `calls.changed` を知らせる（画面は `GET /api/calls/ongoing` を取り直して、「いまの様子」に、誰がどことつないでいるかを出す）。
@@ -85,14 +84,11 @@ docs/                    wiki（仕様書）。入口は README.md。ディレ�
   - 天気予報とニュースも HA から取る（`home` の ports。HA の `weather.*` と、feedreader のフィード＝`event.*` を、管理者が「天気・ニュース」で選ぶ。`GET /api/home/weather/sources`・`GET /api/home/news/sources`。予報は `weather.get_forecasts`、日の出は `sun.sun`。ニュースは、HA が知らせた記事を、`home` が Redis に 3 日覚える。天気の連携とフィードは、HA の画面で足す。2026-12-02 に Open-Meteo と Google ニュースから載せ替えた）。
   - 試験の HA は、api の `cameras` は手で書いた ports、`homeassistant` と e2e は作り物（`packages/fake-home-assistant`）。e2e では `e2e/stack/support.ts` が起こし（`FAKE_HOME_ASSISTANT`）、映像は、試験が開く「作り物のカメラ」のページ（`openCameraPeer`）が送る。
 - 照明とスイッチ（HA の `light.*`・`switch.*`）は `switches` モジュール。カメラと同じ一覧から部屋に置き、部屋の面で点ける・消す（`screens/rows.tsx` の `SwitchRow`。キオスクとクライアントが同じ物。働きは `screens/room/use-switch-control.ts`）。返事が来るまで様子を先回りして変えず、ボタンは白（黄・緑・赤にしない）、点いているかは言葉と灯りの形で言う（作った側が決めた。2026-12-02）。詳しくは `docs/api/modules/switches.md`。
+- 車が家にあるかを、カメラの絵から決める働き（`vision`・`car` モジュール。2026-12-13 に足した）は、2026-12-14 に、利用者が、使ってみて、やめた（「カメラから人間が判断すれば良い」）。頼まれずに、作り直さない。経緯は `docs/plan.md` の 7 章。
 - LLM（言葉のモデル）の窓口は LiteLLM（OpenAI と同じ形の API。利用者が決めた。2026-12-01）。LLM に触るのは `llm` モジュールだけで、つなぐのは api だけ。鍵（`LLM_API_KEY`）は、画面には渡さない。`LLM_BASE_URL` と `LLM_MODEL` が無ければ、LLM は使わず、画面にも、その働きを出さない（開発の `.env` には、利用者が入れる。作り物を、開発の api につながない）。モデルと、考えさせる量は、コードに書かず、`LLM_MODEL` と `LLM_EFFORT`（頼みの `reasoning_effort`。無ければ送らない）で変える（利用者が頼んだ。2026-12-02）。管理者だけが使える（頼むたびに費用がかかる。頼むのは、押した時だけ）。
   - いまある働きは、部屋の絵の候補を作る事（管理の「部屋の変更」の「絵を作る」。`POST /api/llm/room-pictures` → `client/manage/RoomPictureStep.tsx`。利用者が「はい」と言った。2026-12-02）と、ホームの配置の案を作る事（管理の「キオスクのホーム」の「配置を変える」の「配置の案を作る」。`POST /api/llm/home-layouts` → `client/manage/LayoutProposalStep.tsx`。選んだ案は盤に置くだけで、保存は「保存する」。画面は、作った側が決めた）。
   - LLM の返事は、信じない: api が、返ってきた SVG を、決まった要素と属性だけで組み直す（`modules/llm/svg.ts`）。画面は `<img>` でだけ見せ、選んだ絵は、画像（WebP か JPEG）に焼いて、部屋の画像として保存する（SVG のままでは置かない・ページの中に直には置かない）。LLM に、ほかの物を作らせる時も、返事は、決まった形（Zod のスキーマ）に直してから出す。
   - 試験の LLM は、作り物の口（`packages/fake-llm`）。api の試験は自分で起こし、e2e は `e2e/stack/support.ts` が起こす（`FAKE_LLM`。試験からは `fakeLlmRequests`・`setFakeLlmReply`）。
-- 車が家にあるか（利用者が頼んだ。2026-12-13。「カメラ映像から自家用車を特定し、現在家に車があるかないかを判断する」「使えるカメラを選択して、選択したカメラ映像の特徴ベクトルから評価する」）は、`car` モジュール（テーブルは `car_watch`・`car_references`）。管理者が、部屋に置いたカメラから 1 台と、絵の中の見る範囲を選び、「車がある時」「ない時」の絵を見本として覚えさせる（管理の「車を見るカメラ」。`client/manage/CarDialog.tsx`）。api が、`CAR_CHECK_SECONDS`（既定 60 秒）ごとに、カメラの 1 枚（HA の `camera_proxy`。`car` の ports）の特徴ベクトルを取り、見本と比べて（cos の近さ。決め方は `modules/car/judge.ts`）、ある・ない・分からないを決める。同じ答えが 2 回続いてから様子を変え、変わったら `car.changed` を出す。カメラか範囲を変えると、見本は全部消える。詳しくは `docs/api/modules/car.md`。
-  - 絵の特徴ベクトルを取るのは `vision` モジュールだけ（ONNX Runtime＝`onnxruntime-node` と `sharp`。api の中で、CPU で動かす）。モデルは DINOv3 ViT-S/16 の ONNX（作った側が、利用者の相談「推論モデルは何がいいか」に答えて選んだ。DINOv3 License）。モデルのファイルは、git にも、イメージにも入れず、`VISION_MODEL_PATH` で渡す（開発は `vision:model` で取ってくる。k3s は、チャートの `vision.*` で、ボリュームから）。`VISION_MODEL_PATH` が無ければ、車の働きは使わず、画面にも出さない（`GET /api/car` の `enabled`）。ほかのモデルに替える時は、ファイルを替える（見本は、覚え直す）。
-  - 画面に出すのは、決めた様子だけ（`GET /api/car`。見られる人と端末の全部。クライアントのホームの「家の様子」と、キオスクの「いまの様子」＝`screens/CarLine.tsx`。言葉は `status-words.ts` の「ある」「ない」「分からない」）。カメラの 1 枚と、見本の小さな絵は、管理者だけ。見張っていない間（カメラや見本がまだ）は、画面に、車の事を出さない。
-  - 試験のモデルは、色の平均を出すだけの小さい ONNX（`modules/vision/testdata/`）。e2e は、作り物の HA のカメラの 1 枚を `setCameraSnapshot` で決める（`e2e/car.spec.ts`）。本物のカメラでの当たり具合は、実機で確かめる。
 - 返事までに 10 秒を越えるかもしれない道（外の物を待つ）と、開いたままにする流れ（映像のつなぎ）は、`platform/http.ts` の `allowSlowReply` を呼ぶ（Bun のサーバーは、何も流れない頼みを 10 秒で切る。流れの途中でも切る。流れは、その長さより短い間で空の行を送る）。
 - 秘密（セッションの Cookie の値・端末トークン・ペアリングの秘密）は、そのままでは DB にも Redis にも置かない（SHA-256 だけ）。カメラのパスワードは、comu には置かない（HA が持つ）。
 - 試験は `bun test`。試験のファイルは、確かめるコードの隣に `*.test.ts` で置く。DB と Redis は compose の本物を使い、モックにしない（試験は DB `comu_test` と Redis の 1 番を使うので、開発のデータには触らない。同時に別の所でも回す時は `COMU_TEST_SLOT=1`〜`13` を付けて分ける。Redis は「1 + 番号」で、15 番は e2e が使う）。モジュールだけを試す時は `test/helpers.ts` の `appAs`（知らせたことは `eventsDuring`）、全体は `src/*acceptance.test.ts`。通話は Playwright の偽カメラ・偽マイクで確かめる（コンテナの中では、Chromium に `--disable-features=WebRtcHideLocalIpsWithMdns` が要る。無いと映像・音声がつながらない）。
@@ -101,7 +97,7 @@ docs/                    wiki（仕様書）。入口は README.md。ディレ�
 - 見た目は、キオスクもクライアントも、Liquid Glass UI（https://liquidglass.onemorethink.dev/）で作り、iOS・iPadOS の形に寄せる（利用者が頼んだ。2026-12-13。「次のライブラリへ移行します」「ボタン類だけでなく、もともとあるデザインを iOS などのデザインに寄せてほしい」。前の「ふつうの Web」の形＝平ら・四角・細い線の格子は、やめた）。
   - ガラスは、押す所（`Button`）と、浮いている物（行き先・ダイアログ・知らせ）だけ。面は、ガラスにしない: 地（`html` の、うすいグラデーション。`src/glass.css`）の上に、角の丸い白い面（`ui/Card.tsx` の `PANEL`）を置く。見出しは、大きな字（`PageHead`）。段の見出しは、面の外（`PageSection`）。一覧（`LineList`）は、丸い面 1 つに、字の頭から始まる区切り線。ダイアログ（`ui/Dialog.tsx`）は、スマホでは下に寄せた板（シート）、削除の確かめ（`tone="danger"`）は、まん中の小さな板（alert）。
   - ガラスの部品は、写したライブラリ（`src/liquid-glass/`。手で直さない）を、`ui/` の部品が包む。画面と `screens/` は、`ui/` の部品だけを使い、`liquid-glass/` を直に import しない。ライブラリの大きさは px なので、`ui/` が、rem の class（`!` 付き）で上書きする（「文字サイズ」が効くように）。canvas に描く部品（スイッチ・音量の棒など）の色は、`ui/theme-color.ts` の `useThemeColor` で渡す。
-  - ガラスは WebGL2 で描く（1 つの canvas を、全部の部品が分け合う）。無い端末では、ライブラリが、CSS だけの形にする。どちらでも、役割・名前・言葉は同じ。壁のタブレット（Android の WebView）での速さは、実機で確かめる（まだ）。
+  - ガラスは WebGL2 で描く（1 つの canvas を、全部の部品が分け合う）。無い端末では、ライブラリが、CSS だけの形にする。どちらでも、役割・名前・言葉は同じ。壁のタブレット（Android の WebView）では、ガラスが重い（利用者が、実機で言った。2026-12-14）ので、端末ごとに切れる: 「この画面」の設定（キオスクの「その他」・クライアントの「設定」）の「ガラスの見た目」（あり・なし。`ui/GlassMode.tsx`。`localStorage` の `comu.glass`）。「なし」は、最初の描画の前に、WebGL の頼みを断って、ライブラリを CSS だけの形に倒し、後ろのぼかしも切る（`html[data-glass="off"]`。`src/glass.css`）。選び直すと、画面を読み込み直す。WebGL を使う物を足す時は、ここを見る。「なし」で、どれだけ軽くなるかは、実機で確かめる（まだ）。
   - ボタンなどの部品は、両方の側で同じ物（`ui/`。面と行は `screens/`）を使い、側ごとに部品を作らない（利用者が頼んだ。2026-12-02。「キオスクと /ui で違うのは、レイアウトと項目数」）。側で違うのは、レイアウト（行き先の並べ方・面の組み方）と、項目の数（出す情報の量）と、大きさだけ: 行き先は、クライアントは、スマホでは下に浮かぶタブの帯、広い画面では上に浮かぶ帯（ホーム・部屋・人・設定。`TopBar`）、キオスクは左のレール（上の「のれん＋まど」）。大きさは、キオスクは壁のタブレットの物（押す所 4rem・主役 5.5rem・2 m 離れて読める字）、クライアントは、広い画面で 1 段小さい（`src/glass.css`）。側だけの大きさは `client:`・`kiosk:` の class（形を側で変えるのには使わない。印は `html[data-side]`＝`index.html` と `src/side.ts` の `useSideMark` が付ける）。
   - クライアントのホームは、掲示板ではなく「すぐ呼べる一覧」、「管理」と「その他」は「設定」の面にまとめた（クライアントの形は、利用者が「裁量に任せる」と言い、作った側が決めた）。面（ホーム・部屋の一覧・部屋の面・カメラの面・人・「設定」の中の管理・キオスクのホームの升）は、`ui/WebPage.tsx`（`PageHead`・`PageSection`・`PageGrid`・`PageCell`・`PageCard`・`PageFoot`）と `ui/LineList.tsx`（`LineList`・`LineRow`）で組む。様子の言葉と主役の決め方・カメラの面の働きは、両方の側が同じ物を使う（`tabletStateOf`・`roomPlanOf`・`useRoomStatus`・`useCameraFace`）。押した時の音（`useTapSound`）は、キオスクだけ（利用者が決めた。2026-12-01。クライアントでは鳴らさない）。サーバーとつながっていない時の知らせは、どの行き先でも、面のいちばん上に 1 つ。
   - 色は、iOS の青にせず、comu の色（色の役目・色合い・明暗）のまま（作った側が決めた）。主役のボタンは、黄（`sun`）の塗り。詳しくは `docs/web/ui.md` の「見た目」と `docs/web/client.md`・`docs/web/kiosk.md`。

@@ -8,6 +8,7 @@ import "@fontsource/m-plus-1p/500.css";
 import "@fontsource/m-plus-1p/700.css";
 import "./index.css";
 import { isTabletApp } from "./tablet-app";
+import { applyStoredGlass } from "./ui/GlassMode";
 import { applyStoredTextSize } from "./ui/TextSize";
 import { applyStoredTheme } from "./ui/Theme";
 
@@ -17,6 +18,8 @@ if (isTabletApp) document.documentElement.dataset.tabletApp = "";
 // 覚えてある文字サイズと画面の色を、最初の描画の前に当てる
 applyStoredTextSize();
 applyStoredTheme();
+// ガラスを描くか（「なし」なら、ライブラリが、ガラスを描く仕組みを作る前に、断っておく）
+applyStoredGlass();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("#root が無い");

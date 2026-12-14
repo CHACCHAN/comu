@@ -80,8 +80,8 @@
 | `app-settings.ts` | アプリの設定（つなぐ先を変える画面）を開く口。`canOpenAppSettings`・`openAppSettings` |
 | `web-build.ts` | 画面の版。サーバーに新しい画面が出たら、タブレットが自分で読み込み直す（`noteServedBuild`・`useReloadOnNewBuild`・`newerBuild`）。`useReloadOnNewBuild` を置くのは `kiosk/KioskApp.tsx` だけ |
 | `web-build.test.ts` | `newerBuild` と、`@comu/shared` の `tabletAppBuildOf`（User-Agent から APK の版を読む）の試験 |
-| `status-words.ts` | `STATUS_WORDS`。いまの様子の 1 言（「呼べる」「つながらない」「分からない」「ここ」「この端末」「端末なし」「映せる」「映せない」「アプリが古い」「点いている」「消えている」「入っている」「切れている」「使えない」と、車の「ある」「ない」）と、`SWITCH_WORDS`（照明・スイッチの呼び方と、ボタンの言葉「点ける」「消す」「入れる」「切る」と、待つ間の言葉） |
-| `messages.ts` | api の失敗の `code` を、画面の言葉に直す（`errorMessage`・`messageForCode`・型 `MessageContext`）。車の働きの言葉も、ここ（`vision_unavailable`・`car_camera_not_chosen`・`car_camera_not_found`・`car_camera_unavailable`・`car_reference_limit`・`car_reference_not_found`。言葉は [管理の操作](manage.md) の「車を見るカメラ」） |
+| `status-words.ts` | `STATUS_WORDS`。いまの様子の 1 言（「呼べる」「つながらない」「分からない」「ここ」「この端末」「端末なし」「映せる」「映せない」「アプリが古い」「点いている」「消えている」「入っている」「切れている」「使えない」）と、`SWITCH_WORDS`（照明・スイッチの呼び方と、ボタンの言葉「点ける」「消す」「入れる」「切る」と、待つ間の言葉） |
+| `messages.ts` | api の失敗の `code` を、画面の言葉に直す（`errorMessage`・`messageForCode`・型 `MessageContext`） |
 | `messages.test.ts` | 所によって言い方を変える言葉（LLM の失敗を、絵の言葉と、配置の案の言葉に使い分ける）の試験 |
 | `time.ts` | 時の言葉（`lastSeenText`・`offlineSinceText`・`agoText`・`remainingText`・`WEEKDAYS`） |
 | `use-now.ts` | `useNow(intervalMs)`。いまの時刻を、決めた間隔で描き直す |
@@ -98,9 +98,9 @@
 | `src/entry/` | 送り主が、まだ分からない時の画面（`Status.tsx` の `Starting`＝確かめている間・`Unreachable`＝api に届かない）。`App.tsx` と、両方の側が使う | [入口](entry.md) |
 | `src/kiosk/` | キオスク（壁のタブレット。道は `/kiosk`）の側。入口（`KioskSide`）・タブレットの登録（`Pair`）・組み立て（`KioskApp`）・行き先（左のレール `KioskNav`・`place.ts`）・「いまの様子」（`NowPanel`・`NowPill`）・「その他」（`MoreDialog`）・暗い画面（`DarkScreen`・`use-dim-when-idle.ts`・`screen-brightness.ts`）・通話の音量（`call-volume.ts`）・効果音を受ける（`use-sound-effect-receiver.ts`） | [キオスク](kiosk.md) |
 | `src/client/` | クライアント（スマホ・パソコン。道は `/ui`）の側。入口（`ClientSide`）・ログインの画面（`Login`）・組み立て（`ClientApp`）・行き先（`ClientNav`＝スマホでは下のタブバー、広い画面では上の帯・`place.ts`）・ホーム（すぐ呼べる一覧 `ClientHome`）・部屋の一覧（`ClientRooms`。行は `rows.tsx` の `RoomRow`）・「設定」（`Settings`）・管理の面（`Manage`・`manage-parts.tsx`）。部屋の面・カメラの面・人は、`screens/` の物を置く | [クライアント](client.md) |
-| `src/client/manage/` | 管理のダイアログ（部屋・端末・カメラ・照明とスイッチ・車を見るカメラ・ホームの配置・天気とニュース・写真・地震の知らせ・家の音・効果音） | [管理の操作](manage.md) |
+| `src/client/manage/` | 管理のダイアログ（部屋・端末・カメラ・照明とスイッチ・ホームの配置・天気とニュース・写真・地震の知らせ・家の音・効果音） | [管理の操作](manage.md) |
 | `src/kiosk/home/` | キオスクのホームに置く面（時計・天気予報・ニュース・写真）と、並べる盤（`HomeBoard`）・天気の言い方（`weather.ts`）。2026-12-02 に `screens/home/` から移した | [キオスク](kiosk.md) |
-| `src/screens/` | 両方の側が使う物だけ。人の面（`PeopleFace`）・タブレット・カメラ・照明・人の行（`rows.tsx`）・人の一覧（`PeopleList`）・続いている通話（`OngoingCalls`）・出られなかった呼び出し（`MissedCalls`）・車の様子（`car.ts` と、その 1 行 `CarLine`）・一覧を待つ（`Lists`） | [両方が使う面](screens.md) |
+| `src/screens/` | 両方の側が使う物だけ。人の面（`PeopleFace`）・タブレット・カメラ・照明・人の行（`rows.tsx`）・人の一覧（`PeopleList`）・続いている通話（`OngoingCalls`）・出られなかった呼び出し（`MissedCalls`）・一覧を待つ（`Lists`） | [両方が使う面](screens.md) |
 | `src/screens/home/` | ホームに置ける物の名前と印（`widgets.tsx` の `WIDGETS`。キオスクのホームと、管理の「キオスクのホーム」の「配置を変える」が使う） | [両方が使う面](screens.md) |
 | `src/screens/room/` | 部屋の面（`RoomFace`）・カメラの面（`CameraFace`）と、その働き: 部屋とタブレットの様子の決め方（`status.ts`・`tablet-state.ts`・`room-status.tsx`・`room-plan.ts`）・部屋の様子の 1 行（`RoomStatusLine`）・カメラの面の働き（`useCameraFace`）・音のダイアログ（`SoundDialog`） | [両方が使う面](screens.md) |
 | `src/ui/` | 共通の部品（型）。ボタン・面・一覧の行・ダイアログ・入力・行き先（キオスクのレール・クライアントの帯）・面を組む部品（`WebPage.tsx`）・キオスクのホームの盤（`HomeTile.tsx`）・絵・動き・文字サイズ・画面の色・色合い。ガラスの部品（`liquid-glass/`）を包むのは、ここだけ | [部品](ui.md) |
@@ -178,8 +178,6 @@ flowchart TD
 | `useCameraSources(enabled)` | `["cameras", "sources"]` | `GET /api/cameras/sources` | 管理者だけ。10 秒ごと。鍵の頭が `cameras` と同じなので、`cameras` を取り直すと、これも取り直す |
 | `useSwitches()` | `["switches"]` | `GET /api/switches` | 部屋に置いた照明・スイッチと、いまの様子。60 秒ごと。`retry: false` |
 | `useSwitchSources(enabled)` | `["switches", "sources"]` | `GET /api/switches/sources` | 管理者だけ。10 秒ごと。鍵の頭が `switches` と同じなので、`switches` を取り直すと、これも取り直す |
-| `useCar(enabled)` | `["car"]` | `GET /api/car` | 車が家にあるか（`enabled`・`watching`・`state`・`since`・`checkedAt`）。見られる人と端末の全部。60 秒ごと。`retry: false`。`enabled` が偽なら、画面は、車の事を出さない |
-| `useCarWatch(enabled)` | `["car", "watch"]` | `GET /api/car/watch` | 管理者だけ。見るカメラ・範囲・見本・最後に確かめた結果。`retry: false`。鍵の頭が `car` と同じなので、`car` を取り直すと、これも取り直す |
 | `usePeople()` | `["people"]` | `GET /api/users` | 60 秒ごと |
 | `useOngoingCalls()` | `["ongoing-calls"]` | `GET /api/calls/ongoing` | 60 秒ごと。`retry: false` |
 | `useMissedCalls(enabled)` | `["missed-calls"]` | `GET /api/calls/missed` | 60 秒ごと。`retry: false` |
@@ -217,10 +215,6 @@ flowchart TD
 | `useUpdateSwitch()` | `PATCH /api/switches/:id` | `switches` |
 | `useDeleteSwitch()` | `DELETE /api/switches/:id` | `switches` |
 | `useTurnSwitch()` | `POST /api/switches/:id/state`（`{ on }`） | 先回りして様子を変えない（押したボタンが、返事まで待つ形になる）。返事の照明・スイッチを、手元の一覧に入れ、`switches` だけを取り直す（`exact`。HA の一覧は取らない） |
-| `useUpdateCarWatch()` | `PUT /api/car/watch`（`{ cameraId, region }`） | `car`（`["car", …]` の全部）。変えると、api が見本を全部消す |
-| `useAddCarReference()` | `POST /api/car/references`（`{ label }`＝`home`｜`away`） | `car`。いまのカメラの絵を、見本として覚える（少しかかる） |
-| `useDeleteCarReference()` | `DELETE /api/car/references/:id` | `car` |
-| `useCheckCar()` | `POST /api/car/check` | `car`。その 1 枚の答えと、見本との近さ（`homeScore`・`awayScore`）を返す |
 | `useRoomPictures(fit)` | `POST /api/llm/room-pictures` | 何も取り直さない（何も保存しない）。部屋の絵の候補。長い時は 1 分ほど |
 | `useHomeLayoutProposals()` | `POST /api/llm/home-layouts` | 何も取り直さない。ホームの配置の案（1〜3 つ） |
 | `useDismissMissedCalls()` | `POST /api/calls/missed/dismiss`（`{ until }`） | 待たずに、`until` までの物を手元から消す（届かなければ、取り直した時に戻る）。`missed-calls` を取り直す |
@@ -238,15 +232,13 @@ flowchart TD
 | 関数 | すること | 使う所 |
 | --- | --- | --- |
 | `openCameraWebRtc(id, offer, signal)` | `POST /api/cameras/:id/webrtc`。answer と候補の流れ（NDJSON）を返す | `cameras/CameraView.tsx` |
-| `carSnapshotUrl(cameraId, stamp)` | `/api/car/snapshot?cameraId=…&t=…` の道を作る（`stamp` を変えると、撮り直す） | `client/manage/CarDialog.tsx`（`RegionPicker` の絵） |
-| `carReferencePictureUrl(referenceId)` | `/api/car/references/:id/picture` の道を作る | `client/manage/CarDialog.tsx`（見本の小さな絵） |
 | `relayQuake(message)` | `POST /api/home/quake`。タブレットが P2P地震情報から受けた物を、api に渡す | `alerts/` |
 | `fetchSoundFile(sound)` | `GET /api/sounds/:slot/file?v=` | `calls/CallProvider.tsx` |
 | `fetchSoundEffectFile(effect)` | `GET /api/sounds/effects/:id/file?v=` | `kiosk/use-sound-effect-receiver.ts`・`client/manage/SoundEffectsDialog.tsx` |
 | `fetchRealtimeTicket()` | `POST /api/realtime/ticket`。送り主がいなければ（`unauthenticated`）null | `realtime/RealtimeProvider.tsx` |
 | `recheckMe(client)` | `["me"]` を取り直す | `realtime/`（送り主がいなくなった時） |
 | `refreshLists(client, kind)` | `rooms`・`devices`（タブレットは `me` も。自分の名前と部屋が変わっているかもしれない） | `realtime/`（合図 `changed` の `rooms`・`devices`、つながり直した時） |
-| `refreshPeople`・`refreshOngoingCalls`（不在着信も）・`refreshCameras`・`refreshSwitches`・`refreshDevices`・`refreshSounds`（効果音も）・`refreshHome`（天気・ニュースも） | それぞれの鍵を取り直す。車（`["car"]`）は、`refresh*` を持たず、`RealtimeProvider` が、直に取り直す | `realtime/` |
+| `refreshPeople`・`refreshOngoingCalls`（不在着信も）・`refreshCameras`・`refreshSwitches`・`refreshDevices`・`refreshSounds`（効果音も）・`refreshHome`（天気・ニュースも） | それぞれの鍵を取り直す | `realtime/` |
 
 通話をかける・出る・切る呼び出しは、ここではなく `src/calls/api.ts`（[通話](calls.md)）。
 
@@ -258,6 +250,7 @@ flowchart TD
 | Capacitor の保存先（`Preferences`） | `comu.deviceToken@<origin>` | 端末トークン（アプリ）。つなぐ先ごとに分ける | `device-token.ts` |
 | `localStorage` | `comu.textSize` | `large` か、無し（標準） | `ui/TextSize.tsx` |
 | `localStorage` | `comu.theme` | `light`・`dark` か、無し（自動） | `ui/Theme.tsx`（`index.html` の頭の script も読む） |
+| `localStorage` | `comu.glass` | `off`（ガラスを描かない）か、`on`・無し（描く） | `ui/GlassMode.tsx` |
 | `sessionStorage` | `comu.place` | 選んである行き先（JSON。型は、側ごとに別） | `kiosk/place.ts`・`client/place.ts` |
 | `sessionStorage` | `comu.reloadedForBuild` | 読み込み直した版（同じ版のために 2 度は読み込み直さない） | `web-build.ts` |
 | `localStorage`・`BroadcastChannel` | `comu.calls.mine`・`comu.calls` | 通話を持っているタブ（[通話](calls.md)） | `calls/tabs.ts` |
@@ -295,7 +288,7 @@ e2e は、これらを `e2e/stack/env.ts` の `webEnv` で渡す（web 5273・ap
 flowchart TD
   html["index.html<br/>頭の script: comu.theme を読み、html[data-theme] を当てる"] --> main["src/main.tsx"]
   main --> mark["アプリの中なら html[data-tablet-app]"]
-  mark --> apply["applyStoredTextSize()・applyStoredTheme()"]
+  mark --> apply["applyStoredTextSize()・applyStoredTheme()・applyStoredGlass()"]
   apply --> token["loadDeviceToken()<br/>アプリ: Preferences から読む／ブラウザ: 何もしない"]
   token --> app["&lt;App /&gt; を描く"]
   app --> path{"開いた道"}
@@ -326,7 +319,7 @@ flowchart LR
 
 1. `index.html` の頭の script が、`localStorage` の `comu.theme` を読み、`html[data-theme]` を `light` か `dark` にする。最初に描く前に当てるので、明るい地が一瞬見える事が無い（`ui/Theme.tsx` と同じ決まり）。
 2. `main.tsx` が、角のあるゴシック（M PLUS 1p。400・500・700。両方の側）と `index.css` を読む。アプリの中なら `data-tablet-app` を付ける。
-3. `applyStoredTextSize()` と `applyStoredTheme()` を、最初の描画の前に呼ぶ。`applyStoredTheme()` は、「自動」の間、端末の明暗の設定が変わるのも追いかける。
+3. `applyStoredTextSize()` と `applyStoredTheme()` を、最初の描画の前に呼ぶ。`applyStoredTheme()` は、「自動」の間、端末の明暗の設定が変わるのも追いかける。続けて `applyStoredGlass()`（`ui/GlassMode.tsx`）: 「ガラスの見た目」が「なし」なら、`<html>` に `data-glass="off"` を付け、ガラスを描く頼み（WebGL）を断る（ライブラリが、ガラスを描く仕組みを作る前でないと、効かない）。
 4. `loadDeviceToken()` を待ってから描く。アプリの保存先は読むのに待ちが要る。読む前に描くと、登録していない端末に見える。
 5. `App` が、プロバイダを重ねて、道を出す。
 
@@ -416,7 +409,7 @@ QueryClientProvider     取る・変える（queries.ts）
 
 - **api は `src/api.ts` の `api` から呼ぶ。** `fetch` で URL を直に書かない。パスと返事の型が api の定義から来るので、api を変えると、画面の型の検査で気づける。
 - **返事は、共有のスキーマで確かめる**（`call(request, schema)`）。型は api から来るが、動いている api が古い・新しい時があるので、実際の中身も確かめる。
-- **`<img src>` に api の URL を直に書かない。** タブレットのアプリは、端末トークンのヘッダを付けないと取れない。画像は `useRoomImage`・`useHomePhoto`（`download` して `blob:` の URL）で出す。例外は、車を見るカメラの絵と見本（`carSnapshotUrl`・`carReferencePictureUrl`）: 管理者（利用者のセッション＝Cookie）だけが、クライアントの管理で見る物なので、道を `<img>` に直に渡す。
+- **`<img src>` に api の URL を直に書かない。** タブレットのアプリは、端末トークンのヘッダを付けないと取れない。画像は `useRoomImage`・`useHomePhoto`（`download` して `blob:` の URL）で出す。
 - **一覧は、合図で取り直す。** 変える操作の後の取り直し（`onSettled`）は、自分の画面のため。ほかの画面は、合図の `changed` で取り直す（[合図の受け取り](realtime.md)）。新しい一覧を足す時は、`packages/shared/src/realtime.ts` の `topic`・`queries.ts` の `refresh*`・`realtime/RealtimeProvider.tsx` をそろえる。
 - **様子の 1 言は `status-words.ts` から。** 同じ様子に、2 つ目の言い方を作らない（[部品](ui.md) の「言葉（様子の 1 言）」）。
 - **アプリの中だけの働きは、`isTabletApp` で分ける。** 明るさ・通話の音量（`kiosk/`）・保存先（`device-token.ts`）は、ブラウザでは何もしない。プラグインの無い古い APK でも落ちないように、失敗は捕まえて記録するだけにする。
@@ -430,7 +423,7 @@ QueryClientProvider     取る・変える（queries.ts）
 
 - 開発のポート（5173）に直接つないでも、`/api` と `/dev-oidc` はプロキシで届く。ただし HMR の WebSocket は、既定では 8443（Caddy）へ向かう。
 - `web-build.ts` は、読み込んだ時に `document` を見る。試験では、作り物の `document` を置いてから読む（`web-build.test.ts`）。
-- `useCameras`・`useSwitches`・`useCar`・`useOngoingCalls`・`useMissedCalls` は `retry: false`。古い api（その道が無い）でも、画面が空のまま動くようにするため。
+- `useCameras`・`useSwitches`・`useOngoingCalls`・`useMissedCalls` は `retry: false`。古い api（その道が無い）でも、画面が空のまま動くようにするため。
 - `usePairing` は `POST`（番号を作る）を `useQuery` で呼ぶ。`gcTime: 0`・窓に戻った時に取り直さない設定で、画面を開くたびに 1 度だけ作る。取り直す時は `refetch`。
 
 ## 試験

@@ -48,13 +48,6 @@ const schema = z.object({
    * 使える値は、モデルと LiteLLM が決める。無ければ、送らない（モデルの既定）。
    */
   LLM_EFFORT: z.string().min(1).optional(),
-  /**
-   * 絵の特徴を取るモデル（ONNX のファイル。DINOv3 ViT-S/16 など）の場所。「車が家にあるか」を、カメラの絵から決めるのに使う。
-   * 無い・読めない時は、絵の特徴は取らない（画面に、その働きが出ない）。イメージには入れず、ボリュームで渡す。
-   */
-  VISION_MODEL_PATH: z.string().min(1).optional(),
-  /** 車が家にあるかを、確かめる間（秒）。 */
-  CAR_CHECK_SECONDS: z.coerce.number().int().positive().default(60),
   /** ビルド済みの画面（apps/web/dist）の場所。本番のイメージが入れる。あれば、api が画面も配る（開発では Vite が配る）。 */
   WEB_DIST: z.string().min(1).optional(),
 });

@@ -144,7 +144,7 @@ export type WebRtcSession = {
   close: () => Promise<void>;
 };
 
-/** HA に頼んだ事（WebRTC のつなぎ・首振り・カメラの 1 枚・予報・点ける・消す）を断る時の訳。 */
+/** HA に頼んだ事（WebRTC のつなぎ・首振り・予報・点ける・消す）を断る時の訳。 */
 export type HomeAssistantErrorCode =
   /** HA につながっていない（入っていない・届かない・トークンが断られた） */
   | "home_assistant_unavailable"
@@ -156,8 +156,6 @@ export type HomeAssistantErrorCode =
   | "camera_cannot_pan_tilt"
   /** HA が、首振りを断った・しくじった */
   | "camera_pan_tilt_failed"
-  /** HA が、そのカメラの 1 枚（いまの絵）を出せない（断った・答えない・カメラに届かない） */
-  | "camera_snapshot_failed"
   /** HA に、その天気が無い */
   | "weather_not_in_home_assistant"
   /** HA が、その天気の予報を出せなかった（断った・答えない・予報が無い） */
@@ -226,11 +224,6 @@ export type HomeAssistant = {
    * camera_cannot_pan_tilt・camera_pan_tilt_failed）で断る。
    */
   panTilt: (entityId: string, direction: CameraPanTiltMove) => Promise<void>;
-  /**
-   * カメラの、いまの 1 枚（HA の REST の `GET /api/camera_proxy/<entity_id>`）。絵の中身（ふつうは JPEG）を返す。
-   * 取れない時は `HomeAssistantError`（home_assistant_unavailable・camera_not_in_home_assistant・camera_snapshot_failed）で断る。
-   */
-  cameraSnapshot: (entityId: string) => Promise<Uint8Array>;
   /**
    * stop() の後に、また、つなぎ始める（api を止めて、また始める時。試験）。初めのつなぎを試し終えるまで待つ
    * （つながらなければ、つなぎ直し続ける）。止めていなければ、何もしない。作った時は、もう、つなぎ始めているので、呼ばなくてよい

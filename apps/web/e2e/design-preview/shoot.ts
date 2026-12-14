@@ -19,6 +19,7 @@
  * 写真は `e2e/design-preview/shots/<画面>.<大きさ>.<明暗>.png` に出る（git には入れない）。
  * 撮った後に、崩れ（はみ出し・切れた字・小さい押す所など）を測って、終わりに並べる（inspect.ts。`shots/inspect.json` にも出る）。
  *   SHOOT_NO_GL=1 …                            WebGL2 の無い端末の見た目（ガラスの代わりの、CSS だけの形）を撮る
+ *   SHOOT_GLASS=off …                          「ガラスの見た目」を「なし」にした形を撮る（設定で切った時。後ろのぼかしも無い。`SHOOT_NO_GL=1` と一緒でなくてよい）
  *   SHOOT_WAIT=3000 …                          撮る前に、もう少し待つ（ミリ秒。ソフトウェアの描画では、ガラスのレンズの移りが遅い）
  * 見た目の決まりは `docs/web/ui.md`。
  */
@@ -444,51 +445,6 @@ function apiFor(principal: unknown, overrides: Api = {}): Api {
     ...overrides,
   };
 }
-
-/** 車を見るカメラの、いまの 1 枚（作り物。車庫の前に、車が 1 台）。 */
-const carSnapshot = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#8fa3ad"/><rect y="150" width="640" height="210" fill="#6f6a63"/><rect x="60" y="40" width="250" height="130" fill="#d8cfc0"/><rect x="90" y="80" width="190" height="90" fill="#57504a"/><path d="M330 250l28-52h150l34 52h34v54H318v-54z" fill="#2f5d8a"/><path d="M368 244l16-34h56v34zM452 244v-34h46l22 34z" fill="#cfe1ee"/><circle cx="376" cy="304" r="24" fill="#1f1c1a"/><circle cx="532" cy="304" r="24" fill="#1f1c1a"/></svg>`;
-/** 車がない時の 1 枚（作り物）。 */
-const carSnapshotAway = carSnapshot.replace(/<path.*<circle[^>]*\/><circle[^>]*\/>/, "");
-const CAR_REF = [
-  "c0000000-0000-4000-8000-000000000001",
-  "c0000000-0000-4000-8000-000000000002",
-  "c0000000-0000-4000-8000-000000000003",
-  "c0000000-0000-4000-8000-000000000004",
-  "c0000000-0000-4000-8000-000000000005",
-] as const;
-const carNow = {
-  enabled: true,
-  watching: true,
-  state: "home",
-  since: iso(3 * HOUR),
-  checkedAt: iso(0),
-};
-/** 車を見張っている家（リビングのカメラ。見本は、ある時 3 枚・ない時 2 枚）。 */
-const withCar: Api = {
-  "GET /api/car": { body: { car: carNow } },
-  "GET /api/car/watch": {
-    body: {
-      watch: {
-        cameraId: CAMERA.living,
-        region: { x: 0.45, y: 0.45, width: 0.5, height: 0.5 },
-        references: CAR_REF.map((id, index) => ({
-          id,
-          label: index < 3 ? "home" : "away",
-          createdAt: iso((10 - index) * HOUR),
-        })),
-        lastCheck: { state: "home", homeScore: 0.83, awayScore: 0.52, at: iso(0) },
-        modelName: "dinov3-vits16",
-      },
-    },
-  },
-  "GET /api/car/snapshot": { body: carSnapshot, contentType: "image/svg+xml" },
-  ...Object.fromEntries(
-    CAR_REF.map((id, index) => [
-      `GET /api/car/references/${id}/picture`,
-      { body: index < 3 ? carSnapshot : carSnapshotAway, contentType: "image/svg+xml" },
-    ]),
-  ),
-};
 
 /** リビングとキッチンに、管理者が画像を入れてある家。 */
 const withRoomPhotos: Api = {
@@ -2214,73 +2170,6 @@ const SCENES: Scene[] = [
     path: "/",
     api: apiFor(member, { "GET /api/calls/missed": { body: { calls: missedCalls.slice(0, 1) } } }),
   },
-  {
-    // 車を見張っている家: クライアントのホームの下に「家の様子」（車は、ある）
-    name: "home-member-car",
-    path: "/",
-    api: apiFor(member, withCar),
-  },
-  {
-    // 管理の「車」の段（車は、ない）
-    name: "manage-car",
-    path: "/",
-    api: apiFor(admin, {
-      ...withCar,
-      "GET /api/car": { body: { car: { ...carNow, state: "away", since: iso(26 * HOUR) } } },
-    }),
-    act: manage,
-  },
-  {
-    // 車を見るカメラ: カメラと範囲を決め、見本を覚えさせてある
-    name: "dialog-car",
-    path: "/",
-    api: apiFor(admin, withCar),
-    act: manageThen("車を見るカメラ"),
-  },
-  {
-    // 車を見るカメラ: まだ、カメラを選んでいない
-    name: "dialog-car-new",
-    path: "/",
-    api: apiFor(admin, {
-      "GET /api/car": {
-        body: {
-          car: { ...carNow, watching: false, state: "unknown", since: null, checkedAt: null },
-        },
-      },
-      "GET /api/car/watch": {
-        body: {
-          watch: {
-            cameraId: null,
-            region: null,
-            references: [],
-            lastCheck: null,
-            modelName: "dinov3",
-          },
-        },
-      },
-    }),
-    act: manageThen("車を見るカメラ"),
-  },
-  {
-    // 車を見るカメラ: カメラを替えた所（「決める」と、見本が消える知らせ）
-    name: "dialog-car-changed",
-    path: "/",
-    api: apiFor(admin, withCar),
-    act: async (page) => {
-      await manageThen("車を見るカメラ")(page);
-      await page
-        .getByRole("combobox", { name: "見るカメラ" })
-        .selectOption({ label: "キッチン・勝手口" });
-      await page.getByRole("button", { name: "決める", exact: true }).waitFor();
-    },
-  },
-  {
-    // キオスクのホーム: 「いまの様子」の升に、車の 1 行
-    name: "home-car",
-    path: "/",
-    api: apiFor(tablet, withCar),
-    deviceToken: true,
-  },
 ];
 
 // --- 撮る ---
@@ -2328,7 +2217,7 @@ async function shoot(
   // 文字サイズと端末トークンは、ブラウザが覚えている（src/ui/TextSize.tsx・src/device-token.ts と同じ鍵）。
   // 前の画面のものを持ち越さない
   await page.addInitScript(
-    ({ size, device, place, palette }) => {
+    ({ size, device, place, palette, glassOff }) => {
       if (size) localStorage.setItem("comu.textSize", size);
       else localStorage.removeItem("comu.textSize");
       if (device) localStorage.setItem("comu.deviceToken", "preview-token");
@@ -2337,6 +2226,9 @@ async function shoot(
       localStorage.removeItem("comu.theme");
       if (palette) localStorage.setItem("comu.palette", palette);
       else localStorage.removeItem("comu.palette");
+      // ガラスの見た目（src/ui/GlassMode.tsx と同じ鍵）。`SHOOT_GLASS=off` で、「なし」の形を撮る
+      if (glassOff) localStorage.setItem("comu.glass", "off");
+      else localStorage.removeItem("comu.glass");
       if (place) sessionStorage.setItem("comu.place", JSON.stringify(place));
       else sessionStorage.removeItem("comu.place");
     },
@@ -2345,6 +2237,7 @@ async function shoot(
       device: scene.deviceToken === true,
       place: scene.place,
       palette: process.env.SHOOT_PALETTE,
+      glassOff: process.env.SHOOT_GLASS === "off",
     },
   );
   await page.addInitScript(fakeCameraFeed);

@@ -35,7 +35,7 @@
 | `base` | `oven/bun:1.4.5-slim` | `WORKDIR /comu` だけ | ほかの段の土台 |
 | `manifests` | `base` | 依存を入れるのに要るファイルだけを写す: 直下の `package.json`・`bun.lock`、`apps/api`・`apps/web`・`apps/tablet`・`packages/shared`・`packages/fake-oidc`・`packages/fake-home-assistant`・`packages/fake-llm` の `package.json`、`apps/api/prisma7.config.ts`、`apps/api/prisma/` | ソースを直しても、依存の層を作り直さないように。本番で使わないワークスペース（`apps/tablet`・作り物のパッケージ）も、`package.json` だけは写してある。Prisma の schema は、依存を入れた後に client を作る（直下の `postinstall`）のに要る |
 | `build` | `manifests` | `bun install --frozen-lockfile`（開発用の依存も）→ `tsconfig.base.json`・`packages/shared`・`apps/api`・`apps/web` を写す → `bun run build`（Vite） | 画面をビルドする（`bun run build`＝`vite build`）。`apps/api` も写してある（画面は、`@comu/api` に頼り、型 `AppType` を `import type` で読む） |
-| `runtime-deps` | `manifests` | `bun install --frozen-lockfile --production --filter '@comu/api'` → `cd apps/api && bun --bun prisma generate` | 動かすのに要る依存だけ（api と、api が使う shared）。絞って入れた時は、直下の `postinstall` が走らないので、Prisma の client（`apps/api/src/generated/prisma`）を、ここで作る。その後で、ONNX Runtime（`onnxruntime-node`）の、この CPU の Linux のほかの実行ファイル（macOS・Windows・別の CPU）を消す（下の「ONNX Runtime を絞る」） |
+| `runtime-deps` | `manifests` | `bun install --frozen-lockfile --production --filter '@comu/api'` → `cd apps/api && bun --bun prisma generate` | 動かすのに要る依存だけ（api と、api が使う shared）。絞って入れた時は、直下の `postinstall` が走らないので、Prisma の client（`apps/api/src/generated/prisma`）を、ここで作る |
 | `runtime` | `base` | 下の「できあがるイメージ」 | 本番のイメージ |
 
 `bun install` の 2 か所は、`--mount=type=cache,target=/root/.bun/install/cache` で、落とした物を、作り直しの間で使い回す（1 行目の `# syntax=docker/dockerfile:1` が要る）。
@@ -44,7 +44,7 @@
 
 | 物 | 元 | 訳 |
 | --- | --- | --- |
-| `/comu/node_modules` | `runtime-deps` | 動かすのに要る依存だけ（開発用の依存・Vite・Playwright・Biome は入らない）。絵の特徴を取る仕組み（`onnxruntime-node`・`sharp`）は入るが、**モデルは入らない**（動かす所で、ボリュームで渡す。`VISION_MODEL_PATH`） |
+| `/comu/node_modules` | `runtime-deps` | 動かすのに要る依存だけ（開発用の依存・Vite・Playwright・Biome は入らない） |
 | `/comu/apps/api`（先に `runtime-deps` から、後にソースを重ねる） | `runtime-deps` と、ビルドの元 | `runtime-deps` の分は、作った Prisma の client（`src/generated/prisma`）と、ワークスペースの `node_modules`。その上に、api のソース・`prisma/`（schema と migration）・`prisma7.config.ts` を重ねる |
 | `/comu/packages/shared`（同じく、2 度） | `runtime-deps` と、ビルドの元 | api が、TypeScript のまま読む |
 | `/comu/package.json`・`/comu/tsconfig.base.json` | ビルドの元 | ワークスペースの根と、`apps/api/tsconfig.json` が `extends` する土台 |
@@ -99,24 +99,13 @@
 
 チャートの initContainer（`migrate`）が、api を起こす前に、同じイメージで `bun --bun prisma migrate deploy` を流す（[Helm のチャート](helm.md)）。済んでいれば、何もしない。失敗すると、新しい Pod は起きず、古い Pod が動き続ける。`HOME=/tmp` を渡す（ファイルを書けない設定で、Prisma の CLI が、書ける所を使うように）。
 
-### ONNX Runtime を絞る
-
-`onnxruntime-node` は、全部の OS と CPU の実行ファイルを、1 つのパッケージに持って来る（約 300 MB）。`runtime-deps` の段が、作っている CPU（`uname -m` → `x64` か `arm64`）の Linux の分だけを残して、ほかを消す（約 47 MB になる）。
-
-- 場所は `node_modules/.bun/onnxruntime-node@<版>/node_modules/onnxruntime-node/bin/napi-v<番号>/<OS>/<CPU>/`（Bun は、パッケージの本体を `node_modules/.bun/` の下に置く）。版と番号は `*` で受けるので、版を上げても、そのまま通る。
-- 消す前に、残す側（`linux/<CPU>/onnxruntime_binding.node`）が**ある事を確かめる**。パッケージの中の形が変わったら、黙って全部残す・全部消すのではなく、ビルドが止まる。
-- `sharp` は、OS と CPU ごとの別のパッケージ（`@img/sharp-linux-x64` など）を、Bun が、入れる所の分だけ入れる。絞らなくてよい。
-- モデル（DINOv3 ViT-S/16 は 86 MB ほど。ライセンスは Meta の DINOv3 License）を、イメージに入れない訳: 替えられるようにするため（`VISION_MODEL_PATH` を変えるだけ）と、ライセンスの違う重みを、comu のイメージと一緒に配らないため。
-
 ### 手元で確かめる
 
 ```sh
 docker build -t comu .
 ```
 
-CI の `image` の仕事が、作ったイメージを、チャートと同じ絞り方（`--read-only`・`--tmpfs /tmp`・`--cap-drop ALL`・`no-new-privileges`）で起こして、migration・絵の特徴を取る仕組み（`bun scripts/vision-check.ts`）・`/api/health`・画面（`/` と `/manage`）・無い api の道が 404 になる事を、確かめる（[CI とリリースの仕事](ci.md)）。
-
-2026-12-13 に、手元で作って確かめた: イメージは 913 MB（うち `/comu/node_modules` が 453 MB。`onnxruntime-node` は 294 MB → 47 MB）。同じ絞り方（`--read-only`・`--tmpfs /tmp`・`--cap-drop ALL`・uid 1000）で、`bun scripts/vision-check.ts` が、試験用の小さいモデルでも、読むだけのボリュームに置いた本物の DINOv3 ViT-S/16 でも通った（特徴の長さ 384・初めの 1 枚 451 ms・次の 1 枚 130 ms）。
+CI の `image` の仕事が、作ったイメージを、チャートと同じ絞り方（`--read-only`・`--tmpfs /tmp`・`--cap-drop ALL`・`no-new-privileges`）で起こして、migration・`/api/health`・画面（`/` と `/manage`）・無い api の道が 404 になる事を、確かめる（[CI とリリースの仕事](ci.md)）。
 
 ## 決まりと、その訳
 
@@ -133,7 +122,7 @@ CI の `image` の仕事が、作ったイメージを、チャートと同じ�
 
 ## 試験
 
-- **CI の `image` の仕事**（`.github/workflows/ci.yml`）: イメージを作り、ファイルを書けない・root でない・権限を全部落とした形で、migration を流し、絵の特徴を取る仕組みを 1 度動かし（`scripts/vision-check.ts`。モデルは、ソースと一緒に入っている試験用の小さい物）、api を起こして、`/api/health`・`/`・`/manage`・`/api/nothing`（404）を確かめる。プルリクエストと `main` への push のたびに走る。
+- **CI の `image` の仕事**（`.github/workflows/ci.yml`）: イメージを作り、ファイルを書けない・root でない・権限を全部落とした形で、migration を流し、api を起こして、`/api/health`・`/`・`/manage`・`/api/nothing`（404）を確かめる。プルリクエストと `main` への push のたびに走る。
 - **`apps/api/src/platform/web-dist.test.ts`**: 画面の配り方（ファイル・入口へ戻す・`..` で外へ出さない、など）。
 - 手元では `docker build -t comu .`。
 

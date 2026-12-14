@@ -11,13 +11,6 @@ llm:
   url: http://litellm.litellm.svc.cluster.local:4000
   model: comu-test-model
   effort: high
-vision:
-  modelPath: /models/dinov3-vits16/model.onnx
-  volume:
-    persistentVolumeClaim:
-      claimName: comu-models
-car:
-  checkSeconds: 30
 secret:
   values:
     databaseUrl: postgresql://comu:not-a-real-password@comu-rw.comu-db.svc.cluster.local:5432/comu

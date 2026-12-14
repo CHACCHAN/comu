@@ -39,10 +39,10 @@
 | --- | --- |
 | `ClientSide.tsx` | クライアントの入口（道 `/ui`）。送り主が利用者なら `ClientApp`、端末かアプリの中なら `/kiosk` へ移し、誰でもなければ `Login`。送り主がまだ分からない間は、`entry/Status.tsx` の `Starting`・`Unreachable`。出ている間、`html[data-side="client"]` を付ける（`useSideMark`） |
 | `Login.tsx` | ログインの画面（Web の入口のページの形）。上に「comu」、大きな見出しと「ログイン」・小さな「タブレットとして登録する」、右（スマホでは下）に、名札の間を声が行き来する絵（`RoomsTalking`） |
-| `ClientApp.tsx` | ログインした利用者の画面。`WebShell`（`ui/WebPage.tsx`）に、行き先（`ClientNav`）・サーバーとつながっていない時の知らせ（`notice`）・行き先の中身と、開いているダイアログ（管理の物・「放送・まとめて呼ぶ」）を置く。車の様子（`useCar`）も取り、車の働きが使える時（`enabled`）だけ、管理（`Manage`）に渡す |
+| `ClientApp.tsx` | ログインした利用者の画面。`WebShell`（`ui/WebPage.tsx`）に、行き先（`ClientNav`）・サーバーとつながっていない時の知らせ（`notice`）・行き先の中身と、開いているダイアログ（管理の物・「放送・まとめて呼ぶ」）を置く |
 | `place.ts` | クライアントの行き先の型（`ClientPlace`）と、覚える所（`useClientPlace`。sessionStorage）・面を出し直す鍵（`clientPlaceKey`） |
 | `ClientNav.tsx` | 行き先を選ぶ所。`ui/TopBar.tsx` に、「comu」と、ホーム・部屋・人（いまいる人の数）・設定（それぞれに、絵と名前）を渡す。スマホでは、下のタブバー（「comu」は出さない。絵の下に名前）。広い画面では、上の帯（絵は出さない。「設定」は右の端） |
-| `ClientHome.tsx` | ホーム（すぐ呼べる一覧）。見出しと「放送・まとめて呼ぶ」→ 出られなかった呼び出し・いまの通話 → 部屋ごとのまとまりに、タブレット（「呼ぶ」）とカメラ（「映す」）の行 → つながっている人（「呼ぶ」）→ 家の様子（車があるか。見張っている時だけ） |
+| `ClientHome.tsx` | ホーム（すぐ呼べる一覧）。見出しと「放送・まとめて呼ぶ」→ 出られなかった呼び出し・いまの通話 → 部屋ごとのまとまりに、タブレット（「呼ぶ」）とカメラ（「映す」）の行 → つながっている人（「呼ぶ」） |
 | `ClientRooms.tsx` | 部屋の一覧。見出し「部屋」と「放送・まとめて呼ぶ」→ 部屋ごとの行（名前と、いまの様子。押すと、部屋の面）。部屋が無ければ、案内（`empty`） |
 | `rows.tsx` | 部屋の一覧の行 `RoomRow`（部屋 1 つ。押すと開く。様子の 1 行は `screens/room/RoomStatusLine.tsx`。管理者が入れた画像の、小さな、角の丸い窓＝`RoomThumb`）。タブレット・カメラ・照明・人の行は、2026-12-02 に `screens/rows.tsx` へ移した |
 | `Settings.tsx` | 「設定」の面。「この画面」（文字サイズ・画面の色・色合い）・管理者の `Manage`（`children`）・「ログイン」（名前と「ログアウト」）・版 |
@@ -115,11 +115,10 @@ type ClientPlace =
 | `MissedCalls`・`OngoingCalls`・`useActivity` | `ClientHome` が、いちばん上に置く（`OngoingCalls` は `heading="h2"`）。部屋の面（`RoomFace`）も、見出しの下に `OngoingCalls` を置く |
 | `useOnlinePeople`・`useOnlinePeopleCount`（`PeopleList.tsx`） | 自分の id（自分は出さない・数えない）。ホームの「つながっている人」と、人の面（`PeopleFace`）が、同じ一覧を、行（`PersonRow`）で出す。行き先の「人」の数も、同じ物 |
 | `tabletStateOf`（`room/tablet-state.ts`） | ホームのタブレットの行が、部屋の面と同じ決め方で、様子を決める（`self: false`） |
-| `CarLine`（`CarLine.tsx`）・`useCarStatus`（`car.ts`） | ホームの「家の様子」が、車の 1 行を置く（見張っている時だけ）。管理の「車」の行（`Manage`）は、`car.ts` の `carWordOf`・`CAR_LAMP`・`carSinceShort` を使う |
 | `Lists` | ホーム・部屋・設定（管理者）の、待つ・取れない。ホームでは、`wrap` で、待つ間の物に、面の余白（`PageBody`）を付ける。部屋の一覧・部屋の面・カメラの面は、1 つの `Lists` の中で、行き先から選ぶ |
 | `useRoomStatus`（`room/room-status.tsx`）・型 `RoomStatus`（`room/status.ts`） | 部屋の一覧（`ClientRooms`）の行の様子を、キオスクのレールと同じ決め方で決める（`selfDeviceId` は渡さない） |
 
-ほかの場所から借りる物: `calls/` の `useStartCall`・`useCallView`・`StartCallDialog`、`queries.ts` の `useRooms`・`useDevices`・`useCameras`・`useSwitches`・`useCar`・`useHome`・`useLogout`・`useRoomImage`、`realtime/` の `usePresence`・`useConnectionLost`・`ConnectionNotice`、`status-words.ts`、`side.ts` の `useSideMark`、`ui/` の `WebShell`・`WebFrame`・`PageHead`・`PageSection`・`PageBand`・`PageGrid`・`PageCard`・`TextAction`・`PageNote`・`PageBody`・`PageHero`・`PageActions`（`WebPage.tsx`）・`TopBar`・`LineList`・`LineRow`・`RoomThumb`・`Wordmark`・`Presence`・`Button`・`EmptyState`・`Notice`・`TextSizeSwitch`・`ThemeSwitch`・`PaletteSwitch`・`Picture`。押した時の音（`useTapSound`）は、使わない。
+ほかの場所から借りる物: `calls/` の `useStartCall`・`useCallView`・`StartCallDialog`、`queries.ts` の `useRooms`・`useDevices`・`useCameras`・`useSwitches`・`useHome`・`useLogout`・`useRoomImage`、`realtime/` の `usePresence`・`useConnectionLost`・`ConnectionNotice`、`status-words.ts`、`side.ts` の `useSideMark`、`ui/` の `WebShell`・`WebFrame`・`PageHead`・`PageSection`・`PageBand`・`PageGrid`・`PageCard`・`TextAction`・`PageNote`・`PageBody`・`PageHero`・`PageActions`（`WebPage.tsx`）・`TopBar`・`LineList`・`LineRow`・`RoomThumb`・`Wordmark`・`Presence`・`Button`・`EmptyState`・`Notice`・`TextSizeSwitch`・`ThemeSwitch`・`PaletteSwitch`・`Picture`。押した時の音（`useTapSound`）は、使わない。
 
 ### e2e が頼っている名前（変える時は、先に `grep -rn "その文言" apps/web/e2e/*.ts`）
 
@@ -127,7 +126,7 @@ type ClientPlace =
 | --- | --- |
 | ログインの画面 | `link`「ログイン…」（札の全部がリンク。e2e は `/^ログイン/` で探す）・`link`「タブレットとして登録する」・`alert`「ログインできませんでした。もう一度試してください。」 |
 | 行き先 | `navigation`「行き先」の中の、ボタン「ホーム」「部屋」「人」「設定」（スマホでは下のタブバー、広い画面では上の帯。役割と名前は、どの幅でも同じ。「人」は、いる時に「人 2（いま 2 人）」のように、数が付く） |
-| ホーム | 見出し「ホーム」・部屋ごとの見出し（部屋の名前）・ボタン「「〈端末の名前〉」を呼び出す」「カメラ「〈名前〉」を映す」「〈名前〉 さんを呼び出す」「放送・まとめて呼ぶ」・見出し「つながっている人」・見出し「家の様子」と、その中の、「車」を含む `listitem`（中の `article` の名前は「車」。説明が「ある」「ない」「分からない」。見張っている時だけ。`car.spec.ts` が見る） |
+| ホーム | 見出し「ホーム」・部屋ごとの見出し（部屋の名前）・ボタン「「〈端末の名前〉」を呼び出す」「カメラ「〈名前〉」を映す」「〈名前〉 さんを呼び出す」「放送・まとめて呼ぶ」・見出し「つながっている人」 |
 | つながっていない時 | `status`「サーバーとつながっていません。つなぎ直しています。」（面のいちばん上。どの行き先でも） |
 | 部屋の一覧 | 見出し「部屋」（h1）・`list`「部屋」の中のボタン（名前は、部屋の名前。説明が、いまの様子）・ボタン「放送・まとめて呼ぶ」 |
 | 設定 | `region`「設定」（見出しは `h1`）・段の見出し「この画面」「ログイン」・`radiogroup`「文字サイズ」「画面の色」「色合い」・ボタン「ログアウト」 |
@@ -190,7 +189,6 @@ Web の入口のページの形（枠は `ui/WebPage.tsx` の `WebFrame` と `Pa
    - カメラの行（`CameraRow`）: 名前・「映せる」「映せない」・「映す」。押すと、その部屋のカメラの面へ行く（行き先は `room` に `cameraId`）。
    - 何も無い部屋: 丸い面（`PageCard`）に「端末なし」（`STATUS_WORDS.empty`）。
 4. **つながっている人**（`PeopleDial`）。いま comu を開いている、ほかの人の行（`PersonRow`）と「呼ぶ」。いなければ、丸い面（`PageCard`）に「いまは、誰もつながっていません」。
-5. **家の様子**（`HouseDial`。2026-12-13）。いまは、車の 1 行だけ（`screens/CarLine.tsx`。名前「車」と、灯り＋「ある」「ない」「分からない」、その後ろに、いつからか＝「18:40 から」「昨日から」）。api が、管理者の選んだカメラの絵から決めた様子で、**見張っている時だけ、段ごと出す**（車の働きが無い・カメラや見本がまだの間は、何も出さない。`screens/car.ts` の `useCarStatus`）。押す所は無い（見るだけ）。決めるのは、管理の「車を見るカメラ」（[管理の操作](manage.md)）。
 
 - 呼び出しに失敗した時は、その行のすぐ下に、訳を出す（人が出られない時は「〈名前〉 さんは、いま出られません。」）。
 - 押した「呼ぶ」は、通話の画面が出るまでの間、待つ形になる（`calling.pending`）。ほかの「呼ぶ」は、押せない（`calling.busy`）。
@@ -213,7 +211,7 @@ Web の入口のページの形（枠は `ui/WebPage.tsx` の `WebFrame` と `Pa
 
 | 組 | 中身 |
 | --- | --- |
-| この画面 | `ui/Theme.tsx` の `ScreenSettings`（iOS の「画面表示と明るさ」の形）: 丸い面 1 つに、「文字サイズ」（標準・大）と「画面の色」（自動・明・暗）の行（左に名前、右に、選ぶ所）。その下に、色合い（`PaletteSwitch` が、自分の名前と丸い面を持つ。茶・紺・紫・灰と、20 種のグラデーション。見本の絵と名前の格子）。このブラウザだけの事（`ui/TextSize.tsx`・`ui/Theme.tsx`。[部品](ui.md)） |
+| この画面 | `ui/Theme.tsx` の `ScreenSettings`（iOS の「画面表示と明るさ」の形）: 丸い面 1 つに、「文字サイズ」（標準・大）と「画面の色」（自動・明・暗）の行（左に名前、右に、選ぶ所）。その下に、「ガラスの見た目」（あり・なし。`ui/GlassMode.tsx`。「なし」は、ガラスを描かない軽い形。選び直すと、画面を読み込み直す。2026-12-14）の行。その下に、色合い（`PaletteSwitch` が、自分の名前と丸い面を持つ。茶・紺・紫・灰と、20 種のグラデーション。見本の絵と名前の格子）。このブラウザだけの事（`ui/TextSize.tsx`・`ui/Theme.tsx`。[部品](ui.md)） |
 | 部屋と端末の管理（管理者だけ） | `Manage`（下の節）。部屋と端末・キオスクのホーム・地震の知らせ・家の音 |
 | ログイン | 一覧の 1 行（`LineList`・`LineRow`）に、「〈名前〉 さん」と、右に「ログアウト」（狭い画面では、名前の下の段。`stack`）。失敗の訳は、行のすぐ下 |
 
@@ -330,7 +328,6 @@ Web の入口のページの形（枠は `ui/WebPage.tsx` の `WebFrame` と `Pa
 | `access.spec.ts` | `/` を開くと `/ui` のログインの画面になる・登録（`/kiosk`）へ行って「やめる」で戻る・ログインの失敗の知らせ（ログインし直すと、道は `/ui`）・知らない道はログインの画面へ・管理者でない人には、変える操作が出ない（「設定」は、見え方とログアウトだけ）・部屋が無い時の案内（ホームと「部屋」）・ログアウトすると、ログインの画面へ |
 | `home.spec.ts` | クライアントのホームには、掲示板（時計・天気予報・ニュース・写真）を出さず、家の外にも尋ねない・クライアントでは、押しても音が鳴らない |
 | `ongoing.spec.ts`・`people.spec.ts`・`calls.spec.ts` | ホームと部屋の面の「いまの通話」・部屋の面の行の様子（「呼び出し中」「通話中」）・部屋の面の「呼ぶ」と「〈部屋〉 を呼ぶ」・行き先の「人」の数・人から人への呼び出し |
-| `car.spec.ts` | 管理者が、車を見るカメラを決めて見本を覚えさせると、車があるかが、管理とホームの「家の様子」に出て、絵が変わると変わる・「見ない」に決めると、ホームから「家の様子」が消える・管理者でない人には、決めた様子だけが出る（管理の「車を見るカメラ」は出ない） |
 | `switches.spec.ts` | 部屋の面の照明・スイッチの行: 「消す」で HA の照明が消え、ほかの画面（タブレット）にも、読み込み直さずに出る・HA の側で変えても出る・HA が断った時と、使えない時の訳・照明だけの部屋は、一覧で「照明」 |
 | `sound-panel.spec.ts`・`cameras.spec.ts` | 部屋の面の「音」（効果音を選んで鳴らす）・「映す」（カメラの面が開く）・カメラの面（映像・首振り・「元の向き」・「〈部屋〉 を呼ぶ」「ほかの部屋に知らせる」・「〈部屋〉に戻る」） |
 | `realtime.spec.ts` | ログインが切れていた時は、つなぎ直そうとした所で、ログインの画面へ戻る・管理者が変えたことが、ほかの画面にも、読み込み直さずに出る・サーバーと切れている間、部屋の面の行が「分からない」になり（呼べない・音も鳴らせない）、上の帯の下に知らせが出て、つながり直すと消える |
@@ -344,10 +341,10 @@ e2e では、`e2e/support.ts` の `login` でログインし、`openManage` で�
 | 画面 | 場面 |
 | --- | --- |
 | ログインの画面 | `login`・`login-failed`・`login-large` |
-| ホーム | `home-admin`・`home-member`・`home-admin-empty`・`home-member-empty`・`home-list-error`・`home-member-large`・`home-connection-lost`・`home-member-call`・`home-member-lower`・`home-member-missed`・`home-call-refused`・`home-member-car`（「家の様子」に、車の 1 行） |
+| ホーム | `home-admin`・`home-member`・`home-admin-empty`・`home-member-empty`・`home-list-error`・`home-member-large`・`home-connection-lost`・`home-member-call`・`home-member-lower`・`home-member-missed`・`home-call-refused` |
 | 部屋の面 | `rooms-admin`・`rooms-member`・`rooms-large`・`rooms-two-callable`（見出しに「リビング を呼ぶ」）・`rooms-in-call`（いまの通話と、「通話中」の行）・`rooms-lost`（つながっていない時の知らせ）・`rooms-kitchen`・`rooms-kids`・`rooms-study-empty`・`rooms-sounds`・`rooms-sound-played`・`rooms-switches`（照明・スイッチの行。点いている・消えている・使えない）・`rooms-switches-large`・`rooms-switches-ha-off`（HA につながっていない）・`rooms-switch-failed`（HA が断った） |
 | 設定 | `settings-member`・`settings-member-large` |
-| 設定の中の管理 | `manage`・`manage-empty`・`manage-large`・`manage-photo`（部屋に画像を入れてある時）・`manage-car`（「車」の段） |
+| 設定の中の管理 | `manage`・`manage-empty`・`manage-large`・`manage-photo`（部屋に画像を入れてある時） |
 | 部屋の一覧 | `rooms-index`・`rooms-photo`（部屋に画像を入れてある時）・`rooms-index-switches`（照明だけの部屋は「照明」） |
 | カメラの面 | `camera-pan-tilt`・`camera-unavailable`・`camera-large`・`camera-moving`・`camera-move-failed`・`camera-connecting`・`camera-failed` |
 | 人 | `people`・`people-empty`・`people-one`・`people-in-call`・`people-large` |
@@ -381,4 +378,3 @@ e2e では、`e2e/support.ts` の `login` でログインし、`openManage` で�
 - **クライアントには、「端末の様子」（何台のうち何台がつながっているか）をまとめて見る所が無くなった。** 前は、部屋の面の「いまの様子」の札から、ダイアログで開けた。いまは、ホームと部屋の面の行ごとの様子だけ（管理者は、「設定」の管理の行でも見られる）。
 - **本物のスマホ・パソコンでは、まだ確かめていない**（確かめたのは、e2e と、写真と、入口を通した Chromium）。入れた comu（PWA）での見え方も、未確認。
 - **画面に、見た目の class が残っている所**は、[部品](ui.md) の「まだの事」に、数と一緒にある（数える道具だった、スキルの `visual-classes.sh` は、2026-12-13 に、スキルと一緒に消えた）。ログインの画面の絵は `ui/RoomsTalking.tsx` へ移してある。
-- **家の様子に出るのは、車だけ。** 段の名前は「家の様子」だが、いまは、車の 1 行しか無い（2026-12-13）。

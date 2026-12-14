@@ -119,33 +119,6 @@ export async function failHomeAssistantServices(on: boolean): Promise<void> {
   if (!response.ok) throw new Error(`HA の呼び出しを変えられない: ${await response.text()}`);
 }
 
-/**
- * 作り物の HA の、カメラの 1 枚（api が、車が家にあるかを確かめる時に取る絵）を決める。1 色の地に、四角を 1 つ置ける
- * （`@comu/fake-home-assistant` の `fakeCameraPicture`。色は [赤, 緑, 青]）。e2e の api の絵のモデルは、色の平均を出すだけの
- * 小さい物なので、「車がある時」「ない時」は、色で作り分ける。`null` は、絵を出せない事にする。試験の前の片付けで、灰色の絵に戻る。
- */
-export async function setCameraSnapshot(
-  entityId: string,
-  picture: {
-    color: readonly [number, number, number];
-    box?: {
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-      color: readonly [number, number, number];
-    };
-    width?: number;
-    height?: number;
-  } | null,
-): Promise<void> {
-  const response = await fetch(`${SUPPORT_URL}/home-assistant/snapshot`, {
-    method: "POST",
-    body: JSON.stringify({ entityId, picture }),
-  });
-  if (!response.ok) throw new Error(`HA のカメラの絵を変えられない: ${await response.text()}`);
-}
-
 /** 作り物の HA が、開いている WebRTC のつなぎを、全部「失敗」で終える（カメラが落ちた時と同じ）。 */
 export const failHomeAssistantSessions = () => support("/home-assistant/fail-sessions");
 

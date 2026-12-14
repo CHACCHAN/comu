@@ -21,14 +21,6 @@ const MESSAGES: Record<string, string> = {
   camera_cannot_pan_tilt: "このカメラは、首振りできません。",
   camera_pan_tilt_failed:
     "カメラを動かせませんでした。Home Assistant で、カメラが動くかを確かめてください。",
-  vision_unavailable:
-    "車を見る働きは、いま使えません。サーバーに、絵を見るモデルが入っていません。",
-  car_camera_not_chosen: "車を見るカメラを、先に選んでください。",
-  car_camera_not_found: "そのカメラが見つかりません。もう削除されているかもしれません。",
-  car_camera_unavailable:
-    "カメラの絵を取れませんでした。カメラが映るかを確かめてから、もう一度試してください。",
-  car_reference_limit: "見本が、もういっぱいです。どれかを外してから、もう一度試してください。",
-  car_reference_not_found: "その見本が見つかりません。ほかの人が外したかもしれません。",
   switch_not_found: "その照明・スイッチが見つかりません。もう削除されているかもしれません。",
   switch_not_in_home_assistant:
     "Home Assistant に、その照明・スイッチがありません。Home Assistant で消されたか、名前（エンティティ）が変わったかもしれません。",

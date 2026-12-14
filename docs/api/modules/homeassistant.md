@@ -13,7 +13,6 @@
 - HA にある照明とスイッチ（`light.*`・`switch.*` のエンティティ）の一覧を持つ。名前・使えるか・点いているか、だけにして渡す。点ける・消すを、HA のサービス（`light.turn_on`・`switch.turn_off` など）に頼む。
 - 画面の offer で、HA の WebRTC のつなぎ（`camera/webrtc/offer`）を始め、answer と候補を渡し、閉じる。
 - 首振りを、HA のサービス `onvif.ptz` に頼む。
-- カメラの、いまの 1 枚（止まった絵）を、HA の REST（`camera_proxy`）から取って渡す（`cameraSnapshot`。`car` が、車が家にあるかを見るのに使う）。
 - HA にある天気（`weather.*` のエンティティ）の一覧を持ち、頼まれた天気の、いまの様子と予報（`weather.get_forecasts`）と日の出・日の入り（`sun.sun`）を、単位をそろえて渡す。
 - HA にあるニュースのフィード（feedreader の連携の `event.*` のエンティティ）の一覧を持ち、HA が届けた記事を、決めた所だけにして渡す（`onHeadlines`）。
 - つながり・カメラ・機器・天気・フィードの一覧が変わった時に、聞いている側（`onChange`）へ知らせる。照明とスイッチ（点いているか）は、別の知らせ（`onSwitchesChange`）で知らせる。
@@ -62,7 +61,6 @@
 | `onChange(listener)` | `status` か、カメラの一覧か、機器の一覧か、天気の一覧か、フィードの一覧（増減・名前・使えるか）が変わった時に呼ぶ。天気の様子（晴れ・気温）や、フィードの記事が変わっただけでは呼ばない。照明とスイッチが変わっただけでも呼ばない（`onSwitchesChange`）。返る関数で、やめる |
 | `startWebRtc(entityId, offer, onEvent)` | WebRTC のつなぎを始める。`onEvent` に `WebRtcEvent` が届く。返る `WebRtcSession` の `close()` で閉じる。始められない時は `HomeAssistantError` |
 | `panTilt(entityId, direction)` | 首振り。`direction` は `left`・`right`・`up`・`down`・`home`。動かせない時は `HomeAssistantError` |
-| `cameraSnapshot(entityId)` | カメラの、いまの 1 枚（`Uint8Array`。HA が出した画像のまま＝ふつうは JPEG。形は決めていないので、受けた側が中身で見分ける）。取れない時は `HomeAssistantError`（下の「カメラの 1 枚」） |
 | `start()` | `stop()` の後に、また、つなぎ始める。初めのつなぎを試し終えるまで待つ（つながらなければ、つなぎ直し続ける）。止めていなければ、何もしない |
 | `stop()` | つながりを閉じ、つなぎ直しもやめる。開いている WebRTC のつなぎは、`error` で終わる |
 
@@ -85,7 +83,6 @@
 | `camera_stream_failed` | HA が offer を断った・10 秒たっても答えない |
 | `camera_cannot_pan_tilt` | そのカメラは首振りできない・`home` なのに、元の向きへ戻せない |
 | `camera_pan_tilt_failed` | HA が首振りを断った・10 秒たっても答えない・途中でつながりが切れた |
-| `camera_snapshot_failed` | HA が、カメラの 1 枚を出せない（200 でない・10 秒たっても答えない・空・16 MB より大きい） |
 | `weather_not_in_home_assistant` | 天気の一覧に、そのエンティティが無い |
 | `weather_forecast_failed` | HA が予報を断った・10 秒たっても答えない |
 | `switch_not_in_home_assistant` | 照明とスイッチの一覧に、そのエンティティが無い（カメラなど、照明でもスイッチでもない物も） |
@@ -109,7 +106,6 @@
 | ONVIF の連携の診断 | REST の `GET <url>/api/diagnostics/config_entry/<config entry の id>`（`Authorization: Bearer <トークン>`） | カメラのプロファイルの PTZ（`relative`・`continuous`・`absolute`）と、機器の `capabilities.ptz` だけを読む |
 | WebRTC のつなぎ | `camera/webrtc/offer`（`entity_id`・`offer`）を購読する | 届く物の `session`（id を、ログのために覚える）・`answer`・`candidate`・`error`。購読をやめると、HA の側のつなぎも閉じる |
 | 首振り | サービス `onvif.ptz`（`callService(conn, "onvif", "ptz", …, { entity_id })`） | 下の「首振り」 |
-| カメラの 1 枚 | REST の `GET <url>/api/camera_proxy/<エンティティの id>`（`Authorization: Bearer <トークン>`） | 返った画像を、そのまま渡す。エンティティの `entity_picture`・`access_token` は使わない |
 | 点ける・消す | サービス `light.turn_on`・`light.turn_off`・`switch.turn_on`・`switch.turn_off`（`callService(conn, <ドメイン>, <turn_on か turn_off>, undefined, { entity_id })`。`service_data` は送らない） | 下の「照明とスイッチ」 |
 | HA の時計 | `get_config`（ライブラリの `getConfig`）。つながるたびに | `time_zone` だけを読む（予報の日付を数える。読めなければ、日本の時計） |
 | 天気 | 同じエンティティの購読の、`weather.` で始まる物と `sun.sun` | 一覧は `entity_id`・状態・`friendly_name` だけ。予報を頼まれた時に、その天気の状態・`temperature`・単位（`temperature_unit`・`wind_speed_unit`・`precipitation_unit`）・`supported_features` と、`sun.sun` の状態・`next_rising`・`next_setting` を読む |
@@ -205,15 +201,6 @@ stateDiagram-v2
 - `home`: HA の `onvif.ptz` の AbsoluteMove は、向きを渡さないと、pan・tilt・zoom を 0（真ん中）にして送る。これを「元の向き」に使っている。遠くから戻ることもあるので、1 歩の時より速くしてある。
 - HA の答えを待つのは 10 秒まで（`PAN_TILT_TIMEOUT_MS`）。`ContinuousMove` は、止めるまで HA が答えない。
 
-### カメラの 1 枚（`cameraSnapshot`）
-
-断る順: つながっていない（`home_assistant_unavailable`）→ 一覧に無い（`camera_not_in_home_assistant`）。通れば、REST の `camera_proxy` を、トークンを付けて読む。
-
-- 待つのは 10 秒まで（`SNAPSHOT_TIMEOUT_MS`）。受けるのは 16 MB まで（`SNAPSHOT_MAX_BYTES`）。200 でない・空・大きすぎる・待ちきれない時は、どれも `camera_snapshot_failed`（`message` に、HTTP の番号か訳を残す。返事の中身は読まずに捨てる）。
-- 画像の形は、直さない（HA のカメラの連携が出した物のまま）。絵を読む・切る・小さくするのは `vision`。
-- WebSocket ではなく REST にした訳: HA の WebSocket の API には、カメラの 1 枚を返す口が無い。トークンは、api の中から HA へ送るだけで、画面には渡さない。
-- HA の側の 1 枚は、カメラの連携が決める（ONVIF なら、カメラのスナップショットの口。無ければ、HA が映像から 1 枚を切り出す）。映像のつなぎ（go2rtc）とは別の道。
-
 ### 照明とスイッチ（`switches`・`onSwitchesChange`・`turn`）
 
 - 一覧（`switchesOf`）: エンティティの購読から、`light.`・`switch.` で始まる物を取る。
@@ -289,7 +276,6 @@ stateDiagram-v2
 | 機器 | 登録簿から作る（サービス・止めてある機器・止めてあるカメラと照明は入れない。カメラと、照明・スイッチのエンティティを分ける。名前の選び方）／変わった時にだけ、1 度知らせる（続く知らせは、まとめて読む）／登録簿を読めないトークンでも、カメラは使える／つなぎ直すと、読み直し、また購読する／`stop` の後は、読まず、知らせない |
 | 照明とスイッチ | `light.*`・`switch.*` だけを、名前の順の一覧にし、属性は出さない／一覧（点いているか・使えるか・名前・増減）とつながりが変わった時にだけ `onSwitchesChange` で知らせ、`onChange` では知らせない（止めた後は、知らせない）／`turn` で `light.turn_on`・`switch.turn_off` を呼び、返った時には一覧も変わっている／無い物・使えない物・つながっていない HA は、頼まずに断る。HA が断ったら `switch_failed` |
 | 首振り | 診断のプロファイルに PTZ があれば `panTilt`、AbsoluteMove もあれば `panTiltHome`。動かし方に合わせて `onvif.ptz` を呼ぶ／無いカメラ・つながっていない HA は断る／HA が断ったら `camera_pan_tilt_failed`／診断を読めない時は、首振りできないとし、ログは 1 行だけ／HA で変わった時に知らせる／つなぎ直す・カメラが使えるようになると、確かめ直す |
-| カメラの 1 枚 | `camera_proxy` を、トークンを付けて読み、返った画像をそのまま渡す／無いカメラ・つながっていない HA は、頼まずに断る／HA が出せない時は `camera_snapshot_failed` |
 | ニュース | feedreader の `event.*` を一覧にし、つないだ時に、フィードごとのいちばん新しい記事を渡す・使えるかが変わったら知らせる／HA の `feedreader` の知らせを、機器の URL でフィードに直して渡す／知らせを断られる（管理者でないトークン）と、いちばん新しい記事だけで動き、ログは 1 行（`news.test.ts` は、知らせの中身の直し方・長さを切る・URL の表の作り方を、字だけで） |
 | 天気 | `weather.*` を、名前の順の一覧にする。増減・名前・使えるかが変わった時にだけ知らせる／日ごとと時間ごとを頼み、単位をそろえ、HA の時計と `sun.sun` を添える／時間ごとが無い天気は、日ごとだけ／昼と夜だけの天気は、昼を 1 日に、夜を低い気温に／つながっていない・無い天気は断る（`weather.test.ts` は、単位の直し方と、形の違う答えを、字だけで） |
 | WebRTC | answer と候補を、`startWebRtc` が返った後で渡す。`close` で HA の側も閉じる／始めてすぐ閉じれば、何も渡さない／始められない時の訳／途中で HA が断ったら `error` を 1 度だけ／つながりが切れたら `error` を 1 度だけ／`stop` で、全部を終える |
@@ -299,7 +285,7 @@ stateDiagram-v2
 
 ## つながり
 
-- [cameras](cameras.md)・[switches](switches.md)・[home](home.md)・[car](car.md) — ここを ports で使うモジュール（カメラ・照明とスイッチ・天気とニュース・車が家にあるか＝カメラの 1 枚）
+- [cameras](cameras.md)・[switches](switches.md)・[home](home.md) — ここを ports で使うモジュール（カメラ・照明とスイッチ・天気とニュース）
 - [api の全体](../README.md) — `app.ts` で作って渡す所・`stopApp`
 - [環境変数](../../operations/env.md) — `HOME_ASSISTANT_URL`・`HOME_ASSISTANT_TOKEN`
 - [開発環境](../../operations/devcontainer.md) — 開発の HA（`homeassistant`・`go2rtc`・`camera`）

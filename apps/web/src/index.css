@@ -548,11 +548,6 @@
 }
 
 @layer components {
-  /* 絵の中の、選んだ範囲（src/ui/RegionPicker.tsx）。範囲の外を、暗くして見せる（入れ物が、はみ出しを切る） */
-  .region-box {
-    box-shadow: 0 0 0 100vmax var(--color-scrim);
-  }
-
   /*
    * 色合いの絵: その色合いのグラデーション（palettes.css の `--palette-gradient`）に、質感（`--palette-texture`）を重ねる。
    * 色合いを決めて出す時（見本）は、部品が、要素の上で `--palette-*` を、その色合いの物に置き換える（src/ui/PaletteArt.tsx）

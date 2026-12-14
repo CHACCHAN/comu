@@ -1,6 +1,5 @@
-import type { Camera, Car, Device, Room, Switch } from "@comu/shared";
+import type { Camera, Device, Room, Switch } from "@comu/shared";
 import { useRoomImage } from "../queries";
-import { CAR_LAMP, carSinceShort, carWordOf } from "../screens/car";
 import { switchStateOf, switchWordOf } from "../screens/room/switch-state";
 import { STATUS_WORDS, SWITCH_WORDS } from "../status-words";
 import { Button } from "../ui/Button";
@@ -8,7 +7,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { CameraIcon, LightIcon, PlusIcon, PowerIcon } from "../ui/icons";
 import { LineList, LineRow } from "../ui/LineList";
 import { RoomThumb } from "../ui/RoomPhoto";
-import { StatusLamp, StatusWord } from "../ui/Status";
+import { StatusWord } from "../ui/Status";
 import { PageActions, PageCard, PageGrid, PageNote, PageSection, TextAction } from "../ui/WebPage";
 import { camerasOf, DeviceDetail, devicesOf, ReachLine, useRoomState } from "./manage-parts";
 
@@ -17,8 +16,6 @@ type Props = {
   devices: Device[];
   cameras: Camera[];
   switches: Switch[];
-  /** 車の様子。api が絵の特徴を取れない時（モデルが入っていない）は、渡さない（段ごと出さない）。 */
-  car?: Car;
   onAddRoom: () => void;
   onAddDevice: () => void;
   onEditRoom: (room: Room) => void;
@@ -31,7 +28,6 @@ type Props = {
   onEditHomeSettings: () => void;
   onEditQuakeSettings: () => void;
   onEditHomePhotos: () => void;
-  onEditCar: () => void;
 };
 
 /**
@@ -39,7 +35,7 @@ type Props = {
  * ほかの面と同じ、段（見出しが外の、行のまとまり。iOS の「設定」の形）で組む:
  *   段「部屋と端末の管理」 … 見出しの右に「端末を追加」（主役。部屋がまだ無い時は、「部屋を追加」が主役）と「部屋を追加」
  *   部屋ごとの段           … 部屋の名前・字だけの「変更」・つながるかの 1 言。その下に、端末・カメラ・照明とスイッチの行（押すと、変える画面が開く）
- *   家じゅうで同じ物の段   … キオスクのホーム・地震の知らせ・家の音・車（行を押すと、その設定の画面が開く。車は、api が絵の特徴を取れる時だけ）
+ *   家じゅうで同じ物の段   … キオスクのホーム・地震の知らせ・家の音（行を押すと、その設定の画面が開く）
  *   「キオスクのホーム」は、壁のタブレット（`/kiosk`）のホームの事。この「設定」のある、クライアントのホームと取り違えないように、名前に「キオスク」と書く
  * スマホは 1 列。広い画面は、段を 2 列に並べる。
  */
@@ -48,7 +44,6 @@ export function Manage({
   devices,
   cameras,
   switches,
-  car,
   onAddRoom,
   onAddDevice,
   onEditRoom,
@@ -61,7 +56,6 @@ export function Manage({
   onEditHomeSettings,
   onEditQuakeSettings,
   onEditHomePhotos,
-  onEditCar,
 }: Props) {
   return (
     <>
@@ -123,31 +117,6 @@ export function Manage({
             <LineRow key="effects" title="効果音を入れる" onOpen={onEditSoundEffects} />
           </LineList>
         </PageSection>
-        {car && (
-          <PageSection title="車">
-            <LineList>
-              <LineRow
-                key="car"
-                title="車を見るカメラ"
-                off={!car.watching}
-                onOpen={onEditCar}
-                detail={
-                  car.watching ? (
-                    <>
-                      <StatusWord id={car.state}>
-                        <StatusLamp state={CAR_LAMP[car.state]} />
-                        車は、{carWordOf(car.state)}
-                      </StatusWord>
-                      <span className="text-ink-soft">{carSinceShort(car)}</span>
-                    </>
-                  ) : (
-                    "まだ見張っていません"
-                  )
-                }
-              />
-            </LineList>
-          </PageSection>
-        )}
       </PageGrid>
     </>
   );
